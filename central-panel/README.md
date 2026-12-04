@@ -3,15 +3,15 @@
 پوسته مستقل Electron + Vite + JavaScript با زبان فارسی و RTL. هشت گروه و نه فضای کاری. **هنوز هیچ برنامه قدیمی به پوسته متصل نشده است**؛ داده و سورس فعلی دست‌نخورده هستند.
 
 ## اجرا در Windows
-Node.js 22.12+ و npm لازم است. در ریشه مخزن:
+Node.js 22.12+ و npm لازم است. پس از نصب وابستگی‌ها، روی [launch-panel.cmd](launch-panel.cmd) دوبار کلیک کنید. از PowerShell هم می‌توانید داخل پوشه `central-panel` این دستورها را اجرا کنید:
+
 ```powershell
-cd central-panel
-npm install
-npm test
-npm run build
-npm start
+npm.cmd ci
+npm.cmd test
+npm.cmd start
 ```
-npm start دوباره build می‌کند و Electron را باز می‌کند. npm run dev فقط پیش‌نمایش مرورگر است. فونت وزیرمتن با Fontsource نصب و محلی bundle می‌شود؛ بدون CDN.
+
+`npm.cmd ci` برای نصب اولیه یا به‌روزرسانی وابستگی‌ها از فایل قفل است. `npm.cmd start` خروجی را می‌سازد و Electron را باز می‌کند. `npm.cmd run dev` پیش‌نمایش مرورگر است. فونت وزیرمتن با Fontsource نصب و محلی bundle می‌شود؛ بدون CDN.
 
 ## سیستم طراحی (فاز دو)
 از پایین سایدبار روی «سیستم طراحی» کلیک کنید. توکن‌های رنگ، تایپوگرافی و فاصله، دکمه‌ها، فیلدها، جدول، تب‌ها، دیالوگ و drawer، پیام‌ها، وضعیت‌ها و نمودار آموزشی در همان پنل قابل آزمایش‌اند. کامپوننت‌ها از `src/design-system/components.js` و توکن‌ها از `src/styles/tokens.css` قابل استفاده مجدد هستند. داده‌های گالری نمونه‌اند و به هیچ ماژول واقعی متصل نیستند. [مستندات فاز دو](docs/phase-2/README.md).
