@@ -13,8 +13,8 @@ function allowedDownload(module,name){
  if(!module||typeof name!=='string'||!name||name!==path.win32.basename(name)||name!==path.posix.basename(name)||/[\x00-\x1f<>:"|?*]/.test(name))return false;
  return module.extensions.includes(path.extname(name).slice(1).toLowerCase());
 }
-function allowedRequest(url,entry){
+function allowedRequest(url,entry,resources=[]){
  if(typeof url!=='string')return false;
- return url===entry||url.startsWith('data:')||url.startsWith('blob:');
+ return url===entry||resources.includes(url)||url==='about:blank'||url==='about:srcdoc'||url.startsWith('data:')||url.startsWith('blob:');
 }
 module.exports={lookup,safeBounds,allowedDownload,allowedRequest};

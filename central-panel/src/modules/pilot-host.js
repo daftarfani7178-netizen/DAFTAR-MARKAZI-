@@ -33,7 +33,7 @@ export function createPilotHost({workspace,getRoute,isObscured,notify}){
   if(!api?.pilot){open.disabled=true;status.textContent='فقط در نسخه دسکتاپ قابل اجراست';}
   open.addEventListener('click',()=>{enabled.add(m.id);intro.hidden=true;close.hidden=false;status.textContent='در حال بارگذاری…';sync()});
   close.addEventListener('click',()=>{enabled.delete(m.id);hide();intro.hidden=false;close.hidden=true;status.textContent='ابزار پنهان شد؛ وضعیت جلسه حفظ می‌شود.'});
-  intro.append(h,p,open);slot.append(intro);bar.append(title,status,close);page.append(bar,slot);hosts.set(m.id,{slot,status});observer.observe(slot);return page;
+  const limits=document.createElement('p');limits.textContent=m.id==='concrete'?'اتصال خودکار AutoCAD در این پایلوت غیرفعال است؛ محاسبات دستی و فایل پروژه آزمایشی را بررسی کنید.':m.id==='correspondence'?'قالب PDF، کشیدن فایل، باز کردن فایل بیرونی و حذف فایل خارج از پوشه آزمایشی محدود هستند؛ Word/Excel/PDF آزمایشی نیازمند آزمون است.':m.id==='rebar'?'نسخه کاندید ویندوز از ASAR بدون استخراج یا تغییر اجرا می‌شود؛ تطابق محاسبات و CSV/PDF باید آزموده شود.':'';limits.hidden=!limits.textContent;intro.append(h,p,limits,open);slot.append(intro);bar.append(title,status,close);page.append(bar,slot);hosts.set(m.id,{slot,status});observer.observe(slot);return page;
  }
  const observer=new ResizeObserver(sync);observer.observe(workspace);window.addEventListener('resize',sync);
  const unsubscribe=api?.onPilotStatus?.(({id,status})=>{const host=hosts.get(id);if(!host)return;if(status==='failed')host.status.textContent='خطا در اجرای نسخه آزمایشی؛ برنامه را ببندید و دوباره باز کنید.';if(status==='download-error')notify('ذخیره خروجی انجام نشد.')});

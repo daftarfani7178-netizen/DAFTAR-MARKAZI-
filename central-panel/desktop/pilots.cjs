@@ -1,13 +1,19 @@
 'use strict';
-const {WebContentsView,session,dialog,app}=require('electron');
+const {WebContentsView,session,dialog,app,ipcMain}=require('electron');
 const {readFile}=require('node:fs/promises');
 const {createHash}=require('node:crypto');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {lookup,safeBounds,allowedDownload,allowedRequest}=require('./pilot-policy.cjs');
+const {concreteHandlers}=require('./concrete-pilot.cjs');
+const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
+const originalFs=require('node:original-fs');
+function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')}
+async function verifyFile(file,expected,archive=false){const bytes=archive?await originalFs.promises.readFile(file):await readFile(file);if(gitHash(bytes)===expected)return;if(!archive){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8'),crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');if([lf,crlf].some(b=>gitHash(b)===expected))return}throw Error('Legacy source differs from baseline')}
 const repoRoot=path.resolve(__dirname,'..','..');
 function createPilots(win){
  const entries=new Map();let sequence=0,active=null,disposed=false;
+ ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{const item=[...entries.values()].find(x=>x.view.webContents===e.sender);if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');return item.handlers.get(name)(payload)});
  function hide(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
  function signal(id,status){if(!disposed&&!win.isDestroyed())win.webContents.send('panel:pilot-status',{id,status})}
  async function init(id){
@@ -15,11 +21,12 @@ function createPilots(win){
   const existing=entries.get(id);if(existing)return existing;
   const file=path.join(repoRoot,module.path),entry=pathToFileURL(file).href;
   const ses=session.fromPartition(module.partition);
+  const resources=(module.resources||[]).map(p=>pathToFileURL(path.join(repoRoot,p)).href);
   ses.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   ses.setPermissionCheckHandler(()=>false);
-  ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,entry)}));
-  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false}});
-  const item={view,ready:null,module,entry,failed:false};
+  ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,entry,resources)}));
+  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
+  const item={view,ready:null,module,entry,failed:false,handlers:null};
   entries.set(id,item);view.setVisible(false);win.contentView.addChildView(view);
   const wc=view.webContents;
   wc.setWindowOpenHandler(()=>({action:'deny'}));
@@ -34,19 +41,17 @@ function createPilots(win){
    if(source!==wc||!allowedDownload(module,download.getFilename())||!download.getURL().startsWith('blob:')){event.preventDefault();return}
    const name=download.getFilename(),ext=path.extname(name).slice(1).toLowerCase();
    try{
-    const target=dialog.showSaveDialogSync(win,{title:id==='checklists-permit'?'ذخیره خروجی اکسل':'ذخیره خروجی',defaultPath:path.join(app.getPath('downloads'),name),filters:[ext==='json'?{name:'پشتیبان JSON',extensions:['json']}:{name:'فایل اکسل',extensions:module.extensions.filter(x=>x!=='json')}]});
+    const target=dialog.showSaveDialogSync(win,{title:id==='rebar'?'ذخیره خروجی CSV':id==='checklists-permit'?'ذخیره خروجی اکسل':'ذخیره خروجی',defaultPath:path.join(app.getPath('downloads'),name),filters:[ext==='csv'?{name:'CSV',extensions:['csv']}:ext==='json'?{name:'پشتیبان JSON',extensions:['json']}:{name:'فایل اکسل',extensions:module.extensions.filter(x=>x!=='json')}]});
     if(target)download.setSavePath(target);else download.cancel();
    }catch{download.cancel();signal(id,'download-error')}
   };
   ses.on('will-download',download);
   item.detach=()=>ses.removeListener('will-download',download);
   item.ready=(async()=>{
-   const bytes=await readFile(file);
-   const hash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
-   // Git may normalize line endings on checkout. Compare canonical LF only if raw bytes differ.
-   let match=hash===module.blob;
-   if(!match){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8');const crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');match=[lf,crlf].some(b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')===module.blob)}
-   if(!match)throw Error('Legacy renderer differs from baseline');
+   await verifyFile(module.archive?path.join(repoRoot,module.archive):file,module.blob,!!module.archive);
+   for(const resource of module.verified||[])await verifyFile(path.join(repoRoot,resource.path),resource.blob);
+   if(module.bridge==='concrete')item.handlers=concreteHandlers(win,path.dirname(file));
+   if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
   })();
@@ -70,7 +75,7 @@ function createPilots(win){
    return {status:'failed'};
   }
  }
- function dispose(){disposed=true;sequence++;for(const item of entries.values()){item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ function dispose(){ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;for(const item of entries.values()){item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
  return {update,hide,dispose};
 }
 module.exports={createPilots};

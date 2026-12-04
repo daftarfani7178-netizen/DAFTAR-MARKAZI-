@@ -21,5 +21,150 @@
     ],
     "storage": "asbuilt_shop_checklist_v1",
     "partition": "persist:dm-pilot-asbuilt-v1"
+  },
+  {
+    "id": "rebar",
+    "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/resources/app.asar/renderer/index.html",
+    "archive": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/resources/app.asar",
+    "blob": "5af7ecf48f8011391686633de7a38064009665e2",
+    "resources": [
+      "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/resources/app.asar/renderer/app.js",
+      "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/resources/app.asar/renderer/styles.css"
+    ],
+    "extensions": [
+      "csv"
+    ],
+    "storage": "rebar-slab-calc-v1",
+    "partition": "persist:dm-pilot-rebar-v1"
+  },
+  {
+    "id": "concrete",
+    "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/index.html",
+    "blob": "2511ea3925c07756ca5b47afc128859f50f5862e",
+    "resources": [
+      "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/app.js",
+      "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/styles.css",
+      "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/fonts.css"
+    ],
+    "verified": [
+      {
+        "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/app.js",
+        "blob": "07661051b82eaef530ca561a5140433f9de80897"
+      },
+      {
+        "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/styles.css",
+        "blob": "7cd7d4cb1ba9d9dfecb2cfcff2b13b7dc939a191"
+      },
+      {
+        "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/fonts.css",
+        "blob": "0188cd484f52339cc244dac1a4ba7318e92e7c8d"
+      },
+      {
+        "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/cad/MetreCAD.lsp",
+        "blob": "d1a99eafa1a502d66b03746a3986b4c76672f44c"
+      }
+    ],
+    "extensions": [
+      "xlsx",
+      "json"
+    ],
+    "storage": "metre-beton-v3",
+    "partition": "persist:dm-pilot-concrete-v1",
+    "bridge": "concrete"
+  },
+  {
+    "id": "correspondence",
+    "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/index.html",
+    "blob": "839e9c009a113e5b3c6a09c7a2b6adaa70c98ab3",
+    "resources": [
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/app.js",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/BNazanin-Bold.ttf",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/BNazanin.ttf",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Bold.woff2",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Light.woff2",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Medium.woff2",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Regular.woff2",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-SemiBold.woff2",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/icon.png",
+      "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/styles.css"
+    ],
+    "verified": [
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/compose.js",
+        "blob": "d7e8a99058650b90370cab6bdaf5db2677ab033c"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/docx.js",
+        "blob": "f9d0276cb8023a010388ca7a26896e10d65cd020"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/pdf.js",
+        "blob": "67aefebda9a6daccc24a7a51737124a7f54b08c5"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/template.js",
+        "blob": "07df8fe12bdc8559c3ea5704a9a108f688632d1d"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/tokens.js",
+        "blob": "18216469c6a9be57ffc8027cbd1f9614ca198eac"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/unzip.js",
+        "blob": "dc32023b04132a9b8a24834cafd17f08ec2ea160"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/xlsx.js",
+        "blob": "b99da0030657dde5874468a58a468358af75a639"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/zip.js",
+        "blob": "60139b533ccdd612642b0d967e18fc31ce57a9db"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/app.js",
+        "blob": "11a08d0a561f17bfe7fc8a01fcdab0cf5a498bad"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/BNazanin-Bold.ttf",
+        "blob": "52074060f98201c6e130f9d059687d83ddb737f0"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/BNazanin.ttf",
+        "blob": "bcc1f753434bc9a48ba19b4ed3e7e2a45668adf1"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Bold.woff2",
+        "blob": "65b427f86eba2cfa45900de247bc7cf3294cd1e5"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Light.woff2",
+        "blob": "d154722a60c07c8ee3da789bef46354d9d0166eb"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Medium.woff2",
+        "blob": "495af75762ea16d890d9c8af7647be22216f9725"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Regular.woff2",
+        "blob": "c9824c872b3b4f2eb13a102748f8ef1a6ef97da0"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-SemiBold.woff2",
+        "blob": "53016415ab9f67a8deac98dfe4c9cd2e40d922a0"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/icon.png",
+        "blob": "a6fbb726d0d9dd89db0878af5f1fa913db6f54b7"
+      },
+      {
+        "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/styles.css",
+        "blob": "475afe06aaf60377385c45f7a9ab5d9dc0172bdf"
+      }
+    ],
+    "extensions": [],
+    "storage": "mokatebeh.work.v1",
+    "partition": "persist:dm-pilot-correspondence-v1",
+    "bridge": "correspondence"
   }
 ]
