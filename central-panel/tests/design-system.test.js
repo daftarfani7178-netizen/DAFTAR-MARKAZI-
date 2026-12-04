@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {toneOf,variantOf,normalizeText,selectRows,nextTab,progressValue,COLOR_TOKENS} from '../src/design-system/model.js';
+import {MODULES,ROUTES} from '../src/modules/registry.js';
+import {normalizeState,navigate,favorite} from '../src/core/state.js';
+test('design route is a system route, not a module or favorite',()=>{const s=normalizeState({favorites:['design-system','warehouse'],recent:['design-system']},ROUTES);assert.deepEqual(s.favorites,['warehouse']);assert.deepEqual(s.recent,[]);assert.equal(navigate(s,'design-system',ROUTES).route,'design-system');assert.deepEqual(navigate(s,'design-system',ROUTES).recent,[]);assert.equal(favorite(s,'design-system',ROUTES),s);assert.equal(MODULES.length,9)});
+test('semantic variants reject unknown values',()=>{assert.equal(toneOf('bogus'),'neutral');assert.equal(toneOf('danger'),'danger');assert.equal(variantOf('bogus'),'secondary');assert.equal(variantOf('primary'),'primary')});
+test('Persian search normalizes Arabic characters and spacing',()=>{assert.equal(normalizeText('كالا  يک'),'کالا یک');assert.equal(normalizeText('چک‌لیست'),'چک لیست')});
+test('table filters and sorts numeric values without mutating input',()=>{const cols=[{key:'name',sortable:true},{key:'qty',sortable:true}],rows=[{name:'کالا ب',qty:24},{name:'کالا الف',qty:6},{name:'بتن',qty:12}];assert.deepEqual(selectRows(rows,cols,'كالا','qty','asc').map(r=>r.qty),[6,24]);assert.deepEqual(selectRows(rows,cols,'','qty','desc').map(r=>r.qty),[24,12,6]);assert.deepEqual(rows.map(r=>r.qty),[24,6,12]);assert.deepEqual(selectRows(rows,cols,'','unknown').map(r=>r.qty),[24,6,12])});
+test('RTL and LTR tab keyboard wrap',()=>{assert.equal(nextTab(0,'ArrowRight',4,true),3);assert.equal(nextTab(3,'ArrowLeft',4,true),0);assert.equal(nextTab(0,'ArrowRight',4,false),1);assert.equal(nextTab(1,'Home',4),0);assert.equal(nextTab(1,'End',4),3)});
+test('progress clamps invalid and out-of-range values',()=>{assert.equal(progressValue(-10),0);assert.equal(progressValue(120),100);assert.equal(progressValue('x'),0);assert.equal(progressValue(64),64)});
+test('all semantic color names are unique',()=>{assert.equal(new Set(COLOR_TOKENS.map(x=>x[1])).size,COLOR_TOKENS.length)});

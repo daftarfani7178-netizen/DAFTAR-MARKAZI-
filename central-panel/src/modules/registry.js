@@ -72,5 +72,5 @@ export const MODULES=Object.freeze([
     "phase": 3
   }
 ].map(Object.freeze));
-export const ROUTES=Object.freeze(['dashboard',...MODULES.map(m=>m.id),'settings']);
+export const ROUTES=Object.freeze(['dashboard',...MODULES.map(m=>m.id),'design-system','settings']);
 export const findModule=id=>MODULES.find(m=>m.id===id);
