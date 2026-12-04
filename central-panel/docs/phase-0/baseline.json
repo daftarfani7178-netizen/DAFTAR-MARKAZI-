@@ -1,0 +1,58 @@
+{
+  "baselineCommit": "018117829687585049ba5fec588a9563ce87087f",
+  "baselineTree": "47ede17adf56b633c9f330085bb22d3e2da32f18",
+  "entryCount": 341,
+  "blobCount": 245,
+  "scope": "selected observed entries only; full manifest generated with capture_baseline.py in repository clone",
+  "templateArchiveSha256": "bd0f6a3abb3eb69d800fa3fb91f392c453b4853e2d1cc2eb989dcaafc5ebdb3b",
+  "selectedEntries": [
+    {
+      "path": "1-سامانه قرارداد/app/index.html",
+      "gitBlob": "8c861709d7a75a5021502272dd107482341c6358"
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/store.js",
+      "gitBlob": "51f15a7d0ff986180d2b0d40e3730450ae545a9e"
+    },
+    {
+      "path": "2-انبار/app/index.html",
+      "gitBlob": "e96e6203ec18b53a33bbce05b8683a4c0cf527f3"
+    },
+    {
+      "path": "2-انبار/app/js/store.js",
+      "gitBlob": "ad2eac6f3551e9c8ba9b06c3189c80c61b973bb6"
+    },
+    {
+      "path": "3-att maker/source/Assets/Web/index.html",
+      "gitBlob": "2867f30b8a9c6387a0edf0029f0b29e6a71df49b"
+    },
+    {
+      "path": "4-برنامه متره میلگرد/resources/app.asar",
+      "gitBlob": "f77a451ebb76140e3e506847eadcaa02884b3f7f"
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/resources/app.asar",
+      "gitBlob": "5af7ecf48f8011391686633de7a38064009665e2"
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/index.html",
+      "gitBlob": "2511ea3925c07756ca5b47afc128859f50f5862e"
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-src/ui.py",
+      "gitBlob": "3449c7929a04f59aa04b505696b51c3b221b32b1"
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app/renderer/index.html",
+      "gitBlob": "ac8f742c076bfcb380c51c5f0ba444911d193f59"
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app/renderer/index.html",
+      "gitBlob": "cfe414fcf8aceaaec2f2d83bd319527bcfd0445c"
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/index.html",
+      "gitBlob": "839e9c009a113e5b3c6a09c7a2b6adaa70c98ab3"
+    }
+  ]
+}
