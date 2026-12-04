@@ -1,5 +1,5 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-start "" "BanaWarehouse.exe"
+start "" "BanaWarehouse.exe" --app "%CD%\app"
 exit
