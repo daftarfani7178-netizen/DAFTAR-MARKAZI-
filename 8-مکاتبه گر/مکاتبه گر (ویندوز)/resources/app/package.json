@@ -1,0 +1,8 @@
+{
+  "name": "mokatebeh-gar",
+  "version": "1.0.0",
+  "description": "مکاتبه‌گر — تولید صورت‌جلسه، نامه اداری و استعلام فنی (TQ) با خروجی Word / Excel / PDF",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT"
+}

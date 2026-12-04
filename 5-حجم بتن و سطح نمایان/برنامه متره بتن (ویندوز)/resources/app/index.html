@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>متره بتن | سازه، سفت‌کاری و نازک‌کاری</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 26h24"/>
+        <path d="M7 26V10l9-6 9 6v16"/>
+        <path d="M12 26v-7h8v7"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>متره بتن</h1>
+      <p>سازه · سفت‌کاری · نازک‌کاری</p>
+    </div>
+  </div>
+  <div class="header-actions no-print">
+    <button class="btn" id="btnPrint" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+      چاپ / PDF
+    </button>
+    <button class="btn" id="btnXlsx" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      خروجی اکسل
+    </button>
+    <button class="btn" id="btnSave" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+      ذخیره
+    </button>
+    <button class="btn ghost" id="btnOpen" type="button">بازکردن</button>
+    <button class="btn icon-only" id="btnSettings" type="button" title="تنظیمات" aria-label="تنظیمات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="summary-strip no-print">
+  <div class="summary-inner">
+    <div class="sum-item"><span>بخش</span><b id="sumModule">خانه</b></div>
+    <div class="sum-item"><span>سطح قالب</span><b id="sumFw">—</b></div>
+    <div class="sum-item"><span>سطح نمایان بتن</span><b id="sumSf">—</b></div>
+    <div class="sum-item"><span>حجم بتن</span><b id="sumVol">—</b></div>
+    <div class="sum-item"><span>مبلغ قالب</span><b id="sumCost">—</b></div>
+  </div>
+</div>
+
+<main class="container">
+
+  <!-- ============ صفحه خانه ============ -->
+  <section id="page-home">
+    <div class="home-hero">
+      <h2>بخش مورد نظر را انتخاب کنید</h2>
+      <p>هر بخش صفحه‌ی محاسبه‌ی مستقل خودش را دارد؛ اقلام و پارامترهای هر بخش جداگانه ذخیره می‌شود.</p>
+    </div>
+    <div class="home-grid" id="homeGrid"></div>
+  </section>
+
+  <!-- ============ صفحه بخش ============ -->
+  <section id="page-section" class="hidden">
+
+    <div class="page-bar">
+      <button class="btn back-btn" id="btnBack" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        بازگشت
+      </button>
+      <div class="page-bar-text">
+        <h2 id="secTitle">—</h2>
+        <p id="secDesc">—</p>
+      </div>
+    </div>
+
+    <div class="mode-switch" id="subTabs"></div>
+
+    <!-- ۱. پارامترها -->
+    <section class="panel" id="sec-params">
+      <div class="panel-head">
+        <span class="step-num">۱</span>
+        <div class="panel-title">
+          <h2>مشخصات و تنظیمات</h2>
+          <p id="paramsDesc">پارامترهای عمومی همین بخش.</p>
+        </div>
+        <div class="panel-head-actions">
+          <button class="mini-btn" id="resetParams" type="button">بازگشت به پیش‌فرض</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="geom-grid" id="paramsGrid"></div>
+        <div class="derived-row" id="derivedRow"></div>
+      </div>
+    </section>
+
+    <!-- ۲. اقلام -->
+    <section class="panel" id="sec-items">
+      <div class="panel-head">
+        <span class="step-num">۲</span>
+        <div class="panel-title">
+          <h2 id="itemsTitle">اقلام</h2>
+          <p id="itemsDesc">برای هر قلم، نوع و ابعاد را تعیین کنید.</p>
+        </div>
+        <div class="panel-head-actions">
+          <button class="btn small" id="addItem" type="button">+ افزودن قلم</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="items-list" id="itemsList"></div>
+      </div>
+    </section>
+
+    <!-- ۳. نتایج -->
+    <section class="panel" id="sec-results">
+      <div class="panel-head">
+        <span class="step-num">۳</span>
+        <div class="panel-title">
+          <h2>نتایج محاسبه</h2>
+          <p id="resultsDesc">جمع‌بندی همین بخش.</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="print-meta" id="printMeta"></div>
+        <div class="kpis" id="kpis"></div>
+
+        <div class="results-grid">
+          <div class="sub-panel">
+            <h3>توزیع بر اساس نوع</h3>
+            <div class="chart" id="chart"></div>
+          </div>
+          <div class="sub-panel exec-panel">
+            <h3>خلاصه اجرایی</h3>
+            <div class="exec" id="execSummary"></div>
+          </div>
+        </div>
+
+        <div class="sub-panel">
+          <h3 id="tableTitle">ریزش اقلام</h3>
+          <div class="table-wrap">
+            <table id="mainTable"></table>
+          </div>
+        </div>
+
+        <details class="help">
+          <summary>فرمول‌ها، فرضیات و راهنما</summary>
+          <div class="help-body" id="helpBody"></div>
+        </details>
+      </div>
+    </section>
+
+  </section>
+
+  <footer class="app-footer">
+    <p>این ابزار برای متره و برآورد سریع قالب، سطح نمایان و حجم بتن است. مقادیر پیش‌فرض جنبه نمونه دارند و جایگزین متره دقیق از روی نقشه‌های اجرایی نیستند.</p>
+  </footer>
+</main>
+
+<div class="overlay hidden" id="overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="mTitle">تنظیمات</h3>
+      <button class="modal-x" id="mClose" type="button" aria-label="بستن">×</button>
+    </div>
+    <div class="modal-body" id="mBody"></div>
+    <div class="modal-foot" id="mFoot"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

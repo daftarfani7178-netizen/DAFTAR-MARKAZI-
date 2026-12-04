@@ -1,0 +1,72 @@
+[
+ {
+  "file": "01 - کلاسیک نظارتی",
+  "title": "چک لیست نظارت کارگاهی",
+  "kind": "checklist",
+  "cols": 7,
+  "theme": "#1F3864"
+ },
+ {
+  "file": "02 - مینیمال روشن",
+  "title": "چک لیست کنترل کیفیت",
+  "kind": "checklist",
+  "cols": 5,
+  "theme": "#334155"
+ },
+ {
+  "file": "03 - سبز سازمانی",
+  "title": "چک لیست ارزیابی و امتیازدهی",
+  "kind": "checklist",
+  "cols": 6,
+  "theme": "#1E6F5C"
+ },
+ {
+  "file": "04 - زرشکی اداری",
+  "title": "چک لیست بازرسی اداری",
+  "kind": "checklist",
+  "cols": 5,
+  "theme": "#7B1E2B"
+ },
+ {
+  "file": "05 - کارتی مدرن",
+  "title": "چک لیست پیگیری اقدامات",
+  "kind": "checklist",
+  "cols": 6,
+  "theme": "#0F172A"
+ },
+ {
+  "file": "06 - پرمیت عملیات",
+  "title": "مجوز عملیات  (Permit / Order)",
+  "kind": "permit",
+  "cols": 0,
+  "theme": "#1F3864"
+ },
+ {
+  "file": "07 - فشرده عمودی",
+  "title": "چک لیست فشرده بازدید",
+  "kind": "checklist",
+  "cols": 4,
+  "theme": "#374151"
+ },
+ {
+  "file": "08 - وزنی و امتیازی",
+  "title": "چک لیست کنترل وزنی (Weighted)",
+  "kind": "checklist",
+  "cols": 7,
+  "theme": "#0E7490"
+ },
+ {
+  "file": "09 - پیگیری اقدام",
+  "title": "چک لیست عدم انطباق و اقدام اصلاحی",
+  "kind": "checklist",
+  "cols": 6,
+  "theme": "#7C2D12"
+ },
+ {
+  "file": "10 - تیره لوکس",
+  "title": "چک لیست کنترل نهایی (Handover)",
+  "kind": "checklist",
+  "cols": 5,
+  "theme": "#111827"
+ }
+]

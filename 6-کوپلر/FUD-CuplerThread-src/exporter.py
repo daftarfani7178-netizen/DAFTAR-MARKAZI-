@@ -1,0 +1,205 @@
+# -*- coding: utf-8 -*-
+"""Excel / CSV export."""
+
+import csv
+import datetime
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+import engine
+
+HDR_FILL = PatternFill('solid', fgColor='1F3864')
+SUB_FILL = PatternFill('solid', fgColor='D9E2F3')
+TOT_FILL = PatternFill('solid', fgColor='FFF2CC')
+THIN = Side(style='thin', color='8EA9DB')
+BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
+F_HDR = Font(name='Calibri', size=11, bold=True, color='FFFFFF')
+F_TTL = Font(name='Calibri', size=15, bold=True, color='1F3864')
+F_SUB = Font(name='Calibri', size=9, italic=True, color='606060')
+F_B = Font(name='Calibri', size=11, bold=True)
+CEN = Alignment(horizontal='center', vertical='center', wrap_text=True)
+RGT = Alignment(horizontal='right', vertical='center', wrap_text=True)
+
+
+def _header(ws, row, values):
+    for i, v in enumerate(values, 1):
+        c = ws.cell(row=row, column=i, value=v)
+        c.font = F_HDR
+        c.fill = HDR_FILL
+        c.alignment = CEN
+        c.border = BORDER
+    ws.row_dimensions[row].height = 34
+
+
+def _widths(ws, widths):
+    for i, w in enumerate(widths, 1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+
+
+def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
+    wb = Workbook()
+    t = res['totals']
+    stamp = datetime.datetime.now().strftime('%Y/%m/%d')
+
+    # ---------------- summary ----------------
+    ws = wb.active
+    ws.title = 'خلاصه'
+    ws.sheet_view.rightToLeft = True
+    ws['A1'] = 'برداشت رزوه و کوپلر — %s   (%s)' % (
+        drawing_name or 'نقشه', engine.element_label(cfg.get('element')))
+    ws['A1'].font = F_TTL
+    ws.merge_cells('A1:I1')
+    ws['A2'] = 'تاریخ: %s   |   شبکه: %s   |   تعداد شاخه = N × TN%s' % (
+        stamp, '۲ (بالا + پایین)' if int(cfg.get('mesh', 1)) == 2 else '۱',
+        ('   |   ' + scope_label) if scope_label else '')
+    ws['A2'].font = F_SUB
+    ws.merge_cells('A2:I2')
+
+    _header(ws, 4, ['سایز', 'تعداد مارک', 'شاخه', 'بدون رزوه', 'یک‌سر رزوه',
+                    'دو‌سر رزوه', 'کل سر رزوه', 'تعداد کوپلر',
+                    'کوپلر انتهایی', 'کوپلر میانی', 'طول کل (m)'])
+    r = 5
+    for s in res['sizes']:
+        vals = ['Ø%d' % s['size'] if s['size'] else '—', s['marks'], s['pieces'],
+                s['e0'], s['e1'], s['e2'], s['ends'], s['couplers'],
+                s.get('cpl_end', 0), s.get('cpl_mid', 0), s['length']]
+        for i, v in enumerate(vals, 1):
+            c = ws.cell(row=r, column=i, value=v)
+            c.alignment = CEN
+            c.border = BORDER
+            if i == 7:
+                c.font = F_B
+                c.fill = SUB_FILL
+        r += 1
+    vals = ['جمع کل', t['marks'], t['pieces'], t['e0'], t['e1'], t['e2'],
+            t['ends'], t['couplers'], t.get('cpl_end', 0), t.get('cpl_mid', 0),
+            t['length']]
+    for i, v in enumerate(vals, 1):
+        c = ws.cell(row=r, column=i, value=v)
+        c.alignment = CEN
+        c.border = BORDER
+        c.fill = TOT_FILL
+        c.font = F_B
+    _widths(ws, [10, 12, 12, 13, 13, 13, 15, 12, 14, 12, 14])
+    ws.freeze_panes = 'A5'
+
+    # ---------------- marks ----------------
+    ws2 = wb.create_sheet('ریز مارک‌ها')
+    ws2.sheet_view.rightToLeft = True
+    ws2['A1'] = 'ریز مارک‌ها — شاخه، سر رزوه و کوپلر'
+    ws2['A1'].font = F_TTL
+    ws2.merge_cells('A1:M1')
+    _header(ws2, 3, ['مارک', 'سایز', 'شکل', 'طول (m)', 'شاخه', 'بدون رزوه',
+                     'یک‌سر', 'دو‌سر', 'سر رزوه', 'کوپلر', 'انتهایی', 'میانی', 'منبع'])
+    r = 4
+    for m in res['marks']:
+        src = {'geom': 'هندسه', 'shape': 'قاعده شکل', 'none': 'تشخیص‌نشده'}.get(m['src'], '')
+        vals = [m['pos'], 'Ø%d' % m['size'] if m['size'] else '', m['shape'] or '',
+                round(m['len'], 2) if m['len'] else '', m['pieces'], m['e0'], m['e1'],
+                m['e2'], m['ends'], m['couplers'], m.get('cpl_end', 0),
+                m.get('cpl_mid', 0), src]
+        for i, v in enumerate(vals, 1):
+            c = ws2.cell(row=r, column=i, value=v)
+            c.alignment = CEN
+            c.border = BORDER
+        r += 1
+    vals = ['جمع', '', '', '', t['pieces'], t['e0'], t['e1'], t['e2'],
+            t['ends'], t['couplers'], t.get('cpl_end', 0), t.get('cpl_mid', 0), '']
+    for i, v in enumerate(vals, 1):
+        c = ws2.cell(row=r, column=i, value=v)
+        c.alignment = CEN
+        c.border = BORDER
+        c.fill = TOT_FILL
+        c.font = F_B
+    _widths(ws2, [8, 8, 10, 10, 12, 11, 10, 10, 12, 10, 10, 10, 12])
+    ws2.freeze_panes = 'A4'
+    ws2.auto_filter.ref = 'A3:M%d' % (r - 1)
+
+    # ---------------- couplers ----------------
+    ws3 = wb.create_sheet('کوپلرها')
+    ws3.sheet_view.rightToLeft = True
+    ws3['A1'] = 'لیست تک‌تک کوپلرها (هر کوپلر = ۲ سر رزوه)'
+    ws3['A1'].font = F_TTL
+    ws3.merge_cells('A1:F1')
+    _header(ws3, 3, ['#', 'شیت', 'مارک', 'سایز', 'X', 'Y', 'طرف اتصال'])
+    r = 4
+    for c_ in res['couplers']:
+        vals = [c_['i'], c_['sheet'], c_['pos'], 'Ø%d' % c_['size'] if c_['size'] else '',
+                round(c_['x'], 2), round(c_['y'], 2),
+                'تک‌طرف' if c_.get('sides', 2) < 2 else 'دو‌طرف']
+        for i, v in enumerate(vals, 1):
+            cell = ws3.cell(row=r, column=i, value=v)
+            cell.alignment = CEN
+            cell.border = BORDER
+        r += 1
+    _widths(ws3, [7, 12, 9, 9, 12, 12, 12])
+    ws3.freeze_panes = 'A4'
+
+    # ---------------- notes ----------------
+    ws4 = wb.create_sheet('راهنما')
+    ws4.sheet_view.rightToLeft = True
+    ws4['A1'] = 'روش محاسبه'
+    ws4['A1'].font = F_TTL
+    ws4.merge_cells('A1:B1')
+    notes = [
+        ('تعداد شاخه', 'از اتریبیوت N هر حباب %s ضرب در TN. هیچ تعدادی از خطوط نقشه شمرده نمی‌شود.'
+         % cfg.get('bubble_block', '')),
+        ('سر رزوه', 'از هندسه: لیدر → میلگرد → بررسی وجود بلوک %s روی دو انتهای آن میلگرد.'
+         % cfg.get('coupler_block', '')),
+        ('قاعده شکل', 'اگر هندسه جواب ندهد: %s%s' % (
+            cfg.get('shape_map', ''),
+            '' if cfg.get('use_shape', True) else '  (خاموش — صفر حساب شد)')),
+        ('کوپلر', 'روش فعال: %s — سر رزوه ÷ ۲ = %s | نماد × تعداد مارک = %s%s' % (
+            'نماد × تعداد مارک' if res.get('element') == 'foundation_retro'
+            or cfg.get('coupler_mode') == 'symbols' else 'سر رزوه ÷ ۲',
+            '{:,}'.format(res['totals'].get('couplers_ends', 0)),
+            '{:,}'.format(res['totals'].get('couplers_uniq', 0)),
+            '  (تقویتی: کمترِ دو طرف)' if res.get('element') == 'foundation_retro' else '')),
+        ('عضو', 'نوع عضو این برداشت: %s' % engine.element_label(cfg.get('element'))),
+        ('انتهایی / میانی', (
+            'این عضو کوپلر انتهایی ندارد (جای خم ابتدای میلگرد عمودی نیست)، '
+            'پس همه کوپلرها میانی‌اند.' if not res.get('end_allowed', True) else
+            'کوپلر انتهایی جای خم ابتدای میلگرد عمودی می‌نشیند؛ تفکیک بر پایه '
+            'هم‌راستایی میلگردها و بلوک معرفی‌شده است و ملاک قطعی خرید ستون «کوپلر» است.')),
+        ('کوپلر تک‌طرف', '%d عدد — کوپلری که فقط یک میلگرد رویش نشسته و اتصال واقعی نیست؛ %s.' % (
+            len(res.get('one_sided') or []),
+            'حساب شده' if cfg.get('count_one_sided') else 'نادیده گرفته شده')),
+        ('ضریب شبکه', '۲ — شبکه بالا عیناً برابر پایین.' if int(cfg.get('mesh', 1)) == 2
+         else '۱ — فقط همان شبکه‌ای که در نقشه است.'),
+        ('کنترل', '%s + %s + %s = %s شاخه' % (
+            '{:,}'.format(t['e0']), '{:,}'.format(t['e1']), '{:,}'.format(t['e2']),
+            '{:,}'.format(t['pieces']))),
+        ('', '%s + ۲×%s = %s سر رزوه  ÷ ۲ = %s کوپلر' % (
+            '{:,}'.format(t['e1']), '{:,}'.format(t['e2']),
+            '{:,}'.format(t['ends']), '{:,}'.format(t['couplers']))),
+    ]
+    r = 3
+    for a, b in notes:
+        c1 = ws4.cell(row=r, column=1, value=a)
+        c1.font = F_B
+        c1.alignment = RGT
+        c1.border = BORDER
+        c2 = ws4.cell(row=r, column=2, value=b)
+        c2.alignment = RGT
+        c2.border = BORDER
+        r += 1
+    _widths(ws4, [18, 110])
+
+    wb.save(path)
+
+
+def export_csv(path, res, cfg):
+    with open(path, 'w', newline='', encoding='utf-8-sig') as f:
+        w = csv.writer(f)
+        w.writerow(['Pos', 'Size', 'Shape', 'L(m)', 'Pieces', '0-end', '1-end',
+                    '2-end', 'Threaded Ends', 'Couplers', 'Source'])
+        for m in res['marks']:
+            w.writerow([m['pos'], m['size'], m['shape'],
+                        round(m['len'], 2) if m['len'] else '',
+                        m['pieces'], m['e0'], m['e1'], m['e2'],
+                        m['ends'], m['couplers'], m['src']])
+        t = res['totals']
+        w.writerow(['ALL', '', '', '', t['pieces'], t['e0'], t['e1'], t['e2'],
+                    t['ends'], t['couplers'], ''])

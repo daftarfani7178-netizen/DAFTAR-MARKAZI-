@@ -1,0 +1,9 @@
+{
+  "name": "metre-beton",
+  "productName": "متره بتن",
+  "version": "2.0.0",
+  "description": "متره قالب، سطح نمایان و حجم بتن — اسکلت بتنی و پس از سازه",
+  "main": "main.js",
+  "author": "Technical Office",
+  "license": "MIT"
+}

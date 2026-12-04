@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>چک لیست نظارت کارگاهی — ابنیه</title>
+<meta name="theme-color" content="#1F3864">
+<link rel="icon" href="data:image/png;base64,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">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#E9EDF5; --panel:#fff; --ink:#14213A; --muted:#697A93; --line:#E2E8F2;
+  --navy:#1F3864; --blue:#2E5395; --soft:#F4F7FC; --gold:#B98A2E; --green:#2E7D5B;
+  --shadow:0 10px 30px rgba(20,33,58,.08);
+}
+html,body{height:100%}
+body{
+  margin:0; color:var(--ink); font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;
+  background:radial-gradient(1100px 620px at 85% -10%,#F8FAFE 0%,#E9EDF5 55%,#E4E9F3 100%);
+  -webkit-font-smoothing:antialiased;
+}
+.app{display:flex;gap:18px;padding:18px;height:100vh;max-width:1680px;margin:0 auto}
+
+/* ---------- sidebar ---------- */
+.sidebar{width:330px;flex:0 0 330px;background:var(--panel);border-radius:20px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.7)}
+.brand{display:flex;gap:12px;align-items:center;padding:20px 20px 14px}
+.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#2E5395,#1F3864);
+  color:#fff;display:grid;place-items:center;font-weight:700;font-size:20px;box-shadow:0 8px 18px rgba(31,56,100,.28)}
+.brand h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.2px}
+.brand p{font-size:11.5px;margin:3px 0 0;color:var(--muted)}
+.search{margin:2px 16px 10px;position:relative}
+.search input{width:100%;padding:11px 38px 11px 40px;border:1px solid var(--line);border-radius:12px;
+  background:#F8FAFD;font:inherit;font-size:12.5px;color:var(--ink);outline:none;transition:.18s}
+.search input::placeholder{color:#9AA9BF}
+.search input:focus{border-color:#B9C8E4;background:#fff;box-shadow:0 0 0 4px rgba(46,83,149,.09)}
+.search .ico{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#93A2B8;display:flex}
+.search kbd{position:absolute;left:10px;top:50%;transform:translateY(-50%);font:inherit;font-size:10px;
+  color:#9AA9BF;border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:#fff}
+.list{overflow-y:auto;padding:4px 10px 10px;flex:1;scrollbar-width:thin;scrollbar-color:#CBD6E6 transparent}
+.list::-webkit-scrollbar{width:8px}
+.list::-webkit-scrollbar-thumb{background:#D3DDEC;border-radius:8px;border:2px solid #fff}
+.sec{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:9px 12px;
+  border-radius:12px;cursor:pointer;text-align:right;font:inherit;color:var(--ink);position:relative;transition:background .15s}
+.sec:hover{background:#F5F8FD}
+.sec.active{background:#EDF2FB;box-shadow:inset -3px 0 0 var(--blue)}
+.sec-code{font-size:10.5px;color:#8296B3;min-width:20px;font-variant-numeric:tabular-nums}
+.sec.active .sec-code{color:var(--blue)}
+.sec-name{flex:1;font-size:13px;line-height:1.55}
+.sec.active .sec-name{font-weight:600;color:var(--navy)}
+.sec-count{font-size:10.5px;background:#F1F4FA;color:#5C7090;border-radius:20px;padding:2px 8px;min-width:26px;text-align:center}
+.sec.done .sec-count{background:#E4F3EA;color:var(--green)}
+.sec.done .sec-count::before{content:"✓ ";font-size:9px}
+.side-foot{padding:12px 20px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);
+  display:flex;justify-content:space-between;align-items:center}
+.side-foot b{color:var(--navy);font-weight:600}
+
+/* ---------- main ---------- */
+.main{flex:1;min-width:0;background:var(--panel);border-radius:20px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.7)}
+.topbar{display:flex;align-items:center;gap:12px;padding:13px 22px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.crumb{font-size:11.5px;color:var(--muted);flex:1;display:flex;align-items:center;gap:6px}
+.crumb b{color:#3B4E6B;font-weight:600}
+.menu-btn{display:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 10px;cursor:pointer}
+.scroll{flex:1;overflow-y:auto;padding:0 22px 22px;scrollbar-width:thin;scrollbar-color:#CBD6E6 transparent}
+.scroll::-webkit-scrollbar{width:9px}
+.scroll::-webkit-scrollbar-thumb{background:#D3DDEC;border-radius:8px;border:2px solid #fff}
+
+.hero{margin:18px 0 0;border-radius:18px;background:linear-gradient(135deg,#25406D 0%,#1B3054 58%,#16294A 100%);
+  color:#fff;padding:20px 24px;display:flex;align-items:center;gap:20px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;left:-60px;bottom:-120px;width:280px;height:280px;border-radius:50%;
+  background:radial-gradient(circle,rgba(185,138,46,.22),transparent 68%)}
+.hero .h-code{font-size:11px;letter-spacing:.5px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);
+  padding:3px 9px;border-radius:20px;color:#E8D9B4;margin-bottom:8px;display:inline-block}
+.hero h2{margin:0;font-size:25px;font-weight:700;letter-spacing:-.3px;line-height:1.35}
+.hero .h-sub{margin:7px 0 0;font-size:12px;color:#B9C7DD;line-height:1.9}
+.hero .h-sub span{color:#fff;font-weight:600}
+.hero-main{flex:1;min-width:0;position:relative;z-index:1}
+.ring-wrap{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:96px}
+.ring{width:76px;height:76px;transform:rotate(-90deg)}
+.ring .bgc{fill:none;stroke:rgba(255,255,255,.16);stroke-width:6}
+.ring .fgc{fill:none;stroke:#7FC8A4;stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .35s ease}
+.ring-txt{position:absolute;top:50%;left:50%;transform:translate(-50%,-54%);font-size:16px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.ring-lbl{font-size:10.5px;color:#B9C7DD}
+
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border:1px solid #E7EDF7;
+  border-radius:10px;padding:6px 11px;font-size:11.5px;color:#44546A}
+.chip b{color:#22334F;font-weight:600}
+.chip i{font-style:normal;color:#93A2B8;font-size:10px}
+
+.toolbar{display:flex;align-items:center;gap:10px;padding:16px 0 12px;flex-wrap:wrap}
+.tb-left{display:flex;gap:8px;margin-right:auto}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:11px;border:1px solid var(--line);
+  background:#fff;font:inherit;font-size:12px;color:#33445F;cursor:pointer;transition:.16s;white-space:nowrap}
+.btn:hover{background:#F6F9FE;border-color:#CFDAEC}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(135deg,#2E5395,#1F3864);color:#fff;border-color:transparent;
+  box-shadow:0 8px 18px rgba(31,56,100,.22)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent}
+.btn svg{flex:0 0 auto}
+.switch{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:#5A6C87;cursor:pointer;user-select:none}
+.switch input{accent-color:#2E5395;width:15px;height:15px;cursor:pointer}
+
+.tablewrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+thead th{position:sticky;top:0;background:#F7F9FD;z-index:3;font-size:11.5px;color:#4A5D7A;font-weight:600;
+  padding:11px 14px;border-bottom:1px solid var(--line);text-align:right}
+thead th.c{text-align:center}
+tbody td{padding:10px 14px;border-bottom:1px solid #F0F3F9;font-size:13px;line-height:1.85;vertical-align:top}
+tr.item:last-child td{border-bottom:0}
+tr.item:hover td{background:#FAFCFF}
+tr.item.checked td{background:#F4FAF6}
+tr.item.checked .txt{color:#5F7168}
+tr.group td{background:#EDF2FB;color:var(--navy);font-weight:600;font-size:11.5px;padding:7px 14px;border-bottom:1px solid #E1E9F7}
+tr.group td::before{content:"▾";color:#8FA6C8;margin-left:7px;font-size:10px}
+td.num{color:#93A2B8;font-size:11.5px;text-align:center;font-variant-numeric:tabular-nums}
+td.chk{text-align:center;width:52px}
+td.chk input{width:17px;height:17px;accent-color:#2E7D5B;cursor:pointer;margin-top:4px}
+.txt{display:block}
+.pill{display:inline-block;font-size:10px;background:#F1F4FA;color:#7A8CA6;border-radius:6px;padding:0 6px;margin-right:6px}
+
+.empty{margin:18px 0;padding:34px 26px;border:1px dashed #D3DDEC;border-radius:16px;text-align:center;background:#FBFCFE}
+.empty .ico{width:52px;height:52px;border-radius:16px;background:#EDF2FB;display:grid;place-items:center;margin:0 auto 14px;color:var(--blue)}
+.empty h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.empty p{margin:0 auto;max-width:560px;font-size:12.5px;color:var(--muted);line-height:2}
+.empty .btn{margin-top:16px}
+.preview{margin:18px auto 0;max-width:620px;text-align:right;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.preview div{display:flex;font-size:11.5px;border-bottom:1px solid #F0F3F9}
+.preview div:last-child{border:0}
+.preview span{flex:1;padding:8px 10px;color:#5A6C87}
+.preview span:first-child{max-width:44px;text-align:center;color:#93A2B8;background:#F7F9FD}
+
+.btn.tiny{padding:5px 10px;font-size:11px}
+.pinfo{margin:14px 0 0;border:1px solid var(--line);border-radius:14px;background:#FBFCFE;overflow:hidden}
+.pinfo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #EEF2F9}
+.pinfo-title{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--navy)}
+.pinfo-hint{font-weight:400;color:#93A2B8;font-size:11px}
+.pinfo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:13px 14px}
+.pinfo.collapsed .pinfo-grid{display:none}
+.pinfo.collapsed .pinfo-head{border-bottom:0}
+.field{display:flex;flex-direction:column;gap:5px}
+.field span{font-size:11px;color:#6B7A90}
+.field input{border:1px solid #DFE6F1;border-radius:9px;padding:8px 10px;font:inherit;font-size:12.5px;background:#fff;color:var(--ink);outline:none;transition:.15s;width:100%}
+.field input::placeholder{color:#B6C2D4}
+.field input:focus{border-color:#B9C8E4;box-shadow:0 0 0 3px rgba(46,83,149,.08)}
+.tplbar{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:8px 12px;border:1px solid #E7D9BC;background:#FDF9F0;border-radius:11px;font-size:11.5px;color:#7A6428;flex-wrap:wrap}
+.tplbar[hidden]{display:none}
+.tplbadge{display:inline-flex;align-items:center;gap:7px}
+.tplbadge b{color:#5B4A18;font-weight:600}
+.tplbadge button{border:0;background:#EFE3C8;color:#7A6428;width:20px;height:20px;border-radius:7px;cursor:pointer;line-height:1;font-size:13px}
+.tplinfo{color:#9A8757}
+@media (max-width:1180px){.btn .lbl{display:none}}
+@media (max-width:900px){.pinfo-grid{grid-template-columns:1fr 1fr}}
+.modal{position:fixed;inset:0;background:rgba(16,26,45,.45);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+.modal.on{display:flex}
+.modal-card.wide{max-width:1140px}
+.preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:11px;margin-top:12px;max-height:64vh;overflow:auto;padding:2px}
+.preset{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px;cursor:pointer;text-align:right;font:inherit;transition:.16s;display:flex;flex-direction:column;gap:6px}
+.preset:hover{border-color:#B9C8E4;box-shadow:0 8px 20px rgba(20,33,58,.10);transform:translateY(-1px)}
+.preset img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:7px;border:1px solid #E8EDF5;background:#fff;display:block}
+.preset b{font-size:12px;color:var(--navy);font-weight:600}
+.preset span{font-size:10.5px;color:#7A8CA6;line-height:1.7}
+.modal-card{background:#fff;border-radius:18px;max-width:560px;width:100%;padding:26px 28px 22px;box-shadow:0 30px 70px rgba(16,26,45,.3);position:relative}
+.modal-card h3{margin:0 0 6px;font-size:17px;color:var(--navy)}
+.modal-card p{margin:0 0 14px;font-size:12.5px;color:var(--muted);line-height:2}
+.steps{counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{position:relative;padding:10px 42px 10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;font-size:12.5px;line-height:1.95;background:#FBFCFE}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;right:12px;top:11px;width:22px;height:22px;border-radius:8px;background:#EDF2FB;color:var(--blue);font-size:11px;display:grid;place-items:center;font-weight:700}
+.steps li b{color:#22334F}
+.modal-close{position:absolute;left:16px;top:16px;border:0;background:#F1F4FA;width:30px;height:30px;border-radius:10px;cursor:pointer;color:#5A6C87;font-size:17px;line-height:1}
+.hblock{display:flex;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#FBFCFE;margin-bottom:7px;font-size:12px;line-height:1.9;color:#4A5D7A}
+.hblock b{color:var(--navy);white-space:nowrap}
+.kbd{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:11px;background:#F7F9FD;color:#5A6C87}
+.toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,20px);background:#16294A;color:#fff;
+  padding:11px 18px;border-radius:12px;font-size:12.5px;opacity:0;pointer-events:none;transition:.25s;
+  box-shadow:0 12px 30px rgba(22,41,74,.3);z-index:99}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1080px){
+  .app{padding:10px;gap:10px}
+  .sidebar{position:fixed;inset:10px auto 10px 10px;z-index:50;transform:translateX(-110%);transition:.25s}
+  .sidebar.open{transform:none}
+  .menu-btn{display:inline-flex}
+  .hero h2{font-size:20px}
+  .scroll{padding:0 14px 14px}
+  .topbar{padding:11px 14px}
+}
+@media print{
+  body{background:#fff}
+  .app{padding:0;height:auto;display:block}
+  .sidebar,.topbar,.toolbar,.hero::after,.toast,.modal,.pinfo,.tplbar{display:none!important}
+  .main{box-shadow:none;border:0;border-radius:0}
+  .scroll{overflow:visible;padding:0}
+  .hero{background:#fff;color:#000;border:1px solid #999;border-radius:0;padding:8px 0}
+  .hero h2{font-size:16px;color:#000}
+  .hero .h-sub{color:#333}
+  .hero .h-sub span{color:#000}
+  .ring-wrap{display:none}
+  .meta,.pinfo,.tplbar{display:none}
+  table{font-size:9pt}
+  thead th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr.group td{background:#eee!important}
+  td.chk input{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">چ</div>
+      <div>
+        <h1>چک لیست نظارت کارگاهی</h1>
+        <p>ابنیه — پروژه سبلان</p>
+      </div>
+    </div>
+    <div class="search">
+      <span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+      <input id="q" type="search" placeholder="جستجوی بخش یا مورد کنترل…" autocomplete="off">
+      <kbd>/</kbd>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="side-foot"><span><b id="fSec">32</b> بخش</span><span><b id="fItem">555</b> مورد کنترل</span></div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="فهرست">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="crumb">چک لیست‌ها <span>/</span> <b id="crumb">—</b></div>
+      <button class="btn ghost" id="presetBtn" title="قالب‌های آماده">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span class="lbl">قالب‌های آماده</span>
+      </button>
+      <button class="btn ghost" id="tplBtn" title="بارگذاری فرمت چک‌لیست یا پرمیت">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span class="lbl">بارگذاری فرمت</span>
+      </button>
+      <input type="file" id="tplFile" accept=".xlsx,.xlsm" hidden>
+      <button class="btn ghost" id="helpBtn" title="راهنمای اجرا">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4"/><path d="M12 17.2h.01"/></svg>
+        راهنما
+      </button>
+      <button class="btn ghost" id="printBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+        چاپ
+      </button>
+      <button class="btn primary" id="exportBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        خروجی اکسل
+      </button>
+    </div>
+
+    <div class="scroll" id="scroll">
+      <section class="hero">
+        <div class="hero-main">
+          <span class="h-code" id="hCode">بخش ۰۲</span>
+          <h2 id="hTitle">—</h2>
+          <p class="h-sub" id="hSub">—</p>
+        </div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 76 76">
+            <circle class="bgc" cx="38" cy="38" r="31"></circle>
+            <circle class="fgc" id="ringFill" cx="38" cy="38" r="31"
+                    stroke-dasharray="194.8" stroke-dashoffset="194.8"></circle>
+          </svg>
+          <div class="ring-txt" id="ringTxt">۰٪</div>
+          <div class="ring-lbl">تکمیل شده</div>
+        </div>
+      </section>
+
+      <section class="pinfo" id="pinfo">
+        <div class="pinfo-head">
+          <div class="pinfo-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            مشخصات پروژه
+            <span class="pinfo-hint">این مقادیر در فایل اکسل خروجی درج می‌شوند</span>
+          </div>
+          <button class="btn ghost tiny" id="pinfoToggle">بستن</button>
+        </div>
+        <div class="pinfo-grid" id="pinfoGrid"></div>
+      </section>
+
+      <div class="toolbar" id="toolbar">
+        <label class="switch"><input type="checkbox" id="withStatus"> درج وضعیت تیک‌ها در فایل خروجی</label>
+        <div class="tb-left">
+          <button class="btn ghost" id="checkAll">انتخاب همه</button>
+          <button class="btn ghost" id="clearAll">پاک کردن</button>
+          <span class="chip" id="counter" style="padding:8px 12px">۰ از ۰</span>
+        </div>
+      </div>
+
+      <div class="tplbar" id="tplbar" hidden>
+        <span class="tplbadge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+          <span>قالب فعال: <b id="tplName"></b></span>
+          <button id="tplClear" title="حذف قالب">×</button>
+        </span>
+        <span class="tplinfo" id="tplInfo"></span>
+      </div>
+
+      <div id="content"></div>
+    </div>
+  </main>
+</div>
+<div class="modal" id="presetModal">
+  <div class="modal-card wide">
+    <button class="modal-close" id="presetClose" aria-label="بستن">×</button>
+    <h3>قالب‌های آماده</h3>
+    <p>یکی را انتخاب کنید تا خروجی دقیقاً با همان قالب ساخته شود. فایل اصلی هر قالب در پوشهٔ «قالب های آماده» هم هست و می‌توانید ویرایشش کنید.</p>
+    <div class="preset-grid" id="presetGrid"></div>
+  </div>
+</div>
+<div class="modal" id="helpModal">
+  <div class="modal-card">
+    <button class="modal-close" id="helpClose" aria-label="بستن">×</button>
+    <h3 id="helpTitle">راهنمای اجرا</h3>
+    <div id="helpBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DATA = __DATA__;
+const PRESETS = __PRESETS__;
+</script>
+<script>
+(function(){
+"use strict";
+
+/* ============ helpers ============ */
+const FA = "۰۱۲۳۴۵۶۷۸۹";
+const fa = n => String(n).replace(/\d/g, d => FA[+d]);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")
+                    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
+
+const SECTIONS = DATA.sections;
+const TOTAL_ITEMS = DATA.total;
+
+/* ============ state ============ */
+const LS_KEY = "chk.abnieh.v1";
+const FIRST = (SECTIONS.find(s => s.k !== "permit") || SECTIONS[0]).id;
+let state = { sec: FIRST, checks: {}, status: false, meta: {}, tpl: null };
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  if (raw) state = Object.assign(state, JSON.parse(raw));
+} catch(e){}
+const fromHash = parseInt((location.hash || "").replace("#", ""), 10);
+if (fromHash && SECTIONS.some(s => s.id === fromHash)) state.sec = fromHash;
+if (!SECTIONS.some(s => s.id === state.sec)) state.sec = FIRST;
+const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){} };
+const checksOf = id => state.checks[id] || (state.checks[id] = []);
+const isChecked = (id, no) => checksOf(id).indexOf(no) > -1;
+
+/* ============ sidebar ============ */
+const listEl = $("list");
+let filter = "";
+
+function renderList(){
+  const q = filter.trim().toLowerCase();
+  listEl.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  let shown = 0;
+  SECTIONS.forEach(sec => {
+    const hay = (sec.n + " " + sec.i.map(x => x[1]).join(" ")).toLowerCase();
+    if (q && hay.indexOf(q) === -1) return;
+    shown++;
+    const b = document.createElement("button");
+    b.className = "sec" + (sec.id === state.sec ? " active" : "");
+    b.dataset.id = sec.id;
+    const n = sec.i.length;
+    const done = checksOf(sec.id).length;
+    if (n && done >= n) b.classList.add("done");
+    b.innerHTML =
+      '<span class="sec-code">' + fa(sec.c) + '</span>' +
+      '<span class="sec-name">' + sec.n + '</span>' +
+      '<span class="sec-count">' + (sec.k === "permit" ? "فرم" : fa(n)) + '</span>';
+    b.addEventListener("click", () => select(sec.id));
+    frag.appendChild(b);
+  });
+  if (!shown) {
+    const d = document.createElement("div");
+    d.style.cssText = "padding:26px 14px;text-align:center;font-size:12px;color:#93A2B8";
+    d.textContent = "بخشی با این عنوان پیدا نشد";
+    frag.appendChild(d);
+  }
+  listEl.appendChild(frag);
+}
+
+function select(id){
+  state.sec = id; save();
+  try { history.replaceState(null, "", "#" + id); } catch(e){}
+  if (window.innerWidth <= 1080) $("sidebar").classList.remove("open");
+  renderList(); render();
+  $("scroll").scrollTop = 0;
+}
+
+/* ============ main render ============ */
+function current(){ return SECTIONS.find(s => s.id === state.sec) || SECTIONS[0]; }
+
+function render(){
+  const sec = current();
+  const n = sec.i.length;
+  const done = checksOf(sec.id).length;
+
+  $("crumb").textContent = sec.n;
+  $("hCode").textContent = sec.k === "permit" ? "فرم مجوز" : "بخش " + fa(sec.c);
+  $("hTitle").textContent = sec.k === "permit" ? "مجوز عملیات (Permit / Order)" : "چک لیست " + sec.n;
+
+  const groups = new Set(sec.i.filter(x => x[0]).map(x => x[0])).size;
+  const parts = [];
+  if (n) parts.push("<span>" + fa(n) + "</span> مورد کنترل");
+  if (groups) parts.push("<span>" + fa(groups) + "</span> گروه");
+  if (sec.p > 1) parts.push("<span>" + fa(sec.p) + "</span> برگ از فایل اصلی");
+  if (sec.d) parts.push("کد سند <span>" + fa(sec.d) + "</span>");
+  $("hSub").innerHTML = parts.join(" &nbsp;·&nbsp; ") || "فرم آماده تکمیل";
+
+  const pct = n ? Math.round(done / n * 100) : 0;
+  const C = 194.8;
+  $("ringFill").style.strokeDashoffset = String(C - C * pct / 100);
+  $("ringTxt").textContent = fa(pct) + "٪";
+  $("counter").textContent = fa(done) + " از " + fa(n);
+  $("checkAll").style.display = n ? "" : "none";
+  $("clearAll").style.display = n ? "" : "none";
+  $("withStatus").disabled = !n;
+  $("toolbar").style.display = (sec.k === "permit" || !n) ? "none" : "";
+
+  const box = $("content");
+  box.innerHTML = "";
+
+  if (sec.k === "permit") { box.appendChild(permitCard(sec)); return; }
+  if (!n) {
+    const d = document.createElement("div");
+    d.className = "empty";
+    d.innerHTML = "<h3>برای این بخش موردی ثبت نشده است</h3><p>در فایل اصلی، این شیت فاقد ردیف‌های کنترل است.</p>";
+    box.appendChild(d); return;
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = "tablewrap";
+  const table = document.createElement("table");
+  table.innerHTML =
+    '<colgroup><col style="width:52px"><col style="width:56px"><col></colgroup>' +
+    '<thead><tr><th class="c">✓</th><th class="c">ردیف</th><th>موارد کنترل</th></tr></thead>';
+  const tbody = document.createElement("tbody");
+
+  let lastGroup = null;
+  sec.i.forEach((it, idx) => {
+    const no = idx + 1;
+    const grp = it[0];
+    if (grp && grp !== lastGroup) {
+      const tr = document.createElement("tr");
+      tr.className = "group";
+      tr.innerHTML = '<td colspan="3">' + esc(grp) + '</td>';
+      tbody.appendChild(tr);
+    }
+    lastGroup = grp || null;
+
+    const tr = document.createElement("tr");
+    tr.className = "item" + (isChecked(sec.id, no) ? " checked" : "");
+    tr.dataset.no = no;
+    tr.innerHTML =
+      '<td class="chk"><input type="checkbox" aria-label="مورد ' + fa(no) + '"' +
+        (isChecked(sec.id, no) ? " checked" : "") + '></td>' +
+      '<td class="num">' + fa(no) + '</td>' +
+      '<td><span class="txt">' + esc(it[1]) + '</span></td>';
+    const cb = tr.querySelector("input");
+    cb.addEventListener("change", () => toggle(sec.id, no, cb.checked, tr));
+    tr.addEventListener("click", e => {
+      if (e.target.tagName === "INPUT") return;
+      cb.checked = !cb.checked;
+      toggle(sec.id, no, cb.checked, tr);
+    });
+    tbody.appendChild(tr);
+  });
+
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  box.appendChild(wrap);
+}
+
+function toggle(id, no, on, tr){
+  const arr = checksOf(id);
+  const i = arr.indexOf(no);
+  if (on && i === -1) arr.push(no);
+  if (!on && i > -1) arr.splice(i, 1);
+  tr.classList.toggle("checked", on);
+  save();
+  updateProgress();
+}
+
+function updateProgress(){
+  const sec = current();
+  const n = sec.i.length;
+  const done = checksOf(sec.id).length;
+  const pct = n ? Math.round(done / n * 100) : 0;
+  const C = 194.8;
+  $("ringFill").style.strokeDashoffset = String(C - C * pct / 100);
+  $("ringTxt").textContent = fa(pct) + "٪";
+  $("counter").textContent = fa(done) + " از " + fa(n);
+  // refresh the sidebar badge for this section
+  const btn = listEl.querySelector('.sec[data-id="' + sec.id + '"]');
+  if (btn) {
+    btn.classList.toggle("done", n > 0 && done >= n);
+    if (n && done >= n) btn.classList.add("done"); else btn.classList.remove("done");
+  }
+}
+
+function permitCard(sec){
+  const d = document.createElement("div");
+  d.className = "empty";
+  d.innerHTML =
+    '<div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">' +
+      '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>' +
+      '<path d="M9 13h6M9 17h4"/></svg></div>' +
+    '<h3>این بخش یک فرم مجوز است، نه فهرست کنترل</h3>' +
+    '<p>در فایل اصلی، بخش «مجوز (order)» شامل چک‌لیست ردیف‌دار نیست؛ فرم <b>مجوز عملیات / Permit – Order</b> است ' +
+    'که سه جدول دارد: عملیات انجام‌شده، عملیات درخواستی و عملیات تأییدشده. با دکمه زیر همین فرم را به‌صورت ' +
+    'یک فایل اکسل آماده تکمیل دریافت می‌کنید.</p>' +
+    '<div class="preview">' +
+      '<div><span>۱</span><span>جدول ۱ — عملیات انجام شده</span></div>' +
+      '<div><span>۲</span><span>جدول ۲ — عملیات درخواستی (جهت صدور دستور شروع)</span></div>' +
+      '<div><span>۳</span><span>جدول ۳ — عملیات تأیید شده</span></div>' +
+    '</div>' +
+    '<button class="btn primary" id="permitDl">دریافت فرم مجوز (Excel)</button>';
+  d.querySelector("#permitDl").addEventListener("click", () => {
+    download(XLSX.permit(sec), "چک لیست - مجوز عملیات.xlsx");
+  });
+  return d;
+}
+
+/* ============ toast / download ============ */
+let toastT;
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove("on"), 2400);
+}
+function download(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+}
+
+/* ============ XLSX writer ============ */
+const XLSX = (function(){
+  const enc = new TextEncoder();
+  const TBL = (function(){
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++){
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(buf){
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < buf.length; i++) c = TBL[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zip(files){
+    const parts = [], central = [];
+    let offset = 0;
+    for (const f of files){
+      const name = enc.encode(f.name);
+      const data = (f.data instanceof Uint8Array) ? f.data : enc.encode(f.data);
+      const crc = crc32(data);
+      const lh = new Uint8Array(30 + name.length);
+      const dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true);
+      dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true);
+      dv.setUint16(10, 0, true);
+      dv.setUint16(12, 0x2100, true);
+      dv.setUint32(14, crc, true);
+      dv.setUint32(18, data.length, true);
+      dv.setUint32(22, data.length, true);
+      dv.setUint16(26, name.length, true);
+      dv.setUint16(28, 0, true);
+      lh.set(name, 30);
+      parts.push(lh, data);
+
+      const cd = new Uint8Array(46 + name.length);
+      const cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0x2100, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true);
+      cv.setUint32(42, offset, true);
+      cd.set(name, 46);
+      central.push(cd);
+      offset += lh.length + data.length;
+    }
+    const cdSize = central.reduce((a, b) => a + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [eocd]),
+      {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  }
+
+  const STYLES =
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+'<fonts count="6">' +
+ '<font><sz val="10"/><name val="Tahoma"/></font>' +
+ '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Tahoma"/></font>' +
+ '<font><b/><sz val="9"/><color rgb="FF1F3864"/><name val="Tahoma"/></font>' +
+ '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Tahoma"/></font>' +
+ '<font><b/><sz val="10"/><color rgb="FF1F3864"/><name val="Tahoma"/></font>' +
+ '<font><sz val="9"/><color rgb="FF44546A"/><name val="Tahoma"/></font>' +
+'</fonts>' +
+'<fills count="7">' +
+ '<fill><patternFill patternType="none"/></fill>' +
+ '<fill><patternFill patternType="gray125"/></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/><bgColor indexed="64"/></patternFill></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFEDF1F7"/><bgColor indexed="64"/></patternFill></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FF2E5395"/><bgColor indexed="64"/></patternFill></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFD9E2F3"/><bgColor indexed="64"/></patternFill></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill>' +
+'</fills>' +
+'<borders count="2">' +
+ '<border><left/><right/><top/><bottom/><diagonal/></border>' +
+ '<border><left style="thin"><color rgb="FFB4C0D3"/></left><right style="thin"><color rgb="FFB4C0D3"/></right>' +
+ '<top style="thin"><color rgb="FFB4C0D3"/></top><bottom style="thin"><color rgb="FFB4C0D3"/></bottom><diagonal/></border>' +
+'</borders>' +
+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+'<cellXfs count="10">' +
+ '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+ '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+'</cellXfs>' +
+'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+'</styleSheet>';
+
+  const L = i => String.fromCharCode(65 + i);
+  const S = { def:0, title:1, metaL:2, metaV:3, head:4, num:5, text:6, blank:7, group:8, sig:9 };
+
+  function rowXml(r, cells, h){
+    let x = '<row r="' + r + '"' + (h ? ' ht="' + h + '" customHeight="1"' : '') + '>';
+    for (let i = 0; i < cells.length; i++){
+      const c = cells[i];
+      if (!c) continue;
+      const ref = L(i) + r;
+      const s = c.s == null ? 0 : c.s;
+      if (c.v === null || c.v === undefined || c.v === "") x += '<c r="' + ref + '" s="' + s + '"/>';
+      else if (typeof c.v === "number") x += '<c r="' + ref + '" s="' + s + '"><v>' + c.v + '</v></c>';
+      else x += '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + esc(c.v) + '</t></is></c>';
+    }
+    return x + '</row>';
+  }
+
+  function sheetXml(rows, merges, widths, freeze){
+    const n = widths.length;
+    let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    x += '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
+    x += '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+    x += '<dimension ref="A1:' + L(n - 1) + Math.max(rows.length, 1) + '"/>';
+    x += '<sheetViews><sheetView rightToLeft="1" tabSelected="1" workbookViewId="0">';
+    if (freeze) x += '<pane ySplit="' + freeze + '" topLeftCell="A' + (freeze + 1) + '" activePane="bottomLeft" state="frozen"/>';
+    x += '</sheetView></sheetViews>';
+    x += '<sheetFormatPr defaultRowHeight="18"/>';
+    x += '<cols>' + widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join("") + '</cols>';
+    x += '<sheetData>' + rows.map((r, i) => rowXml(i + 1, r.c, r.h)).join("") + '</sheetData>';
+    if (merges.length) x += '<mergeCells count="' + merges.length + '">' + merges.map(m => '<mergeCell ref="' + m + '"/>').join("") + '</mergeCells>';
+    x += '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.3" footer="0.3"/>';
+    x += '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+    x += '</worksheet>';
+    return x;
+  }
+
+  function pack(name, rows, merges, widths, freeze){
+    const safe = String(name).replace(/[\[\]\*\/\\\?:]/g, "").slice(0, 31) || "Sheet1";
+    const files = [
+      {name: "[Content_Types].xml", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+        '</Types>'},
+      {name: "_rels/.rels", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+        '</Relationships>'},
+      {name: "docProps/core.xml", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ' +
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ' +
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+        '<dc:title>' + esc(name) + '</dc:title><dc:creator>چک لیست نظارت کارگاهی</dc:creator>' +
+        '</cp:coreProperties>'},
+      {name: "xl/workbook.xml", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets><sheet name="' + esc(safe) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+      {name: "xl/_rels/workbook.xml.rels", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        '</Relationships>'},
+      {name: "xl/styles.xml", data: STYLES},
+      {name: "xl/worksheets/sheet1.xml", data: sheetXml(rows, merges, widths, freeze)}
+    ];
+    return zip(files);
+  }
+
+  function today(){
+    try { return new Intl.DateTimeFormat("fa-IR").format(new Date()); }
+    catch(e){ return new Date().toLocaleDateString(); }
+  }
+
+  /* -------- checklist workbook -------- */
+  function checklist(sec, opt){
+    opt = opt || {};
+    const status = !!opt.status;
+    const done = opt.done || [];
+    const widths = status ? [14, 50, 13, 12, 14, 12, 10, 24] : [14, 50, 13, 12, 14, 12, 24];
+    const N = widths.length;
+    const rows = [], merges = [];
+    const full = (style, except) => {
+      const a = new Array(N).fill(null);
+      for (let i = 0; i < N; i++) if (!except || except.indexOf(i) === -1) a[i] = {v: null, s: style};
+      return a;
+    };
+    const add = (cells, h) => { rows.push({c: cells, h: h}); return rows.length; };
+
+    // title
+    let r1 = new Array(N).fill(null);
+    r1[0] = {v: "چک لیست " + sec.n, s: S.title};
+    add(r1, 36);
+    merges.push("A1:" + L(N - 1) + "1");
+
+    // subtitle
+    let r2 = new Array(N).fill(null);
+    r2[0] = {v: "گروه : نظارت     |     کد سند : " + (sec.d || "—") + "     |     تعداد موارد کنترل : " +
+                sec.i.length + "     |     تاریخ تهیه : " + today() + "     |     ابنیه", s: S.metaV};
+    for (let i = 1; i < N; i++) r2[i] = {v: null, s: S.metaV};
+    add(r2, 18);
+    merges.push("A2:" + L(N - 1) + "2");
+
+    // meta
+    const m = (opt && opt.meta) || sec.m || {};
+    const META = [
+      ["کارفرما", m["کارفرما"]],
+      ["پروژه", m["پروژه"]],
+      ["مشاور طراح", m["مشاور طراح"]],
+      ["نظارت", m["دستگاه نظارت"]],
+      ["پیمانکار", m["پیمانکار"]],
+      ["شماره قرارداد", m["شماره قرارداد"]],
+      ["تاریخ قرارداد", m["تاریخ قرارداد"]],
+      ["موقعیت / نقشه", [m["موقعیت"], m["نقشه/دستورکار"]].filter(Boolean).join("     |     ")]
+    ];
+    META.forEach(pair => {
+      const cells = full(S.metaV);
+      cells[0] = {v: pair[0] + ":", s: S.metaL};
+      cells[1] = {v: pair[1] || "", s: S.metaV};
+      const r = add(cells, 26);
+      merges.push("B" + r + ":" + L(N - 1) + r);
+    });
+
+    add(full(S.blank), 8); // spacer
+
+    // table head
+    const HEAD = ["ردیف", "موارد کنترل", "تایید پیمانکار", "نقص نظارت", "رفع نقص پیمانکار", "تایید نظارت"];
+    if (status) HEAD.push("وضعیت");
+    HEAD.push("ملاحظات و شرح عدم انطباق");
+    const headRow = add(HEAD.map(h => ({v: h, s: S.head})), 32);
+
+    // items
+    let lastGroup = null;
+    sec.i.forEach((it, idx) => {
+      const no = idx + 1;
+      const grp = it[0];
+      if (grp && grp !== lastGroup){
+        const g = full(S.group);
+        g[0] = {v: grp, s: S.group};
+        const r = add(g, 22);
+        merges.push("A" + r + ":" + L(N - 1) + r);
+      }
+      lastGroup = grp || null;
+
+      const cells = full(S.blank);
+      cells[0] = {v: no, s: S.num};
+      cells[1] = {v: it[1], s: S.text};
+      if (status) cells[N - 2] = {v: done.indexOf(no) > -1 ? "✔" : "", s: S.blank};
+      const len = it[1].length;
+      add(cells, len > 95 ? 30 : (len > 55 ? 24 : 20));
+    });
+
+    // signature block
+    add(full(S.blank), 8);
+    const boxes = [[0, 1], [2, 3], [4, 5], [6, N - 1]];
+    const s1 = full(S.blank);
+    const rSig = add(s1, 46);
+    boxes.forEach(b => { if (b[0] !== b[1]) merges.push(L(b[0]) + rSig + ":" + L(b[1]) + rSig); });
+    const s2 = full(S.sig);
+    const labels = ["رئیس کارگاه", "مسئول HSE پیمانکار", "نظارت مقیم کارفرما", "سرپرست نظارت"];
+    boxes.forEach((b, i) => { s2[b[0]] = {v: labels[i], s: S.sig}; });
+    const rLbl = add(s2, 26);
+    boxes.forEach(b => { if (b[0] !== b[1]) merges.push(L(b[0]) + rLbl + ":" + L(b[1]) + rLbl); });
+
+    return pack(sec.n, rows, merges, widths, headRow);
+  }
+
+  /* -------- permit form -------- */
+  function permit(sec, meta){
+    const widths = [6, 46, 30, 15, 17];
+    const N = 5;
+    const rows = [], merges = [];
+    const full = style => {
+      const a = new Array(N).fill(null);
+      for (let i = 0; i < N; i++) a[i] = {v: null, s: style};
+      return a;
+    };
+    const add = (cells, h) => { rows.push({c: cells, h: h}); return rows.length; };
+
+    let t = new Array(N).fill(null);
+    t[0] = {v: "مجوز عملیات  (Permit / Order)", s: S.title};
+    add(t, 36); merges.push("A1:E1");
+
+    let s = full(S.metaV);
+    s[0] = {v: "گروه : نظارت     |     کد سند : " + (sec.d || "—") + "     |     فرم مجوز عملیات     |     ابنیه", s: S.metaV};
+    add(s, 18); merges.push("A2:E2");
+
+    const m = meta || sec.m || {};
+    [["شماره مجوز :", "", "تاریخ :", ""],
+     ["پیوست :", "", "پروژه :", m["پروژه"] || ""],
+     ["قرارداد :", m["شماره قرارداد"] || "", "تاریخ عملیات :", ""]].forEach(f => {
+      const cells = full(S.blank);
+      cells[0] = {v: f[0], s: S.metaL};
+      cells[1] = {v: null, s: S.metaL};
+      cells[2] = {v: f[1], s: S.metaV};
+      cells[3] = {v: f[2], s: S.sig};
+      cells[4] = {v: f[3], s: S.blank};
+      const r = add(cells, 20);
+      merges.push("A" + r + ":B" + r);
+    });
+
+    const para = "احتراماً، نظر به اینکه انجام عملیات به شرح جدول شماره ۱ مطابق نقشه‌های اجرایی به اتمام رسیده است، " +
+                 "خواهشمند است جهت شروع عملیات جدول شماره ۲ دستورات لازم را صادر فرمائید.";
+    let p = full(S.text);
+    p[0] = {v: para, s: S.text};
+    let pr = add(p, 34); merges.push("A" + pr + ":E" + pr);
+    add(full(S.blank), 8);
+
+    const HEAD = ["ردیف", "نام عضو / شرح", "محدوده با قید آکس‌بندی‌ها", "طبقه / تراز", "حجم / مقدار"];
+    function table(title){
+      const cells = full(S.group);
+      cells[0] = {v: title, s: S.group};
+      const tr = add(cells, 22);
+      merges.push("A" + tr + ":E" + tr);
+      add(HEAD.map(h => ({v: h, s: S.head})), 26);
+      for (let n = 1; n <= 6; n++){
+        const c = full(S.blank);
+        c[0] = {v: n, s: S.num};
+        add(c, 20);
+      }
+    }
+    table("جدول شماره ۱ — عملیات انجام شده");
+    table("جدول شماره ۲ — عملیات درخواستی (جهت صدور دستور شروع)");
+
+    add(full(S.blank), 8);
+    const b1 = [[0, 1], [2, 2], [3, 4]];
+    const rB1 = add(full(S.blank), 38);
+    b1.forEach(b => merges.push(L(b[0]) + rB1 + ":" + L(b[1]) + rB1));
+    const lb = ["رئیس کارگاه", "مسئول HSE پیمانکار", "کارشناس برق / مکانیک"];
+    const sig = full(S.sig);
+    b1.forEach((b, i) => { sig[b[0]] = {v: lb[i], s: S.sig}; });
+    const rL1 = add(sig, 22);
+    b1.forEach(b => merges.push(L(b[0]) + rL1 + ":" + L(b[1]) + rL1));
+
+    const note = "توجه: مواردی که مربوط به کارهای تأسیسات برقی و مکانیکی می‌باشد، باید توسط کارشناس مربوطه امضاء گردد.";
+    let nn = full(S.blank);
+    nn[0] = {v: note, s: S.text};
+    let nr = add(nn, 20); merges.push("A" + nr + ":E" + nr);
+    add(full(S.blank), 8);
+
+    const order = "سرپرست محترم کارگاه — Order: احتراماً، با توجه به انجام عملیات به شرح جدول شماره ۱ با مشخصات فنی و " +
+                  "نقشه‌های اجرایی مربوط، به آگاهی می‌رساند نسبت به انجام عملیات در قسمت‌های تأیید شده طبق جدول زیر اقدام گردد " +
+                  "و از انجام عملیات در قسمت‌هایی که تأیید نشده جداً خودداری شود.";
+    let o = full(S.text);
+    o[0] = {v: order, s: S.text};
+    let or = add(o, 40); merges.push("A" + or + ":E" + or);
+
+    table("جدول شماره ۳ — عملیات تأیید شده");
+
+    let tt = full(S.blank);
+    tt[0] = {v: "توضیحات :", s: S.metaL};
+    let tr2 = add(tt, 44); merges.push("A" + tr2 + ":E" + tr2);
+
+    add(full(S.blank), 8);
+    const b2 = [[0, 2], [3, 4]];
+    const rB2 = add(full(S.blank), 38);
+    b2.forEach(b => merges.push(L(b[0]) + rB2 + ":" + L(b[1]) + rB2));
+    const lb2 = ["مهندس ناظر", "سرپرست نظارت"];
+    const sig2 = full(S.sig);
+    b2.forEach((b, i) => { sig2[b[0]] = {v: lb2[i], s: S.sig}; });
+    const rL2 = add(sig2, 22);
+    b2.forEach(b => merges.push(L(b[0]) + rL2 + ":" + L(b[1]) + rL2));
+
+    const foot = "توجه: این گواهی می‌بایستی حداقل ۲۴ ساعت کاری قبل از انجام عملیات جدول شماره ۲ به دستگاه نظارت جهت " +
+                 "اقدامات لازم تسلیم گردد. صدور گواهی فوق به منزله تطبیق کار انجام شده در همین مرحله با مشخصات و " +
+                 "جزئیات اجرایی بوده و پیمانکار موظف است قبل از شروع، هر مرحله را کنترل و با مرحله قبلی و بعدی تطبیق نماید.";
+    let f = full(S.text);
+    f[0] = {v: foot, s: S.text};
+    let fr = add(f, 40); merges.push("A" + fr + ":E" + fr);
+
+    return pack("مجوز (order)", rows, merges, widths, 2);
+  }
+
+  return {checklist: checklist, permit: permit, zip: zip};
+})();
+
+/* ============ قالب سفارشی: بارگذاری فرمت چک‌لیست / پرمیت ============ */
+const TPL_LABELS = {
+  "کارفرما": "کارفرما",
+  "پروژه": "پروژه",
+  "مشاور طراح": "مشاور طراح",
+  "مشاور": "مشاور طراح",
+  "دستگاه نظارت": "دستگاه نظارت",
+  "نظارت": "دستگاه نظارت",
+  "پیمانکار": "پیمانکار",
+  "شماره قرارداد": "شماره قرارداد",
+  "قرارداد": "شماره قرارداد",
+  "تاریخ قرارداد": "تاریخ قرارداد",
+  "موقعیت": "موقعیت",
+  "نقشه/دستورکار": "نقشه/دستورکار",
+  "نقشه / دستورکار": "نقشه/دستورکار",
+  "شماره مجوز": "شماره مجوز",
+  "شماره پرمیت": "شماره مجوز"
+};
+
+const TPL = (function () {
+  const dec = new TextDecoder();
+  const enc = new TextEncoder();
+
+  const unesc = s => String(s)
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
+    .replace(/&amp;/g, "&");
+
+  function colIndex(col) {
+    let n = 0;
+    for (let i = 0; i < col.length; i++) n = n * 26 + (col.charCodeAt(i) - 64);
+    return n;
+  }
+  function colName(n) {
+    let s = "";
+    while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  const nextCol = c => colName(colIndex(c) + 1);
+
+  /* ---------- zip ---------- */
+  async function unzipRaw(buf) {
+    const dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("فایل یک بستهٔ xlsx معتبر نیست");
+    const count = dv.getUint16(eocd + 10, true);
+    let off = dv.getUint32(eocd + 16, true);
+    const out = [];
+    for (let k = 0; k < count; k++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      const method = dv.getUint16(off + 10, true);
+      const csize = dv.getUint32(off + 20, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const extraLen = dv.getUint16(off + 30, true);
+      const cmtLen = dv.getUint16(off + 32, true);
+      const lo = dv.getUint32(off + 42, true);
+      const name = dec.decode(new Uint8Array(buf, off + 46, nameLen));
+      const lnameLen = dv.getUint16(lo + 26, true);
+      const lextraLen = dv.getUint16(lo + 28, true);
+      const start = lo + 30 + lnameLen + lextraLen;
+      out.push({ name, method, raw: new Uint8Array(buf, start, csize) });
+      off += 46 + nameLen + extraLen + cmtLen;
+    }
+    return out;
+  }
+
+  async function inflate(u8) {
+    if (typeof DecompressionStream === "undefined") throw new Error("این مرورگر از خواندن xlsx پشتیبانی نمی‌کند");
+    const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+
+  async function readZip(buf) {
+    const list = await unzipRaw(buf);
+    const files = new Map();
+    for (const e of list) files.set(e.name, e.method === 0 ? e.raw : await inflate(e.raw));
+    return files;
+  }
+
+  /* ---------- xml ---------- */
+  function texts(xml) {
+    let out = "", re = /<t\b[^>]*>([\s\S]*?)<\/t>/g, m;
+    while ((m = re.exec(xml))) out += unesc(m[1]);
+    return out;
+  }
+
+  function parseShared(xml) {
+    const arr = [];
+    if (!xml) return arr;
+    const re = /<si>([\s\S]*?)<\/si>/g;
+    let m;
+    while ((m = re.exec(xml))) arr.push(texts(m[1]));
+    return arr;
+  }
+
+  function cellText(c, ss) {
+    if (!c) return "";
+    if (c.t === "s") {
+      const v = (c.body.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+      return ss[+v] || "";
+    }
+    if (c.t === "inlineStr") return texts(c.body);
+    const v = (c.body.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+    return v === undefined ? "" : unesc(v);
+  }
+
+  function parseRows(xml, ss) {
+    const rows = [];
+    const rowRe = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
+    let m;
+    while ((m = rowRe.exec(xml))) {
+      const attrs = m[1] || "", body = m[2] || "";
+      const num = +((attrs.match(/\br="(\d+)"/) || [])[1] || 0);
+      if (!num) continue;
+      const ht = (attrs.match(/\bht="([\d.]+)"/) || [])[1];
+      const cells = [];
+      const cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+      let cm;
+      while ((cm = cellRe.exec(body))) {
+        const ca = cm[1] || "", cb = cm[2] || "";
+        const ref = (ca.match(/\br="([A-Z]+)(\d+)"/) || []);
+        if (!ref[1]) continue;
+        const c = {
+          col: ref[1],
+          s: (ca.match(/\bs="(\d+)"/) || [])[1] || null,
+          t: (ca.match(/\bt="([^"]+)"/) || [])[1] || null,
+          body: cb
+        };
+        c.text = cellText(c, ss);
+        cells.push(c);
+      }
+      cells.sort((a, b) => colIndex(a.col) - colIndex(b.col));
+      rows.push({ num, ht, attrs, cells, raw: m[0], dirty: false });
+    }
+    return rows;
+  }
+
+  function cellXml(col, num, style, value) {
+    const ref = col + num;
+    const s = style ? ' s="' + style + '"' : "";
+    if (value === null || value === undefined || value === "") return '<c r="' + ref + '"' + s + "/>";
+    if (typeof value === "number") return '<c r="' + ref + '"' + s + "><v>" + value + "</v></c>";
+    return '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + esc(value) + "</t></is></c>";
+  }
+
+  function rowXml(row) {
+    const attrs = (row.attrs || "").replace(/\br="\d+"/, "").trim();
+    let head = '<row r="' + row.num + '"' + (attrs ? " " + attrs : "");
+    if (row.ht && !/ht="/.test(attrs)) head += ' ht="' + row.ht + '" customHeight="1"';
+    const cells = row.cells.map(c => cellXml(c.col, row.num, c.s, c.value !== undefined ? c.value : c.text));
+    return head + ">" + cells.join("") + "</row>";
+  }
+
+  function shiftRow(row, delta) {
+    const num = row.num + delta;
+    const xml = row.raw
+      .replace(/(<row\b[^>]*?)\br="\d+"/, '$1r="' + num + '"')
+      .replace(/(<c\b[^>]*?)\br="([A-Z]+)\d+"/g, '$1r="$2' + num + '"');
+    return { num, xml };
+  }
+
+  function parseMerges(xml) {
+    const out = [];
+    const re = /<mergeCell\b[^>]*ref="([A-Z]+\d+):([A-Z]+\d+)"/g;
+    let m;
+    while ((m = re.exec(xml))) {
+      const a = m[1].match(/([A-Z]+)(\d+)/), b = m[2].match(/([A-Z]+)(\d+)/);
+      out.push({ c1: a[1], r1: +a[2], c2: b[1], r2: +b[2], ref: m[1] + ":" + m[2] });
+    }
+    return out;
+  }
+
+  function mergeOwner(merges, col, row) {
+    const ci = colIndex(col);
+    for (const m of merges) {
+      if (row >= m.r1 && row <= m.r2 && ci >= colIndex(m.c1) && ci <= colIndex(m.c2)) return m;
+    }
+    return null;
+  }
+
+  /* ---------- fill meta ---------- */
+  function fillMeta(rows, merges, meta) {
+    let n = 0;
+    for (const row of rows) {
+      for (const c of row.cells) {
+        const raw = (c.text || "").trim();
+        if (!raw.endsWith(":")) continue;          // only real "label:" cells, not signature labels
+        const t = raw.replace(/\s*:\s*$/, "").replace(/\s+/g, " ");
+        const key = TPL_LABELS[t];
+        if (!key) continue;
+        const own = mergeOwner(merges, c.col, row.num);
+        let targetCol = own ? nextCol(own.c2) : nextCol(c.col);
+        let targetRow = own ? own.r1 : row.num;
+        const tgtMerge = mergeOwner(merges, targetCol, targetRow);
+        if (tgtMerge) { targetCol = tgtMerge.c1; targetRow = tgtMerge.r1; }
+        const tr = rows.find(r => r.num === targetRow) || row;
+        let cell = tr.cells.find(x => x.col === targetCol);
+        if (!cell) {
+          cell = { col: targetCol, s: c.s, t: null, body: "", text: "" };
+          tr.cells.push(cell);
+          tr.cells.sort((a, b) => colIndex(a.col) - colIndex(b.col));
+        }
+        cell.value = meta[key] || "";
+        cell.text = meta[key] || "";
+        tr.dirty = true;
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /* ---------- main ---------- */
+  async function generate(buf, opts) {
+    const files = await readZip(buf);
+    const wbXml = dec.decode(files.get("xl/workbook.xml") || new Uint8Array());
+    const relsXml = dec.decode(files.get("xl/_rels/workbook.xml.rels") || new Uint8Array());
+    let sheetPath = "xl/worksheets/sheet1.xml";
+    const sm = wbXml.match(/<sheet\b[^>]*?r:id="([^"]+)"/);
+    if (sm) {
+      const rm = relsXml.match(new RegExp('<Relationship\\b[^>]*?Id="' + sm[1] + '"[^>]*?Target="([^"]+)"'));
+      if (rm) sheetPath = rm[1].startsWith("/") ? rm[1].slice(1) : "xl/" + rm[1].replace(/^\.\//, "");
+    }
+    const sheetEntry = files.get(sheetPath);
+    if (!sheetEntry) throw new Error("شیت اصلی فایل پیدا نشد");
+    let sheetXml = dec.decode(sheetEntry);
+    const ssXml = files.get("xl/sharedStrings.xml");
+    const ss = parseShared(ssXml ? dec.decode(ssXml) : "");
+
+    const rows = parseRows(sheetXml, ss);
+    if (!rows.length) throw new Error("فایل خالی است");
+    const merges = parseMerges(sheetXml);
+    const metaFilled = fillMeta(rows, merges, opts.meta || {});
+
+    let info = { metaLabels: metaFilled, items: 0, headerRow: null };
+
+    if (opts.mode === "checklist") {
+      // header row = the one containing ردیف
+      let header = null, idxCol = null;
+      for (const r of rows) {
+        if (r.num > 30) break;
+        const c = r.cells.find(x => (x.text || "").trim() === "ردیف");
+        if (c) { header = r; idxCol = c.col; break; }
+      }
+      if (!header) throw new Error("سطر «ردیف» در فایل پیدا نشد؛ ساختار چک‌لیست شناسایی نشد");
+      info.headerRow = header.num;
+
+      let itemCol = null;
+      const cand = header.cells.find(x => /موارد\s*کنترل|آیتم\s*کنترل|شرح\s*کنترل|موارد\s*بازرسی/.test(x.text || ""));
+      if (!cand) throw new Error("ستون «موارد کنترل» در قالب پیدا نشد");
+      itemCol = cand.col;
+
+      const isNum = t => /^\d+$/.test((t || "").trim());
+      const after = rows.filter(r => r.num > header.num);
+      let blockStart = 0, blockEnd = -1;
+      const firstIdx = after.findIndex(r => isNum((r.cells.find(c => c.col === idxCol) || {}).text));
+      let styleRowNum = 0;
+      if (firstIdx > -1) {
+        blockStart = after[firstIdx].num;
+        styleRowNum = blockStart;
+        let last = blockStart;
+        for (const r of after) {
+          if (r.num <= blockStart) continue;
+          const t = (r.cells.find(c => c.col === idxCol) || {}).text;
+          if (isNum(t)) last = r.num;
+        }
+        blockEnd = last;
+        // a group/title row right above the first item belongs to the block
+        const prev = rows.find(r => r.num === blockStart - 1);
+        if (prev && prev.num > header.num && prev.cells.some(c => (c.text || "").trim())) blockStart = prev.num;
+      } else {
+        blockStart = header.num + 1;
+        blockEnd = header.num;
+      }
+
+      // choose the real item column (longest text among candidate + next)
+      if (blockEnd >= blockStart) {
+        const block = rows.filter(r => r.num >= blockStart && r.num <= blockEnd);
+        const score = col => block.reduce((a, r) => a + ((r.cells.find(c => c.col === col) || {}).text || "").length, 0);
+        const opts2 = [itemCol, nextCol(itemCol)].filter(Boolean);
+        itemCol = opts2.sort((a, b) => score(b) - score(a))[0];
+      }
+
+      const statusHdr = header.cells.find(x => (x.text || "").trim() === "وضعیت");
+      const statusCol = statusHdr ? statusHdr.col : null;
+
+      const tplRow = rows.find(r => r.num === (styleRowNum || blockStart)) || rows.find(r => r.num === header.num + 1) ||
+        { num: 0, ht: null, cells: [], attrs: "" };
+      const baseCells = tplRow.cells.map(c => ({ col: c.col, s: c.s }));
+      if (!baseCells.some(c => c.col === idxCol)) baseCells.push({ col: idxCol, s: null });
+      if (!baseCells.some(c => c.col === itemCol)) baseCells.push({ col: itemCol, s: null });
+      if (statusCol && !baseCells.some(c => c.col === statusCol)) baseCells.push({ col: statusCol, s: null });
+      baseCells.sort((a, b) => colIndex(a.col) - colIndex(b.col));
+
+      const items = opts.items || [];
+
+      // keep a "تعداد موارد کنترل : N" caption in sync with the real count
+      const cntRe = /(تعداد\s*موارد\s*کنترل\s*:?\s*)(\d+)/;
+      for (const r of rows) {
+        for (const c of r.cells) {
+          if (c.text && cntRe.test(c.text)) {
+            c.value = c.text.replace(cntRe, (m0, p1) => p1 + items.length);
+            r.dirty = true;
+          }
+        }
+      }
+
+      const oldCount = Math.max(0, blockEnd - blockStart + 1);
+      const delta = items.length - oldCount;
+
+      const out = [];
+      for (const r of rows) if (r.num < blockStart) out.push(r.dirty ? { num: r.num, xml: rowXml(r) } : { num: r.num, xml: r.raw });
+
+      items.forEach((text, i) => {
+        const num = blockStart + i;
+        const cells = baseCells.map(c => {
+          if (c.col === idxCol) return { col: c.col, s: c.s, value: i + 1 };
+          if (c.col === itemCol) return { col: c.col, s: c.s, value: text };
+          if (statusCol && c.col === statusCol) return { col: c.col, s: c.s, value: (opts.done || []).indexOf(i + 1) > -1 ? "✔" : "" };
+          return { col: c.col, s: c.s, value: "" };
+        });
+        out.push({ num, xml: rowXml({ num, ht: tplRow.ht, attrs: tplRow.attrs, cells }) });
+      });
+
+      for (const r of rows) {
+        if (r.num > blockEnd) out.push(shiftRow(r, delta));
+      }
+
+      const body = "<sheetData>" + out.map(o => o.xml).join("") + "</sheetData>";
+      sheetXml = sheetXml.replace(/<sheetData>[\s\S]*?<\/sheetData>/, body);
+      if (!/<sheetData>/.test(sheetXml)) sheetXml = sheetXml.replace("</worksheet>", body + "</worksheet>");
+
+      // merges: drop those inside the data block, shift those below it
+      const keep = [];
+      for (const m of merges) {
+        const inside = !(m.r2 < blockStart || m.r1 > blockEnd);
+        if (inside) continue;
+        const r1 = m.r1 > blockEnd ? m.r1 + delta : m.r1;
+        const r2 = m.r2 > blockEnd ? m.r2 + delta : m.r2;
+        keep.push(m.c1 + r1 + ":" + m.c2 + r2);
+      }
+      sheetXml = sheetXml.replace(/<mergeCells[\s\S]*?<\/mergeCells>/,
+        '<mergeCells count="' + keep.length + '">' +
+        keep.map(r => '<mergeCell ref="' + r + '"/>').join("") + '</mergeCells>');
+
+      // dimension
+      const lastRow = out.reduce((a, o) => Math.max(a, o.num), 1);
+      const lastCol = out.length
+        ? (out[out.length - 1].xml.match(/r="([A-Z]+)\d+"/g) || []).map(x => x.replace(/[^A-Z]/g, "")).sort((a, b) => colIndex(b) - colIndex(a))[0] || "A"
+        : "A";
+      sheetXml = sheetXml.replace(/<dimension\b[^>]*ref="[^"]*"/, '<dimension ref="A1:' + lastCol + lastRow + '"');
+
+      info.items = items.length;
+      info.itemCol = itemCol;
+      info.indexCol = idxCol;
+    } else {
+      // permit / form: only meta + dirty rows
+      const out = rows.map(r => r.dirty ? { num: r.num, xml: rowXml(r) } : { num: r.num, xml: r.raw });
+      const body = "<sheetData>" + out.map(o => o.xml).join("") + "</sheetData>";
+      sheetXml = sheetXml.replace(/<sheetData>[\s\S]*?<\/sheetData>/, body);
+    }
+
+    if (opts.dryRun) return { info };
+
+    files.set(sheetPath, enc.encode(sheetXml));
+
+    const list = [];
+    for (const [name, data] of files) list.push({ name, data });
+    return { blob: XLSX.zip(list), info };
+  }
+
+  return { generate };
+})();
+
+/* ============ مشخصات پروژه (قابل ویرایش) ============ */
+const META_FIELDS = [
+  ["کارفرما", "کارفرما"],
+  ["پروژه", "پروژه"],
+  ["مشاور طراح", "مشاور طراح"],
+  ["دستگاه نظارت", "دستگاه نظارت"],
+  ["پیمانکار", "پیمانکار"],
+  ["شماره قرارداد", "شماره قرارداد"],
+  ["تاریخ قرارداد", "تاریخ قرارداد"],
+  ["موقعیت", "موقعیت"],
+  ["نقشه/دستورکار", "نقشه / دستورکار"],
+  ["شماره مجوز", "شماره مجوز / پرمیت"]
+];
+
+function buildMetaPanel() {
+  const grid = $("pinfoGrid");
+  grid.innerHTML = META_FIELDS.map(([k, label]) =>
+    '<label class="field"><span>' + label + '</span>' +
+    '<input type="text" data-k="' + esc(k) + '" placeholder="—" ' +
+    'value="' + esc(state.meta[k] || "") + '"></label>').join("");
+  grid.querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("input", () => {
+      state.meta[inp.dataset.k] = inp.value;
+      save();
+    });
+  });
+}
+
+/* ---------- indexeddb (نگه‌داری قالب) ---------- */
+function idbOpen() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("chk-store", 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbSet(k, v) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("kv", "readwrite");
+    tx.objectStore("kv").put(v, k);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGet(k) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("kv", "readonly");
+    const rq = tx.objectStore("kv").get(k);
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+async function idbDel(k) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("kv", "readwrite");
+    tx.objectStore("kv").delete(k);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+/* ---------- نوار قالب ---------- */
+function renderTplBar() {
+  const bar = $("tplbar");
+  if (!state.tpl || !state.tpl.buf) { bar.hidden = true; return; }
+  bar.hidden = false;
+  $("tplName").textContent = state.tpl.name;
+  const info = state.tpl.info || {};
+  const bits = [];
+  if (info.kind === "checklist") {
+    bits.push("سطر هدر: " + fa(info.headerRow));
+    if (info.itemCol) bits.push("ستون موارد: " + info.itemCol);
+    if (info.indexCol) bits.push("ستون ردیف: " + info.indexCol);
+    bits.push("ساختار: چک‌لیست");
+  } else {
+    bits.push("ساختار: فرم / پرمیت (فقط مشخصات پر می‌شود)");
+  }
+  if (info.metaLabels) bits.push("فیلد شناسایی‌شده: " + fa(info.metaLabels));
+  $("tplInfo").textContent = bits.join("  ·  ");
+}
+
+async function loadTemplateFile(file, forcedKind) {
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    let info = { kind: "checklist" };
+    if (forcedKind === "permit") {
+      const r = await TPL.generate(buf, { mode: "permit", meta: {}, dryRun: true });
+      info = Object.assign({ kind: "permit" }, r.info);
+    } else {
+      try {
+        const r = await TPL.generate(buf, { mode: "checklist", items: [], meta: {}, dryRun: true });
+        info = Object.assign({ kind: "checklist" }, r.info);
+      } catch (e) {
+        const r2 = await TPL.generate(buf, { mode: "permit", meta: {}, dryRun: true });
+        info = Object.assign({ kind: "permit" }, r2.info);
+      }
+    }
+    state.tpl = { name: file.name, buf, info, mode: forcedKind || null };
+    try { await idbSet("tpl", state.tpl); } catch (e) {}
+    renderTplBar();
+    toast("قالب بارگذاری شد: " + file.name);
+  } catch (err) {
+    state.tpl = null;
+    renderTplBar();
+    toast("فایل خوانده نشد: " + (err.message || err));
+  }
+}
+
+async function clearTemplate() {
+  state.tpl = null;
+  renderTplBar();
+  try { await idbDel("tpl"); } catch (e) {}
+  toast("قالب حذف شد؛ از قالب پیش‌فرض استفاده می‌شود");
+}
+
+/* ---------- گالری قالب‌های آماده ---------- */
+function renderPresets() {
+  const g = $("presetGrid");
+  g.innerHTML = PRESETS.map((p, i) =>
+    '<button class="preset" data-i="' + i + '"><img src="' + p.thumb + '" alt="">' +
+    '<b>' + esc(p.name) + '</b><span>' + esc(p.desc) + '</span></button>').join("");
+  g.querySelectorAll(".preset").forEach(b => {
+    b.addEventListener("click", () => pickPreset(PRESETS[+b.dataset.i]));
+  });
+}
+
+async function pickPreset(p) {
+  try {
+    const bin = atob(p.data);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    await loadTemplateFile({ name: p.name + ".xlsx", arrayBuffer: async () => u8.buffer }, p.kind);
+    $("presetModal").classList.remove("on");
+  } catch (err) {
+    toast("خطا در بارگذاری قالب: " + (err.message || err));
+  }
+}
+
+/* ============ events ============ */
+$("q").addEventListener("input", e => { filter = e.target.value; renderList(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement.tagName !== "INPUT"){
+    e.preventDefault(); $("q").focus();
+  }
+  if (e.key === "Escape"){ $("q").value = ""; filter = ""; renderList(); $("q").blur(); }
+});
+$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("checkAll").addEventListener("click", () => {
+  const sec = current();
+  state.checks[sec.id] = sec.i.map((_, i) => i + 1);
+  save(); render();
+});
+$("clearAll").addEventListener("click", () => {
+  const sec = current();
+  state.checks[sec.id] = [];
+  save(); render();
+});
+$("withStatus").checked = !!state.status;
+$("withStatus").addEventListener("change", e => { state.status = e.target.checked; save(); });
+$("printBtn").addEventListener("click", () => window.print());
+const helpModal = $("helpModal");
+const IS_APP = /Electron/i.test(navigator.userAgent);
+const HELP_APP =
+  '<p>این نسخهٔ مستقل برنامه است: بدون مرورگر، بدون نوار آدرس و کاملاً آفلاین. ' +
+  'هیچ داده‌ای به اینترنت فرستاده نمی‌شود و همهٔ تیک‌ها روی همین کامپیوتر ذخیره می‌شوند.</p>' +
+  '<ol class="steps">' +
+  '<li>برای <b>میانبر روی دسکتاپ</b>: در پوشهٔ برنامه روی <b>چک لیست.exe</b> راست‌کلیک کنید → ' +
+  '<b>Send to</b> → <b>Desktop (create shortcut)</b>.</li>' +
+  '<li>برای <b>سنجاق به نوار وظیفه</b>: وقتی برنامه باز است روی آیکونش در Taskbar راست‌کلیک کنید → ' +
+  '<b>Pin to taskbar</b>.</li>' +
+  '<li>تیک‌ها در مسیر <b>%APPDATA%\\abnieh-checklist</b> نگه‌داری می‌شوند؛ با بستن برنامه پاک نمی‌شوند.</li>' +
+  '</ol>' +
+  '<p style="margin:14px 0 0">میان‌بر صفحه‌کلید: <span class="kbd">/</span> جستجو &nbsp;·&nbsp; ' +
+  '<span class="kbd">Esc</span> پاک کردن جستجو</p>';
+const HELP_WEB =
+  '<p>این برنامه کاملاً آفلاین است؛ هیچ داده‌ای به اینترنت فرستاده نمی‌شود و همهٔ تیک‌ها روی همین کامپیوتر ذخیره می‌شوند.</p>' +
+  '<ol class="steps">' +
+  '<li>فایل <b>برنامه چک لیست.html</b> را در مرورگر کروم باز کنید.</li>' +
+  '<li>منوی <b>⋮</b> ← <b>Cast, save and share</b> ← <b>Create shortcut…</b></li>' +
+  '<li>تیک <b>Open as window</b> را بزنید و <b>Create</b> کنید؛ یک آیکون روی دسکتاپ ساخته می‌شود که برنامه را ' +
+  'در پنجرهٔ مستقل باز می‌کند.</li>' +
+  '</ol>' +
+  '<p style="margin:14px 0 0">میان‌بر صفحه‌کلید: <span class="kbd">/</span> جستجو &nbsp;·&nbsp; ' +
+  '<span class="kbd">Esc</span> پاک کردن جستجو &nbsp;·&nbsp; برای آیکون از فایل <b>app.ico</b> استفاده کنید.</p>';
+const HELP_EXTRA =
+  '<div class="hblock"><b>مشخصات پروژه</b><span>هر چه در پنل بالای صفحه بنویسید، همان در فایل اکسل خروجی درج می‌شود؛ هر فیلد را خالی بگذارید، خالی می‌ماند.</span></div>' +
+  '<div class="hblock"><b>بارگذاری فرمت</b><span>فایل اکسل خودتان را بدهید تا خروجی دقیقاً با همان قالب ساخته شود: سطرها، ادغام‌ها، رنگ‌ها و فونت‌ها حفظ می‌شوند و فقط موارد کنترل تزریق می‌شوند. اگر قالب ستون «وضعیت» داشته باشد، تیک‌های زده‌شده هم درج می‌شوند.</span></div>' +
+  '<div class="hblock"><b>قالب‌های آماده</b><span>۱۰ قالب مختلف (کلاسیک، مینیمال، وزنی، پیگیری اقدام، پرمیت و…) با یک کلیک. فایل اصلی هر کدام در پوشهٔ «قالب های آماده» هست و می‌توانید ویرایشش کنید.</span></div>' +
+  '<div class="hblock"><b>پیش‌فرض</b><span>اگر قالبی انتخاب نکنید، خروجی با قالب آمادهٔ خود برنامه ساخته می‌شود.</span></div>';
+$("helpTitle").textContent = IS_APP ? "نسخهٔ مستقل ویندوز" : "اجرای برنامه در پنجرهٔ مستقل";
+$("helpBody").innerHTML = (IS_APP ? HELP_APP : HELP_WEB) + HELP_EXTRA;
+$("helpBtn").addEventListener("click", () => helpModal.classList.add("on"));
+$("helpClose").addEventListener("click", () => helpModal.classList.remove("on"));
+helpModal.addEventListener("click", e => { if (e.target === helpModal) helpModal.classList.remove("on"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { helpModal.classList.remove("on"); $("presetModal").classList.remove("on"); } });
+$("exportBtn").addEventListener("click", async () => {
+  const sec = current();
+  const btn = $("exportBtn");
+  if (btn.dataset.busy) return;
+  btn.dataset.busy = "1";
+  try {
+    const baseName = "چک لیست - " + (sec.k === "permit" ? "مجوز عملیات" : sec.n.replace(/\u200c/g, " "));
+    if (state.tpl && state.tpl.buf) {
+      const res = await TPL.generate(state.tpl.buf, {
+        mode: (state.tpl && state.tpl.mode) || (sec.k === "permit" ? "permit" : "checklist"),
+        items: sec.i.map(x => x[1]),
+        meta: state.meta,
+        done: checksOf(sec.id),
+        status: $("withStatus").checked
+      });
+      download(res.blob, baseName + ".xlsx");
+      toast("با قالب «" + state.tpl.name + "» ساخته شد" + (res.info.items ? " · " + fa(res.info.items) + " مورد" : ""));
+      return;
+    }
+    if (sec.k === "permit") { download(XLSX.permit(sec, state.meta), baseName + ".xlsx"); return; }
+    if (!sec.i.length) { toast("این بخش موردی برای خروجی ندارد"); return; }
+    const blob = XLSX.checklist(sec, { status: $("withStatus").checked, done: checksOf(sec.id), meta: state.meta });
+    download(blob, baseName + ".xlsx");
+    toast("فایل اکسل «چک لیست " + sec.n + "» ساخته شد");
+  } catch (err) {
+    toast("خطا در ساخت فایل: " + (err.message || err));
+  } finally {
+    delete btn.dataset.busy;
+  }
+});
+
+/* ============ boot ============ */
+buildMetaPanel();
+renderPresets();
+$("presetBtn").addEventListener("click", () => $("presetModal").classList.add("on"));
+$("presetClose").addEventListener("click", () => $("presetModal").classList.remove("on"));
+$("presetModal").addEventListener("click", e => { if (e.target === $("presetModal")) $("presetModal").classList.remove("on"); });
+$("tplBtn").addEventListener("click", () => $("tplFile").click());
+$("tplFile").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  loadTemplateFile(f);
+});
+$("tplClear").addEventListener("click", clearTemplate);
+$("pinfoToggle").addEventListener("click", () => {
+  const p = $("pinfo");
+  p.classList.toggle("collapsed");
+  $("pinfoToggle").textContent = p.classList.contains("collapsed") ? "باز کردن" : "بستن";
+});
+(async () => {
+  try { const t = await idbGet("tpl"); if (t && t.buf) { state.tpl = t; renderTplBar(); } } catch (e) {}
+})();
+$("fSec").textContent = fa(SECTIONS.length);
+$("fItem").textContent = fa(TOTAL_ITEMS);
+renderList();
+render();
+window.__chk = { TPL: TPL, XLSX: XLSX, state: state };
+})();
+</script>
+</body>
+</html>

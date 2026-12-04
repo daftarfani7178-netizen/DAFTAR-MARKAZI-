@@ -1,0 +1,2127 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using AttributeMakerApp.Core;
+
+namespace AttributeMakerApp.Ac
+{
+    public class LabelData
+    {
+        public string Position = "//";
+        public string Diameter = "";
+        public string Length = "";
+        public string Shape = "";
+        public string Count = "1";
+        public string Partial = "1";
+        public Vec3 InsertPoint;
+        public double TextHeight = 2.5;
+        public string Layer = "";
+
+        /// <summary>right | left | top | none — برچسب کجا نسبت به متن بنشیند</summary>
+        public string Placement = "right";
+        public double AvoidMinX, AvoidMaxX, AvoidMinY, AvoidMaxY;
+        public List<double[]> Avoid;   // کادر بقیهٔ متن‌ها که برچسب نباید رویشان بیفتد
+
+        /// <summary>کادر همهٔ متن‌های نقشه؛ برچسب هرگز نباید روی هیچ‌کدام بیفتد.</summary>
+        public List<double[]> Obstacles;
+
+        /// <summary>مقادیر دلخواه برای بقیهٔ تگ‌ها (کلید با حروف بزرگ).</summary>
+        public Dictionary<string, string> Extra;
+    }
+
+    public class Acad
+    {
+        dynamic _app;
+        public string LastError = "";
+
+        public bool Connected
+        {
+            get
+            {
+                try { return _app != null && _app.ActiveDocument != null; }
+                catch { return false; }
+            }
+        }
+
+        public dynamic Doc { get { return _app.ActiveDocument; } }
+
+        public bool Connect(bool startIfMissing)
+        {
+            LastError = "";
+            try
+            {
+                _app = Marshal.GetActiveObject("AutoCAD.Application");
+                Log.Write("connect: attached to running AutoCAD");
+                CacheHwnd();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+                Log.Write("connect: no running instance (" + ex.Message + ")");
+            }
+
+            if (!startIfMissing) return false;
+
+            try
+            {
+                var t = Type.GetTypeFromProgID("AutoCAD.Application");
+                if (t == null) { LastError = "AutoCAD نصب نیست"; return false; }
+                _app = Activator.CreateInstance(t);
+                _app.Visible = true;
+                Log.Write("connect: started a new AutoCAD instance");
+                CacheHwnd();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+                Log.Write("connect: failed to start (" + ex.Message + ")");
+                return false;
+            }
+        }
+
+        const int RPC_E_CALL_REJECTED = unchecked((int)0x80010001);
+        const int RPC_E_SERVERCALL_RETRYLATER = unchecked((int)0x8001010A);
+
+        /// <summary>هر تماس COM را تا ۲۰ ثانیه دوباره تلاش می‌کند اگر اتوکد مشغول باشد.</summary>
+        public static T Retry<T>(Func<T> call, int seconds = 20)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                try { return call(); }
+                catch (COMException ex)
+                {
+                    bool busy = ex.HResult == RPC_E_CALL_REJECTED || ex.HResult == RPC_E_SERVERCALL_RETRYLATER;
+                    if (!busy || sw.Elapsed.TotalSeconds > seconds)
+                        throw;
+                    Thread.Sleep(250);
+                }
+            }
+        }
+
+        public static void Retry(Action call, int seconds = 20)
+        {
+            Retry<object>(() => { call(); return null; }, seconds);
+        }
+
+        /* ---------- انتخاب تعاملی، با امکان لغو از رابط برنامه ---------- */
+
+        /// <summary>با زدن «لغو» در نوار انتظار، true می‌شود.</summary>
+        public volatile bool CancelRequested;
+
+        /// <summary>شروع/پایان انتظار برای انتخاب در اتوکد (برای نمایش دکمهٔ لغو).</summary>
+        public event Action<bool> PickStateChanged;
+
+        int _hwnd;
+
+        void CacheHwnd()
+        {
+            try
+            {
+                if (_app == null) return;
+                int h = (int)_app.HWND;
+                if (h != 0) _hwnd = h;
+            }
+            catch { }
+        }
+
+        [DllImport("user32.dll")]
+        static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+        /// <summary>ESC به پنجرهٔ اتوکد تا انتخابِ در حال انتظار لغو شود.</summary>
+        void PressEsc()
+        {
+            try
+            {
+                if (_hwnd == 0) CacheHwnd();
+                if (_hwnd == 0) return;
+
+                ShowWindow((IntPtr)_hwnd, 9);
+                SetForegroundWindow((IntPtr)_hwnd);
+                Thread.Sleep(120);
+
+                for (int i = 0; i < 2; i++)
+                {
+                    keybd_event(0x1B, 0, 0, UIntPtr.Zero);
+                    Thread.Sleep(50);
+                    keybd_event(0x1B, 0, 2, UIntPtr.Zero);   // KEYEVENTF_KEYUP
+                    Thread.Sleep(120);
+                }
+                Log.Write("pick: ESC sent to AutoCAD");
+            }
+            catch (Exception ex) { Log.Write("PressEsc: " + ex.Message); }
+        }
+
+        /// <summary>
+        /// فرمان انتخاب روی رشتهٔ جداگانه و با اتصال مستقل به اتوکد اجرا می‌شود
+        /// تا رابط کاربری قفل نشود و دکمهٔ لغو اثر کند.
+        /// </summary>
+        bool RunPickOffThread(string lisp, int timeoutMs)
+        {
+            CancelRequested = false;
+            LastError = "";
+            Exception err = null;
+            CacheHwnd();
+
+            var onPick = PickStateChanged;
+            if (onPick != null) { try { onPick(true); } catch { } }
+
+            var worker = new Thread(() =>
+            {
+                try
+                {
+                    // اتوکد اگر مشغول باشد تماس را رد می‌کند؛ مثل بقیهٔ تماس‌ها دوباره تلاش می‌شود
+                    Retry<object>(() =>
+                    {
+                        dynamic app = Marshal.GetActiveObject("AutoCAD.Application");
+                        dynamic doc = app.ActiveDocument;
+                        doc.SendCommand(lisp);
+                        return null;
+                    }, 40);
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("pick worker: " + ex.Message);
+                    err = ex;
+                }
+            });
+            worker.SetApartmentState(ApartmentState.STA);
+            worker.IsBackground = true;
+            worker.Start();
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (worker.IsAlive && sw.ElapsedMilliseconds < timeoutMs)
+            {
+                Application.DoEvents();
+                if (CancelRequested) { PressEsc(); break; }
+                Thread.Sleep(25);
+            }
+
+            // پس از لغو کمی فرصت بده تا SendCommand برگردد
+            var sw2 = System.Diagnostics.Stopwatch.StartNew();
+            while (worker.IsAlive && sw2.ElapsedMilliseconds < 6000)
+            {
+                Application.DoEvents();
+                Thread.Sleep(25);
+            }
+
+            if (onPick != null) { try { onPick(false); } catch { } }
+
+            if (worker.IsAlive) { LastError = "اتوکد پاسخ نداد."; return false; }
+            if (err != null) { LastError = err.Message; return false; }
+            return true;
+        }
+
+        static double[] Pt(Vec3 p) { return new double[] { p.X, p.Y, p.Z }; }
+
+        // ---------------------------------------------------------------- texts
+
+        public List<TextItem> AllTexts()
+        {
+            var list = new List<TextItem>();
+            try
+            {
+                dynamic ms = Doc.ModelSpace;
+                foreach (dynamic ent in ms)
+                {
+                    var ti = ToItem(ent, "");
+                    if (ti != null) list.Add(ti);
+                }
+            }
+            catch (Exception ex) { Log.Write("AllTexts failed: " + ex.Message); }
+            return list;
+        }
+
+        /// <summary>
+        /// کادر همهٔ بلاک‌های نقشه. برچسب تازه نباید روی هیچ بلاکی بیفتد،
+        /// پس این‌ها هم مثل متن‌ها مانع حساب می‌شوند.
+        /// </summary>
+        public List<double[]> AllBlockBoxes()
+        {
+            var list = new List<double[]>();
+            try
+            {
+                dynamic ms = Doc.ModelSpace;
+                foreach (dynamic ent in ms)
+                {
+                    try
+                    {
+                        if ((string)ent.ObjectName != "AcDbBlockReference") continue;
+                        double[] mn, mx;
+                        if (!GetBox(ent, out mn, out mx)) continue;
+                        if (mn == null || mx == null) continue;
+                        if (mx[0] <= mn[0] || mx[1] <= mn[1]) continue;
+                        list.Add(new[] { mn[0], mn[1], mx[0], mx[1] });
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception ex) { Log.Write("AllBlockBoxes failed: " + ex.Message); }
+            Log.Write("block boxes: " + list.Count);
+            return list;
+        }
+
+        // ------------------------------------------------ texts inside blocks
+
+        class Xf
+        {
+            public double X, Y, Rot, Sx, Sy;
+            public Vec3 Apply(Vec3 p)
+            {
+                double x = p.X * Sx, y = p.Y * Sy;
+                double c = Math.Cos(Rot), s = Math.Sin(Rot);
+                return new Vec3(X + x * c - y * s, Y + x * s + y * c, 0);
+            }
+        }
+
+        static bool IsLabelBlock(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            var n = name.ToUpperInvariant();
+            return n.Contains("BUBLE") || n.Contains("BUBBLE") || n == "TITLE" || n.StartsWith("*TITLE");
+        }
+
+        Xf XfOf(dynamic br)
+        {
+            var xf = new Xf { Sx = 1, Sy = 1 };
+            try { double[] ip = (double[])br.InsertionPoint; xf.X = ip[0]; xf.Y = ip[1]; } catch { }
+            try { xf.Rot = (double)br.Rotation; } catch { }
+            try
+            {
+                var sc = AsDoubles(br.ScaleFactors);
+                if (sc != null && sc.Length >= 2) { xf.Sx = sc[0]; xf.Sy = sc[1]; }
+            }
+            catch { }
+            if (Math.Abs(xf.Sx) < 1e-9) xf.Sx = 1;
+            if (Math.Abs(xf.Sy) < 1e-9) xf.Sy = 1;
+            return xf;
+        }
+
+        static TextItem Clone(TextItem t)
+        {
+            return new TextItem
+            {
+                Handle = t.Handle,
+                Raw = t.Raw,
+                Position = t.Position,
+                Height = t.Height,
+                IsMText = t.IsMText,
+                Layer = t.Layer,
+                BlockName = t.BlockName
+            };
+        }
+
+        TextItem Transformed(TextItem t, Xf xf)
+        {
+            var c = Clone(t);
+            c.Position = xf.Apply(t.Position);
+            c.Height = t.Height * Math.Abs(xf.Sy);
+            c.MinX = c.MaxX = 0;   // کادر باید از خود اتوکد گرفته شود
+            return c;
+        }
+
+        /// <summary>متن‌های داخل یک تعریف بلوک، در دستگاه مختصات همان بلوک.</summary>
+        List<TextItem> BlockTexts(string name, Dictionary<string, List<TextItem>> cache, int depth)
+        {
+            List<TextItem> cached;
+            if (cache.TryGetValue(name, out cached)) return cached;
+
+            var res = new List<TextItem>();
+            cache[name] = res;   // جلوگیری از بازگشت بی‌پایان
+
+            if (depth > 3) return res;
+            try
+            {
+                dynamic target = null;
+                foreach (dynamic b in Doc.Blocks)
+                {
+                    try { if (string.Equals((string)b.Name, name, StringComparison.OrdinalIgnoreCase)) { target = b; break; } }
+                    catch { }
+                }
+                if (target == null) return res;
+
+                foreach (dynamic e in target)
+                {
+                    var ti = ToItem(e, "");
+                    if (ti != null) { ti.BlockName = name; res.Add(ti); continue; }
+
+                    try
+                    {
+                        if ((string)e.ObjectName != "AcDbBlockReference") continue;
+                        string child = (string)e.Name;
+                        if (IsLabelBlock(child)) continue;
+                        var kids = BlockTexts(child, cache, depth + 1);
+                        if (kids.Count == 0) continue;
+                        var xf = XfOf(e);
+                        foreach (var k in kids) res.Add(Transformed(k, xf));
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception ex) { Log.Write("BlockTexts(" + name + "): " + ex.Message); }
+            return res;
+        }
+
+        /// <summary>
+        /// همهٔ متن‌های نقشه: مدل‌اسپیس + متن‌های داخل بلوک‌ها (چند سطح تودرتو) با مختصات جهانی.
+        /// نقشه‌هایی مثل امیدنگار و اتو سازه همهٔ متنشان داخل بلوک است و با انتخاب معمولی دیده نمی‌شوند.
+        /// </summary>
+        public List<TextItem> AllTextsDeep(int maxInserts = 60000)
+        {
+            var list = new List<TextItem>();
+            var cache = new Dictionary<string, List<TextItem>>(StringComparer.OrdinalIgnoreCase);
+            int inserts = 0;
+
+            try
+            {
+                dynamic ms = Doc.ModelSpace;
+                foreach (dynamic ent in ms)
+                {
+                    var ti = ToItem(ent, "");
+                    if (ti != null) { list.Add(ti); continue; }
+
+                    try
+                    {
+                        if ((string)ent.ObjectName != "AcDbBlockReference") continue;
+                        string bn = (string)ent.Name;
+                        if (IsLabelBlock(bn)) continue;
+                        if (++inserts > maxInserts) continue;
+
+                        var kids = BlockTexts(bn, cache, 0);
+                        if (kids.Count == 0) continue;
+
+                        var xf = XfOf(ent);
+                        foreach (var k in kids) list.Add(Transformed(k, xf));
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception ex) { Log.Write("AllTextsDeep failed: " + ex.Message); }
+
+            Log.Write("AllTextsDeep: texts=" + list.Count + " inserts=" + inserts + " blocks=" + cache.Count);
+            return list;
+        }
+
+        TextItem ToItem(dynamic ent, string handle)
+        {
+            try
+            {
+                string name = ent.ObjectName;
+                if (name != "AcDbText" && name != "AcDbMText") return null;
+                var ti = new TextItem
+                {
+                    Handle = string.IsNullOrEmpty(handle) ? (string)ent.Handle : handle,
+                    Raw = (string)ent.TextString,
+                    Layer = (string)ent.Layer,
+                    IsMText = name == "AcDbMText"
+                };
+                double[] ip = (double[])ent.InsertionPoint;
+                ti.Position = new Vec3(ip[0], ip[1], ip[2]);
+                ti.Height = (double)ent.Height;
+                double[] mn, mx;
+                if (GetBox(ent, out mn, out mx))
+                {
+                    ti.MinX = mn[0]; ti.MinY = mn[1];
+                    ti.MaxX = mx[0]; ti.MaxY = mx[1];
+                }
+                return ti;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("ToItem failed: " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>Asks AutoCAD for a selection with an inline expression (no LISP file, no SECURELOAD issue).</summary>
+        public List<TextItem> PickTexts(string filter = "TEXT,MTEXT", bool wholeDatabase = false)
+        {
+            var result = new List<TextItem>();
+
+            // 0) اگر کاربر از قبل در اتوکد انتخاب کرده باشد، همان را می‌خوانیم
+            try
+            {
+                int pre = (int)Doc.PickfirstSelectionSet.Count;
+                Log.Write("pick: pre-existing selection = " + pre);
+                if (pre > 0)
+                {
+                    dynamic preSel = Doc.PickfirstSelectionSet;
+                    foreach (dynamic ent in preSel)
+                    {
+                        var t0 = ToItem(ent, "");
+                        if (t0 != null) result.Add(t0);
+                    }
+                    if (result.Count > 0)
+                    {
+                        Log.Write("pick: used pre-existing selection, texts = " + result.Count);
+                        return result;
+                    }
+                    result.Clear();
+                }
+            }
+            catch (Exception ex) { Log.Write("pick: pre-check failed: " + ex.Message); }
+
+            string expr = wholeDatabase
+                ? "(progn (sssetfirst nil (ssget \"X\" '((0 . \"" + filter + "\")))) (princ)) "
+                : "(progn (sssetfirst nil (ssget '((0 . \"" + filter + "\")))) (princ)) ";
+            Log.Write("pick: sending " + expr.Trim());
+
+            if (!RunPickOffThread(expr, 300000))
+            {
+                Log.Write("pick: aborted (" + LastError + ")");
+                return result;
+            }
+
+            if (CancelRequested)
+            {
+                LastError = "لغو شد";
+                Log.Write("pick: cancelled by user");
+                return result;
+            }
+
+            try
+            {
+                int count = Retry(() => (int)Doc.PickfirstSelectionSet.Count, 8);
+                Log.Write("pick: pickfirst count = " + count);
+                if (count > 0)
+                {
+                    dynamic sel = Doc.PickfirstSelectionSet;
+                    foreach (dynamic ent in sel)
+                    {
+                        var ti = ToItem(ent, "");
+                        if (ti != null) result.Add(ti);
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("pick: reading selection failed: " + ex.Message); }
+
+            Log.Write("pick: read " + result.Count + " texts");
+            return result;
+        }
+
+        /// <summary>کادر محصور یک موجودیت را از اتوکد می‌خواند.</summary>
+        public static bool GetBox(dynamic ent, out double[] min, out double[] max)
+        {
+            min = null; max = null;
+            try
+            {
+                object a, b;
+                ent.GetBoundingBox(out a, out b);
+                min = a as double[];
+                max = b as double[];
+                return min != null && max != null;
+            }
+            catch { }
+            try
+            {
+                var args = new object[] { null, null };
+                ent.GetType().InvokeMember("GetBoundingBox",
+                    System.Reflection.BindingFlags.InvokeMethod, null, ent, args);
+                min = args[0] as double[];
+                max = args[1] as double[];
+                return min != null && max != null;
+            }
+            catch (Exception ex) { Log.Write("GetBox: " + ex.Message); return false; }
+        }
+
+        public TextItem ReadByHandle(string handle)
+        {
+            try { return ToItem(Doc.HandleToObject(handle), handle); }
+            catch (Exception ex)
+            {
+                Log.Write("ReadByHandle(" + handle + ") failed: " + ex.Message);
+                return null;
+            }
+        }
+
+        // ------------------------------------------------ existing labels
+
+        public List<string> PickBlockHandles(bool all = false)
+        {
+            var handles = new List<string>();
+            string expr = all
+                ? "(progn (sssetfirst nil (ssget \"X\" '((0 . \"INSERT\")))) (princ)) "
+                : "(progn (sssetfirst nil (ssget '((0 . \"INSERT\")))) (princ)) ";
+            if (!RunPickOffThread(expr, 300000)) return handles;
+            if (CancelRequested) { LastError = "لغو شد"; return handles; }
+
+            try
+            {
+                int count = Retry(() => (int)Doc.PickfirstSelectionSet.Count, 8);
+                if (count > 0)
+                {
+                    dynamic sel = Retry(() => Doc.PickfirstSelectionSet);
+                    foreach (dynamic ent in sel)
+                    {
+                        try
+                        {
+                            if ((string)ent.ObjectName != "AcDbBlockReference") continue;
+                            if (!(bool)ent.HasAttributes) continue;
+                            handles.Add((string)ent.Handle);
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("pickblocks read: " + ex.Message); }
+
+            Log.Write("pickblocks: " + handles.Count + " blocks");
+            return handles;
+        }
+
+        public string[] ReadLabelByHandle(string handle)
+        {
+            try
+            {
+                dynamic br = Doc.HandleToObject(handle);
+                if (!(bool)br.HasAttributes) return null;
+                string d1 = "", d2 = "", d3 = "";
+                var atts = (System.Array)br.GetAttributes();
+                foreach (dynamic a in atts)
+                {
+                    string tag = ((string)a.TagString).ToUpperInvariant();
+                    if (tag == "DES1") d1 = (string)a.TextString;
+                    else if (tag == "DES2") d2 = (string)a.TextString;
+                    else if (tag == "DES3") d3 = (string)a.TextString;
+                }
+                return new[] { d1, d2, d3 };
+            }
+            catch (Exception ex) { Log.Write("ReadLabelByHandle: " + ex.Message); return null; }
+        }
+
+        public bool UpdateLabelByHandle(string handle, string des2, string des3)
+        {
+            try
+            {
+                dynamic br = Doc.HandleToObject(handle);
+                if (!(bool)br.HasAttributes) return false;
+                var atts = (System.Array)br.GetAttributes();
+                foreach (dynamic a in atts)
+                {
+                    string tag = ((string)a.TagString).ToUpperInvariant();
+                    if (tag == "DES2") a.TextString = des2;
+                    else if (tag == "DES3") a.TextString = des3;
+                    try { a.Update(); } catch { }
+                }
+                try { br.Update(); } catch { }
+                return true;
+            }
+            catch (Exception ex) { Log.Write("UpdateLabelByHandle: " + ex.Message); return false; }
+        }
+
+        // --------------------------------------------------------------- blocks
+
+        bool _blockReady;
+        string _blockDoc;
+
+        public bool EnsureLabelBlock()
+        {
+            string docName = "";
+            try { docName = (string)Doc.Name; } catch { }
+
+            if (_blockReady && _blockDoc == docName) return true;
+            _blockDoc = docName;
+            try
+            {
+                if (BlockExists("buble"))
+                {
+                    Log.Write("block: buble already exists");
+                    EnsurePartialAttribute();
+                    RelayoutLabelBlock();
+                    _blockReady = true;
+                    return true;
+                }
+
+                Log.Write("block: creating buble (entities + -BLOCK)");
+
+                string att = "(entmake '((0 . \"ATTDEF\") (8 . \"0\") (10 {0} {1} 0.0) (40 . {2}) (1 . \"{3}\") (2 . \"{4}\") (3 . \"{4}\") (70 . 0))) (ssadd (entlast) ss) ";
+                string lsp =
+                    "(progn (setq ss (ssadd)) " +
+                    "(entmake '((0 . \"CIRCLE\") (8 . \"0\") (10 0.0 0.0 0.0) (40 . 4.0))) (ssadd (entlast) ss) " +
+                    string.Format(att, "-1.2", "-0.85", "2.4", "//", "PO") +
+                    string.Format(att, "5.0", "1.2", "1.8", "", "Des1") +
+                    string.Format(att, "5.0", "-1.2", "1.8", "", "Des2") +
+                    string.Format(att, "5.0", "-3.4", "1.5", "", "Des3") +
+                    string.Format(att, "5.0", "-5.2", "1.5", "", "n") +
+                    string.Format(att, "5.0", "-7.0", "1.5", "1", "PN") +
+                    "(command \"_.-BLOCK\" \"buble\" \"0,0\" ss \"\") (princ)) ";
+
+                Log.Write("block: lisp length = " + lsp.Length);
+                Retry(() => Doc.SendCommand(lsp));
+                bool ok = WaitBlock("buble", 2000);
+                Log.Write("block: result = " + ok);
+                if (!ok) { LastError = "ساخت بلوک buble انجام نشد"; return false; }
+                _blockReady = true;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("block: creation failed: " + ex.Message);
+                LastError = ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>جای اتریبیوت‌های بلوک موجود را با چیدمان مرتب بازنویسی می‌کند (بدون تعریف مجدد بلوک).</summary>
+        void RelayoutLabelBlock()
+        {
+            try
+            {
+                string lsp =
+                    "(progn (setq e (entnext (tblobjname \"BLOCK\" \"buble\"))) " +
+                    "(while (and e (/= \"ENDBLK\" (cdr (assoc 0 (entget e))))) " +
+                    "(setq ed (entget e)) " +
+                    "(if (= \"ATTDEF\" (cdr (assoc 0 ed))) (progn " +
+                    "(setq tg (strcase (cdr (assoc 2 ed))) np nil nh nil) " +
+                    "(cond ((= tg \"PO\") (setq np (list -1.2 -0.85 0.0) nh 2.4)) " +
+                    "((= tg \"DES1\") (setq np (list 5.0 1.2 0.0) nh 1.8)) " +
+                    "((= tg \"DES2\") (setq np (list 5.0 -1.2 0.0) nh 1.8)) " +
+                    "((= tg \"DES3\") (setq np (list 5.0 -3.4 0.0) nh 1.5)) " +
+                    "((= tg \"N\") (setq np (list 5.0 -5.2 0.0) nh 1.5)) " +
+                    "((= tg \"PN\") (setq np (list 5.0 -7.0 0.0) nh 1.5))) " +
+                    "(if np (progn (setq ed (subst (cons 10 np) (assoc 10 ed) ed)) " +
+                    "(setq ed (subst (cons 40 nh) (assoc 40 ed) ed)) (entmod ed))))) " +
+                    "(setq e (entnext e))) (princ)) ";
+
+                Retry(() => Doc.SendCommand(lsp));
+                Thread.Sleep(300);
+                Log.Write("block: relayout done");
+            }
+            catch (Exception ex) { Log.Write("block: relayout failed: " + ex.Message); }
+        }
+
+        /// <summary>اگر بلوک قدیمی اتریبیوت PN نداشت، به تعریفش اضافه می‌کند.</summary>
+        void EnsurePartialAttribute()
+        {
+            try
+            {
+                foreach (dynamic b in Doc.Blocks)
+                {
+                    if (!string.Equals((string)b.Name, "buble", StringComparison.OrdinalIgnoreCase)) continue;
+
+                    dynamic nAtt = null;
+                    bool hasPn = false;
+                    foreach (dynamic e in b)
+                    {
+                        try
+                        {
+                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                            string tag = ((string)e.TagString).ToUpperInvariant();
+                            if (tag == "PN") hasPn = true;
+                            if (tag == "N") nAtt = e;
+                        }
+                        catch { }
+                    }
+                    if (hasPn) return;
+
+                    double[] p = nAtt != null ? (double[])nAtt.InsertionPoint : new double[] { 0, -6, 0 };
+                    double h = nAtt != null ? (double)nAtt.Height : 1.9;
+                    try
+                    {
+                        b.AddAttribute(h, 0, "PN", new double[] { p[0], p[1] - h * 1.5, p[2] }, "PN", "1");
+                        Log.Write("block: PN attribute added to buble");
+                    }
+                    catch (Exception ex) { Log.Write("block: PN add failed: " + ex.Message); }
+                    return;
+                }
+            }
+            catch (Exception ex) { Log.Write("EnsurePartialAttribute: " + ex.Message); }
+        }
+
+        /// <summary>منتظر می‌ماند تا بلاک ساخته شود، بدون مکث ثابت.</summary>
+        bool WaitBlock(string name, int maxMs)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < maxMs)
+            {
+                if (BlockExists(name)) return true;
+                Application.DoEvents();
+                Thread.Sleep(60);
+            }
+            return BlockExists(name);
+        }
+
+        bool BlockExists(string name)
+        {
+            try
+            {
+                foreach (dynamic b in Doc.Blocks)
+                {
+                    try { if (string.Equals((string)b.Name, name, StringComparison.OrdinalIgnoreCase)) return true; }
+                    catch { }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        double _blockTextHeight;
+        string _blockTextHeightDoc = "";
+        readonly Dictionary<string, double> _blockHeights = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        // کادر برچسب‌هایی که در همین نقشه گذاشته شده‌اند، تا روی هم نیفتند
+        readonly List<double[]> _placed = new List<double[]>();
+        string _placedDoc = "";
+
+        double[] AvoidPlacedLabels(LabelData d, double[] box, ref double[] ip)
+        {
+            string docName = "";
+            try { docName = (string)Doc.Name; } catch { }
+            if (_placedDoc != docName) { _placed.Clear(); _placedDoc = docName; }
+
+            double gap = Math.Max(d.TextHeight * 0.5, 1e-6);
+
+            for (int k = 0; k < 25; k++)
+            {
+                double push = double.MinValue;
+                foreach (var o in _placed)
+                {
+                    bool hit = box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1];
+                    if (hit && o[2] > push) push = o[2];
+                }
+                if (push == double.MinValue) break;
+
+                double dx = (push + gap) - box[0];
+                if (dx <= 1e-9) break;
+
+                ip[0] += dx;
+                box[0] += dx;
+                box[2] += dx;
+            }
+
+            _placed.Add(new[] { box[0], box[1], box[2], box[3] });
+            return box;
+        }
+
+        /// <summary>
+        /// ارتفاع واقعی متنِ اتریبیوت‌های داخل بلوک برچسب را می‌خواند تا مقیاس درج
+        /// دقیقاً همان ارتفاعی را بدهد که کاربر خواسته (بلوکِ لیستوفر ساز و بلوک خودمان ارتفاع یکسان ندارند).
+        /// </summary>
+        public double BlockTextHeight(string name)
+        {
+            // ارتفاع هر بلوک به ازای هر نقشه جداگانه کش می‌شود
+            string docName = "";
+            try { docName = (string)Doc.Name; } catch { }
+            if (_blockTextHeightDoc != docName) { _blockTextHeight = 0; _blockTextHeightDoc = docName; _blockHeights.Clear(); }
+
+            double cached;
+            if (_blockHeights.TryGetValue(name ?? "", out cached) && cached > 0) return cached;
+            if (_blockTextHeight > 0 && string.Equals(name, "buble", StringComparison.OrdinalIgnoreCase)) return _blockTextHeight;
+            try
+            {
+                foreach (dynamic b in Doc.Blocks)
+                {
+                    if (!string.Equals((string)b.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (dynamic e in b)
+                    {
+                        try
+                        {
+                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                            double h = (double)e.Height;
+                            if (h > _blockTextHeight) _blockTextHeight = h;
+                        }
+                        catch { }
+                    }
+                    break;
+                }
+            }
+            catch { }
+            if (_blockTextHeight <= 0) _blockTextHeight = 1.9;
+            _blockHeights[name ?? ""] = _blockTextHeight;
+            Log.Write("label: block text height = " + _blockTextHeight + " (" + name + ")");
+            return _blockTextHeight;
+        }
+
+        /* ---------- جایگذاری هوشمند برچسب ---------- */
+
+        static bool Overlaps(double[] a, double[] b, double margin)
+        {
+            return a[0] < b[2] + margin && a[2] > b[0] - margin &&
+                   a[1] < b[3] + margin && a[3] > b[1] - margin;
+        }
+
+        static double OverlapAreaOf(double[] a, double[] b)
+        {
+            double w = Math.Min(a[2], b[2]) - Math.Max(a[0], b[0]);
+            double h = Math.Min(a[3], b[3]) - Math.Max(a[1], b[1]);
+            return (w > 0 && h > 0) ? w * h : 0;
+        }
+
+        double TotalOverlap(double[] box, LabelData d)
+        {
+            double sum = 0;
+            if (d.Obstacles != null)
+                foreach (var o in d.Obstacles) sum += OverlapAreaOf(box, o);
+
+            if (d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY)
+                sum += OverlapAreaOf(box, new[] { d.AvoidMinX, d.AvoidMinY, d.AvoidMaxX, d.AvoidMaxY });
+
+            foreach (var o in _placed) sum += OverlapAreaOf(box, o);
+            return sum;
+        }
+
+        bool HitsAny(double[] box, LabelData d)
+        {
+            double m = Math.Max(d.TextHeight * 0.08, 1e-6);
+
+            if (d.Obstacles != null)
+                foreach (var o in d.Obstacles)
+                    if (Overlaps(box, o, m)) return true;
+
+            if (d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY)
+                if (Overlaps(box, new[] { d.AvoidMinX, d.AvoidMinY, d.AvoidMaxX, d.AvoidMaxY }, m)) return true;
+
+            foreach (var o in _placed)
+                if (Overlaps(box, o, m)) return true;
+
+            return false;
+        }
+
+        static double GapDistance(double[] b, LabelData d)
+        {
+            double dx = Math.Max(0, Math.Max(d.AvoidMinX - b[2], b[0] - d.AvoidMaxX));
+            double dy = Math.Max(0, Math.Max(d.AvoidMinY - b[3], b[1] - d.AvoidMaxY));
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        static string[] SideOrder(string preferred)
+        {
+            if (preferred == "left") return new[] { "left", "right", "top", "bottom" };
+            if (preferred == "top") return new[] { "top", "right", "left", "bottom" };
+            return new[] { "right", "top", "bottom", "left" };
+        }
+
+        /// <summary>سه حالت هم‌ترازی برای هر سمت (وسط، بالا‌تراز، پایین‌تراز).</summary>
+        static System.Collections.Generic.IEnumerable<double[]> Candidates(
+            string side, LabelData d, double bw, double bh, double gap, double cx, double cy)
+        {
+            double h = d.AvoidMaxY - d.AvoidMinY;
+            double w = d.AvoidMaxX - d.AvoidMinX;
+
+            if (side == "right" || side == "left")
+            {
+                double x = side == "right" ? d.AvoidMaxX + gap : d.AvoidMinX - gap - bw;
+                yield return new[] { x, cy - bh / 2 };
+                yield return new[] { x, d.AvoidMaxY - bh };
+                yield return new[] { x, d.AvoidMinY };
+                yield return new[] { x, d.AvoidMaxY - bh * 0.5 };
+                yield return new[] { x, d.AvoidMinY - bh * 0.5 };
+            }
+            else
+            {
+                double y = side == "top" ? d.AvoidMaxY + gap : d.AvoidMinY - gap - bh;
+                yield return new[] { cx - bw / 2, y };
+                yield return new[] { d.AvoidMinX, y };
+                yield return new[] { d.AvoidMaxX - bw, y };
+                yield return new[] { cx - bw * 0.75, y };
+                yield return new[] { cx + bw * 0.25, y };
+            }
+        }
+
+        /// <summary>
+        /// جای برچسب را طوری انتخاب می‌کند که هیچ بخشی از آن روی هیچ متنی نیفتد و
+        /// در عین حال نزدیک‌ترین فاصله به متن خودش را داشته باشد.
+        /// اگر با اندازهٔ فعلی هیچ جای خالی نبود، اندازهٔ برچسب کوچک‌تر می‌شود.
+        /// </summary>
+        double[] PlaceInserted(dynamic br, LabelData d, ref double scale, out double[] ip)
+        {
+            string docName = "";
+            try { docName = (string)Doc.Name; } catch { }
+            if (_placedDoc != docName) { _placed.Clear(); _placedDoc = docName; }
+
+            double s0 = Math.Max(scale, 1e-9);
+            double[] ip0 = (double[])br.InsertionPoint;
+            ip = ip0;
+
+            double[] mn, mx;
+            if (!GetBox(br, out mn, out mx))
+                return new[] { ip0[0], ip0[1], ip0[0], ip0[1] };
+
+            // کادر واقعیِ همین رفرنس، نسبت به نقطهٔ درج (مستقل از موقعیت)
+            double offL = mn[0] - ip0[0], offB = mn[1] - ip0[1];
+            double offR = mx[0] - ip0[0], offT = mx[1] - ip0[1];
+
+            bool hasText = d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY;
+
+            if (d.Placement == "none" || !hasText)
+            {
+                var b0 = new[] { mn[0], mn[1], mx[0], mx[1] };
+                _placed.Add(b0);
+                return b0;
+            }
+
+            double textCx = (d.AvoidMinX + d.AvoidMaxX) / 2;
+            double textCy = (d.AvoidMinY + d.AvoidMaxY) / 2;
+            double gapBase = Math.Max(d.TextHeight * 0.55, 1e-6);
+
+            double[] shrink = { 1.0, 0.9, 0.8, 0.71, 0.63, 0.56, 0.5 };
+            string[] sides = SideOrder(d.Placement);
+
+            double[] bestBox = null, bestIp = null;
+            double bestScale = s0, bestDist = double.MaxValue;
+
+            foreach (double k in shrink)
+            {
+                double s = s0 * k;
+                double r = s / s0;
+                double bw = (offR - offL) * r, bh = (offT - offB) * r;
+                double step = Math.Max(gapBase * 0.9, Math.Min(bw, bh) * 0.35);
+                bool perfect = false;
+
+                foreach (string side in sides)
+                {
+                    for (int n = 0; n < 14 && !perfect; n++)
+                    {
+                        double gap = gapBase + n * step;
+                        foreach (var cand in Candidates(side, d, bw, bh, gap, textCx, textCy))
+                        {
+                            var box = new[] { cand[0], cand[1], cand[0] + bw, cand[1] + bh };
+                            if (HitsAny(box, d)) continue;
+
+                            double dist = GapDistance(box, d);
+                            if (dist < bestDist - 1e-9)
+                            {
+                                bestDist = dist;
+                                bestBox = box;
+                                bestScale = s;
+                                bestIp = new[] { box[0] - offL * r, box[1] - offB * r, ip0[2] };
+                            }
+
+                            // نزدیک‌ترین حالت ممکن پیدا شد؛ جست‌وجو تمام است
+                            if (dist <= gapBase + 1e-6) { perfect = true; break; }
+                        }
+                    }
+                    if (perfect) break;
+                }
+
+                if (bestBox != null) break;   // بزرگ‌ترین اندازه‌ای که جا می‌شود
+            }
+
+            // هیچ جای کاملاً خالی نبود: کم‌ترین هم‌پوشانی ممکن انتخاب می‌شود
+            if (bestBox == null)
+            {
+                double bestOverlap = double.MaxValue;
+
+                foreach (double k in shrink)
+                {
+                    double s = s0 * k;
+                    double r = s / s0;
+                    double bw = (offR - offL) * r, bh = (offT - offB) * r;
+                    double step = Math.Max(gapBase * 0.9, Math.Min(bw, bh) * 0.35);
+
+                    foreach (string side in sides)
+                    {
+                        for (int n = 0; n < 10; n++)
+                        {
+                            double gap = gapBase + n * step;
+                            foreach (var cand in Candidates(side, d, bw, bh, gap, textCx, textCy))
+                            {
+                                var box = new[] { cand[0], cand[1], cand[0] + bw, cand[1] + bh };
+                                double ov = TotalOverlap(box, d);
+                                if (ov < bestOverlap - 1e-9)
+                                {
+                                    bestOverlap = ov;
+                                    bestBox = box;
+                                    bestScale = s;
+                                    bestIp = new[] { box[0] - offL * r, box[1] - offB * r, ip0[2] };
+                                }
+                            }
+                        }
+                    }
+                }
+                Log.Write("place: no free spot, min overlap=" + bestOverlap.ToString("0.##"));
+            }
+
+            scale = bestScale;
+            ip = bestIp;
+
+            if (Math.Abs(bestScale - s0) > 1e-9)
+            {
+                Retry(() =>
+                {
+                    br.XScaleFactor = bestScale;
+                    br.YScaleFactor = bestScale;
+                    br.ZScaleFactor = bestScale;
+                    return 0;
+                });
+            }
+
+            var finalIp = ip;
+            Retry(() => br.InsertionPoint = new[] { finalIp[0], finalIp[1], finalIp[2] });
+            _placed.Add(bestBox);
+
+            Log.Write("place: obs=" + (d.Obstacles == null ? -1 : d.Obstacles.Count) +
+                      " box=" + bestBox[0].ToString("0.#") + "," + bestBox[1].ToString("0.#") + ".." +
+                      bestBox[2].ToString("0.#") + "," + bestBox[3].ToString("0.#") +
+                      " s=" + bestScale.ToString("0.###") + " d=" + bestDist.ToString("0.##"));
+            return bestBox;
+        }
+
+        /// <summary>کادر تعریف بلاک در دستگاه مختصات بلاک، ضرب در مقیاس و جابه‌جا با نقطهٔ درج.</summary>
+        static double[] BoxAt(double[] defBox, double scale, double[] ip)
+        {
+            return new[]
+            {
+                ip[0] + defBox[0] * scale,
+                ip[1] + defBox[1] * scale,
+                ip[0] + defBox[2] * scale,
+                ip[1] + defBox[3] * scale
+            };
+        }
+
+        readonly Dictionary<string, double[]> _defExact = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
+        string _defExactDoc = "";
+
+        /// <summary>
+        /// کادر واقعی تعریف بلاک (همهٔ موجودیت‌ها، نه فقط اتریبیوت‌ها).
+        /// یک‌بار برای هر بلاک در هر نقشه حساب و کش می‌شود تا در ساخت هر برچسب
+        /// دیگر GetBoundingBox صدا زده نشود — این تماس گران‌ترین بخش بود.
+        /// </summary>
+        double[] DefBoxExact(string name)
+        {
+            string docName = "";
+            try { docName = (string)Doc.Name; } catch { }
+            if (_defExactDoc != docName) { _defExact.Clear(); _defExactDoc = docName; }
+
+            double[] cached;
+            if (_defExact.TryGetValue(name ?? "", out cached)) return cached;
+
+            // دقیق‌ترین راه: یک رفرنس موقت با مقیاس ۱ درج و کادرش خوانده می‌شود.
+            // GetBoundingBox روی موجودیت‌های داخل تعریف بلاک جواب نمی‌دهد.
+            try
+            {
+                dynamic ms = Doc.ModelSpace;
+                dynamic probe = ms.InsertBlock(new double[] { 0, 0, 0 }, name, 1.0, 1.0, 1.0, 0);
+                double[] pmn, pmx;
+                bool ok = GetBox(probe, out pmn, out pmx);
+                try { probe.Delete(); } catch { }
+
+                if (ok && pmn != null && pmx != null && pmx[0] > pmn[0] && pmx[1] > pmn[1])
+                {
+                    var measured = new[] { pmn[0], pmn[1], pmx[0], pmx[1] };
+                    _defExact[name ?? ""] = measured;
+                    Log.Write("def box " + name + " (measured) = " + measured[0].ToString("0.##") + "," +
+                              measured[1].ToString("0.##") + " .. " + measured[2].ToString("0.##") + "," +
+                              measured[3].ToString("0.##"));
+                    return measured;
+                }
+            }
+            catch (Exception ex) { Log.Write("DefBoxExact measure(" + name + "): " + ex.Message); }
+
+            double minx = double.MaxValue, miny = double.MaxValue;
+            double maxx = double.MinValue, maxy = double.MinValue;
+
+            try
+            {
+                foreach (dynamic b in Doc.Blocks)
+                {
+                    string bn = "";
+                    try { bn = (string)b.Name; } catch { }
+                    if (!string.Equals(bn, name, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    foreach (dynamic e in b)
+                    {
+                        double[] mn, mx;
+                        if (GetBox(e, out mn, out mx) && mn != null && mx != null && mn.Length >= 2 && mx.Length >= 2)
+                        {
+                            minx = Math.Min(minx, mn[0]);
+                            miny = Math.Min(miny, mn[1]);
+                            maxx = Math.Max(maxx, mx[0]);
+                            maxy = Math.Max(maxy, mx[1]);
+                            continue;
+                        }
+
+                        // GetBoundingBox برای ATTDEF داخل تعریف بلاک خطا می‌دهد؛
+                        // کادرش را از نقطهٔ درج و ارتفاع متن حساب می‌کنیم.
+                        try
+                        {
+                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                            double[] p = (double[])e.InsertionPoint;
+                            double h = (double)e.Height;
+                            string txt = (string)e.TextString ?? "";
+                            double w = Math.Max(txt.Length, 2) * h * 0.6;
+
+                            minx = Math.Min(minx, p[0]);
+                            maxx = Math.Max(maxx, p[0] + w);
+                            miny = Math.Min(miny, p[1] - h * 0.2);
+                            maxy = Math.Max(maxy, p[1] + h * 0.9);
+                        }
+                        catch { }
+                    }
+                    break;
+                }
+            }
+            catch (Exception ex) { Log.Write("DefBoxExact(" + name + "): " + ex.Message); }
+
+            var res = (maxx > minx && maxy > miny)
+                ? new[] { minx, miny, maxx, maxy }
+                : new[] { -1.0, -1.0, 1.0, 1.0 };
+
+            _defExact[name ?? ""] = res;
+            Log.Write("def box " + name + " = " + res[0].ToString("0.##") + "," + res[1].ToString("0.##") +
+                      " .. " + res[2].ToString("0.##") + "," + res[3].ToString("0.##"));
+            return res;
+        }
+
+        /// <summary>بلوک را طوری جابه‌جا می‌کند که روی متن نیفتد و کنارِ آن بنشیند.</summary>
+        double[] PlaceBeside(LabelData d, string blockName, double scale, ref double[] ip)
+        {
+            double[] def = DefBoxExact(blockName);
+            double[] box = BoxAt(def, scale, ip);
+
+            if (d.Placement == "none") return box;
+            if (d.AvoidMaxX <= d.AvoidMinX || d.AvoidMaxY <= d.AvoidMinY) return box;
+
+            double offMinX = def[0] * scale;
+            double offMaxX = def[2] * scale;
+            double offMinY = def[1] * scale;
+            double offMaxY = def[3] * scale;
+
+            double gap = Math.Max(d.TextHeight * 0.5, 1e-6);
+            double textCy = (d.AvoidMinY + d.AvoidMaxY) / 2;
+            double nx = ip[0], ny = ip[1];
+
+            if (d.Placement == "left")
+            {
+                nx = (d.AvoidMinX - gap) - offMaxX;
+                ny = textCy - (offMinY + offMaxY) / 2;
+            }
+            else if (d.Placement == "top")
+            {
+                nx = d.AvoidMinX - offMinX;
+                ny = (d.AvoidMaxY + gap) - offMinY;
+            }
+            else
+            {
+                nx = (d.AvoidMaxX + gap) - offMinX;
+                ny = textCy - (offMinY + offMaxY) / 2;
+            }
+
+            ip = new[] { nx, ny, ip[2] };
+            box = BoxAt(def, scale, ip);
+
+            // اگر برچسب روی متن دیگری افتاد، تا بیرون آمدن از آن جابه‌جا می‌شود
+            if (d.Avoid != null)
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    double push = double.MinValue;
+                    foreach (var o in d.Avoid)
+                    {
+                        bool hit = box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1];
+                        if (hit && o[2] > push) push = o[2];
+                    }
+                    if (push == double.MinValue) break;
+
+                    double dx = (push + gap) - box[0];
+                    if (dx <= 0) break;
+
+                    ip[0] += dx;
+                    box[0] += dx;
+                    box[2] += dx;
+                }
+            }
+            return box;
+        }
+
+        public bool SetLabelScale(string handle, double scale)
+        {
+            try
+            {
+                dynamic br = Doc.HandleToObject(handle);
+                br.XScaleFactor = scale;
+                br.YScaleFactor = scale;
+                br.ZScaleFactor = scale;
+                try { br.Update(); } catch { }
+                return true;
+            }
+            catch (Exception ex) { Log.Write("SetLabelScale: " + ex.Message); return false; }
+        }
+
+        public bool CreateLabel(LabelData d)
+        {
+            return CreateLabel(d, "", "");
+        }
+
+        /// <summary>
+        /// اگر بلوک انتخاب‌شده در «اتریبیوت ها» ست شده باشد همان درج می‌شود؛
+        /// چیدمان و رنگ بلوک دست‌نخورده می‌ماند و فقط مقدار اتریبیوت‌ها نوشته می‌شود.
+        /// </summary>
+        public bool CreateLabel(LabelData d, string blockName, string templatePath)
+        {
+            bool custom = !string.IsNullOrWhiteSpace(blockName) &&
+                          !string.Equals(blockName.Trim(), "buble", StringComparison.OrdinalIgnoreCase);
+            if (!custom) return CreateLabelCore(d);
+
+            if (!EnsureCustomBlock(blockName.Trim(), templatePath))
+            {
+                if (string.IsNullOrEmpty(LastError)) LastError = "بلوک " + blockName + " در نقشه نیست";
+                return false;
+            }
+            return CreateCustomLabel(d, blockName.Trim());
+        }
+
+        bool CreateCustomLabel(LabelData d, string blockName)
+        {
+            try
+            {
+                dynamic ms = Doc.ModelSpace;
+                double refH = BlockTextHeight(blockName);
+                double target = d.TextHeight > 0 ? d.TextHeight : 0.1;
+                double scale = target / Math.Max(refH, 1e-9);
+
+                dynamic br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
+                                                         blockName, scale, scale, scale, 0));
+
+                if (br.HasAttributes)
+                {
+                    var atts = (System.Array)br.GetAttributes();
+                    foreach (dynamic a in atts)
+                    {
+                        string tag = ((string)a.TagString).ToUpperInvariant();
+                        switch (tag)
+                        {
+                            case "PO": a.TextString = d.Position; break;
+                            case "DES1": a.TextString = d.Diameter; break;
+                            case "DES2": a.TextString = d.Length; break;
+                            case "DES3": a.TextString = d.Shape; break;
+                            case "N":
+                            case "N1": a.TextString = d.Count; break;
+                            case "TN":
+                            case "PN": a.TextString = d.Partial; break;
+                            default:
+                                {
+                                    string extra;
+                                    if (d.Extra != null && d.Extra.TryGetValue(tag, out extra))
+                                    {
+                                        a.TextString = extra;
+                                        break;
+                                    }
+                                    continue;   // بقیهٔ اتریبیوت‌ها دست‌نخورده می‌مانند
+                                }
+                        }
+                        // Update هر اتریبیوت یک Regen کامل راه می‌اندازد و برای بلوک‌های
+                        // وارداتی چند صد میلی‌ثانیه طول می‌کشد؛ یک‌بار روی خود بلاک انجام می‌شود.
+                    }
+                }
+
+                // حالا که متن اتریبیوت‌ها نوشته شده، کادر واقعی معلوم است
+                double[] ip;
+                PlaceInserted(br, d, ref scale, out ip);
+
+                try { br.Update(); } catch { }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("custom label: FAILED " + ex.Message);
+                LastError = ex.Message;
+                return false;
+            }
+        }
+
+        readonly Dictionary<string, double[]> _blockBox = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// کادر بلوک در مختصات تعریف بلوک، از روی اتریبیوت‌ها.
+        /// (GetBoundingBox روی موجودیت‌های داخل تعریف بلوک جواب نمی‌دهد.)
+        /// </summary>
+        double[] BlockDefBox(string name)
+        {
+            double[] cached;
+            if (_blockBox.TryGetValue(name ?? "", out cached)) return cached;
+
+            double minx = double.MaxValue, miny = double.MaxValue, maxx = double.MinValue, maxy = double.MinValue;
+            try
+            {
+                foreach (dynamic b in Doc.Blocks)
+                {
+                    string bn = "";
+                    try { bn = (string)b.Name; } catch { }
+                    if (!string.Equals(bn, name, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    foreach (dynamic e in b)
+                    {
+                        try
+                        {
+                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                            double[] p = (double[])e.InsertionPoint;
+                            double h = (double)e.Height;
+                            string txt = (string)e.TextString ?? "";
+                            double w = Math.Max(txt.Length, 2) * h * 0.6;
+
+                            minx = Math.Min(minx, p[0]);
+                            maxx = Math.Max(maxx, p[0] + w);
+                            miny = Math.Min(miny, p[1] - h * 0.3);
+                            maxy = Math.Max(maxy, p[1] + h * 0.9);
+                        }
+                        catch { }
+                    }
+                    break;
+                }
+            }
+            catch (Exception ex) { Log.Write("BlockDefBox(" + name + "): " + ex.Message); }
+
+            var res = (maxx > minx && maxy > miny)
+                ? new[] { minx, miny, maxx, maxy }
+                : new[] { 0.0, 0.0, 1.0, 1.0 };
+            _blockBox[name ?? ""] = res;
+            Log.Write("block def box " + name + " = " + res[0].ToString("0.##") + "," + res[1].ToString("0.##") +
+                      " .. " + res[2].ToString("0.##") + "," + res[3].ToString("0.##"));
+            return res;
+        }
+
+        /// <summary>جاگذاری بلوک سفارشی بر اساس کادر تعریفش، نه کادر رفرنس.</summary>
+        double[] PlaceBesideCustom(LabelData d, string blockName, double scale, ref double[] ip)
+        {
+            double[] bb = BlockDefBox(blockName);
+            double[] box = BoxAt(bb, scale, ip);
+
+            if (d.Placement == "none") return box;
+            if (d.AvoidMaxX <= d.AvoidMinX || d.AvoidMaxY <= d.AvoidMinY) return box;
+
+            try
+            {
+                double offMinX = bb[0] * scale;
+                double offMaxX = bb[2] * scale;
+                double offMinY = bb[1] * scale;
+                double offMaxY = bb[3] * scale;
+
+                double gap = Math.Max(d.TextHeight * 1.2, 1e-6);   // بلوک‌های سفارشی عدد چپ‌چین دارند
+                double textCy = (d.AvoidMinY + d.AvoidMaxY) / 2;
+                double nx = ip[0], ny = ip[1];
+
+                if (d.Placement == "left")
+                {
+                    nx = (d.AvoidMinX - gap) - offMaxX;
+                    ny = textCy - (offMinY + offMaxY) / 2;
+                }
+                else if (d.Placement == "top")
+                {
+                    nx = d.AvoidMinX - offMinX;
+                    ny = (d.AvoidMaxY + gap) - offMinY;
+                }
+                else
+                {
+                    nx = (d.AvoidMaxX + gap) - offMinX;
+                    ny = textCy - (offMinY + offMaxY) / 2;
+                }
+
+                ip = new[] { nx, ny, ip[2] };
+                box = BoxAt(bb, scale, ip);
+            }
+            catch (Exception ex) { Log.Write("PlaceBesideCustom: " + ex.Message); }
+
+            return box;
+        }
+
+        /// <summary>اطلاعات یک بلاک دارای اتریبیوت، برای ساخت مدل تازه در برنامه.</summary>
+        public class BlockModelInfo
+        {
+            public string Name;
+            public string Handle;
+            public double MinX, MinY, MaxX, MaxY;
+            public List<AttrTag> Tags = new List<AttrTag>();
+        }
+
+        /// <summary>
+        /// پنجرهٔ اتوکد را جلو می‌آورد. بدون این کار، وقتی کاربر از رابط برنامه
+        /// روی «انتخاب از اتوکد» می‌زند، ssget منتظر کلیک در پنجرهٔ پشت می‌ماند.
+        /// </summary>
+        public void FocusAcad()
+        {
+            try
+            {
+                if (_app == null) return;
+                try { _app.Visible = true; } catch { }
+
+                int hwnd = 0;
+                try { hwnd = (int)_app.HWND; } catch { }
+                if (hwnd == 0) return;
+
+                ShowWindow((IntPtr)hwnd, 9);            // SW_RESTORE
+                SetForegroundWindow((IntPtr)hwnd);
+                Log.Write("acad focused, hwnd=" + hwnd);
+            }
+            catch (Exception ex) { Log.Write("FocusAcad: " + ex.Message); }
+        }
+
+        [DllImport("user32.dll")]
+        static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        /// <summary>
+        /// کاربر در اتوکد یک بلاک انتخاب می‌کند و مشخصاتش برمی‌گردد.
+        /// برخلاف PickBlockHandles، با Esc فوراً لغو می‌شود.
+        /// </summary>
+        List<string> PickBlockModelHandles(int seconds = 120)
+        {
+            var handles = new List<string>();
+            FocusAcad();
+            Thread.Sleep(350);
+
+            string expr = "(progn (sssetfirst nil (ssget '((0 . \"INSERT\")))) (princ)) ";
+            if (!RunPickOffThread(expr, seconds * 1000)) return handles;
+            if (CancelRequested) { LastError = "لغو شد"; return handles; }
+
+            try
+            {
+                int count = Retry(() => (int)Doc.PickfirstSelectionSet.Count, 8);
+                if (count > 0)
+                {
+                    dynamic sel = Retry(() => Doc.PickfirstSelectionSet);
+                    foreach (dynamic ent in sel)
+                    {
+                        try
+                        {
+                            if ((string)ent.ObjectName != "AcDbBlockReference") continue;
+                            if (!(bool)ent.HasAttributes) continue;
+                            handles.Add((string)ent.Handle);
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("pick model block read: " + ex.Message); }
+
+            Log.Write("pick model block: " + handles.Count + " candidates");
+            return handles;
+        }
+
+        /// <summary>مشخصات بلاک انتخاب‌شده را می‌خواند؛ فایل بلاک را هم نمی‌سازد.</summary>
+        public BlockModelInfo PickAttributeModel(out string error)
+        {
+            error = null;
+            var handles = PickBlockModelHandles();
+            if (handles.Count == 0) { error = "بلاکی انتخاب نشد."; return null; }
+
+            dynamic ent = null;
+            try { ent = Retry(() => Doc.HandleToObject(handles[0])); }
+            catch (Exception ex) { error = "خواندن بلاک ناموفق بود: " + ex.Message; return null; }
+
+            string name = "";
+            try { name = (string)ent.EffectiveName; } catch { }
+            if (string.IsNullOrWhiteSpace(name)) { try { name = (string)ent.Name; } catch { } }
+
+            if (string.IsNullOrWhiteSpace(name) || name.StartsWith("*"))
+            {
+                error = "این بلاک داینامیک یا بی‌نام است. یک بلاک معمولیِ دارای اتریبیوت انتخاب کن.";
+                return null;
+            }
+
+            var info = ReadBlockDefinition(name);
+            info.Handle = handles[0];
+            if (info.Tags.Count == 0)
+            {
+                error = "بلاک «" + name + "» هیچ اتریبیوتی ندارد.";
+                return null;
+            }
+            return info;
+        }
+
+        /// <summary>تگ و مختصات اتریبیوت‌های یک تعریف بلاک در نقشه.</summary>
+        public BlockModelInfo ReadBlockDefinition(string name)
+        {
+            var info = new BlockModelInfo { Name = name };
+            double minx = double.MaxValue, miny = double.MaxValue;
+            double maxx = double.MinValue, maxy = double.MinValue;
+
+            try
+            {
+                foreach (dynamic b in Doc.Blocks)
+                {
+                    string bn = "";
+                    try { bn = (string)b.Name; } catch { }
+                    if (!string.Equals(bn, name, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    foreach (dynamic e in b)
+                    {
+                        try
+                        {
+                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                            double[] p = (double[])e.InsertionPoint;
+                            double h = (double)e.Height;
+                            string tag = (string)e.TagString ?? "";
+
+                            info.Tags.Add(new AttrTag { Tag = tag, X = p[0], Y = p[1], H = h });
+
+                            minx = Math.Min(minx, p[0]);
+                            maxx = Math.Max(maxx, p[0] + Math.Max(tag.Length, 2) * h * 0.55);
+                            miny = Math.Min(miny, p[1]);
+                            maxy = Math.Max(maxy, p[1] + h);
+                        }
+                        catch { }
+                    }
+                    break;
+                }
+            }
+            catch (Exception ex) { Log.Write("ReadBlockDefinition(" + name + "): " + ex.Message); }
+
+            info.MinX = minx == double.MaxValue ? 0 : minx;
+            info.MinY = miny == double.MaxValue ? 0 : miny;
+            info.MaxX = maxx == double.MinValue ? 1 : maxx;
+            info.MaxY = maxy == double.MinValue ? 1 : maxy;
+
+            Log.Write("block model " + name + ": " + info.Tags.Count + " attrs");
+            return info;
+        }
+
+        /// <summary>بلاک را با WBLOCK به یک فایل DWG مستقل تبدیل می‌کند.</summary>
+        public bool ExportBlockTo(string name, string target)
+        {
+            LastError = "";
+            try
+            {
+                if (!BlockExists(name)) { LastError = "بلاک «" + name + "» در نقشه نیست."; return false; }
+
+                string dir = Path.GetDirectoryName(target);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                if (File.Exists(target)) File.Delete(target);
+
+                try { Doc.SendCommand("\x1B\x1B"); } catch { }
+                Thread.Sleep(150);
+
+                string tmpL = target.Replace("\\", "/");
+                string cmd = "(progn (command \"_.-WBLOCK\" \"" + tmpL + "\" \"" + name + "\") (princ)) ";
+                Retry(() => Doc.SendCommand(cmd));
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                while (sw.Elapsed.TotalSeconds < 12)
+                {
+                    Application.DoEvents();
+                    Thread.Sleep(150);
+                    var fi = new FileInfo(target);
+                    if (fi.Exists && fi.Length > 1024) return true;
+                }
+
+                LastError = "ساخت فایل بلاک انجام نشد.";
+                return false;
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+                Log.Write("ExportBlockTo(" + name + "): " + ex.Message);
+                return false;
+            }
+        }
+
+        // بلوک‌هایی که در این نقشه مطمئن شده‌ایم وجود دارند؛ وگرنه برای هر برچسب
+        // تمام تعریف‌های بلاک نقشه پیمایش می‌شد.
+        readonly HashSet<string> _ensured = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string _ensuredDoc = "";
+
+        /// <summary>اگر بلوک در نقشه نباشد، از فایل «حالت اتریبیوت» بیرون کشیده و درج می‌شود.</summary>
+        public bool EnsureCustomBlock(string name, string template)
+        {
+            string docName = "";
+            try { docName = (string)Doc.Name; } catch { }
+            if (_ensuredDoc != docName) { _ensured.Clear(); _ensuredDoc = docName; }
+
+            if (_ensured.Contains(name)) return true;
+            if (BlockExists(name)) { _ensured.Add(name); return true; }
+
+            if (string.IsNullOrWhiteSpace(template) || !File.Exists(template))
+            {
+                LastError = "فایل حالت اتریبیوت پیدا نشد: " + template;
+                return false;
+            }
+
+            try
+            {
+                // اگر خودِ فایل قالب همان فایل بلاک باشد (مدل‌های ذخیره‌شده در برنامه)
+                // نیازی به WBLOCK نیست و مستقیم درج می‌شود.
+                bool standalone = string.Equals(
+                    Path.GetFileNameWithoutExtension(template), name, StringComparison.OrdinalIgnoreCase);
+
+                // نام فایل باید دقیقاً نام بلوک باشد، وگرنه موقع درج، بلوک به نام فایل ساخته می‌شود
+                string dir = Path.Combine(Path.GetTempPath(), "am_blocks");
+                Directory.CreateDirectory(dir);
+                string tmp = standalone ? template : Path.Combine(dir, name + ".dwg");
+                string tmpL = tmp.Replace("\\", "/");
+
+                bool needBuild = !standalone && (!File.Exists(tmp) ||
+                                 File.GetLastWriteTime(tmp) < File.GetLastWriteTime(template));
+                if (needBuild)
+                {
+                    dynamic work = Doc;
+                    dynamic tdoc = null;
+
+                    // اگر قالب از قبل باز است همان را فعال کن، وگرنه باز کن (و بعد ببند)
+                    try
+                    {
+                        foreach (dynamic d in _app.Documents)
+                        {
+                            try
+                            {
+                                if (string.Equals((string)d.FullName, template, StringComparison.OrdinalIgnoreCase)) { tdoc = d; break; }
+                            }
+                            catch { }
+                        }
+                    }
+                    catch { }
+
+                    bool openedHere = false;
+                    if (tdoc == null)
+                    {
+                        tdoc = _app.Documents.Open(template, true);
+                        openedHere = true;
+                        Thread.Sleep(600);
+                    }
+
+                    try { tdoc.Activate(); } catch { }
+                    Thread.Sleep(400);
+
+                    tdoc.SendCommand("(progn (command \"_.-WBLOCK\" \"" + tmpL + "\" \"" + name + "\") (princ)) ");
+                    Thread.Sleep(1200);
+
+                    if (openedHere) { try { tdoc.Close(false); } catch { } }
+                    try { work.Activate(); } catch { }
+                    Thread.Sleep(500);
+                }
+
+                if (!File.Exists(tmp))
+                {
+                    LastError = "ساخت فایل موقت بلوک " + name + " انجام نشد";
+                    return false;
+                }
+
+                // درج فایل موقت با نام خودش، بدون پرسش اتریبیوت، و پاک‌کردن رفرنس
+                string lsp = "(progn (setq am_ar (getvar \"ATTREQ\")) (setvar \"ATTREQ\" 0) " +
+                             "(command \"_.-INSERT\" \"" + tmpL + "\" \"0,0\" \"1\" \"1\" \"0\") " +
+                             "(setvar \"ATTREQ\" am_ar) (entdel (entlast)) (princ)) ";
+                Retry(() => Doc.SendCommand(lsp));
+                bool ok = WaitBlock(name, 3000);
+                Log.Write("custom block import " + name + " -> " + ok);
+                if (!ok) LastError = "بلوک " + name + " از فایل قالب درج نشد";
+                else _ensured.Add(name);
+                return ok;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("EnsureCustomBlock(" + name + ") failed: " + ex.Message);
+                LastError = ex.Message;
+                return false;
+            }
+        }
+
+        bool CreateLabelCore(LabelData d)
+        {
+            try
+            {
+                if (!EnsureLabelBlock()) return false;
+
+                dynamic ms = Doc.ModelSpace;
+                double refH = BlockTextHeight("buble");
+                double target = d.TextHeight > 0 ? d.TextHeight : 0.1;
+                double scale = target / Math.Max(refH, 1e-9);
+
+                dynamic br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
+                                                         "buble", scale, scale, scale, 0));
+
+                if (br.HasAttributes)
+                {
+                    var atts = (System.Array)br.GetAttributes();
+                    Log.Write("label: attributes on new block = " + atts.Length);
+                    dynamic nAtt = null;
+                    bool hasPn = false;
+                    foreach (dynamic a in atts)
+                    {
+                        string tag = ((string)a.TagString).ToUpperInvariant();
+                        switch (tag)
+                        {
+                            case "PO": a.TextString = d.Position; break;
+                            case "DES1": a.TextString = d.Diameter; break;
+                            case "DES2": a.TextString = d.Length; break;
+                            case "DES3": a.TextString = d.Shape; break;
+                            case "N": a.TextString = d.Count; nAtt = a; break;
+                            case "PN": a.TextString = d.Partial; hasPn = true; break;
+                        }
+                        try { a.Update(); } catch { }
+                    }
+
+                    // بلوک قدیمی PN ندارد → تعداد در پارتیکال ضرب می‌شود
+                    int nv = 0, pv = 0;
+                    if (!hasPn && nAtt != null
+                        && int.TryParse(d.Count, out nv) && int.TryParse(d.Partial, out pv) && pv > 1)
+                    {
+                        nAtt.TextString = (nv * pv).ToString();
+                        try { nAtt.Update(); } catch { }
+                    }
+                }
+                else
+                {
+                    Log.Write("label: block inserted but HasAttributes = false");
+                }
+
+                try { br.Update(); } catch { }
+                double[] ip;
+                PlaceInserted(br, d, ref scale, out ip);
+                try { br.Update(); } catch { }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("label: FAILED " + ex);
+                LastError = ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// آیا این بلوک، برچسبی است که خود برنامه ساخته؟
+        /// هم نام بلاک باید از مدل‌های برنامه باشد، هم تگ‌های PO و DES داشته باشد.
+        /// </summary>
+        public bool IsAppLabel(string handle)
+        {
+            try
+            {
+                dynamic e = Retry(() => Doc.HandleToObject(handle));
+                if (e == null) return false;
+                if ((string)e.ObjectName != "AcDbBlockReference") return false;
+
+                string name = "";
+                try { name = (string)e.EffectiveName; } catch { }
+                if (string.IsNullOrWhiteSpace(name)) { try { name = (string)e.Name; } catch { } }
+                if (string.IsNullOrWhiteSpace(name)) return false;
+
+                bool known = string.Equals(name, "buble", StringComparison.OrdinalIgnoreCase) ||
+                             AttributeLibrary.Find(name) != null;
+                if (!known) return false;
+
+                if (!(bool)e.HasAttributes) return false;
+
+                bool hasPo = false, hasDes = false;
+                foreach (dynamic a in (System.Array)e.GetAttributes())
+                {
+                    string tag = ((string)a.TagString).ToUpperInvariant();
+                    if (tag == "PO") hasPo = true;
+                    else if (tag.StartsWith("DES")) hasDes = true;
+                }
+                return hasPo && hasDes;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("IsAppLabel(" + handle + "): " + ex.Message);
+                return false;
+            }
+        }
+
+        public List<string[]> ReadLabels()
+        {
+            var rows = new List<string[]>();
+            try
+            {
+                dynamic ms = Doc.ModelSpace;
+                foreach (dynamic ent in ms)
+                {
+                    try
+                    {
+                        if ((string)ent.ObjectName != "AcDbBlockReference") continue;
+                        if (!(bool)ent.HasAttributes) continue;
+
+                        string po = "", d1 = "", d2 = "", d3 = "", n = "";
+                        var atts = (System.Array)ent.GetAttributes();
+                        foreach (dynamic a in atts)
+                        {
+                            string tag = ((string)a.TagString).ToUpperInvariant();
+                            string val = (string)a.TextString;
+                            switch (tag)
+                            {
+                                case "PO": po = val; break;
+                                case "DES1": d1 = val; break;
+                                case "DES2": d2 = val; break;
+                                case "DES3": d3 = val; break;
+                                case "N": n = val; break;
+                            }
+                        }
+                        if (string.IsNullOrEmpty(d1) && string.IsNullOrEmpty(d2) && string.IsNullOrEmpty(d3)) continue;
+                        rows.Add(new[] { po, d1, d2, d3, n });
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception ex) { Log.Write("ReadLabels failed: " + ex.Message); }
+            return rows;
+        }
+
+        public void CreateText(string text, Vec3 p, double h)
+        {
+            try { Doc.ModelSpace.AddText(text, Pt(p), h); }
+            catch (Exception ex) { Log.Write("CreateText failed: " + ex.Message); }
+        }
+
+        // ------------------------------------------------ polylines & blocks
+
+        public class PlInfo
+        {
+            public string Handle = "";
+            public string ObjectName = "";
+            public string Layer = "";
+            public List<Pt2> Points = new List<Pt2>();
+            public List<double> Bulges = new List<double>();
+            public bool Closed;
+            public double Length;
+            public Vec3 Mid;
+        }
+
+        bool MatchesName(dynamic ent, string[] names)
+        {
+            if (names.Length == 0) return true;
+            string n = (string)ent.ObjectName;
+            foreach (var x in names)
+                if (string.Equals(n, x, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// انتخاب عمومی از اتوکد: اول انتخاب قبلی کاربر، بعد درخواست ssget با فیلتر نوع موجودیت.
+        /// </summary>
+        public List<string> PickHandles(string dxfTypes, string objectNames)
+        {
+            var handles = new List<string>();
+            var names = string.IsNullOrEmpty(objectNames)
+                ? new string[0]
+                : objectNames.Split(',');
+
+            try
+            {
+                dynamic pre = Doc.PickfirstSelectionSet;
+                int preCount = (int)pre.Count;
+                if (preCount > 0)
+                {
+                    foreach (dynamic ent in pre)
+                    {
+                        try
+                        {
+                            if (!MatchesName(ent, names)) continue;
+                            handles.Add((string)ent.Handle);
+                        }
+                        catch { }
+                    }
+                    if (handles.Count > 0)
+                    {
+                        Log.Write("pick(" + dxfTypes + "): pre-existing = " + handles.Count);
+                        return handles;
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("pick(" + dxfTypes + "): pre-check failed: " + ex.Message); }
+
+            string expr = "(progn (sssetfirst nil (ssget '((0 . \"" + dxfTypes + "\")))) (princ)) ";
+            Log.Write("pick(" + dxfTypes + "): sending " + expr.Trim());
+
+            if (!RunPickOffThread(expr, 300000)) return handles;
+            if (CancelRequested) { LastError = "لغو شد"; return handles; }
+
+            try
+            {
+                int count = (int)Doc.PickfirstSelectionSet.Count;
+                if (count > 0)
+                {
+                    dynamic sel = Doc.PickfirstSelectionSet;
+                    foreach (dynamic ent in sel)
+                    {
+                        try
+                        {
+                            if (!MatchesName(ent, names)) continue;
+                            handles.Add((string)ent.Handle);
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("pick(" + dxfTypes + "): read failed: " + ex.Message); }
+
+            Log.Write("pick(" + dxfTypes + "): " + handles.Count + " entities");
+            return handles;
+        }
+
+        /// <summary>اطلاعات یک خط یا پلی‌لاین: نقطهٔ میانی، طول و کادر.</summary>
+        public class GeomInfo
+        {
+            public Vec3 Mid;
+            public double Length;
+            public double MinX, MinY, MaxX, MaxY;
+        }
+
+        public GeomInfo GeometryInfo(string handle)
+        {
+            try
+            {
+                dynamic e = Retry(() => Doc.HandleToObject(handle));
+                if (e == null) return null;
+                string on = (string)e.ObjectName;
+
+                var g = new GeomInfo();
+                double[] mn, mx;
+                if (GetBox(e, out mn, out mx) && mn != null && mx != null)
+                {
+                    g.MinX = mn[0]; g.MinY = mn[1]; g.MaxX = mx[0]; g.MaxY = mx[1];
+                }
+
+                if (on == "AcDbLine")
+                {
+                    double[] a = AsDoubles((object)e.StartPoint);
+                    double[] b = AsDoubles((object)e.EndPoint);
+                    if (a == null || b == null) return null;
+
+                    double dx = b[0] - a[0], dy = b[1] - a[1];
+                    g.Length = Math.Sqrt(dx * dx + dy * dy);
+                    g.Mid = new Vec3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0);
+                    return g;
+                }
+
+                var pl = ReadPolyline(handle);
+                if (pl != null && pl.Length > 0)
+                {
+                    g.Length = pl.Length;
+                    g.Mid = pl.Mid;
+                    return g;
+                }
+            }
+            catch (Exception ex) { Log.Write("GeometryInfo(" + handle + "): " + ex.Message); }
+            return null;
+        }
+
+        /// <summary>آرایهٔ variant را به double[] تبدیل می‌کند — نتیجهٔ متدهای COM همیشه مستقیم cast نمی‌شود.</summary>
+        static double[] AsDoubles(object v)
+        {
+            if (v == null) return null;
+            var d = v as double[];
+            if (d != null) return d;
+
+            var a = v as System.Array;
+            if (a == null) return null;
+
+            var r = new double[a.Length];
+            for (int i = 0; i < a.Length; i++) r[i] = Convert.ToDouble(a.GetValue(i));
+            return r;
+        }
+
+        /// <summary>رأس‌ها، بلج‌ها، طول و نقطهٔ میانی یک پلی‌لاین.</summary>
+        public PlInfo ReadPolyline(string handle)
+        {
+            try
+            {
+                dynamic e = Doc.HandleToObject(handle);
+                var info = new PlInfo
+                {
+                    Handle = handle,
+                    ObjectName = (string)e.ObjectName,
+                    Layer = (string)e.Layer
+                };
+
+                try { info.Closed = (bool)e.Closed; } catch { }
+                try { info.Length = (double)e.Length; } catch { }
+
+                double[] c = AsDoubles(e.Coordinates);
+                // LWPOLYLINE جفت x,y می‌دهد؛ POLYLINE سه‌تایی x,y,z
+                int step = string.Equals(info.ObjectName, "AcDbPolyline", StringComparison.OrdinalIgnoreCase) ? 2 : 3;
+                if (c != null)
+                    for (int i = 0; i + step - 1 < c.Length; i += step)
+                        info.Points.Add(new Pt2(c[i], c[i + 1]));
+
+                for (int i = 0; i < info.Points.Count; i++)
+                {
+                    double b = 0;
+                    try { b = (double)e.GetBulge(i); } catch { }
+                    info.Bulges.Add(b);
+                }
+
+                if (info.Points.Count == 0) return null;
+
+                // نقطهٔ میانی: اول از اتوکد، اگر جواب نداد از هندسهٔ خودمان
+                bool found = false;
+                try
+                {
+                    double[] m = AsDoubles(e.GetPointAtDist(info.Length / 2.0));
+                    if (m != null && m.Length >= 2)
+                    {
+                        info.Mid = new Vec3(m[0], m[1], 0);
+                        found = true;
+                    }
+                }
+                catch (Exception ex) { Log.Write("ReadPolyline(" + handle + ") midpoint via COM failed: " + ex.Message); }
+
+                if (!found) info.Mid = MidpointByLength(info.Points, info.Bulges, info.Closed);
+
+                return info;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("ReadPolyline(" + handle + ") failed: " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>نقطهٔ وسط بر اساس نصف طول بازشده — جایگزین GetPointAtDist.</summary>
+        static Vec3 MidpointByLength(List<Pt2> pts, List<double> bulges, bool closed)
+        {
+            var p = new List<Pt2>(pts);
+            var b = new List<double>(bulges ?? new List<double>());
+            while (b.Count < p.Count) b.Add(0);
+            if (closed && p.Count > 1) { p.Add(p[0]); b.Add(0); }
+
+            var lens = new List<double>();
+            double total = 0;
+            for (int i = 0; i < p.Count - 1; i++)
+            {
+                double chord = p[i].DistanceTo(p[i + 1]);
+                double bulge = b[i];
+                double seg = chord;
+                if (Math.Abs(bulge) > 1e-9 && chord > 1e-9)
+                {
+                    double theta = 4.0 * Math.Atan(Math.Abs(bulge));
+                    double r = chord / (2.0 * Math.Sin(theta / 2.0));
+                    seg = Math.Abs(r * theta);
+                }
+                lens.Add(seg);
+                total += seg;
+            }
+
+            double half = total / 2.0, acc = 0;
+            for (int i = 0; i < lens.Count; i++)
+            {
+                if (acc + lens[i] >= half)
+                {
+                    double t = lens[i] <= 1e-9 ? 0 : (half - acc) / lens[i];
+                    return new Vec3(p[i].X + (p[i + 1].X - p[i].X) * t,
+                                    p[i].Y + (p[i + 1].Y - p[i].Y) * t, 0);
+                }
+                acc += lens[i];
+            }
+
+            return new Vec3(p[0].X, p[0].Y, 0);
+        }
+
+        /// <summary>بلوک را به موجودیت‌های سازنده‌اش باز می‌کند و بلوک اصلی را حذف می‌کند. تعداد اجزای ساخته‌شده یا -۱.</summary>
+        public int ExplodeBlock(string handle)
+        {
+            try
+            {
+                dynamic br = Doc.HandleToObject(handle);
+                if ((string)br.ObjectName != "AcDbBlockReference") return -1;
+
+                var arr = (System.Array)br.Explode();
+                int n = arr == null ? 0 : arr.Length;
+
+                try { br.Delete(); }
+                catch (Exception ex) { Log.Write("ExplodeBlock delete(" + handle + "): " + ex.Message); }
+
+                return n;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("ExplodeBlock(" + handle + ") failed: " + ex.Message);
+                return -1;
+            }
+        }
+    }
+}

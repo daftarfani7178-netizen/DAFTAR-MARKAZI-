@@ -1,0 +1,10 @@
+{
+  "name": "asbuilt-shop-checklist",
+  "productName": "AsBuiltChecklist",
+  "version": "1.0.0",
+  "description": "چک‌لیست ازبیلت و نقشه‌های شاپ — نسخه ویندوز",
+  "main": "main.js",
+  "author": "Technical Office",
+  "license": "MIT",
+  "private": true
+}

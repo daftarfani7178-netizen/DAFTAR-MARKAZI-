@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>محاسبه‌گر وزن میلگرد سقف | برآورد به تفکیک سایز</title>
+  <meta name="description" content="محاسبه وزن میلگرد مصرفی انواع سقف: تیرچه و بلوک، متال دک، وافل، کوبیاکس، کرمیت و دال بتنی — به تفکیک سایز و بر متر مربع">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+        <path d="M5 9h22M5 16h22M5 23h22"/>
+        <path d="M10 5v22M22 5v22" opacity=".5"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>محاسبه‌گر وزن میلگرد سقف</h1>
+      <p>برآورد میلگرد مصرفی به تفکیک سایز — تیرچه، متال دک، وافل، کوبیاکس و سایر سیستم‌ها</p>
+    </div>
+  </div>
+  <div class="header-actions no-print">
+    <button class="btn" id="btnPrint" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+      چاپ / PDF
+    </button>
+    <button class="btn" id="btnCsv" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      خروجی CSV
+    </button>
+    <button class="btn ghost" id="btnResetAll" type="button">بازنشانی کل</button>
+  </div>
+</header>
+
+<div class="summary-strip no-print">
+  <div class="summary-inner">
+    <div class="sum-item"><span>نوع سقف</span><b id="sumType">—</b></div>
+    <div class="sum-item"><span>وزن هر متر مربع</span><b id="sumM2">—</b></div>
+    <div class="sum-item"><span>وزن کل</span><b id="sumTotal">—</b></div>
+    <div class="sum-item"><span>شاخه ۱۲ متری</span><b id="sumBars">—</b></div>
+    <div class="sum-item"><span>مساحت کل</span><b id="sumArea">—</b></div>
+  </div>
+</div>
+
+<main class="container">
+
+  <!-- 1. type -->
+  <section class="panel" id="sec-type">
+    <div class="panel-head">
+      <span class="step-num">۱</span>
+      <div class="panel-title">
+        <h2>نوع سقف</h2>
+        <p>سیستم سقف را انتخاب کنید. پارامترها و اقلام هر سیستم جداگانه نگه داشته می‌شود.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="type-grid" id="typeGrid"></div>
+    </div>
+  </section>
+
+  <!-- 2. geometry -->
+  <section class="panel" id="sec-geom">
+    <div class="panel-head">
+      <span class="step-num">۲</span>
+      <div class="panel-title">
+        <h2>مشخصات هندسی اجرا</h2>
+        <p>ابعاد اجرایی که بر فاصله و تعداد میلگردها اثر می‌گذارد.</p>
+      </div>
+      <div class="panel-head-actions">
+        <button class="mini-btn" id="resetType" type="button">بازگشت به پیش‌فرض</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="geom-grid" id="geomGrid"></div>
+      <div class="derived-row" id="derivedRow"></div>
+    </div>
+  </section>
+
+  <!-- 3. items -->
+  <section class="panel" id="sec-items">
+    <div class="panel-head">
+      <span class="step-num">۳</span>
+      <div class="panel-title">
+        <h2>اقلام میلگرد</h2>
+        <p>برای هر قلم، سایز و روش محاسبه را تعیین کنید. اقلام را می‌توانید اضافه، حذف یا دستی ویرایش کنید.</p>
+      </div>
+      <div class="panel-head-actions">
+        <button class="btn small" id="addItem" type="button">+ افزودن قلم</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="items-list" id="itemsList"></div>
+    </div>
+  </section>
+
+  <!-- 4. basis -->
+  <section class="panel" id="sec-basis">
+    <div class="panel-head">
+      <span class="step-num">۴</span>
+      <div class="panel-title">
+        <h2>مبنای محاسبه و تعمیم به کل سقف</h2>
+        <p>اقلام «تعدادی» و «سنجاقی» برای مساحت مبنا تعریف می‌شوند، سپس به مساحت کل تعمیم می‌یابند.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="basis-grid">
+        <label class="field">
+          <span class="field-label">مساحت مبنا (محدوده ورود اقلام)</span>
+          <span class="input-wrap">
+            <input id="unitArea" type="number" min="0.1" step="0.5" value="1" inputmode="decimal">
+            <span class="unit">m²</span>
+          </span>
+          <span class="field-hint">پیش‌فرض ۱ متر مربع؛ اگر اقلام را برای ۲ متر مربع وارد می‌کنید، عدد ۲ را بگذارید.</span>
+        </label>
+        <label class="field">
+          <span class="field-label">مساحت کل سقف</span>
+          <span class="input-wrap">
+            <input id="totalArea" type="number" min="0" step="10" value="100" inputmode="decimal">
+            <span class="unit">m²</span>
+          </span>
+          <span class="field-hint">مساحت ناخالص سقف (بدون کسر بازشوها).</span>
+        </label>
+        <label class="field">
+          <span class="field-label">پرت و ضایعات</span>
+          <span class="input-wrap">
+            <input id="waste" type="number" min="0" step="0.5" value="5" inputmode="decimal">
+            <span class="unit">%</span>
+          </span>
+          <span class="field-hint">برای برش، وصله و دورریز میلگرد.</span>
+        </label>
+      </div>
+      <div class="basis-foot">
+        <div class="quick-row">
+          <span class="quick-label">مساحت مبنا:</span>
+          <button class="chip-btn" data-unit="1" type="button">۱ m²</button>
+          <button class="chip-btn" data-unit="2" type="button">۲ m²</button>
+          <button class="chip-btn" data-unit="5" type="button">۵ m²</button>
+          <button class="chip-btn" data-unit="10" type="button">۱۰ m²</button>
+        </div>
+        <div class="quick-row">
+          <span class="quick-label">مساحت کل:</span>
+          <button class="chip-btn" data-area="100" type="button">۱۰۰</button>
+          <button class="chip-btn" data-area="200" type="button">۲۰۰</button>
+          <button class="chip-btn" data-area="500" type="button">۵۰۰</button>
+          <button class="chip-btn" data-area="1000" type="button">۱۰۰۰</button>
+        </div>
+        <div class="multiplier" id="multiplier"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. results -->
+  <section class="panel" id="sec-results">
+    <div class="panel-head">
+      <span class="step-num">۵</span>
+      <div class="panel-title">
+        <h2>نتایج محاسبه</h2>
+        <p>وزن کل و وزن هر متر مربع، به تفکیک سایز میلگرد.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="print-meta" id="printMeta"></div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="results-grid">
+        <div class="sub-panel">
+          <h3>توزیع وزن بر اساس سایز</h3>
+          <div class="chart" id="chart"></div>
+        </div>
+        <div class="sub-panel exec-panel">
+          <h3>خلاصه اجرایی</h3>
+          <div class="exec" id="execSummary"></div>
+        </div>
+      </div>
+
+      <div class="sub-panel">
+        <h3>وزن به تفکیک سایز</h3>
+        <div class="table-wrap">
+          <table id="sizeTable"></table>
+        </div>
+      </div>
+
+      <div class="sub-panel">
+        <h3>ریزش اقلام</h3>
+        <div class="table-wrap">
+          <table id="itemTable"></table>
+        </div>
+      </div>
+
+      <details class="help">
+        <summary>راهنما، فرمول‌ها و فرضیات</summary>
+        <div class="help-body">
+          <ul>
+            <li>وزن واحد میلگرد: <code>w = d² / 162</code> کیلوگرم بر متر (قطر به میلی‌متر).</li>
+            <li>مش دوطرفه: طول میلگرد در هر متر مربع = <code>100 ÷ فاصله (cm)</code> در هر جهت.</li>
+            <li>سنجاقی: تعداد در هر متر مربع = <code>(تعداد جهت ÷ فاصله تیرچه) ÷ فاصله سنجاقی</code>.</li>
+            <li>اقلام تعدادی برای «مساحت مبنا» تعریف می‌شوند و با ضریب <code>مساحت کل ÷ مساحت مبنا</code> تعمیم می‌یابند.</li>
+            <li>وزن کل = وزن هر متر مربع × مساحت کل × (۱ + پرت).</li>
+            <li>مقادیر پیش‌فرض نمونه و بر اساس رویه رایج انتخاب شده‌اند؛ برای برآورد نهایی با نقشه اجرایی و فهرست بها تطبیق دهید.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <footer class="app-footer">
+    <p>این ابزار برای برآورد سریع میلگرد سقف است. مقادیر پیش‌فرض جنبه نمونه دارند و جایگزین متره دقیق از روی نقشه‌های اجرایی نیستند.</p>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><div class="noscript">برای استفاده از ماشین‌حساب باید جاوااسکریپت فعال باشد.</div></noscript>
+
+<script src="app.js"></script>
+</body>
+</html>

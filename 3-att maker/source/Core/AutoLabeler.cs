@@ -1,0 +1,381 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using AttributeMakerApp.Ac;
+
+namespace AttributeMakerApp.Core
+{
+    public enum LabelMode
+    {
+        Longitudinal,   // میلگرد طولی
+        Stirrup,        // خاموت / سنجاقی
+        Auto            // هر دو، بر اساس خود متن
+    }
+
+    public class LabelPlan
+    {
+        public LabelData Data;
+        public BarCallout Callout;
+        public string Kind = "";      // long | stirrup
+    }
+
+    /// <summary>
+    /// متن‌های نقشه را به برچسب تبدیل می‌کند. همین کلاس هم از پنجرهٔ برنامه استفاده می‌شود
+    /// و هم از حالت دسته‌ای، تا نتیجهٔ تست با نتیجهٔ کاربر یکی باشد.
+    /// </summary>
+    public static class AutoLabeler
+    {
+        public class Stats
+        {
+            public int Texts;
+            public int Callouts;
+            public int Made;
+            public int Skipped;
+            public int Long;
+            public int Stirrup;
+            public int NoLength;
+            public int NoSection;
+            public List<string> Skips = new List<string>();
+        }
+
+        /// <summary>متن‌هایی که فقط طول دارند (L=) و باید به نزدیک‌ترین فراخوان وصل شوند.</summary>
+        class LengthSpot
+        {
+            public TextItem Item;
+            public double Value;
+            public string RawText;
+            public string Unit;
+            public double Cm;
+        }
+
+        /// <summary>کادر همهٔ متن‌های نقشه؛ همهٔ برچسب‌ها باید از آن‌ها دوری کنند.</summary>
+        public static List<LabelPlan> Build(List<TextItem> items, AmSettings s, LabelMode mode,
+                                            bool autoSize, int maxLabels, string stirrupCode,
+                                            List<double[]> blockBoxes, out Stats stats)
+        {
+            stats = new Stats { Texts = items == null ? 0 : items.Count };
+            var plans = new List<LabelPlan>();
+            if (items == null || items.Count == 0) return plans;
+
+            var obstacles = new List<double[]>(items.Count + (blockBoxes == null ? 0 : blockBoxes.Count));
+            foreach (var it in items)
+            {
+                try
+                {
+                    it.EnsureBox();
+                    obstacles.Add(new[] { it.MinX, it.MinY, it.MaxX, it.MaxY });
+                }
+                catch { }
+            }
+
+            // بلاک‌های نقشه هم مانع‌اند؛ برچسب تازه روی هیچ بلاکی نمی‌نشیند
+            if (blockBoxes != null)
+                foreach (var b in blockBoxes)
+                    if (b != null && b.Length >= 4) obstacles.Add(b);
+
+            var cfg = s.LongBar;
+
+            // ۱) همهٔ فراخوان‌ها
+            var callouts = new List<BarCallout>();
+            var lengthSpots = new List<LengthSpot>();
+            foreach (var it in items)
+            {
+                var list = TextParser.ParseAll(it.Raw, cfg);
+                if (list.Count > 0)
+                {
+                    foreach (var c in list) { c.Source = it; callouts.Add(c); }
+                }
+                else
+                {
+                    double v; string u; double cm;
+                    if (TryLength(it, cfg, out v, out u, out cm))
+                        lengthSpots.Add(new LengthSpot { Item = it, Value = v, RawText = RawLengthText(it.Raw), Unit = u, Cm = cm });
+                }
+            }
+            stats.Callouts = callouts.Count;
+
+            // ۲) ساخت برچسب
+            foreach (var c in callouts)
+            {
+                if (maxLabels > 0 && plans.Count >= maxLabels) break;
+
+                var src = c.Source;
+                if (src == null) continue;
+
+                bool wantStirrup;
+                if (mode == LabelMode.Stirrup)
+                {
+                    // در حالت عرضی فقط خاموت/سنجاقی
+                    bool tie = c.HasSpacing || c.Legs > 0 || c.Suffix == "Ties";
+                    if (!tie) { stats.NoSection++; continue; }
+                    wantStirrup = true;
+                }
+                else if (mode == LabelMode.Longitudinal)
+                {
+                    // در حالت طولی، خاموت‌ها خوانده نمی‌شوند (ولی میلگرد توزیعی مثل 14#20@100 بله)
+                    if (c.IsStirrup)
+                    {
+                        stats.NoLength++;
+                        if (stats.Skips.Count < 40) stats.Skips.Add("stirrup-in-long: " + c.Raw);
+                        continue;
+                    }
+                    wantStirrup = false;
+                }
+                else
+                {
+                    // حالت خودکار: خاموتِ چندشاخه مثل «4Ø8@15» هم خاموت است،
+                    // ولی «14#20@100» میلگرد توزیعی است.
+                    // قاعدهٔ خودکار: فاصله + بی‌طول + قطر کوچک + تعداد کم = خاموت
+                    // «2X28Ø12@25» یا «14#20@100» میلگرد توزیعی‌اند، نه خاموت.
+                    wantStirrup = c.IsStirrup ||
+                                  (c.HasSpacing && !c.HasLength && c.Diameter <= 16 && c.Count <= 10);
+                }
+
+                if (!wantStirrup)
+                {
+                    double lenRaw; string lenUnit, lenText;
+                    if (!ResolveLength(c, lengthSpots, cfg, out lenRaw, out lenText, out lenUnit))
+                    {
+                        stats.NoLength++;
+                        if (stats.Skips.Count < 40) stats.Skips.Add("noL: " + c.Raw);
+                        continue;
+                    }
+
+                    int count = c.Count;
+                    int nEq;
+                    if (FindNEquals(items, src, out nEq)) count = nEq;
+
+                    double hook = s.HookTotalCm(s.LongBends, c.Diameter);
+                    string shape = s.Shapes.Straight;
+
+                    double labelHeight = LabelH(s, src, autoSize);
+                    plans.Add(new LabelPlan
+                    {
+                        Kind = "long",
+                        Callout = c,
+                        Data = MakeData(s, src, c,
+                            LengthText(lenText, lenUnit),
+                            shape,
+                            count,
+                            labelHeight, obstacles)
+                    });
+                    stats.Long++;
+                }
+                else
+                {
+                    double secA, secB;
+                    bool hasSec = FindSection(items, src, out secA, out secB);
+                    double h90 = s.HookTotalCm(s.StirrupBends, c.Diameter);
+                    double h135 = s.HookTotalCm(s.StirrupBends135, c.Diameter);
+
+                    int count = c.Count;
+                    int nEq;
+                    if (FindNEquals(items, src, out nEq)) count = nEq;
+
+                    double total; string shape;
+                    string code = string.IsNullOrWhiteSpace(stirrupCode) ? s.Shapes.Stirrup : stirrupCode.Trim();
+                    bool isCrosstie = Same(code, s.Shapes.Crosstie);
+                    bool isCrosstie90 = Same(code, s.Shapes.Crosstie90);
+
+                    if (hasSec)
+                    {
+                        double cover = CoverInMm(s);
+                        double big = (Math.Max(secA, secB) - 2 * cover) / 10.0;
+                        double small = (Math.Min(secA, secB) - 2 * cover) / 10.0;
+                        if (big <= 0 || small <= 0)
+                        {
+                            stats.NoSection++;
+                            if (stats.Skips.Count < 40) stats.Skips.Add("cover>sec: " + c.Raw);
+                            continue;
+                        }
+                        if (isCrosstie)
+                        {
+                            total = small + 2 * h135;
+                            shape = code + "," + Fmt(small) + "," + Fmt(h135) + "," + Fmt(h135);
+                        }
+                        else if (isCrosstie90)
+                        {
+                            total = small + h90 + h135;
+                            shape = code + "," + Fmt(small) + "," + Fmt(h90) + "," + Fmt(h135);
+                        }
+                        else
+                        {
+                            total = 2 * (big + small) + 2 * h135;
+                            shape = code + Fmt(big) + "," + Fmt(small);
+                        }
+                    }
+                    else
+                    {
+                        // در حالت خودکار، خاموت بدون مقطع ساخته نمی‌شود (L= ممکن است اندازهٔ نقشه باشد)
+                        if (mode == LabelMode.Auto)
+                        {
+                            stats.NoSection++;
+                            if (stats.Skips.Count < 40) stats.Skips.Add("noSec-auto: " + c.Raw);
+                            continue;
+                        }
+                        double lenRaw; string lenUnit, lenText;
+                        if (!ResolveLength(c, lengthSpots, cfg, out lenRaw, out lenText, out lenUnit))
+                        {
+                            stats.NoSection++;
+                            if (stats.Skips.Count < 40) stats.Skips.Add("noSec: " + c.Raw);
+                            continue;
+                        }
+                        double hooks = isCrosstie ? 2 * h135 : (isCrosstie90 ? h90 + h135 : 2 * h90);
+                        total = TextParser.ToCm(lenRaw, lenUnit, cfg) + hooks;
+                        shape = code + Fmt(total);
+                    }
+
+                    double labelHeightS = LabelH(s, src, autoSize);
+                    plans.Add(new LabelPlan
+                    {
+                        Kind = "stirrup",
+                        Callout = c,
+                        Data = MakeData(s, src, c, "L=" + Fmt(total) + "cm", shape, count, labelHeightS, obstacles)
+                    });
+                    stats.Stirrup++;
+                }
+            }
+
+            stats.Made = plans.Count;
+            return plans;
+        }
+
+        static LabelData MakeData(AmSettings s, TextItem src, BarCallout c, string length, string shape,
+                                  int count, double labelHeight, List<double[]> obstacles)
+        {
+            src.EnsureBox();
+            return new LabelData
+            {
+                Position = string.IsNullOrEmpty(c.Position) ? "//" : c.Position,
+                Diameter = s.LongBar.RebarSymbol + c.Diameter + (c.HasSpacing ? "@" + c.SpacingRaw : ""),
+                Length = length,
+                Shape = shape,
+                Count = count.ToString(),
+                Partial = c.Partial.ToString(),
+                InsertPoint = new Vec3(src.MaxX, (src.MinY + src.MaxY) / 2, 0),
+                TextHeight = labelHeight,
+                Layer = src.Layer,
+                Placement = s.Label.Placement,
+                AvoidMinX = src.MinX, AvoidMaxX = src.MaxX,
+                AvoidMinY = src.MinY, AvoidMaxY = src.MaxY,
+                Obstacles = obstacles
+            };
+        }
+
+        static string LengthText(string rawText, string unit)
+        {
+            string s = "L=" + (string.IsNullOrEmpty(rawText) ? "0" : rawText);
+            if (!string.IsNullOrEmpty(unit)) s += unit;
+            return s;
+        }
+
+        static string RawLengthText(string raw)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(TextParser.Clean(raw),
+                @"(?<![A-Za-z])L\s*=\s*(?<v>\d+(?:[.,]\d+)?)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (m.Success) return m.Groups["v"].Value.Replace(',', '.');
+            m = System.Text.RegularExpressions.Regex.Match(TextParser.Clean(raw), @"\(\s*(?<v>\d{2,6}(?:[.,]\d+)?)");
+            if (m.Success) return m.Groups["v"].Value.Replace(',', '.');
+            return "";
+        }
+
+        static bool ResolveLength(BarCallout c, List<LengthSpot> spots, LongBarSettings cfg,
+                                  out double value, out string rawText, out string unit)
+        {
+            if (c.HasLength)
+            {
+                value = c.Length.Value;
+                rawText = string.IsNullOrEmpty(c.LengthRawText) ? value.ToString("0.##") : c.LengthRawText;
+                unit = c.LengthUnit ?? "";
+                return true;
+            }
+
+            value = 0; rawText = ""; unit = "";
+            var src = c.Source;
+            if (src == null || spots.Count == 0) return false;
+
+            double h = Math.Max(src.Height, 0.5);
+            double maxD = 15 * h;          // فقط طولِ چسبیده به همان فراخوان؛ نه جزئیات همسایه
+            double best = double.MaxValue;
+            LengthSpot hit = null;
+            foreach (var sp in spots)
+            {
+                double d = sp.Item.Position.DistanceTo(src.Position);
+                if (d > maxD) continue;
+                if (d < best) { best = d; hit = sp; }
+            }
+            if (hit == null) return false;
+            value = hit.Value;
+            rawText = string.IsNullOrEmpty(hit.RawText) ? hit.Value.ToString("0.##") : hit.RawText;
+            unit = hit.Unit;
+            return true;
+        }
+
+        static bool TryLength(TextItem it, LongBarSettings cfg, out double value, out string unit, out double cm)
+        {
+            return TextParser.TryParseAnyLength(it.Raw, cfg, out value, out unit, out cm);
+        }
+
+        public static bool FindNEquals(List<TextItem> items, TextItem self, out int n)
+        {
+            if (TextParser.TryParseNEquals(self.Raw, out n)) return true;
+            n = 0;
+            double h = Math.Max(self.Height, 0.5);
+            double maxD = 40 * h, best = double.MaxValue;
+            foreach (var o in items)
+            {
+                if (o == self) continue;
+                int v;
+                if (!TextParser.TryParseNEquals(o.Raw, out v)) continue;
+                double dx = o.X - self.X, dy = o.Y - self.Y;
+                double dist = Math.Sqrt(dx * dx + dy * dy);
+                if (dist > maxD || dist >= best) continue;
+                best = dist; n = v;
+            }
+            return n > 0;
+        }
+
+        public static bool FindSection(List<TextItem> items, TextItem self, out double a, out double b)
+        {
+            if (TextParser.TryParseSection(self.Raw, out a, out b)) return true;
+            a = 0; b = 0;
+            double h = Math.Max(self.Height, 0.5);
+            double maxD = 40 * h;
+            double best = double.MaxValue;
+            foreach (var o in items)
+            {
+                if (o == self) continue;
+                double x, y;
+                if (!TextParser.TryParseSection(o.Raw, out x, out y)) continue;
+                double dx = o.X - self.X, dy = o.Y - self.Y;
+                double dist = Math.Sqrt(dx * dx + dy * dy);
+                if (dist > maxD || dist >= best) continue;
+                best = dist; a = x; b = y;
+            }
+            return a > 0 && b > 0;
+        }
+
+        public static double CoverInMm(AmSettings s)
+        {
+            switch ((s.Stirrup.CoverUnit ?? "cm").ToLowerInvariant())
+            {
+                case "m": return s.Stirrup.CoverCm * 1000;
+                case "mm": return s.Stirrup.CoverCm;
+                default: return s.Stirrup.CoverCm * 10;
+            }
+        }
+
+        static string Fmt(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture); }
+
+        static bool Same(string a, string b)
+        {
+            return string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        static double LabelH(AmSettings s, TextItem src, bool autoSize)
+        {
+            if (autoSize) return Math.Max(src.Height, 0.0001);
+            return Math.Max(s.Label.DrawingHeight(s.LongBar.Unit), 0.0001);
+        }
+    }
+}

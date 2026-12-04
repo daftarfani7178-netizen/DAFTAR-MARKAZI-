@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>چک لیست نظارت کارگاهی — ابنیه</title>
+<meta name="theme-color" content="#1F3864">
+<link rel="icon" href="data:image/png;base64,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">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#E9EDF5; --panel:#fff; --ink:#14213A; --muted:#697A93; --line:#E2E8F2;
+  --navy:#1F3864; --blue:#2E5395; --soft:#F4F7FC; --gold:#B98A2E; --green:#2E7D5B;
+  --shadow:0 10px 30px rgba(20,33,58,.08);
+}
+html,body{height:100%}
+body{
+  margin:0; color:var(--ink); font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;
+  background:radial-gradient(1100px 620px at 85% -10%,#F8FAFE 0%,#E9EDF5 55%,#E4E9F3 100%);
+  -webkit-font-smoothing:antialiased;
+}
+.app{display:flex;gap:18px;padding:18px;height:100vh;max-width:1680px;margin:0 auto}
+
+/* ---------- sidebar ---------- */
+.sidebar{width:330px;flex:0 0 330px;background:var(--panel);border-radius:20px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.7)}
+.brand{display:flex;gap:12px;align-items:center;padding:20px 20px 14px}
+.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#2E5395,#1F3864);
+  color:#fff;display:grid;place-items:center;font-weight:700;font-size:20px;box-shadow:0 8px 18px rgba(31,56,100,.28)}
+.brand h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.2px}
+.brand p{font-size:11.5px;margin:3px 0 0;color:var(--muted)}
+.search{margin:2px 16px 10px;position:relative}
+.search input{width:100%;padding:11px 38px 11px 40px;border:1px solid var(--line);border-radius:12px;
+  background:#F8FAFD;font:inherit;font-size:12.5px;color:var(--ink);outline:none;transition:.18s}
+.search input::placeholder{color:#9AA9BF}
+.search input:focus{border-color:#B9C8E4;background:#fff;box-shadow:0 0 0 4px rgba(46,83,149,.09)}
+.search .ico{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#93A2B8;display:flex}
+.search kbd{position:absolute;left:10px;top:50%;transform:translateY(-50%);font:inherit;font-size:10px;
+  color:#9AA9BF;border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:#fff}
+.list{overflow-y:auto;padding:4px 10px 10px;flex:1;scrollbar-width:thin;scrollbar-color:#CBD6E6 transparent}
+.list::-webkit-scrollbar{width:8px}
+.list::-webkit-scrollbar-thumb{background:#D3DDEC;border-radius:8px;border:2px solid #fff}
+.sec{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:9px 12px;
+  border-radius:12px;cursor:pointer;text-align:right;font:inherit;color:var(--ink);position:relative;transition:background .15s}
+.sec:hover{background:#F5F8FD}
+.sec.active{background:#EDF2FB;box-shadow:inset -3px 0 0 var(--blue)}
+.sec-code{font-size:10.5px;color:#8296B3;min-width:20px;font-variant-numeric:tabular-nums}
+.sec.active .sec-code{color:var(--blue)}
+.sec-name{flex:1;font-size:13px;line-height:1.55}
+.sec.active .sec-name{font-weight:600;color:var(--navy)}
+.sec-count{font-size:10.5px;background:#F1F4FA;color:#5C7090;border-radius:20px;padding:2px 8px;min-width:26px;text-align:center}
+.sec.done .sec-count{background:#E4F3EA;color:var(--green)}
+.sec.done .sec-count::before{content:"✓ ";font-size:9px}
+.side-foot{padding:12px 20px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);
+  display:flex;justify-content:space-between;align-items:center}
+.side-foot b{color:var(--navy);font-weight:600}
+
+/* ---------- main ---------- */
+.main{flex:1;min-width:0;background:var(--panel);border-radius:20px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.7)}
+.topbar{display:flex;align-items:center;gap:12px;padding:13px 22px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.crumb{font-size:11.5px;color:var(--muted);flex:1;display:flex;align-items:center;gap:6px}
+.crumb b{color:#3B4E6B;font-weight:600}
+.menu-btn{display:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 10px;cursor:pointer}
+.scroll{flex:1;overflow-y:auto;padding:0 22px 22px;scrollbar-width:thin;scrollbar-color:#CBD6E6 transparent}
+.scroll::-webkit-scrollbar{width:9px}
+.scroll::-webkit-scrollbar-thumb{background:#D3DDEC;border-radius:8px;border:2px solid #fff}
+
+.hero{margin:18px 0 0;border-radius:18px;background:linear-gradient(135deg,#25406D 0%,#1B3054 58%,#16294A 100%);
+  color:#fff;padding:20px 24px;display:flex;align-items:center;gap:20px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;left:-60px;bottom:-120px;width:280px;height:280px;border-radius:50%;
+  background:radial-gradient(circle,rgba(185,138,46,.22),transparent 68%)}
+.hero .h-code{font-size:11px;letter-spacing:.5px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);
+  padding:3px 9px;border-radius:20px;color:#E8D9B4;margin-bottom:8px;display:inline-block}
+.hero h2{margin:0;font-size:25px;font-weight:700;letter-spacing:-.3px;line-height:1.35}
+.hero .h-sub{margin:7px 0 0;font-size:12px;color:#B9C7DD;line-height:1.9}
+.hero .h-sub span{color:#fff;font-weight:600}
+.hero-main{flex:1;min-width:0;position:relative;z-index:1}
+.ring-wrap{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:96px}
+.ring{width:76px;height:76px;transform:rotate(-90deg)}
+.ring .bgc{fill:none;stroke:rgba(255,255,255,.16);stroke-width:6}
+.ring .fgc{fill:none;stroke:#7FC8A4;stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .35s ease}
+.ring-txt{position:absolute;top:50%;left:50%;transform:translate(-50%,-54%);font-size:16px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.ring-lbl{font-size:10.5px;color:#B9C7DD}
+
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border:1px solid #E7EDF7;
+  border-radius:10px;padding:6px 11px;font-size:11.5px;color:#44546A}
+.chip b{color:#22334F;font-weight:600}
+.chip i{font-style:normal;color:#93A2B8;font-size:10px}
+
+.toolbar{display:flex;align-items:center;gap:10px;padding:16px 0 12px;flex-wrap:wrap}
+.tb-left{display:flex;gap:8px;margin-right:auto}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:11px;border:1px solid var(--line);
+  background:#fff;font:inherit;font-size:12px;color:#33445F;cursor:pointer;transition:.16s;white-space:nowrap}
+.btn:hover{background:#F6F9FE;border-color:#CFDAEC}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(135deg,#2E5395,#1F3864);color:#fff;border-color:transparent;
+  box-shadow:0 8px 18px rgba(31,56,100,.22)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent}
+.btn svg{flex:0 0 auto}
+.switch{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:#5A6C87;cursor:pointer;user-select:none}
+.switch input{accent-color:#2E5395;width:15px;height:15px;cursor:pointer}
+
+.tablewrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+thead th{position:sticky;top:0;background:#F7F9FD;z-index:3;font-size:11.5px;color:#4A5D7A;font-weight:600;
+  padding:11px 14px;border-bottom:1px solid var(--line);text-align:right}
+thead th.c{text-align:center}
+tbody td{padding:10px 14px;border-bottom:1px solid #F0F3F9;font-size:13px;line-height:1.85;vertical-align:top}
+tr.item:last-child td{border-bottom:0}
+tr.item:hover td{background:#FAFCFF}
+tr.item.checked td{background:#F4FAF6}
+tr.item.checked .txt{color:#5F7168}
+tr.group td{background:#EDF2FB;color:var(--navy);font-weight:600;font-size:11.5px;padding:7px 14px;border-bottom:1px solid #E1E9F7}
+tr.group td::before{content:"▾";color:#8FA6C8;margin-left:7px;font-size:10px}
+td.num{color:#93A2B8;font-size:11.5px;text-align:center;font-variant-numeric:tabular-nums}
+td.chk{text-align:center;width:52px}
+td.chk input{width:17px;height:17px;accent-color:#2E7D5B;cursor:pointer;margin-top:4px}
+.txt{display:block}
+.pill{display:inline-block;font-size:10px;background:#F1F4FA;color:#7A8CA6;border-radius:6px;padding:0 6px;margin-right:6px}
+
+.empty{margin:18px 0;padding:34px 26px;border:1px dashed #D3DDEC;border-radius:16px;text-align:center;background:#FBFCFE}
+.empty .ico{width:52px;height:52px;border-radius:16px;background:#EDF2FB;display:grid;place-items:center;margin:0 auto 14px;color:var(--blue)}
+.empty h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.empty p{margin:0 auto;max-width:560px;font-size:12.5px;color:var(--muted);line-height:2}
+.empty .btn{margin-top:16px}
+.preview{margin:18px auto 0;max-width:620px;text-align:right;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.preview div{display:flex;font-size:11.5px;border-bottom:1px solid #F0F3F9}
+.preview div:last-child{border:0}
+.preview span{flex:1;padding:8px 10px;color:#5A6C87}
+.preview span:first-child{max-width:44px;text-align:center;color:#93A2B8;background:#F7F9FD}
+
+.modal{position:fixed;inset:0;background:rgba(16,26,45,.45);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+.modal.on{display:flex}
+.modal-card{background:#fff;border-radius:18px;max-width:560px;width:100%;padding:26px 28px 22px;box-shadow:0 30px 70px rgba(16,26,45,.3);position:relative}
+.modal-card h3{margin:0 0 6px;font-size:17px;color:var(--navy)}
+.modal-card p{margin:0 0 14px;font-size:12.5px;color:var(--muted);line-height:2}
+.steps{counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{position:relative;padding:10px 42px 10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;font-size:12.5px;line-height:1.95;background:#FBFCFE}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;right:12px;top:11px;width:22px;height:22px;border-radius:8px;background:#EDF2FB;color:var(--blue);font-size:11px;display:grid;place-items:center;font-weight:700}
+.steps li b{color:#22334F}
+.modal-close{position:absolute;left:16px;top:16px;border:0;background:#F1F4FA;width:30px;height:30px;border-radius:10px;cursor:pointer;color:#5A6C87;font-size:17px;line-height:1}
+.kbd{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:11px;background:#F7F9FD;color:#5A6C87}
+.toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,20px);background:#16294A;color:#fff;
+  padding:11px 18px;border-radius:12px;font-size:12.5px;opacity:0;pointer-events:none;transition:.25s;
+  box-shadow:0 12px 30px rgba(22,41,74,.3);z-index:99}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1080px){
+  .app{padding:10px;gap:10px}
+  .sidebar{position:fixed;inset:10px auto 10px 10px;z-index:50;transform:translateX(-110%);transition:.25s}
+  .sidebar.open{transform:none}
+  .menu-btn{display:inline-flex}
+  .hero h2{font-size:20px}
+  .scroll{padding:0 14px 14px}
+  .topbar{padding:11px 14px}
+}
+@media print{
+  body{background:#fff}
+  .app{padding:0;height:auto;display:block}
+  .sidebar,.topbar,.toolbar,.hero::after,.toast,.modal{display:none!important}
+  .main{box-shadow:none;border:0;border-radius:0}
+  .scroll{overflow:visible;padding:0}
+  .hero{background:#fff;color:#000;border:1px solid #999;border-radius:0;padding:8px 0}
+  .hero h2{font-size:16px;color:#000}
+  .hero .h-sub{color:#333}
+  .hero .h-sub span{color:#000}
+  .ring-wrap{display:none}
+  .meta{display:none}
+  table{font-size:9pt}
+  thead th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr.group td{background:#eee!important}
+  td.chk input{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">چ</div>
+      <div>
+        <h1>چک لیست نظارت کارگاهی</h1>
+        <p>ابنیه — پروژه سبلان</p>
+      </div>
+    </div>
+    <div class="search">
+      <span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+      <input id="q" type="search" placeholder="جستجوی بخش یا مورد کنترل…" autocomplete="off">
+      <kbd>/</kbd>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="side-foot"><span><b id="fSec">32</b> بخش</span><span><b id="fItem">555</b> مورد کنترل</span></div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="فهرست">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="crumb">چک لیست‌ها <span>/</span> <b id="crumb">—</b></div>
+      <button class="btn ghost" id="helpBtn" title="راهنمای اجرا">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4"/><path d="M12 17.2h.01"/></svg>
+        راهنما
+      </button>
+      <button class="btn ghost" id="printBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+        چاپ
+      </button>
+      <button class="btn primary" id="exportBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        خروجی اکسل
+      </button>
+    </div>
+
+    <div class="scroll" id="scroll">
+      <section class="hero">
+        <div class="hero-main">
+          <span class="h-code" id="hCode">بخش ۰۲</span>
+          <h2 id="hTitle">—</h2>
+          <p class="h-sub" id="hSub">—</p>
+        </div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 76 76">
+            <circle class="bgc" cx="38" cy="38" r="31"></circle>
+            <circle class="fgc" id="ringFill" cx="38" cy="38" r="31"
+                    stroke-dasharray="194.8" stroke-dashoffset="194.8"></circle>
+          </svg>
+          <div class="ring-txt" id="ringTxt">۰٪</div>
+          <div class="ring-lbl">تکمیل شده</div>
+        </div>
+      </section>
+
+      <div class="meta" id="meta"></div>
+
+      <div class="toolbar" id="toolbar">
+        <label class="switch"><input type="checkbox" id="withStatus"> درج وضعیت تیک‌ها در فایل خروجی</label>
+        <div class="tb-left">
+          <button class="btn ghost" id="checkAll">انتخاب همه</button>
+          <button class="btn ghost" id="clearAll">پاک کردن</button>
+          <span class="chip" id="counter" style="padding:8px 12px">۰ از ۰</span>
+        </div>
+      </div>
+
+      <div id="content"></div>
+    </div>
+  </main>
+</div>
+<div class="modal" id="helpModal">
+  <div class="modal-card">
+    <button class="modal-close" id="helpClose" aria-label="بستن">×</button>
+    <h3>اجرای برنامه به‌صورت یک پنجرهٔ مستقل</h3>
+    <p>این برنامه کاملاً آفلاین است؛ هیچ داده‌ای به اینترنت فرستاده نمی‌شود و همهٔ تیک‌ها روی همین کامپیوتر ذخیره می‌شوند.</p>
+    <ol class="steps">
+      <li>فایل <b>برنامه چک لیست.html</b> را در مرورگر کروم باز کنید.</li>
+      <li>منوی <b>⋮</b> ← <b>Cast, save and share</b> ← <b>Create shortcut…</b></li>
+      <li>تیک <b>Open as window</b> را بزنید و <b>Create</b> کنید؛ یک آیکون روی دسکتاپ ساخته می‌شود که برنامه را در پنجرهٔ مستقل (بدون نوار آدرس) باز می‌کند.</li>
+    </ol>
+    <p style="margin:14px 0 0">میان‌بر صفحه‌کلید: <span class="kbd">/</span> جستجو &nbsp;·&nbsp; <span class="kbd">Esc</span> پاک کردن جستجو &nbsp;·&nbsp; برای آیکون از فایل <b>app.ico</b> استفاده کنید.</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DATA = {"total":555,"sections":[{"id":1,"c":"01","n":"مجوز (order)","k":"permit","d":"436313","p":2,"m":{"کارفرما":"شرکت بنا سازان سیاح","پروژه":"پروژه سبلان","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[]},{"id":2,"c":"02","n":"تجهیز کارگاه","k":"checklist","d":"101","p":3,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","ارائه طرح جانمایی از سوي پیمانکار"],["","تأمین آب موقت درکارگاه"],["","تأمین برق موقت درکارگاه"],["","تأمین تلفن موقت درکارگاه"],["","نصب تابلوهاي مربوط به مشخصات پروژه با ابعاد مشخص"],["","مشخص کردن حریم کارگاه و اجراي حصارموقت"],["","تأمین راه دسترسی موقت"],["","احداث محل اسکان نگهبانی با رعایت نکات HSE"],["","احداث محل دفتر کارگاه با کلیه تجهیزات مناسب جهت کارکنان کارفرما با رعایت نکات HSE"],["","احداث محل دفتر کارگاه با کلیه تجهیزات مناسب جهت کارکنان مشاور با رعایت نکات HSE"],["","احداث محل سکونت کارگران با امکانات رفاهی با رعایت نکات HSE"],["","احداث محل دفتر پیمانکار با کلیه تجهیزات و رعایت نکات HSE"],["","احداث محل سرویس بهداشتی و حمام به تعداد مورد نیاز"],["","احداث انبار وسایل ساختمانی با رعایت نکات HSE"],["","احداث انبار سیمان یا سیلو و رعایت نکات ایمنی در دپوي آن"],["","احداث محل مناسب جهت دپوي مصالح و نحوه دپو کردن طبق اصول فنی"],["","تهیه وسایل ایمنی جهت کارکنان (کلاه، کفش،کمربند ایمنی و....)"],["","تهیه دماسنج و نصب آن در کارگاه جهت کنترل روزانه دماي هوا"],["","استقرار ماشین‏آلات کارگاهی مطابق با حجم پروژه"],["","تهیه نقشه مجلد در کارگاه و نصب برنامه زمان‏بندي"],["","بیمه تجهیز کارگاه توسط پیمانکار"],["","بیمه مسئولیت مدنی"],["","بیمه تمام خطر"],["","تهیه گزارش های روزانه"],["","تهیه چک لیست ماشین‏آلات کارگاهی به همراه گواهینامه فنی و تکمیل روزانه و آرشیو آن در محل دفتر کارگاه"],["","تهیه عکس و فیلم از مراحل مختلف کار مخصوصاً عملیات پنهان جهت مستندات"],["","نصب تابلو و علائم هشداردهنده که در شب و روز قابل روئیت باشد"],["","کمکهای اولیه در دسترس، متناسب با نوع کار و تعداد کارگران"],["","وسایل ارتباطی برای تماس فوری با مراکز اورژانس و آتش‏نشانی"],["","محل غذاخوری کارکنان و کارگران"],["","کیفیت لازم مصالح و متریال ورودی به کارگاه"],["","اجرای سیستم اتصال به زمین (ارت)"],["","احداث تعمیرگاه فنی در کارگاه به منظور انجام سرویس‏های دوره‏ای ماشین‏آلات"],["","تأمین روشنایی در کارگاه"]]},{"id":3,"c":"03","n":"آماده‌سازی قبل از پی‌کنی","k":"checklist","d":"104","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","دریافت مجوزهاي مورد نیاز و پروانه ساخت"],["","در صورت لزوم بررسی معارضین واقع در کارگاه با توجه به استعلامات صورت گرفته از مراجع ذيربط و مشخص کردن محل دقیق آنها با سونداژ"],["","کنترل رعایت حریم‏هاي لازم ساختمان از تأسیسات برق ، گاز و ..."],["","آماده کردن وسایل مورد نیاز جهت انجام عملیات ساختمانی"],["","بوته‏کنی و برداشتن عوارض مزاحم و تسطیح نسبی"],["","کنترل کف و بر مطابق با ضوابط شهرداري"],["","صحت استقرار ساختمان نسبت به پلان مجموعه"],["","بررسی احتمال وجود قنات، چاه و معارضهاي دیگر"],["","تعیین بنچ مارك و کنترل آن توسط گروه نقشه‏برداري و تثبیت آن تا پایان کار"],["","صحت پلان پی‏کنی شامل ابعاد و زوایا"],["","تعیین رقوم نقاط مختلف زمین در کنجها نسبت به بنچ مارك تثبیت شده"],["","میخکوبی آکسها جهت کنترل بعدي"],["","گمانه‏زنی به تعداد مشخص جهت تشخیص وضعیت خاك"],["","برداشت از توپوگرافی زمین و مقایسه آن با نقشه سایت و تهیه لیست کوپاژ"],["","در صورت احتمال خطر ایمنی و پایداری از طریق روشهایی نظیر شمع، سپر و مهارهای مناسب و رعایت فاصله لازم و ایمن و یا سازه نگهبان تأمین می‏گردد."]]},{"id":4,"c":"04","n":"پی‌کنی","k":"checklist","d":"105","p":1,"m":{"پروژه":"پروژه سبلان","شماره پرمیت":"PR-ST-030","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["","بررسی نقشه پی‏کنی با سازه از لحاظ ابعاد و اندازه"],["","بررسی آزمایش خاك جهت تعیین و کنترل مقاومت خاك در نظر گرفته شده با وضع موجود به جهت تعیین ارتفاع پی‏کنی"],["","بررسی وضعیت ساختمانهاي مجاور و اجراي سازه نگهبان قبل از شروع عملیات و اخذ مجوزهای حقوقی در صورتیکه نیاز به پیشروی در زیر ساختمان مجاور می‏باشد (عملیات نیلینگ)"],["","کنترل ابعاد و زوایاي پی‏کنی و گچ‏ریزي و مشخص نمودن محل خاکبرداري"],["","اعلام گزارش برخورد با قنات و پیش‏بینی‏هاي لازم"],["","پیش‏بینی زهکشی در مواقع برخورد با آبهاي زیرزمینی"],["","کنترل تراز و رگلاژ کف پی در رقوم مختلف"],["","تسطیح و رگلاژ کف و بدنه پی‏کنی در صورت نیاز"],["","تنظیم صورتجلسه پی‏کنی و خاکبرداري"],["","تنظیم صورتجلسه طبقه‏بندی خاک و فاصله حمل آن"],["","حضور مسئول نظارت بر ورود و خروج ماشین‏آلات و نفرات (در صورت پی‏کنی عمیق و وسیع)"],["","حضور مسئول نظارت بر ورود و خروج ماشین‏آلات و نفرات (در صورت پی‏کنی عمیق و وسیع)"],["","کنترل حصار لبه گود و برداشت خاکهای غیر ایمن تاج گود برداری"]]},{"id":5,"c":"05","n":"بتن مگر","k":"checklist","d":"106","p":1,"m":{"پروژه":"پروژه سبلان","شماره پرمیت":"PR-ST-035","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["","کنترل وسایل و تجهیزات مورد نیاز (بتونیر، پیمانه و ...)"],["","کنترل خاك از لحاظ هوازدگی و دور کردن خاکهاي اطراف از محل پی"],["","کنترل مصالح مورد نیاز (شن، ماسه، آب و سیمان)"],["","کنترل عیار سیمان"],["","بررسی آکسها، رقوم و کد ارتفاعی طبق نقشه"],["","کنترل ساخت بتن و نحوه بتن‏ریزي"],["","کنترل ضخامت وکنترل زمان ساخت بتن تا زمان اجرا"],["","کنترل سطح بتن مگر از نظر تراز بودن"],["","کنترل نگه‏داري وعمل آوري بتن ریخته شده تا اجراي عملیات"],["","کنترل نگه‏داري و عمل‏آوري بتن ریخته شده تا اجراي عملیات بعدي"],["","تجهیز کارگران به کفش، کلاه ایمنی و دستکش و عینک حفاظتی"],["","طراحی ایمن کلیه اجزای استفاده شده جهت مهارکردن بتن مگر"],["","کنترل دمای هوا و دمای بتن (بخصوص در فصول گرم و سرد)"],["","کنترل و رگلاژ کد کف توسط پیمانکار خاکبرداری"],["","کنترل ابعاد چاله های آسانسور محل چاهها"]]},{"id":6,"c":"06","n":"قالب‌بندی","k":"checklist","d":"107","p":1,"m":{"پروژه":"سبلان","شماره پرمیت":"PR-ST-039","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["وضعیت ظاهری","قالب"],["وضعیت ظاهری","درزهای قالب(آب بندی)"],["وضعیت ظاهری","داربست و پشت بند"],["وضعیت ظاهری","گونیا بودن گوشه و نبش قالب"],["وضعیت ظاهری","عدم پیچیدگی قالب"],["وضعیت ظاهری","هم راستا بودن بر ِقالب"],["وضعیت ظاهری","شاغول بودن"],["وضعیت داخلی","وسایل تنظیم"],["وضعیت داخلی","فاصله میلگردها از قالب(کاوربتن) با استفاده از اسپیسر یا لقمه بتنی"],["وضعیت داخلی","تمیز بودن سطح قالب"],["وضعیت داخلی","روغن زدن سطح قالب"],["ابعاد داخلی","طول"],["ابعاد داخلی","عرض"],["ابعاد داخلی","ارتفاع"],["پایداری","قالب"],["پایداری","داربست وپشت بند"],["پایداری","پایه اطمینان"],["","انطباق با نقشه های معماری و تأسیساتی"],["","تمهیدات برای بتن ریزی"],["","سکوها ومعابر حمل بتن"],["","پیش بینی سطوح واریز"],["","آمادگی سطوح واریز قبلی"],["","عاری بودن سطح زمین از روغن قالب"]]},{"id":7,"c":"07","n":"آرماتوربندی","k":"checklist","d":"1-108","p":4,"m":{"کارفرما":"شرکت بنا سازان سیاح","پروژه":"پروژه سبلان","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","نقشه/دستورکار":"moshaver050712","شماره پرمیت":"PR-ST-038","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["","ضخامت بتن مگر و جانمایی"],["","جانمایی فونداسیون مطابق نقشه و تطبیق ارتفاع فونداسیون"],["","خم ریشه آرماتورهای ستون -رعایت طول خم و جهت خم ( به سمت داخل حتما )"],["","ادامه خاموت ها و سنجاقی های ستون در فونداسیون - فاصله و شماره میلگردها -"],["","آرماتورهای طولی فونداسیون مطابق نقشه - شماره آرماتور و فاصله و چینش مناسب"],["","بررسی میلگرد های تقویتی در فونداسیون - تعداد و جانمایی و آرایش مناسب میلگردهای تقویتی در صورت گروه کردن -"],["","بررسی طول و محل اورلب آرماتورهای فونداسیون ( به هیچ عنوان در زیر ستون نباشد )"],["","کاور (Cover) آرماتورها از طرفین ( در صورت تماس با خاک حتما حداقل 7.5 سانتی متر ) - حفظ کاور در سطح زیرین فونداسیون -"],["","مناسب بودن خرک - بررسی سایز و ارتفاع مناسب مطابق با نقشه -"],["","کنترل چاله آسانسور - بررسی جانمایی و آرماتورگذاری و ارتفاع مطابق نقشه -"],["","ریشه پله مطابق نقشه - بررسی جانمایی و آرماتورگذاری -"],["","اجرای لوله گذاری مناسب در کف چاله آسانسور"],["","کنترل فونداسیون تاور - در صورت وجود -"],["","ضخامت دیوار برشی طبق نقشه"],["","کنترل آرماتور دیوار برشی - شماره آرماتور و فاصله و چنیش میلگرد های طولی و کمر کش و سنجاقی ها"],["","رعایت کاور دیوار برشی"],["","عبور کمر کش های دیوار برشی از داخل میلگردهای طولی"],["","چینش آرماتورها در المان مرزی دیوار برشی مطابق نقشه - خاموت ها و سنجاقی ها و... -"],["","ضخامت بتن مگر و جانمایی"],["","جانمایی فونداسیون مطابق نقشه و تطبیق ارتفاع فونداسیون"],["","خم ریشه آرماتورهای ستون -رعایت طول خم و جهت خم ( به سمت داخل حتما )"],["","ادامه خاموت ها و سنجاقی های ستون در فونداسیون - فاصله و شماره میلگردها -"],["","آرماتورهای طولی فونداسیون مطابق نقشه - شماره آرماتور و فاصله و چینش مناسب"],["","بررسی میلگرد های تقویتی در فونداسیون - تعداد و جانمایی و آرایش مناسب میلگردهای تقویتی در صورت گروه کردن -"],["","بررسی طول و محل اورلب آرماتورهای فونداسیون ( به هیچ عنوان در زیر ستون نباشد )"],["","کاور (Cover) آرماتورها از طرفین ( در صورت تماس با خاک حتما حداقل 7.5 سانتی متر ) - حفظ کاور در سطح زیرین فونداسیون -"],["","مناسب بودن خرک - بررسی سایز و ارتفاع مناسب مطابق با نقشه -"],["","کنترل چاله آسانسور - بررسی جانمایی و آرماتورگذاری و ارتفاع مطابق نقشه -"],["","ریشه پله مطابق نقشه - بررسی جانمایی و آرماتورگذاری -"],["","اجرای لوله گذاری مناسب در کف چاله آسانسور"],["","کنترل فونداسیون تاور - در صورت وجود -"],["","ضخامت دیوار برشی طبق نقشه"],["","کنترل آرماتور دیوار برشی - شماره آرماتور و فاصله و چنیش میلگرد های طولی و کمر کش و سنجاقی ها"],["","رعایت کاور دیوار برشی"],["","عبور کمر کش های دیوار برشی از داخل میلگردهای طولی"],["","چینش آرماتورها در المان مرزی دیوار برشی مطابق نقشه - خاموت ها و سنجاقی ها و... -"],["","رعایت کاوربتن"],["","شاقول بودن دیوار"],["","تراز روی سطح دیوار طبق کد نقشه بردار کارفرما"],["","اجرای پافیلی بالای دیوار و قالببندی آن (به صورت مورب)"],["","محاسبه حجم صحیح بتن توسط پیمانکار"],["","بررسی نصب درست میلگرد های تقویتی"],["","بررسی طول و محل اورلب آرماتورها"],["","قالببندی و پشت بند های مناسب و استاندارد"],["میلگردهای اصلی","قطر (سایز) و نوع آن"],["میلگردهای اصلی","تعداد"],["میلگردهای اصلی","طول و کنترل طول میلگرد انتظار"],["میلگردهای اصلی","فاصله میلگرد ها از هم"],["میلگردهای اصلی","طول و شعاع خم"],["میلگردهای اصلی","طول وصله"],["میلگردهای اصلی","پوشش میلگرد ها (کاور بتن)"],["میلگردهای اصلی","لقمه (یا اسپیسر)، خرک و وادارها"],["خاموت ها","قطر (سایز)"],["خاموت ها","تعداد"],["خاموت ها","طول"],["خاموت ها","فاصله خاموت ها از هم"],["خاموت ها","طول و شعاع خم (135 درجه)"],["خاموت ها","چرخشی اجرا شدن خم‏ها در گوشه‏های ستون"],["میلگردهای تقویتی","قطر (سایز)"],["میلگردهای تقویتی","تعداد"],["میلگردهای تقویتی","طول"],["میلگردهای تقویتی","فاصله میلگرد ها از هم"],["میلگردهای تقویتی","طول و شعاع خم"]]},{"id":8,"c":"08","n":"بتن‌ریزی","k":"checklist","d":"110","p":1,"m":{"پروژه":"پروژه سبلان","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["","کنترل وضعیت مصالح شن، ماسه، سیمان، آب و انجام آزمایشات مربوطه وکنترل آن با آیین‏نامه"],["","کنترل نحوه دپوي مصالح و تفکیک شدن آنها مطابقت آن با آیین‏نامه"],["","کنترل وسایل پیمانه یا توزین بر اساس طرح اختلاط"],["","کنترل وسایل بتن‏ریزي مانند بتونیر، ویبراتور، شوتهای بتن‏ریزی"],["","بررسی طرح اختلاط بتن و میزان اسلامپ و زمان بارگیري بتن و کنترل آن با آیین‏نامه"],["","بررسی نیاز به مواد افزودنی و کنترل مقدار آن"],["","کنترل درجه حرارت هوا و دمای محیط و بتن جهت بتن‏ریزي (خصوصا در هوای سرد و گرم)"],["","بررسی صلاحیت عوامل اجرایی"],["","کنترل استحکام قالب‏ها و میلگرد قبل از بتن‏ریزي و نایلون‏کشی در صورت نیاز و رعایت نکات ایمنی"],["","بررسی نحوه حمل بتن و فاصله آن تا محل بتن‏ریزي"],["","پیش‏بینی محل قطع بتن و اجراي تمهیدات لازم براي محل درزهاي اجرایی بتن (محل قطع بتن)"],["","بررسی نحوه بتن ریزي طبق اصول فنی از نظر جدا نشدن دانه‏ها و نحوه ویبره‏زدن (ارتفاع بتن ریزي و فاصله ویبره زدن)"],["","کنترل ارتفاع بتن ریزي و تراز روي آن در ستونها و نحوه ویبره زدن آن وتمیز کردن روي سطوح"],["","نگهداري بتن و عمل آوري بتن و بازکردن قالب ها طبق آیین‏نامه"],["","اطمینان از اجرای سیستم هم‏بندی سیستم ارتینگ در فونداسیون"]]},{"id":9,"c":"09","n":"کرسی چینی","k":"checklist","d":"111","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل ایجاد پاشنه در کرسی نسبت به دیوار"],["","کنترل قفل و بند و کله و راسته بودن آجرها و زنجاب نمودن ومرطوب نگه داشتن"],["","بررسی ارتفاع کرسی نسبت به کف تمام‏شده"],["","کنترل نوع ملات مصرفی و عیار سیمان"],["","مرغوبیت آجر فشاري مصرفی"],["","پیش‏بینی محل عبور لوله هاي تأسیسات"],["","تراز بودن سطح روی کرسی"],["","تهیه صورت جلسه در خصوص کار اجرا شده"]]},{"id":10,"c":"10","n":"عایق‌کاری روی کرسی","k":"checklist","d":"112","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل ضخامت ملات زیرعایق"],["","کنترل زیرسازي محل عایق‏کاري در سطوح افقی و قائم از لحاظ خشک بودن، تمیز بودن و صاف بودن"],["","برگشت عایق رطوبتی افقی روي سطح قائم کرسی بدون قطع آن"],["","کنترل عایق رطوبتی از لحاظ نوع، جنس و سالم و صاف بودن"],["","کنترل پوشش عایق رطوبتی به میزان حداقل 10سانتیمتر در محل اتصال (اورلپ)"],["","زدودن گل جوشکاري و تاییدیه جوشها پاي ستون واجراي عایق کاري تا ارتفاع مورد نیاز"],["","کنترل درجه حرارت جهت ذوب قیر(حداکثر 175 درجه سانتیگراد)"],["","کنترل حداقل دمای عایق‏کاری (حداقل 4 درجه سانتیگراد)"]]},{"id":11,"c":"11","n":"بلوکاژ","k":"checklist","d":"113","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","تمیزکاري محل کف‏سازي از هر گونه نخاله‏هاي ساختمانی"],["","کنترل محل عبور لوله‏های تأسیساتی"],["","رعایت لایه خاك ریزي ( 15 سانتی متر) به همراه آبپاشی و کوبیدگی زیر بلوکاژ"],["","کنترل ضخامت مخلوط‏ریزي تا ارتفاع مورد نیاز و صورتجلسه آن (ارتفاع و فاصله محل )"],["","عدم وجود ریشه‏هاي گیاهی در بستر خاك زیر بلوکاژ"],["","کیفیت و رعایت حداقل اندازه سنگ بلوکاژ"],["","دست‏چین کردن سنگهاي بلوکاژ"],["","مایل بودن سنگهاي بلوکاژ"],["","تراز بودن سطح بلوکاژ و رعایت کد ارتفاعی"],["","رعایت فاصله سنگهای بلوکاژ با قیرگونی"],["","شن‏ریزي روي بلوکاژ"],["","اجراي بتن ریزي روی بلوکاژ و کنترل کیفیت آن"],["","عمل‏آوري و نگهداري بتن روی بلوکاژ"]]},{"id":12,"c":"12","n":"اسکلت فلزی","k":"checklist","d":"114","p":3,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل موارد ایمنی و بهداشت کارگاه و اکیپ‏هاي اجرایی"],["","کنترل کیفی و ابعادي آهن‏آلات پايکار و مطابقت آن با نقشه‏هاي اجرایی (در صورت نیاز به آزمایشگاه ارجاع گردد)"],["","کنترل خصوصیات پیچ و مهره و واشرها اعم از هندسی، مکانیکی و شیمیایی وتایید محل نگه‏داري آن"],["","کنترل ابزارات آلات جهت اجراي اسکلت اعم از دستگاه هاي جوش و...."],["","کنترل مهارت اکیپهاي اسکلت‏کار و درصورت نیاز بررسی مدارك مربوطه و تست از آنها"],["","کنترل نوع و کیفیت الکترودها و مطابقت آن با نقشه"],["","کنترل برشکاري، خمکاري، سوراخکاري و کونیک کردن"],["","کنترل ابعاد، ضخامت صفحات اتصال، صفحات بادبند، صفحات تکیه‏گاهی، لچکیها، سخت‏کننده‏ها"],["","کنترل عاري بودن هر گونه آلودگی اعم از زنگ‏زدگی، ضد زنگ، مواد روغنی در محل جوشکاري و اطراف آن"],["","کنترل محیط جوشکاري از لحاظ دما (حداقل 18- درجه سانتیگراد) و عدم وزش باد با سرعت زیاد"],["","کنترل طول و بعدجوش در کلیه اتصالات و مطابقت آن با نقشه هاي اجرایی"],["","کنترل زدودن گل جوش در کلیه اتصالات جوشی"],["","کنترل پاس اول جوشکاري درجوشهاي نفوذي جهت شروع پاس بعدي جوش (عدم گل جوش، جواب دادن تست جوش پاس اول و پیش‏گرمایش قبل از پاس بعدي)"],["","کنترل ساخت ستون و تیرها از نظر تابیدگی و خمیدگی و....."],["","کنترل تراز نبشی‏هاي نشیمن در پلها، راه پله‏ها، دستکها"],["","بررسی چشمی جوش‏های اتصالات (عدم ترك سطحی، حصول سطح مقطع مورد نظرجوش، عدم گودافتادگی و عدم آندرکات ،عدم تخلخلهاي سوزنی و ...)"],["","انجام آزمایشات تست جوش در صورت نیاز و بررسی نتایج تست جوش اتصالات"],["","کنترل تراز ارتفاعی بیس پلیت‏ها"],["","کنترل حفاظت‏هاي ایمنی جهت برپایی اسکلت (لایف‏لاین و safety net)"],["","بررسی شرایط جوي و پیش‏بینی تدابیر لازم جهت برپایی اسکلت"],["","بررسی شرایط محیطی جهت برپایی اسکلت ( تیر برق، ساختمانهاي مجاور، درختان و ....)"],["","مستقر کردن ستونها به صورت پایدار تا زمان نصب کامل تیرها و اتصالات"],["","کنترل خال جوش‏ها که الکترود مصرفی در آنها با شرایط جوش اصلی اجرا گردد"],["","کنترل اجراي بادبندها و محل تلاقی محورهای خنثی و رعایت طول آزاد خمش"],["","کنترل گام و طول رزوه بولتها و پیچها به طوري که حداقل سه دندانه کامل از مهره بیرون باشد"],["","بررسی هم محوري سوراخ و پیچها در اتصالات پیچ و مهره‏اي"],["","محصور نمودن محوطه زیر و اطراف کار هنگام نصب و برپایی اسکلت فلزی"],["","عدم رنگ‏آمیزی محل اتصالات اصطکاکی و محل‏هایی که ستون و تیر در بتن مدفون می‏گردند"],["قبل از نصب","تأییدیه packing list (در صورت ساخت اسکلت در کارخانه)"],["قبل از نصب","نصب مهره و واشر زیر ورق پای ستون"],["قبل از نصب","تراز بودن روی مهره و واشر بولت فونداسیون"],["قبل از نصب","اجرای آکس زیر صفحه پای ستون"],["قبل از نصب","سوراخ کف ورق بیس پلیت"],["قبل از نصب","وضعیت سوراخ ها"],["قبل از نصب","نصب برش گیر (عدم رنگ و...)"],["قبل از نصب","کنترل ابعادی"],["قبل از نصب","تکمیل جوشکاری و تست جوش"],["قبل از نصب","تاب گیری"],["قبل از نصب","نصب قلاب بالای ستون"],["بعد از نصب","نصب ستون بر روی آکس"],["بعد از نصب","عدم پیچیدگی"],["بعد از نصب","شاقول بودن ستون از دو جهت"],["بعد از نصب","شاقول بودن لبه کار"],["بعد از نصب","ریسمانی بودن لبه کار"],["بعد از نصب","گونیا بودن گوشه ها و کنج ها"],["بعد از نصب","اجرای گروت"],["بعد از نصب","تراز بودن تیرها"],["بعد از نصب","عدم فاصله بین تیر با ورق نشیمن"],["بعد از نصب","عدم درز در محل وصله ها (splice)"],["بعد از نصب","نصب مهاری بال تیر خمشی"],["بعد از نصب","اتصال جوشی (کنسول ، راه پله و ...)"],["بعد از نصب","تکمیل جوشکاری وصله ستون ها"],["بعد از نصب","تکمیل پیچ و مهره و واشر ورق پای ستون"],["بعد از نصب","تکمیل پیچ و مهره و واشر ورق اتصال خمشی"],["بعد از نصب","تکمیل پیچ و مهره و ورق اتصال ساده"],["بعد از نصب","کنترل با ترکمتر"],["بعد از نصب","لکه گیری رنگ"]]},{"id":13,"c":"13","n":"ساخت و نصب اسکلت (ستون)","k":"checklist","d":"446328","p":1,"m":{"کارفرما":"شرکت بنا سازان سیاح","پروژه":"پروژه سبلان","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["قبل از نصب ستون","Packing list تاییدیه"],["قبل از نصب ستون","اجرای آکس زیر صفحه پای ستون"],["قبل از نصب ستون","سوراخ کف ورق بیس پلیت جهت خروج گروت"],["قبل از نصب ستون","عدم رنگ محل اتصالات اصطکاکی"],["قبل از نصب ستون","وضعیت سوراخ ها"],["قبل از نصب ستون","تکمیل جوش اتصال ساده"],["قبل از نصب ستون","نصب قلاب بالای ستون"],["قبل از نصب ستون","نظافت بتن پای ستون"],["قبل از نصب ستون","نصب مهره و واشر زیر ورق پای ستون"],["قبل از نصب ستون","تراز بودن روی مهره و واشر بولت فونداسیون"],["بعد از نصب ستون","تراز روی بیس پلیت طبق کد کف سازه"],["بعد از نصب ستون","نصب ستون بر روی آکس"],["بعد از نصب ستون","تاب گیری"],["بعد از نصب ستون","عدم دفرمگی"],["بعد از نصب ستون","شاقول بودن ستون از دو جهت"],["بعد از نصب ستون","عدم پیچیدگی"],["بعد از نصب ستون","تکمیل مهره و واشر ورق پای ستون ها"],["بعد از نصب ستون","عدم رنگ برشگیر دیوار بتنی"],["بعد از نصب ستون","عدم درز در محل وصله ها (splice)"],["بعد از نصب ستون","تکمیل پیچ و مهره و واشر وصله ستون ها"],["بعد از نصب ستون","تکمیل جوشکاری وصله ستون ها"],["بعد از نصب ستون","تست جوش اتصالات جوشی"],["بعد از نصب ستون","کنترل با ترکمتر"],["بعد از نصب ستون","اجرای گروت"],["بعد از نصب ستون","لکه گیری رنگ"]]},{"id":14,"c":"14","n":"ساخت و نصب اسکلت (تیر)","k":"checklist","d":"446329","p":1,"m":{"کارفرما":"شرکت بنا سازان سیاح","پروژه":"پروژه سبلان","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["قبل از نصب ستون","Packing list تاییدیه"],["قبل از نصب ستون","وضعیت سوراخ ها"],["قبل از نصب ستون","عدم رنگ محل اتصالات اصطکاکی"],["قبل از نصب ستون","تاب گیری"],["قبل از نصب ستون","عدم دفرمگی"],["بعد از نصب ستون","عدم فاصله بین تیر و ورق نشیمن"],["بعد از نصب ستون","عدم درز در محل وصله ها (splice)"],["بعد از نصب ستون","تراز بودن تیرها"],["بعد از نصب ستون","عدم پیچیدگی"],["بعد از نصب ستون","شاقول بودن لبه کار"],["بعد از نصب ستون","ریسمانی بودن لبه کار"],["بعد از نصب ستون","گونیا بودن گوشه ها و کنج ها"],["بعد از نصب ستون","تکمیل پیچ و مهره و واشر ورق اتصالات اصطکاکی"],["بعد از نصب ستون","تکمیل پیچ و مهره و واشر ورق اتصال ساده"],["بعد از نصب ستون","کنترل با ترکمتر"],["بعد از نصب ستون","مهار جانبی بال فشاری با سینه‏بند"],["بعد از نصب ستون","اتصال جوشی (کنسول ، راه پله و ...)"],["بعد از نصب ستون","تست جوش اتصالات جوشی"],["بعد از نصب ستون","لکه گیری رنگ"]]},{"id":15,"c":"15","n":"سقف عرشه فولادی","k":"checklist","d":"446330","p":1,"m":{"کارفرما":"شرکت بنا سازان سیاح","پروژه":"پروژه سبلان","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["عرشه فولادی","ضخامت ورق عرشه"],["عرشه فولادی","تراز قرارگیری(عدم فاصله زیر عرشه با روی تیر)"],["عرشه فولادی","عرض نشمین عرشه روی تیرها"],["عرشه فولادی","معیوب نبودن(عدم دفرمگی)"],["عرشه فولادی","درزهای قالب"],["عرشه فولادی","طول وصله (overlap)"],["عرشه فولادی","هم راستا بودن بر ِقالب(برش لبه)"],["عرشه فولادی","قالب دور"],["عرشه فولادی","پشت بند قالب دور"],["عرشه فولادی","قالب داکتهای تاسیساتی"],["عرشه فولادی","گونیا بودن گوشه قالب داکتهای تاسیسات"],["عرشه فولادی","بازشو ورق مهاری بال تیر خمشی"],["عرشه فولادی","شمع زیرلبه کنسول"],["گلمیخ","قطر"],["گلمیخ","طول"],["گلمیخ","تعداد"],["گلمیخ","تمیز بودن"],["گلمیخ","هم راستا بودن (ریسمانی بودن)"],["گلمیخ","برداشتن حلقه سرامیکی"],["گلمیخ","کیفیت جوش"],["میلگرد","قطر"],["میلگرد","فاصله میلگردها ازهم"],["میلگرد","میلگرد دورکار"],["میلگرد","طول وصله(overlap)"],["میلگرد","پوشش میلگردها(کاور بتن)"],["میلگرد","لقمه(یا اسپیسر) خرک و وادارها"],["میلگرد","میلگرد تقویتی دور داکتهای تاسیساتی"],["میلگرد","میلگرد حریق"],["میلگرد","میلگرد منفی لبه کنسول"],["","انطباق با نقشه های معماری و تأسیساتی"],["","تمهیدات برای بتن ریزی(ویبراتور و...)"],["","پیش بینی سطوح واریز(رابیتس و...)"],["","آمادگی سطوح واریز قبلی(تمیز کاری و...)"]]},{"id":16,"c":"16","n":"تیرریزی پله","k":"checklist","d":"446331","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل شیب مناسب، طول و عرض شمشیري‏ها"],["","کنترل اجراي فونداسیون جهت تکیه‏گاه شمشیري پله"],["","کنترل اجراي صحیح تیرهاي حمال و اتصال آنها به شمشیري‏هاي پله"],["","کنترل اجراي دال بتنی یا سقف کامپوزیت طبق مشخصات فنی"],["","کنترل اجرا نشدن طاق ضربی وسقف تیرچه بلوك در شمشیري پله‏ها"],["","کنترل مناسب شمشیریها و مهار تیرهاي رفت و برگشت در محل چشمه پله به یکدیگر"],["","کنترل چشمه پله طبق نقشه"]]},{"id":17,"c":"17","n":"سقف تیرچه و بلوک","k":"checklist","d":"106","p":3,"m":{"شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","پروژه":"پروژه سبلان","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل ساخت خرپاي تیرچه ( نوع، سایز و طول میلگرد)"],["","کنترل عرض ناودانی مورد نظر جهت ساخت تیرچه با توجه به نقشه"],["","کنترل فاصله خرپاها و ابعاد تیرچه شامل ارتفاع خرپا و فاصله آرماتورهای طولی و نحوه قرارگیری خرپاها طبق نقشه"],["","کنترل میلگردهاي قسمت انتهایی تیرچه تا بعد از بتن‏ریزي تیرچه کاملاً عاري از بتن باشد."],["","کنترل بلوك از نظر ساخت، مصالح، ابعاد و نگهداري آن و عدم شکستگی آن‏ها"],["","کنترل عیار بتن تیرچه‏ها و دانه‏بندي مصالح جهت ساختن بتن تیرچه"],["","ساخت حوضچه جهت نگهداري تیرچه‏ها"],["","کنترل آرماتوربندي شناژ روي دیوار و تیرهاي بتنی"],["","عدم استفاده از تیرچه‏هاي معیوب"],["","کنترل قرار گرفتن میلگردهاي سر تیرچه در داخل شناژها و یا تیرها"],["","کنترل نحوه اجراي تیرچه در هر دهانه مطابق نقشه"],["","کنترل تکیه گاه‏هاي تیرچه مطابق مشخصات فنی"],["","رعایت اجرای صحیح درزهای اجرایی (محل قطع بتن‏ریزی باید در یک‏ سوم میانی سقف انجام گیرد)"],["","کنترل در نگه‏داري و عمل‏آوري بتن"],["","کنترل زمان و نحوه بازکردن شمع‏ها و قالب‏ها بر اساس آیین‏نامه"],["","محل عبور لوله‏ها و دودکشها، داکتها و تقویت اطراف محل تعبیه شده"],["","پیش‏بینی محل عبور لوله‏هاي تأسیسات و برق"],["","کنترل تکیه‏گاههاي موقت جهت بتن‏ریزي"],["","کنترل شمع‏ها، گوه‏ها و قالب‏بندي"],["","اجراي زیرسازي مناسب و کوبیده شده جهت زیر تکیه‏گاه شمعها"],["","پیش‏بینی تکیه‏گاه مناسب جهت شمع‏ها"],["","کنترل خیز منفی سقف"],["","کنترل أرماتوربندي سقف"],["","رعایت میلگردهاي برشی و میلگردهاي منفی"],["","اجراي میلگردهاي حرارتی در دو جهت بدون هیچگونه انحنا"],["","رعایت عرض تاي بیم‏ها و میلگرد گذاري واجراي سنجاقک"],["","کنترل عاري بودن محل‏هاي بتن‏ریزي از هرگونه مواد زائد"],["","کنترل پوشش لازم براي تیرها قبل از بتن‏ریزي سقف"],["","کنترل بتن‏ریزي سقف از لحاظ نحوه تخلیه، ارتفاع بتن ریزي ، ویبره زدن و....."],["","کنترل یکپارچگی بتن تیرها و سقف"],["","رعایت اجرای صحیح درزهای اجرایی (محل قطع بتن‏ریزی باید در یک‏ سوم میانی سقف انجام گیرد)"],["","کنترل در نگه‏داري و عمل‏آوري بتن"],["","کنترل زمان و نحوه بازکردن شمع‏ها و قالب‏ها بر اساس آیین‏نامه"]]},{"id":18,"c":"18","n":"اجرای دیوار","k":"checklist","d":"446333","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل نوع، کیفیت و محل تهیه مصالح اجرای دیوار (در صورت لزوم انجام آزمون مصالح)"],["","بررسی رگ اول دیوار وکنترل آن با نقشه و کنترل زوایا و گونیا بودن کنج‏ها و نبش‏ها (ایجاد محورهای x,y با دوربین نقشه‏برداری، جهت کنترل هم راستا بودن دیوارها)"],["","کنترل وضعیت شاقولی و ریسمانی بودن دیوار"],["","اجرای وال پست افقی و قائم ( بر اساس نقشه‏های اجرایی)"],["","کنترل ضخامت درز افقی و قائم دیوار"],["","کیفیت نوع ملات مصرفی و عیار سیمان"],["","کنترل درجه حرارت محیط به منظور ساخت ملات"],["","کنترل زنجاب کردن مصالح اجرای دیوار"],["","کنترل هشتگیري آجرها در محل تقاطع دیوارها"],["","کنترل ضخامت دیوار طبق نقشه اجرائی"],["","دوغاب‏ریزي روي دیوار در ارتفاعات مناسب"],["","مرطوب نگه‏داشتن دیوار پس از اجرا"],["","کنترل اجراي لاریزها در صورت لازم"],["","کنترل محل صحیح پنجره و دربها وکنترل تراز زیر نعل درگاهی"],["","اتصال صحیح دیوار با ستون فلزی یا بتنی"]]},{"id":19,"c":"19","n":"نعل درگاهی در و پنجره","k":"checklist","d":"446334","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل خیز مجاز پروفیل نعل‏درگاه"],["","مطابقت پروفیل نعل‏درگاهی طبق نقشه یا دستورکار"],["","کنترل تکیه‏گاه (نشیمن) مناسب براي نعل‏درگاه"],["","تراز بودن نعل‏درگاهی"],["","رعایت فاصله دو پروفیل نعل درگاه (با توجه به عرض دیوار)"],["","رعایت مهار دو پروفیل نعل درگاه به یکدیگر"],["","اجرای ضدزنگ پروفیل نعل‏درگاهها"],["","مهار نعل درگاه به سقف در صورت لزوم"],["","همتراز بودن نعل درگاهی‏ها (خصوصا آٌنهایی که در یک نگاه با هم دیده می شوند.)"],["","نشیمن نعل‏درگاه بر روی دیوار از هر طرف 35 سانتی‏متر"],["","نصب توری گالوانیزه دور تا دور نعل‏درگاه"]]},{"id":20,"c":"20","n":"کرم‌بندی و شیب‌بندی بام","k":"checklist","d":"446335","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل وتأیید اجراي لوله‏کشی‏ها از سوی تأسیسات برقی و مکانیکی"],["","بررسی لوله‏هاي عبوري از کف جهت مشخص کردن کد ارتفاعی (با اعمال استانداردها)"],["","تقسیم بندي بام طبق اصول فنی و اجراي کرم‏بندي در نواحی مشخص (در بام و سرویسها جهت شیب مناسب طبق نقشه‏های اجرایی)"],["","اجراي بتن سبک با پوکه مناسب طبق مشخصات"],["","صاف بودن روی بتن سبک با پوکه (یا فوم)"],["","اجراي ملات ماسه سیمان و لیسه‏اي نمودن آن جهت اجرای عایق"],["","اجراي مناسب کف خواب آب‏روها در بام و کفشورها در سرویس‏ها"],["","کنترل دریچه‏ها و داکتها در بام"],["","کنترل محل عبور لوله‏هاي بخاري و تأسیسات روي پشت بام"],["","اجراي باکس مناسب دور کانال‏ها در بام (اجراي تیغه چینی)"],["","اجراي ماهیچه بتنی حد فاصل سطوح افقی و قائم جهت جلوگیري از شکستگی عایق"]]},{"id":21,"c":"21","n":"عایق رطوبتی بام، سرویس و آبدارخانه‌ها","k":"checklist","d":"446336","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","بررسی شیبب‏بندي انجام شده وکنترل عدم هرگونه خرابی در سطح"],["","کنترل خشک بودن ملات زیر عایق"],["","تمیزکردن سطح قبل از عایق‏کاري به طوري که از هر گونه گرد وخاك و رطوبت عاري باشد"],["","کنترل جنس قیر و گونی و بررسی سالم بودن گونی"],["","کنترل مشخصات عایق پیش‏ساخته (جنس، ضخامت، کارخانه سازنده و ...)"],["","کنترل صلاحیت عوامل اجرایی قبل از شروع عملیات"],["","اجراي صحیح اندود ماسه سیمان به ضخامت تقریبی 2 سانتیمتر جهت آماده شدن دو لایه قیرگونی"],["","تجهیز کارگران به دستکش و ساعدبند حفاظتی و رعایت HSE"],["","رعایت استفاده از قیر مناسب با توجه به شرایط آب و هوایی"],["","اجرای قیرپاشی با قیر مناسب (قیر نفوذی)"],["","کنترل پایین بودن تراز ارتفاعی کف‏ خواب‏ها نسبت به سطح پیرامون آن (به منظور عدم برآمدگی در اطراف آن پس از اجرای عایق)"],["","شروع قیرگونی از محل کف خوابها و رایزرها"],["","اجراي صحیح لایه‏هاي گونی در جهت عمود بر یکدیگر و عایق کاري در دست اندازها، دریچه ها و داکتها"],["","کنترل اورلپ‏ها در قیرگونی یا ایزوگام (حداقل 10 سانتی‏متر)"],["","اجراي قشر نهائی قیر با ضخامت لازم جهت حفاظت از قیرگونی"]]},{"id":22,"c":"22","n":"قرنیز روی دیوارها","k":"checklist","d":"446337","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل درجه حرارت محیط در زمان اجراي بتن قرنیز"],["","تهیه قالب مناسب"],["","در نظر گرفتن آبچکان مناسب"],["","کنترل محل استقرار قالبها و روغن‏کاري آنها"],["","کنترل کیفیت دانه‏بندی و عیار سیمان"],["","کنترل اجراي شیب مناسب در قرنیزهاي یک طرفه و دو طرفه مطابق نقشه"],["","کنترل اجراي بتن‏ریزي و نحوه ویبره نمودن آن (دستی)"],["","کنترل درز انبساط قرنیز"],["","کنترل لیسه‏اي کردن بموقع قرنیز جهت پیوستگی با بتن‏ریزي"],["","نگهداري و عمل‏آوري بتن قرنیز"]]},{"id":23,"c":"23","n":"اندود گچ و خاک","k":"checklist","d":"446338","p":2,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","حصول اطمینان از تکمیل کارهای تأسیسات مکانیکی و الکتریکی زیر سطوح گچ و خاک"],["","کنترل درجه حرارت محیط به منظور جلوگیری از یخ‏زدگی"],["","کنترل عیار گچ با خاك‏رس و مرغوبیت مصالح مصرفی"],["","کنترل شمشه‏گیري دیوارها به فواصل 1 متري (هم باد بودن آنها در طول کار)"],["","کنترل سطوح بتنی که نیاز دارد قبل از اندود گچ وخاك با ملات ماسه سیمان لکه‏گیري شود."],["","کنترل رطوبت سطوح قبل از اجراي گچ وخاك"],["","کنترل شمشه‏کشی و صاف و شاقولی اجرا شدن سطح گچ وخاك"],["","کنترل ضخامت گچ و خاك سقف و بدنه طبق مشخصات"],["","کنترل چفت‏ها در محل تغییر جنس مصالح و اطراف چهارچوب‏ها"],["","کنترل پر بودن پشت چهارچوب‏ها با ملات ماسه و سیمان"],["","کنترل محل نصب کلید وپریز در ارتفاع مناسب"],["","کنترل محل کنجها و نبش‏ها (شاقولی و گونیا اجرا شدن آنها)"],["","کنترل پر کردن سر لوله‏هاي برق جهت جلوگیري از مسدود شدن"],["","کنترل اجراي توري گالوانیزه یا رابیتس روي سطوح بتنی و وال‏پست‏ها (تیرها وستونها)"],["","کنترل ادامه داشتن توري‏ گالوانیزه از هر طرف حداقل 10 سانتی‏متر در ناحیه تلاقی ستون و دیوار و یا در شیارهای تأسیساتی موجود در دیوار"],["","کنترل اجراي رابیتس در سطوح دیوارهاي بتنی قبل از اجراي اندود گچ وخاك"],["","کنترل استفاده از گچ گیبتون در روی تیرهای بتنی و دال سقف"]]},{"id":24,"c":"24","n":"چهارچوب درب و پنجره","k":"checklist","d":"446339","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل تکمیل بودن کارهای تأسیساتی"],["","کنترل کیفیت پروفیلهاي مصرفی با مشخصات فنی"],["","کنترل ساخت صحیح درب و پنجره مطابق با نقشه‏ها ( اجراي برشها، زهوار"],["","کنترل اجراي ضد زنگ قبل از نصب"],["","کنترل وضعیت چهارچوب نسبت به دیوار (همباد بودن، عدم پیچیدگی)"],["","کارگزاري صحیح و شاقولی بودن کلافها، دربها و پنجره‏ها و گیرایی کامل آنها به دیوار"],["","همترازي چهارچوبها و پنجره‏ها مطابق با کدهاي ارتفاعی ( در یک خط تراز قرارگرفتن )"],["","دوغاب‏ریزي مناسب داخل چهارچوب‏ها و مهار مناسب جهت جلوگیري از انحناء برداشتن آنها"],["","کنترل تعداد و محل نصب لوله‏ها"]]},{"id":25,"c":"25","n":"سنگ‌کاری روی دیوار","k":"checklist","d":"446340","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل کیفیت سنگ طبق مشخصات فنی ( جنس، رنگ، ضخامت و ....)"],["","کنترل ابعاد سنگ بر اساس نقشه‏ها و نحوه دپوکردن سنگ‏ها"],["","کنترل صلاحیت عوامل اجرایی"],["","کنترل اجراي اسکوپ نمودن آنها قبل از دوغاب‏ریزی به صورت رگ به رگ ( استفاده از سیم یا ورق گالوانیزه و )"],["","کنترل کیفیت مصالح مصرفی مطابق با مشخصات فنی ( ماسه ، سیمان و رعایت نسبت آب به سیمان)"],["","کنترل و بررسی اجراي زیرسازي مناسب"],["","کنترل اجراي ابزارهاي سنگی در صورت نیاز ( کف پنجره‏ها، کف پله‏ها وسنگهاي نبش)"],["","کنترل ورعایت شاقولی، تراز و ریسمانی، گونیا بودن سنگ‏ها"],["","کنترل تمیزکاري و بندکشی سطوح سنگ‏کاري"],["","کنترل ارتفاع سنگ‏کاري و هماهنگی با کف پنجره"],["","کنترل و رعایت یکنواخت بودن رنگ سنگ‏ها"],["","کنترل ضخامت بندها و کیفیت بندکشی"],["","کنترل پرشدن دوغاب ملات پشت سنگ"]]},{"id":26,"c":"26","n":"موزاییک و سنگ فرش","k":"checklist","d":"446341","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","حصول اطمینان از تکمیل کارهای تأسیساتی مکانیکی و الکتریکی"],["","کنترل دمای هوا (حداقل 5 درجه سانتی‏گراد)"],["","کنترل تراز ارتفاعی مطابق نقشه‏های اجرایی"],["","کنترل کیفیت فرش‏کف طبق مشخصات فنی( نوع، رنگ، جنس، ضخامت، نداشتن تخلخل و ابعاد وعدم شکستگی)"],["","کنترل زیرسازي انجام شده و تمیزکاري آن"],["","کنترل کیفیت ملات مصرفی (ماسه، سیمان، آب و حداکثر زمان مصرف از زمان ساخت رعایت نسبت آب وسیمان )"],["","کنترل اجراي دلیل و رعایت شیب مناسب در محلهاي شیبدار و رعایت بند لازم (2 میلی‏متر)"],["","کنترل ریسمانی و تراز بودن سطح فرش‏کف"],["","کنترل آبپاشی و عدم تردد بعد از اجراي فرش‏کف"],["","کنترل آبپاشی مجدد و تمیزکاري قبل از دوغاب ریزي"],["","کنترل دوغاب‏ریزي و تمییزکاري و اجراي بندکشی‏هاي مورد نیاز"],["","کنترل ساب زدن و پاکیزه کردن فرش کف در صورت نیاز"],["","کنترل تراز بودن، هم امتداد بودن بندها بین فضاهاي ارتباطی"]]},{"id":27,"c":"27","n":"کاشی کاری","k":"checklist","d":"446342","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل تکمیل کارهای تأسیساتی مکانیکی و برقی"],["","کنترل سالم بودن عایق رطوبتی"],["","اجرای توری گالوانیزه روی عایق رطوبتی"],["","کنترل کیفیت کاشی و مطابقت آن با مشخصات فنی (رنگ، ابعاد، ضخامت، جنس)"],["","کنترل صلاحیت عوامل اجرایی"],["","کنترل محل عبور لوله‏هاي تاسیسات و اجراي توري گالوانیزه در محل‏هاي مورد نیاز"],["","کنترل کیفیت محل نصب وسایل تأسیسات طبق نقشه (شیرآلات و کلید و پریز)"],["","کنترل کیفیت اجراي کاشی‏کاري (ریسمانی، شاقولی، تراز، هم امتداد بودن بندها و...)"],["","کنترل کنج و گونیایی بودن کاشی‏ها در رگ اول"],["","کنترل کیفیت دوغاب (ماسه و سیمان و آب و رعایت نسبت آب به سیمان) و نحوه دوغاب‏ریزي و عدم استفاده سیمان خشک"],["","کنترل برداشتن خمیر گل رس و تمیزکاري سطوح و بندها"],["","کنترل اجراي دوغاب‏ریزي و تمیزکاري نهایی (پرداخت نمودن بندها)"],["","کنترل ارتفاع سطح کاشی‏کاری طبق نقشه"]]},{"id":28,"c":"28","n":"سفیدکاری","k":"checklist","d":"446343","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل تکمیل بودن کارهای تأسیساتی"],["","کنترل کیفیت گچ مصرفی و نحوه دپوي آنها"],["","کنترل صلاحیت عوامل اجرایی قبل از اجرا"],["","کنترل سطوح گچ وخاك و تمیزکاري آن قبل از اجراي گچ‏کاري"],["","پرداخت نمودن سطح سفیدکاری با حداقل ضخامت"],["","کنترل کیفیت اجراي سفیدکاري (عدم موج و شاقولی بودن، نبشها و کنجها )"],["","کنترل اجراي گرد کردن نبشها"],["","ایجاد محیط مناسب جهت گچ‏کاري در فصل سرما"],["","اجراي چفت دور چهارچوب‏ها، بالاي سنگ‏کاري‏ها و کاشی و محل تلاقی سقف و دیوار"],["","پرکردن سر لوله‏هاي برق جهت جلوگیري از مسدود شدن"]]},{"id":29,"c":"29","n":"شیشه، قفل، لوله و یراق آلات","k":"checklist","d":"446344","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","کنترل کیفیت شیشه (ضخامت، جنس، رنگ و ابعاد)"],["","کنترل اجراي زهوار و پیچهاي مربوطه"],["","کنترل استفاده از بتونه یا چسب سیلیکون جهت پرکردن فاصله بین شیشه و زهوار"],["","کیفیت دستگیره و قفل دربها (طبق مشخصات فنی و نمونه تأیید شده)"],["","کنترل نصب قفل‏ها و باز و بسته‏شدن آنها"]]},{"id":30,"c":"30","n":"آماده شدن جهت تحویل موقت","k":"checklist","d":"446345","p":1,"m":{"پروژه":"پروژه سبلان","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04","کارفرما":"شرکت بنا سازان سیاح","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","پیمانکار":"آقای سعید تاجیک"},"i":[["","برچیدن کارگاه"],["","نظافت و خارج کردن مصالح و ضایعات مصالح و ماشین‏آلات"],["","نظافت نهایی درب، پنجره، شیشه، سرویسها و کفها"],["","آماده شدن جهت تحویل موقت شامل وصل نمودن آب، برق، فاضلاب بطور دائمی"],["","کنترل کلیه موارد قید شده جهت تحویل"],["","آزمایش کلیه کارهای تأسیساتی و راه‏اندازی موتورخانه"],["","تهیه نقشه‏های ازبیلت (چون ساخت)"],["","تهیه صورت‏جلسه تحویل موقت"]]},{"id":31,"c":"31","n":"آرماتوربندی و قالب‌بندی ستون","k":"checklist","d":"2-108","p":1,"m":{"کارفرما":"شرکت بنا سازان سیاح","پروژه":"پروژه سبلان","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","شماره پرمیت":"PR-ST-E-024","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["","جانمایی ستون ها مطابق آخرین نقشه معماری"],["","تطبیق آرماتورهای طولی ستون با نقشه-تعداد و شماره میگلرد و فاصله آنها"],["","تطبیق خاموت های ستون - تعداد و فاصله و چرخش خم 135 انتهایی خاموت های ستون"],["","مهار کلیه آرماتورهای طولی ستون توسط سنجاقی دو سر 135 در ناحیه المان مرزی ( حداقل به اندازه بعد بزرگ ستون )"],["","آرماتورهای چشمه اتصال - تعداد و آرایش مناسب خاموت ها و سنجاقی ها - مطابق نقشه"],["","طول و محل اورلب آرماتورهای ستون ( در صورتیکه قاب خمشی ویژه باشد حتما در میانه ستون )"],["","بررسی گام رزوه ( حداقل 12 گام ) و بررسی بسته شدن کوپلر تا آخرین دندانه رزوه"],["","حفظ کاور مناسب در هر چهار طرف ستون ( حداقل 4 سانتی متر )"],["","ایجاد خم 1 به 6 در صورت کوچک شدن ستون در سقف قبل از بتن ریزی ( به هیچ عنوان بعد از بتن ریزی سقف و روی سقف مجاز به خم میلگردهای ستون نمی باشد )"],["","خم کردن آرماتورهای طولی ستون در سقف هنگام تغییر مقطع-یا امتداد به اندازه طول مهاری مستقیم و مهار آن بصورت کامل در امتداد ستون"],["","جانمایی ستونک راه پله مطابق نقشه - ارتفاع و ابعاد و آرماتور -"],["","تایید شاغولی و ریسمانی قالب"],["","کنترل عدم وجود درز بین قطعات قالب بندی"],["","کنترل فاصله قالب با آرماتور ( کاور طرفین )"],["","استحکام و پایداری قالب بندی (عدم انحنا و استحکام و سوراخ و ... )"],["","نظافت و روغن کاری قالب ها"],["","نایلون و یا عایق مناسب جهت عدم تداخل با خاک"]]},{"id":32,"c":"32","n":"کنترل نقشه‌برداری","k":"checklist","d":"3-108","p":1,"m":{"کارفرما":"شرکت بنا سازان سیاح","پروژه":"پروژه سبلان","مشاور طراح":"شرکت مشاوره معمار سازه اعلم","دستگاه نظارت":"ایده پردازان هستی","شماره پرمیت":"PR-ST-E-024","پیمانکار":"آقای سعید تاجیک","شماره قرارداد":"171/404/2737/ی","تاریخ قرارداد":"1404/12/04"},"i":[["","بررسی حدود زمین و بنا ( طول و عرض )"],["","مشخص کردن تراز شبکه فونداسیون و یا سقف و یا ستون ( خط بتن )"],["","مختصات ستون ها - رامکا و آفست مناسب از رامکا -"],["","مختصات دیواربرشی و حائل - جانمایی و حدود -"],["","جانمایی و ابعاد آسانسور ( با در نظرگرفتن طبقات زیرین )"],["","جانمایی ریشه راه پله ( با در نظر گرفتن طبقات زیرین )"],["","جانمایی تو رفتگی ها و بیرون زدگی ها طبق نقشه ی معماری"]]}]};
+</script>
+<script>
+(function(){
+"use strict";
+
+/* ============ helpers ============ */
+const FA = "۰۱۲۳۴۵۶۷۸۹";
+const fa = n => String(n).replace(/\d/g, d => FA[+d]);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")
+                    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
+
+const SECTIONS = DATA.sections;
+const TOTAL_ITEMS = DATA.total;
+
+/* ============ state ============ */
+const LS_KEY = "chk.abnieh.v1";
+const FIRST = (SECTIONS.find(s => s.k !== "permit") || SECTIONS[0]).id;
+let state = { sec: FIRST, checks: {}, status: false };
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  if (raw) state = Object.assign(state, JSON.parse(raw));
+} catch(e){}
+const fromHash = parseInt((location.hash || "").replace("#", ""), 10);
+if (fromHash && SECTIONS.some(s => s.id === fromHash)) state.sec = fromHash;
+if (!SECTIONS.some(s => s.id === state.sec)) state.sec = FIRST;
+const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){} };
+const checksOf = id => state.checks[id] || (state.checks[id] = []);
+const isChecked = (id, no) => checksOf(id).indexOf(no) > -1;
+
+/* ============ sidebar ============ */
+const listEl = $("list");
+let filter = "";
+
+function renderList(){
+  const q = filter.trim().toLowerCase();
+  listEl.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  let shown = 0;
+  SECTIONS.forEach(sec => {
+    const hay = (sec.n + " " + sec.i.map(x => x[1]).join(" ")).toLowerCase();
+    if (q && hay.indexOf(q) === -1) return;
+    shown++;
+    const b = document.createElement("button");
+    b.className = "sec" + (sec.id === state.sec ? " active" : "");
+    b.dataset.id = sec.id;
+    const n = sec.i.length;
+    const done = checksOf(sec.id).length;
+    if (n && done >= n) b.classList.add("done");
+    b.innerHTML =
+      '<span class="sec-code">' + fa(sec.c) + '</span>' +
+      '<span class="sec-name">' + sec.n + '</span>' +
+      '<span class="sec-count">' + (sec.k === "permit" ? "فرم" : fa(n)) + '</span>';
+    b.addEventListener("click", () => select(sec.id));
+    frag.appendChild(b);
+  });
+  if (!shown) {
+    const d = document.createElement("div");
+    d.style.cssText = "padding:26px 14px;text-align:center;font-size:12px;color:#93A2B8";
+    d.textContent = "بخشی با این عنوان پیدا نشد";
+    frag.appendChild(d);
+  }
+  listEl.appendChild(frag);
+}
+
+function select(id){
+  state.sec = id; save();
+  try { history.replaceState(null, "", "#" + id); } catch(e){}
+  if (window.innerWidth <= 1080) $("sidebar").classList.remove("open");
+  renderList(); render();
+  $("scroll").scrollTop = 0;
+}
+
+/* ============ main render ============ */
+function current(){ return SECTIONS.find(s => s.id === state.sec) || SECTIONS[0]; }
+
+function render(){
+  const sec = current();
+  const n = sec.i.length;
+  const done = checksOf(sec.id).length;
+
+  $("crumb").textContent = sec.n;
+  $("hCode").textContent = sec.k === "permit" ? "فرم مجوز" : "بخش " + fa(sec.c);
+  $("hTitle").textContent = sec.k === "permit" ? "مجوز عملیات (Permit / Order)" : "چک لیست " + sec.n;
+
+  const groups = new Set(sec.i.filter(x => x[0]).map(x => x[0])).size;
+  const parts = [];
+  if (n) parts.push("<span>" + fa(n) + "</span> مورد کنترل");
+  if (groups) parts.push("<span>" + fa(groups) + "</span> گروه");
+  if (sec.p > 1) parts.push("<span>" + fa(sec.p) + "</span> برگ از فایل اصلی");
+  if (sec.d) parts.push("کد سند <span>" + fa(sec.d) + "</span>");
+  $("hSub").innerHTML = parts.join(" &nbsp;·&nbsp; ") || "فرم آماده تکمیل";
+
+  const m = sec.m || {};
+  const keys = [["کارفرما","کارفرما"],["پروژه","پروژه"],["دستگاه نظارت","نظارت"],["پیمانکار","پیمانکار"]];
+  $("meta").innerHTML = keys.filter(k => m[k[0]]).map(k =>
+    '<span class="chip"><i>' + k[1] + '</i> <b>' + esc(m[k[0]]) + '</b></span>').join("") +
+    (m["شماره قرارداد"] ? '<span class="chip"><i>قرارداد</i> <b>' + esc(m["شماره قرارداد"]) + '</b></span>' : "");
+
+  const pct = n ? Math.round(done / n * 100) : 0;
+  const C = 194.8;
+  $("ringFill").style.strokeDashoffset = String(C - C * pct / 100);
+  $("ringTxt").textContent = fa(pct) + "٪";
+  $("counter").textContent = fa(done) + " از " + fa(n);
+  $("checkAll").style.display = n ? "" : "none";
+  $("clearAll").style.display = n ? "" : "none";
+  $("withStatus").disabled = !n;
+  $("toolbar").style.display = (sec.k === "permit" || !n) ? "none" : "";
+
+  const box = $("content");
+  box.innerHTML = "";
+
+  if (sec.k === "permit") { box.appendChild(permitCard(sec)); return; }
+  if (!n) {
+    const d = document.createElement("div");
+    d.className = "empty";
+    d.innerHTML = "<h3>برای این بخش موردی ثبت نشده است</h3><p>در فایل اصلی، این شیت فاقد ردیف‌های کنترل است.</p>";
+    box.appendChild(d); return;
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = "tablewrap";
+  const table = document.createElement("table");
+  table.innerHTML =
+    '<colgroup><col style="width:52px"><col style="width:56px"><col></colgroup>' +
+    '<thead><tr><th class="c">✓</th><th class="c">ردیف</th><th>موارد کنترل</th></tr></thead>';
+  const tbody = document.createElement("tbody");
+
+  let lastGroup = null;
+  sec.i.forEach((it, idx) => {
+    const no = idx + 1;
+    const grp = it[0];
+    if (grp && grp !== lastGroup) {
+      const tr = document.createElement("tr");
+      tr.className = "group";
+      tr.innerHTML = '<td colspan="3">' + esc(grp) + '</td>';
+      tbody.appendChild(tr);
+    }
+    lastGroup = grp || null;
+
+    const tr = document.createElement("tr");
+    tr.className = "item" + (isChecked(sec.id, no) ? " checked" : "");
+    tr.dataset.no = no;
+    tr.innerHTML =
+      '<td class="chk"><input type="checkbox" aria-label="مورد ' + fa(no) + '"' +
+        (isChecked(sec.id, no) ? " checked" : "") + '></td>' +
+      '<td class="num">' + fa(no) + '</td>' +
+      '<td><span class="txt">' + esc(it[1]) + '</span></td>';
+    const cb = tr.querySelector("input");
+    cb.addEventListener("change", () => toggle(sec.id, no, cb.checked, tr));
+    tr.addEventListener("click", e => {
+      if (e.target.tagName === "INPUT") return;
+      cb.checked = !cb.checked;
+      toggle(sec.id, no, cb.checked, tr);
+    });
+    tbody.appendChild(tr);
+  });
+
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  box.appendChild(wrap);
+}
+
+function toggle(id, no, on, tr){
+  const arr = checksOf(id);
+  const i = arr.indexOf(no);
+  if (on && i === -1) arr.push(no);
+  if (!on && i > -1) arr.splice(i, 1);
+  tr.classList.toggle("checked", on);
+  save();
+  updateProgress();
+}
+
+function updateProgress(){
+  const sec = current();
+  const n = sec.i.length;
+  const done = checksOf(sec.id).length;
+  const pct = n ? Math.round(done / n * 100) : 0;
+  const C = 194.8;
+  $("ringFill").style.strokeDashoffset = String(C - C * pct / 100);
+  $("ringTxt").textContent = fa(pct) + "٪";
+  $("counter").textContent = fa(done) + " از " + fa(n);
+  // refresh the sidebar badge for this section
+  const btn = listEl.querySelector('.sec[data-id="' + sec.id + '"]');
+  if (btn) {
+    btn.classList.toggle("done", n > 0 && done >= n);
+    if (n && done >= n) btn.classList.add("done"); else btn.classList.remove("done");
+  }
+}
+
+function permitCard(sec){
+  const d = document.createElement("div");
+  d.className = "empty";
+  d.innerHTML =
+    '<div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">' +
+      '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>' +
+      '<path d="M9 13h6M9 17h4"/></svg></div>' +
+    '<h3>این بخش یک فرم مجوز است، نه فهرست کنترل</h3>' +
+    '<p>در فایل اصلی، بخش «مجوز (order)» شامل چک‌لیست ردیف‌دار نیست؛ فرم <b>مجوز عملیات / Permit – Order</b> است ' +
+    'که سه جدول دارد: عملیات انجام‌شده، عملیات درخواستی و عملیات تأییدشده. با دکمه زیر همین فرم را به‌صورت ' +
+    'یک فایل اکسل آماده تکمیل دریافت می‌کنید.</p>' +
+    '<div class="preview">' +
+      '<div><span>۱</span><span>جدول ۱ — عملیات انجام شده</span></div>' +
+      '<div><span>۲</span><span>جدول ۲ — عملیات درخواستی (جهت صدور دستور شروع)</span></div>' +
+      '<div><span>۳</span><span>جدول ۳ — عملیات تأیید شده</span></div>' +
+    '</div>' +
+    '<button class="btn primary" id="permitDl">دریافت فرم مجوز (Excel)</button>';
+  d.querySelector("#permitDl").addEventListener("click", () => {
+    download(XLSX.permit(sec), "چک لیست - مجوز عملیات.xlsx");
+  });
+  return d;
+}
+
+/* ============ toast / download ============ */
+let toastT;
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove("on"), 2400);
+}
+function download(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+}
+
+/* ============ XLSX writer ============ */
+const XLSX = (function(){
+  const enc = new TextEncoder();
+  const TBL = (function(){
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++){
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(buf){
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < buf.length; i++) c = TBL[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zip(files){
+    const parts = [], central = [];
+    let offset = 0;
+    for (const f of files){
+      const name = enc.encode(f.name);
+      const data = (f.data instanceof Uint8Array) ? f.data : enc.encode(f.data);
+      const crc = crc32(data);
+      const lh = new Uint8Array(30 + name.length);
+      const dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true);
+      dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true);
+      dv.setUint16(10, 0, true);
+      dv.setUint16(12, 0x2100, true);
+      dv.setUint32(14, crc, true);
+      dv.setUint32(18, data.length, true);
+      dv.setUint32(22, data.length, true);
+      dv.setUint16(26, name.length, true);
+      dv.setUint16(28, 0, true);
+      lh.set(name, 30);
+      parts.push(lh, data);
+
+      const cd = new Uint8Array(46 + name.length);
+      const cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0x2100, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true);
+      cv.setUint32(42, offset, true);
+      cd.set(name, 46);
+      central.push(cd);
+      offset += lh.length + data.length;
+    }
+    const cdSize = central.reduce((a, b) => a + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [eocd]),
+      {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  }
+
+  const STYLES =
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+'<fonts count="6">' +
+ '<font><sz val="10"/><name val="Tahoma"/></font>' +
+ '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Tahoma"/></font>' +
+ '<font><b/><sz val="9"/><color rgb="FF1F3864"/><name val="Tahoma"/></font>' +
+ '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Tahoma"/></font>' +
+ '<font><b/><sz val="10"/><color rgb="FF1F3864"/><name val="Tahoma"/></font>' +
+ '<font><sz val="9"/><color rgb="FF44546A"/><name val="Tahoma"/></font>' +
+'</fonts>' +
+'<fills count="7">' +
+ '<fill><patternFill patternType="none"/></fill>' +
+ '<fill><patternFill patternType="gray125"/></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/><bgColor indexed="64"/></patternFill></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFEDF1F7"/><bgColor indexed="64"/></patternFill></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FF2E5395"/><bgColor indexed="64"/></patternFill></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFD9E2F3"/><bgColor indexed="64"/></patternFill></fill>' +
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill>' +
+'</fills>' +
+'<borders count="2">' +
+ '<border><left/><right/><top/><bottom/><diagonal/></border>' +
+ '<border><left style="thin"><color rgb="FFB4C0D3"/></left><right style="thin"><color rgb="FFB4C0D3"/></right>' +
+ '<top style="thin"><color rgb="FFB4C0D3"/></top><bottom style="thin"><color rgb="FFB4C0D3"/></bottom><diagonal/></border>' +
+'</borders>' +
+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+'<cellXfs count="10">' +
+ '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+ '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+ '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>' +
+'</cellXfs>' +
+'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+'</styleSheet>';
+
+  const L = i => String.fromCharCode(65 + i);
+  const S = { def:0, title:1, metaL:2, metaV:3, head:4, num:5, text:6, blank:7, group:8, sig:9 };
+
+  function rowXml(r, cells, h){
+    let x = '<row r="' + r + '"' + (h ? ' ht="' + h + '" customHeight="1"' : '') + '>';
+    for (let i = 0; i < cells.length; i++){
+      const c = cells[i];
+      if (!c) continue;
+      const ref = L(i) + r;
+      const s = c.s == null ? 0 : c.s;
+      if (c.v === null || c.v === undefined || c.v === "") x += '<c r="' + ref + '" s="' + s + '"/>';
+      else if (typeof c.v === "number") x += '<c r="' + ref + '" s="' + s + '"><v>' + c.v + '</v></c>';
+      else x += '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + esc(c.v) + '</t></is></c>';
+    }
+    return x + '</row>';
+  }
+
+  function sheetXml(rows, merges, widths, freeze){
+    const n = widths.length;
+    let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    x += '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
+    x += '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+    x += '<dimension ref="A1:' + L(n - 1) + Math.max(rows.length, 1) + '"/>';
+    x += '<sheetViews><sheetView rightToLeft="1" tabSelected="1" workbookViewId="0">';
+    if (freeze) x += '<pane ySplit="' + freeze + '" topLeftCell="A' + (freeze + 1) + '" activePane="bottomLeft" state="frozen"/>';
+    x += '</sheetView></sheetViews>';
+    x += '<sheetFormatPr defaultRowHeight="18"/>';
+    x += '<cols>' + widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join("") + '</cols>';
+    x += '<sheetData>' + rows.map((r, i) => rowXml(i + 1, r.c, r.h)).join("") + '</sheetData>';
+    if (merges.length) x += '<mergeCells count="' + merges.length + '">' + merges.map(m => '<mergeCell ref="' + m + '"/>').join("") + '</mergeCells>';
+    x += '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.3" footer="0.3"/>';
+    x += '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+    x += '</worksheet>';
+    return x;
+  }
+
+  function pack(name, rows, merges, widths, freeze){
+    const safe = String(name).replace(/[\[\]\*\/\\\?:]/g, "").slice(0, 31) || "Sheet1";
+    const files = [
+      {name: "[Content_Types].xml", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+        '</Types>'},
+      {name: "_rels/.rels", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+        '</Relationships>'},
+      {name: "docProps/core.xml", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ' +
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ' +
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+        '<dc:title>' + esc(name) + '</dc:title><dc:creator>چک لیست نظارت کارگاهی</dc:creator>' +
+        '</cp:coreProperties>'},
+      {name: "xl/workbook.xml", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets><sheet name="' + esc(safe) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+      {name: "xl/_rels/workbook.xml.rels", data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        '</Relationships>'},
+      {name: "xl/styles.xml", data: STYLES},
+      {name: "xl/worksheets/sheet1.xml", data: sheetXml(rows, merges, widths, freeze)}
+    ];
+    return zip(files);
+  }
+
+  function today(){
+    try { return new Intl.DateTimeFormat("fa-IR").format(new Date()); }
+    catch(e){ return new Date().toLocaleDateString(); }
+  }
+
+  /* -------- checklist workbook -------- */
+  function checklist(sec, opt){
+    opt = opt || {};
+    const status = !!opt.status;
+    const done = opt.done || [];
+    const widths = status ? [14, 50, 13, 12, 14, 12, 10, 24] : [14, 50, 13, 12, 14, 12, 24];
+    const N = widths.length;
+    const rows = [], merges = [];
+    const full = (style, except) => {
+      const a = new Array(N).fill(null);
+      for (let i = 0; i < N; i++) if (!except || except.indexOf(i) === -1) a[i] = {v: null, s: style};
+      return a;
+    };
+    const add = (cells, h) => { rows.push({c: cells, h: h}); return rows.length; };
+
+    // title
+    let r1 = new Array(N).fill(null);
+    r1[0] = {v: "چک لیست " + sec.n, s: S.title};
+    add(r1, 36);
+    merges.push("A1:" + L(N - 1) + "1");
+
+    // subtitle
+    let r2 = new Array(N).fill(null);
+    r2[0] = {v: "گروه : نظارت     |     کد سند : " + (sec.d || "—") + "     |     تعداد موارد کنترل : " +
+                sec.i.length + "     |     تاریخ تهیه : " + today() + "     |     ابنیه", s: S.metaV};
+    for (let i = 1; i < N; i++) r2[i] = {v: null, s: S.metaV};
+    add(r2, 18);
+    merges.push("A2:" + L(N - 1) + "2");
+
+    // meta
+    const m = sec.m || {};
+    const META = [
+      ["کارفرما", m["کارفرما"]],
+      ["پروژه", m["پروژه"]],
+      ["مشاور طراح", m["مشاور طراح"]],
+      ["نظارت", m["دستگاه نظارت"]],
+      ["پیمانکار", m["پیمانکار"]],
+      ["شماره قرارداد", m["شماره قرارداد"]],
+      ["تاریخ قرارداد", m["تاریخ قرارداد"]],
+      ["موقعیت / نقشه", [m["موقعیت"], m["نقشه/دستورکار"]].filter(Boolean).join("     |     ")]
+    ];
+    META.forEach(pair => {
+      const cells = full(S.metaV);
+      cells[0] = {v: pair[0] + ":", s: S.metaL};
+      cells[1] = {v: pair[1] || "", s: S.metaV};
+      const r = add(cells, 26);
+      merges.push("B" + r + ":" + L(N - 1) + r);
+    });
+
+    add(full(S.blank), 8); // spacer
+
+    // table head
+    const HEAD = ["ردیف", "موارد کنترل", "تایید پیمانکار", "نقص نظارت", "رفع نقص پیمانکار", "تایید نظارت"];
+    if (status) HEAD.push("وضعیت");
+    HEAD.push("ملاحظات و شرح عدم انطباق");
+    const headRow = add(HEAD.map(h => ({v: h, s: S.head})), 32);
+
+    // items
+    let lastGroup = null;
+    sec.i.forEach((it, idx) => {
+      const no = idx + 1;
+      const grp = it[0];
+      if (grp && grp !== lastGroup){
+        const g = full(S.group);
+        g[0] = {v: grp, s: S.group};
+        const r = add(g, 22);
+        merges.push("A" + r + ":" + L(N - 1) + r);
+      }
+      lastGroup = grp || null;
+
+      const cells = full(S.blank);
+      cells[0] = {v: no, s: S.num};
+      cells[1] = {v: it[1], s: S.text};
+      if (status) cells[N - 2] = {v: done.indexOf(no) > -1 ? "✔" : "", s: S.blank};
+      const len = it[1].length;
+      add(cells, len > 95 ? 30 : (len > 55 ? 24 : 20));
+    });
+
+    // signature block
+    add(full(S.blank), 8);
+    const boxes = [[0, 1], [2, 3], [4, 5], [6, N - 1]];
+    const s1 = full(S.blank);
+    const rSig = add(s1, 46);
+    boxes.forEach(b => { if (b[0] !== b[1]) merges.push(L(b[0]) + rSig + ":" + L(b[1]) + rSig); });
+    const s2 = full(S.sig);
+    const labels = ["رئیس کارگاه", "مسئول HSE پیمانکار", "نظارت مقیم کارفرما", "سرپرست نظارت"];
+    boxes.forEach((b, i) => { s2[b[0]] = {v: labels[i], s: S.sig}; });
+    const rLbl = add(s2, 26);
+    boxes.forEach(b => { if (b[0] !== b[1]) merges.push(L(b[0]) + rLbl + ":" + L(b[1]) + rLbl); });
+
+    return pack(sec.n, rows, merges, widths, headRow);
+  }
+
+  /* -------- permit form -------- */
+  function permit(sec){
+    const widths = [6, 46, 30, 15, 17];
+    const N = 5;
+    const rows = [], merges = [];
+    const full = style => {
+      const a = new Array(N).fill(null);
+      for (let i = 0; i < N; i++) a[i] = {v: null, s: style};
+      return a;
+    };
+    const add = (cells, h) => { rows.push({c: cells, h: h}); return rows.length; };
+
+    let t = new Array(N).fill(null);
+    t[0] = {v: "مجوز عملیات  (Permit / Order)", s: S.title};
+    add(t, 36); merges.push("A1:E1");
+
+    let s = full(S.metaV);
+    s[0] = {v: "گروه : نظارت     |     کد سند : " + (sec.d || "—") + "     |     فرم مجوز عملیات     |     ابنیه", s: S.metaV};
+    add(s, 18); merges.push("A2:E2");
+
+    const m = sec.m || {};
+    [["شماره مجوز :", "", "تاریخ :", ""],
+     ["پیوست :", "", "پروژه :", m["پروژه"] || ""],
+     ["قرارداد :", m["شماره قرارداد"] || "", "تاریخ عملیات :", ""]].forEach(f => {
+      const cells = full(S.blank);
+      cells[0] = {v: f[0], s: S.metaL};
+      cells[1] = {v: null, s: S.metaL};
+      cells[2] = {v: f[1], s: S.metaV};
+      cells[3] = {v: f[2], s: S.sig};
+      cells[4] = {v: f[3], s: S.blank};
+      const r = add(cells, 20);
+      merges.push("A" + r + ":B" + r);
+    });
+
+    const para = "احتراماً، نظر به اینکه انجام عملیات به شرح جدول شماره ۱ مطابق نقشه‌های اجرایی به اتمام رسیده است، " +
+                 "خواهشمند است جهت شروع عملیات جدول شماره ۲ دستورات لازم را صادر فرمائید.";
+    let p = full(S.text);
+    p[0] = {v: para, s: S.text};
+    let pr = add(p, 34); merges.push("A" + pr + ":E" + pr);
+    add(full(S.blank), 8);
+
+    const HEAD = ["ردیف", "نام عضو / شرح", "محدوده با قید آکس‌بندی‌ها", "طبقه / تراز", "حجم / مقدار"];
+    function table(title){
+      const cells = full(S.group);
+      cells[0] = {v: title, s: S.group};
+      const tr = add(cells, 22);
+      merges.push("A" + tr + ":E" + tr);
+      add(HEAD.map(h => ({v: h, s: S.head})), 26);
+      for (let n = 1; n <= 6; n++){
+        const c = full(S.blank);
+        c[0] = {v: n, s: S.num};
+        add(c, 20);
+      }
+    }
+    table("جدول شماره ۱ — عملیات انجام شده");
+    table("جدول شماره ۲ — عملیات درخواستی (جهت صدور دستور شروع)");
+
+    add(full(S.blank), 8);
+    const b1 = [[0, 1], [2, 2], [3, 4]];
+    const rB1 = add(full(S.blank), 38);
+    b1.forEach(b => merges.push(L(b[0]) + rB1 + ":" + L(b[1]) + rB1));
+    const lb = ["رئیس کارگاه", "مسئول HSE پیمانکار", "کارشناس برق / مکانیک"];
+    const sig = full(S.sig);
+    b1.forEach((b, i) => { sig[b[0]] = {v: lb[i], s: S.sig}; });
+    const rL1 = add(sig, 22);
+    b1.forEach(b => merges.push(L(b[0]) + rL1 + ":" + L(b[1]) + rL1));
+
+    const note = "توجه: مواردی که مربوط به کارهای تأسیسات برقی و مکانیکی می‌باشد، باید توسط کارشناس مربوطه امضاء گردد.";
+    let nn = full(S.blank);
+    nn[0] = {v: note, s: S.text};
+    let nr = add(nn, 20); merges.push("A" + nr + ":E" + nr);
+    add(full(S.blank), 8);
+
+    const order = "سرپرست محترم کارگاه — Order: احتراماً، با توجه به انجام عملیات به شرح جدول شماره ۱ با مشخصات فنی و " +
+                  "نقشه‌های اجرایی مربوط، به آگاهی می‌رساند نسبت به انجام عملیات در قسمت‌های تأیید شده طبق جدول زیر اقدام گردد " +
+                  "و از انجام عملیات در قسمت‌هایی که تأیید نشده جداً خودداری شود.";
+    let o = full(S.text);
+    o[0] = {v: order, s: S.text};
+    let or = add(o, 40); merges.push("A" + or + ":E" + or);
+
+    table("جدول شماره ۳ — عملیات تأیید شده");
+
+    let tt = full(S.blank);
+    tt[0] = {v: "توضیحات :", s: S.metaL};
+    let tr2 = add(tt, 44); merges.push("A" + tr2 + ":E" + tr2);
+
+    add(full(S.blank), 8);
+    const b2 = [[0, 2], [3, 4]];
+    const rB2 = add(full(S.blank), 38);
+    b2.forEach(b => merges.push(L(b[0]) + rB2 + ":" + L(b[1]) + rB2));
+    const lb2 = ["مهندس ناظر", "سرپرست نظارت"];
+    const sig2 = full(S.sig);
+    b2.forEach((b, i) => { sig2[b[0]] = {v: lb2[i], s: S.sig}; });
+    const rL2 = add(sig2, 22);
+    b2.forEach(b => merges.push(L(b[0]) + rL2 + ":" + L(b[1]) + rL2));
+
+    const foot = "توجه: این گواهی می‌بایستی حداقل ۲۴ ساعت کاری قبل از انجام عملیات جدول شماره ۲ به دستگاه نظارت جهت " +
+                 "اقدامات لازم تسلیم گردد. صدور گواهی فوق به منزله تطبیق کار انجام شده در همین مرحله با مشخصات و " +
+                 "جزئیات اجرایی بوده و پیمانکار موظف است قبل از شروع، هر مرحله را کنترل و با مرحله قبلی و بعدی تطبیق نماید.";
+    let f = full(S.text);
+    f[0] = {v: foot, s: S.text};
+    let fr = add(f, 40); merges.push("A" + fr + ":E" + fr);
+
+    return pack("مجوز (order)", rows, merges, widths, 2);
+  }
+
+  return {checklist: checklist, permit: permit};
+})();
+
+/* ============ events ============ */
+$("q").addEventListener("input", e => { filter = e.target.value; renderList(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement.tagName !== "INPUT"){
+    e.preventDefault(); $("q").focus();
+  }
+  if (e.key === "Escape"){ $("q").value = ""; filter = ""; renderList(); $("q").blur(); }
+});
+$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("checkAll").addEventListener("click", () => {
+  const sec = current();
+  state.checks[sec.id] = sec.i.map((_, i) => i + 1);
+  save(); render();
+});
+$("clearAll").addEventListener("click", () => {
+  const sec = current();
+  state.checks[sec.id] = [];
+  save(); render();
+});
+$("withStatus").checked = !!state.status;
+$("withStatus").addEventListener("change", e => { state.status = e.target.checked; save(); });
+$("printBtn").addEventListener("click", () => window.print());
+const helpModal = $("helpModal");
+$("helpBtn").addEventListener("click", () => helpModal.classList.add("on"));
+$("helpClose").addEventListener("click", () => helpModal.classList.remove("on"));
+helpModal.addEventListener("click", e => { if (e.target === helpModal) helpModal.classList.remove("on"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") helpModal.classList.remove("on"); });
+$("exportBtn").addEventListener("click", () => {
+  const sec = current();
+  if (sec.k === "permit"){ download(XLSX.permit(sec), "چک لیست - مجوز عملیات.xlsx"); return; }
+  if (!sec.i.length){ toast("این بخش موردی برای خروجی ندارد"); return; }
+  const blob = XLSX.checklist(sec, {status: $("withStatus").checked, done: checksOf(sec.id)});
+  download(blob, "چک لیست - " + sec.n.replace(/\u200c/g, " ") + ".xlsx");
+  toast("فایل اکسل «چک لیست " + sec.n + "» ساخته شد");
+});
+
+/* ============ boot ============ */
+$("fSec").textContent = fa(SECTIONS.length);
+$("fItem").textContent = fa(TOTAL_ITEMS);
+renderList();
+render();
+})();
+</script>
+</body>
+</html>

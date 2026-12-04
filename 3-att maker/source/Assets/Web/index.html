@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attribute Maker</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="titlebar" id="titlebar">
+  <div class="tb-brand">
+    <svg class="tb-logo" viewBox="0 0 32 32" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round">
+      <path d="M6 10h20M6 16h20M6 22h20"/>
+      <path d="M11 6v20M21 6v20" opacity=".45"/>
+    </svg>
+    <span>Attribute Maker</span>
+  </div>
+  <div class="tb-buttons">
+    <button class="tb-btn" type="button" data-win="minimize" title="کوچک‌کردن" aria-label="minimize">
+      <svg viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tb-btn" type="button" data-win="maximize" id="btnMax" title="بیشینه" aria-label="maximize">
+      <svg viewBox="0 0 12 12" class="ico-max"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+      <svg viewBox="0 0 12 12" class="ico-restore"><rect x="2" y="3.6" width="6.4" height="6.4" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4 3.4V2.2h5.6v5.6H8.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+    </button>
+    <button class="tb-btn close" type="button" data-win="close" title="بستن" aria-label="close">
+      <svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</div>
+
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+        <path d="M5 9h22M5 16h22M5 23h22"/>
+        <path d="M10 5v22M22 5v22" opacity=".5"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>Attribute Maker</h1>
+      <p>ساخت و درج برچسب میلگرد از متن‌های نقشه — متصل به اتوکد</p>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn ghost" id="btnSettings" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21h-4v-.08a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3v-4h.05A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3h4v.05A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21v4h-.05a1.7 1.7 0 0 0-1.55 1z"/></svg>
+      تنظیمات
+    </button>
+  </div>
+</header>
+
+<!-- دسته‌های تغییر اندازهٔ پنجرهٔ بدون قاب -->
+<div class="rs rs-n" data-resize="12"></div>
+<div class="rs rs-s" data-resize="15"></div>
+<div class="rs rs-w" data-resize="10"></div>
+<div class="rs rs-e" data-resize="11"></div>
+<div class="rs rs-nw" data-resize="13"></div>
+<div class="rs rs-ne" data-resize="14"></div>
+<div class="rs rs-sw" data-resize="16"></div>
+<div class="rs rs-se" data-resize="17"></div>
+
+<div class="summary-strip">
+  <div class="summary-inner">
+    <div class="sum-item"><span>اتصال</span><b id="sumConn">—</b></div>
+    <div class="sum-item"><span>واحد نقشه</span><b id="sumUnit">—</b></div>
+    <div class="sum-item"><span>مقیاس برچسب</span><b id="sumScale">—</b></div>
+    <div class="sum-item"><span>بخش</span><b id="sumSection">—</b></div>
+    <div class="sum-item"><span>مدل اتریبیوت</span><b id="sumModel">—</b></div>
+    <div class="sum-item"><span>وضعیت</span><b id="sumState">آماده</b></div>
+  </div>
+</div>
+
+<main class="container" id="appMain"></main>
+
+<div class="toast" id="toast"></div>
+
+<div class="busy" id="busy" aria-hidden="true">
+  <div class="busy-card">
+    <span class="spinner"></span>
+    <div>
+      <b id="busyTitle">در حال اجرا…</b>
+      <small id="busySub">لطفاً کمی صبر کنید</small>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
