@@ -1,0 +1,25 @@
+[
+  {
+    "id": "checklists-permit",
+    "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app/renderer/index.html",
+    "blob": "ac8f742c076bfcb380c51c5f0ba444911d193f59",
+    "extensions": [
+      "xlsx"
+    ],
+    "storage": "chk.abnieh.v1",
+    "indexedDB": "chk-store",
+    "partition": "persist:dm-pilot-permit-v1"
+  },
+  {
+    "id": "checklists-asbuilt-shop",
+    "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app/renderer/index.html",
+    "blob": "cfe414fcf8aceaaec2f2d83bd319527bcfd0445c",
+    "extensions": [
+      "xls",
+      "xlsx",
+      "json"
+    ],
+    "storage": "asbuilt_shop_checklist_v1",
+    "partition": "persist:dm-pilot-asbuilt-v1"
+  }
+]

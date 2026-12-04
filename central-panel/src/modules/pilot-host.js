@@ -1,0 +1,41 @@
+import registry from '../../shared/pilot-registry.json';
+export const isPilot=id=>registry.some(m=>m.id===id);
+export function createPilotHost({workspace,getRoute,isObscured,notify}){
+ const enabled=new Set(),hosts=new Map();let frame=0,request=0,disposed=false;
+ const api=window.centralPanel;
+ function hide(){request++;if(api?.pilot)api.pilot(null).catch(()=>{})}
+ function sync(){
+  cancelAnimationFrame(frame);frame=requestAnimationFrame(async()=>{
+   if(disposed)return;
+   const id=getRoute(),host=hosts.get(id),token=++request;
+   if(!api?.pilot||!enabled.has(id)||!host||isObscured()){hide();return}
+   const r=host.slot.getBoundingClientRect();
+   const payload={id,rect:{x:r.x,y:r.y,width:r.width,height:r.height}};
+   try{
+    const result=await api.pilot(payload);
+    if(token!==request||getRoute()!==id)return;
+    if(result.status==='ready')host.status.textContent='نسخه آزمایشی · داده مستقل از برنامه اصلی';
+    else if(result.status==='failed'||result.status==='rejected')host.status.textContent='بارگذاری انجام نشد؛ نسخه مرجع یا محیط اجرا را بررسی کنید.';
+   }catch{if(token===request)host.status.textContent='ارتباط با میزبان داخلی برقرار نشد.'}
+  });
+ }
+ function create(m){
+  const page=document.createElement('section');page.className='pilot-page';
+  const bar=document.createElement('div');bar.className='pilot-bar';
+  const title=document.createElement('strong');title.textContent=m.label;
+  const status=document.createElement('span');status.className='pilot-status';status.setAttribute('role','status');status.textContent='اتصال آزمایشی · نیازمند آزمون ویندوز';
+  const close=document.createElement('button');close.type='button';close.className='dm-button';close.textContent='پنهان کردن ابزار';close.hidden=true;
+  const slot=document.createElement('div');slot.className='pilot-slot';
+  const intro=document.createElement('div');intro.className='pilot-intro';
+  const h=document.createElement('h2');h.textContent='اجرای آزمایشی در پنل';
+  const p=document.createElement('p');p.textContent='این نسخه از همان HTML مرجع استفاده می‌کند، اما محل ذخیره مستقل دارد. داده‌های قبلی خودکار منتقل نمی‌شوند. فقط داده آزمایشی وارد کنید. برای استفاده روزمره تا تأیید تطابق از نسخه اصلی استفاده کنید.';
+  const open=document.createElement('button');open.type='button';open.className='dm-button';open.dataset.variant='primary';open.textContent='باز کردن ابزار آزمایشی';
+  if(!api?.pilot){open.disabled=true;status.textContent='فقط در نسخه دسکتاپ قابل اجراست';}
+  open.addEventListener('click',()=>{enabled.add(m.id);intro.hidden=true;close.hidden=false;status.textContent='در حال بارگذاری…';sync()});
+  close.addEventListener('click',()=>{enabled.delete(m.id);hide();intro.hidden=false;close.hidden=true;status.textContent='ابزار پنهان شد؛ وضعیت جلسه حفظ می‌شود.'});
+  intro.append(h,p,open);slot.append(intro);bar.append(title,status,close);page.append(bar,slot);hosts.set(m.id,{slot,status});observer.observe(slot);return page;
+ }
+ const observer=new ResizeObserver(sync);observer.observe(workspace);window.addEventListener('resize',sync);
+ const unsubscribe=api?.onPilotStatus?.(({id,status})=>{const host=hosts.get(id);if(!host)return;if(status==='failed')host.status.textContent='خطا در اجرای نسخه آزمایشی؛ برنامه را ببندید و دوباره باز کنید.';if(status==='download-error')notify('ذخیره خروجی انجام نشد.')});
+ return {create,sync,hide,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',sync);unsubscribe?.();hide()}};
+}
