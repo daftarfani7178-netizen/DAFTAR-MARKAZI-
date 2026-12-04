@@ -1,0 +1,2395 @@
+{
+  "baselineCommit": "018117829687585049ba5fec588a9563ce87087f",
+  "baselineTree": "47ede17adf56b633c9f330085bb22d3e2da32f18",
+  "entryCount": 341,
+  "blobCount": 245,
+  "entries": [
+    {
+      "path": ".gitignore",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d9851406a1fb945b942b4b0a3d1d3912a3f13a9c",
+      "size": 1756
+    },
+    {
+      "path": "1-سامانه قرارداد",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "250a47a979b5db07bcb5af42c78e0b1d354fdabd",
+      "size": null
+    },
+    {
+      "path": "1-سامانه قرارداد/BanaSazanContracts.exe",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "400201ed68ff90e52e222469c9c12b2ff1cf0858",
+      "size": 25684894
+    },
+    {
+      "path": "1-سامانه قرارداد/app",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "fadff3cff2f29e3526310d375ab168cda713cafd",
+      "size": null
+    },
+    {
+      "path": "1-سامانه قرارداد/app/assets",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "4dac4f6a78a6ed0362d66b82212561f8723bb37c",
+      "size": null
+    },
+    {
+      "path": "1-سامانه قرارداد/app/assets/logo.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "4626eb607839fb997cebbf59aacc995e243cdc3c",
+      "size": 34538
+    },
+    {
+      "path": "1-سامانه قرارداد/app/css",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "f3aac71fbe4df9f7acb61227f63a4f0b4c7c7057",
+      "size": null
+    },
+    {
+      "path": "1-سامانه قرارداد/app/css/app.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f3223259fc7ac0d60e8bccd210ada299ccd65e69",
+      "size": 24334
+    },
+    {
+      "path": "1-سامانه قرارداد/app/css/office.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cdc5a834048a857ee4b79469455383b4c27ba346",
+      "size": 2984
+    },
+    {
+      "path": "1-سامانه قرارداد/app/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "8c861709d7a75a5021502272dd107482341c6358",
+      "size": 5438
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "60d580f3c718c98e2b2e1ea52fca70238d6e3b6c",
+      "size": null
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/app.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "a1955390d51d00eb6c70c12e2127d38f317cc58c",
+      "size": 18429
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/clauses.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "1480b5823ec51ab9728538f3f7070caa93d4d989",
+      "size": 96272
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/docx.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "63ba8605d0ee13937aa79d0bf12026ff80445fd3",
+      "size": 24988
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/logo-data.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "67a250509c6545a83858a901dc8cc297cd74dced",
+      "size": 46182
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/obligations.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "271293a0ed42d7a2ff716355569892887b687b74",
+      "size": 79875
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/office.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3579554313ee5f7f3ec544fc8ee18549eb2ee33d",
+      "size": 1053
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/stmt-xlsx.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "75b832c7a5c320b90d329e5cce4ee36f9919643a",
+      "size": 20969
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/store.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "51f15a7d0ff986180d2b0d40e3730450ae545a9e",
+      "size": 39614
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/ui-common.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "811b0189b6e5a0de13d918759761eaaecb7c59f6",
+      "size": 10893
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/ui-dashboard.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f9413b60c36fa822be67261099392c7ab75690ac",
+      "size": 8637
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/ui-inquiries.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e19df00d1c9ac656169c64dfd9cf53a64c2c9bd8",
+      "size": 39035
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/ui-registry.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "78566208d7d5fbb21422c0354d62d3c7fe8eada5",
+      "size": 27930
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/ui-settings.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d5ecc89190f0bc47a5f0c6962a73e0334707b868",
+      "size": 28055
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/ui-statements.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f308632d26fdfc1bf68be9ab91ca409d3a5798a0",
+      "size": 39458
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/ui-wizard.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e17114221cfd17a4ea17a7c1eac8687866537237",
+      "size": 64399
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/util.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "fdc29fd60bc7df66c152ed9cc933013e5c21d514",
+      "size": 11383
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/xlsx.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "c25b0271899b14c1d8cc3c5d89179c2daac38af8",
+      "size": 18246
+    },
+    {
+      "path": "1-سامانه قرارداد/app/js/zip.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e1281c8b518d6a340afc8dab47348835fc2dfd6c",
+      "size": 3885
+    },
+    {
+      "path": "1-سامانه قرارداد/portable.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "77d5f5144efe3ecf394f720aeee1e3560036fdb6",
+      "size": 9
+    },
+    {
+      "path": "1-سامانه قرارداد/اجرای برنامه.bat",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "a230da0a0cca3ae2d049ccda6ba9c4d185d1929e",
+      "size": 96
+    },
+    {
+      "path": "1-سامانه قرارداد/راهنمای استفاده.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "8a57f3dff32ef4ad7c47c878dd2ba09b8f45ca07",
+      "size": 4861
+    },
+    {
+      "path": "2-انبار",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "6acf09bfd2e9a7a59f4d118d26e2e3238dfa63be",
+      "size": null
+    },
+    {
+      "path": "2-انبار/BanaWarehouse.exe",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5d500938fcddef09777d088613c87b133e301c80",
+      "size": 14066250
+    },
+    {
+      "path": "2-انبار/app",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "307b836533e78d98332bc5aae90c441f681e0cf9",
+      "size": null
+    },
+    {
+      "path": "2-انبار/app/assets",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "4dac4f6a78a6ed0362d66b82212561f8723bb37c",
+      "size": null
+    },
+    {
+      "path": "2-انبار/app/assets/logo.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "4626eb607839fb997cebbf59aacc995e243cdc3c",
+      "size": 34538
+    },
+    {
+      "path": "2-انبار/app/css",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "5477deace9301e5fdb6b8b84c363b1b2c0d208b5",
+      "size": null
+    },
+    {
+      "path": "2-انبار/app/css/app.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "7590cbfe9cfb884d8fb6aee13ae64f1238cebb0e",
+      "size": 24427
+    },
+    {
+      "path": "2-انبار/app/css/office.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cdc5a834048a857ee4b79469455383b4c27ba346",
+      "size": 2984
+    },
+    {
+      "path": "2-انبار/app/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e96e6203ec18b53a33bbce05b8683a4c0cf527f3",
+      "size": 3557
+    },
+    {
+      "path": "2-انبار/app/js",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "270938d1edf95c3636fbbbcd27914d2f854299f7",
+      "size": null
+    },
+    {
+      "path": "2-انبار/app/js/app.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "bded114fcea4d7e0c5f624b0f98da635633d53e9",
+      "size": 8762
+    },
+    {
+      "path": "2-انبار/app/js/office.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3579554313ee5f7f3ec544fc8ee18549eb2ee33d",
+      "size": 1053
+    },
+    {
+      "path": "2-انبار/app/js/pages.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "78a454439aa6a9c3992d0cad79dc0514a8c38d36",
+      "size": 50985
+    },
+    {
+      "path": "2-انبار/app/js/store.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "ad2eac6f3551e9c8ba9b06c3189c80c61b973bb6",
+      "size": 19157
+    },
+    {
+      "path": "2-انبار/app/js/ui-common.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "811b0189b6e5a0de13d918759761eaaecb7c59f6",
+      "size": 10893
+    },
+    {
+      "path": "2-انبار/app/js/util.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "7cb29459188c854936039b76db8f236026b28748",
+      "size": 14477
+    },
+    {
+      "path": "2-انبار/portable.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f8a951989206bf836ad82e1a7be100890841f493",
+      "size": 8
+    },
+    {
+      "path": "2-انبار/اجرای برنامه.bat",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "39162ec9f88c82cb39b982e60d7712f6d60a1fc4",
+      "size": 91
+    },
+    {
+      "path": "2-انبار/راهنمای استفاده.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "519973367c82dee15b45a6d0c3e8dced22989134",
+      "size": 6246
+    },
+    {
+      "path": "3-att maker",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "14355e7b5542e79bf52f46dfd0aae68002b90dc0",
+      "size": null
+    },
+    {
+      "path": "3-att maker/models",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "9a099ca9f16db2e21292e1fd9214bb9901233ca0",
+      "size": null
+    },
+    {
+      "path": "3-att maker/models/ASFFA.dwg",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5e7ffee131a0b1a85bfebd9ea89522f426e4a84c",
+      "size": 30208
+    },
+    {
+      "path": "3-att maker/models/POIS.dwg",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f2c5ea9c525e543edb77b302984fb44dc5db4efe",
+      "size": 30240
+    },
+    {
+      "path": "3-att maker/models/POSSSSS.dwg",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cd27aab5f11606490e4288e127af5a787c2381c5",
+      "size": 30016
+    },
+    {
+      "path": "3-att maker/source",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "cabe51a605fc13c3486c1fb23d2d9b82dcd60d37",
+      "size": null
+    },
+    {
+      "path": "3-att maker/source/Ac",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "41be7913bd9a88f39b04c4f0beab9a82a85d1e7f",
+      "size": null
+    },
+    {
+      "path": "3-att maker/source/Ac/Acad.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "39202cb217fd3906efbfc29e15ac38fc5e4db984",
+      "size": 90620
+    },
+    {
+      "path": "3-att maker/source/Ac/MessageFilter.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "dcb45210168695e97b87a9dac0747f44a08a5a71",
+      "size": 2454
+    },
+    {
+      "path": "3-att maker/source/Assets",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "dc416d1da3f354ff2a74cb1b51d7cd0c9e0f903e",
+      "size": null
+    },
+    {
+      "path": "3-att maker/source/Assets/Deps",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "cc2873726a30706d5b42ec47fb48fab2c1c1617c",
+      "size": null
+    },
+    {
+      "path": "3-att maker/source/Assets/Deps/Microsoft.Web.WebView2.Core.dll",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "4a278779bfb1d7f8d51cd76c249ff5a95c8a9b22",
+      "size": 603712
+    },
+    {
+      "path": "3-att maker/source/Assets/Deps/Microsoft.Web.WebView2.WinForms.dll",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "21caf04f77e1baa303345c6a88aeeef0e96f3db4",
+      "size": 38488
+    },
+    {
+      "path": "3-att maker/source/Assets/Deps/WebView2Loader.dll",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "983ee321121a1a7c8e007b4aa46c3351d525dc0e",
+      "size": 165968
+    },
+    {
+      "path": "3-att maker/source/Assets/IRANSans.ttf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "2cf34951ff3679950e6f4c1c3d33bcdc820e2908",
+      "size": 104296
+    },
+    {
+      "path": "3-att maker/source/Assets/Models",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "9a099ca9f16db2e21292e1fd9214bb9901233ca0",
+      "size": null
+    },
+    {
+      "path": "3-att maker/source/Assets/Models/ASFFA.dwg",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5e7ffee131a0b1a85bfebd9ea89522f426e4a84c",
+      "size": 30208
+    },
+    {
+      "path": "3-att maker/source/Assets/Models/POIS.dwg",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f2c5ea9c525e543edb77b302984fb44dc5db4efe",
+      "size": 30240
+    },
+    {
+      "path": "3-att maker/source/Assets/Models/POSSSSS.dwg",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cd27aab5f11606490e4288e127af5a787c2381c5",
+      "size": 30016
+    },
+    {
+      "path": "3-att maker/source/Assets/Vazirmatn-Bold.ttf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "efa9b095da01d299310bdcae293e24e657fe6da9",
+      "size": 123036
+    },
+    {
+      "path": "3-att maker/source/Assets/Vazirmatn-Medium.ttf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "1e08dd54d90a4879451ef0f80fe0d8068fb7462f",
+      "size": 122656
+    },
+    {
+      "path": "3-att maker/source/Assets/Vazirmatn-Regular.ttf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "64e4a8189557a17b63fd7a77794207483e592972",
+      "size": 122752
+    },
+    {
+      "path": "3-att maker/source/Assets/Vazirmatn-SemiBold.ttf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "6b3842aca6055c8258404b1758133b81c961a13f",
+      "size": 122920
+    },
+    {
+      "path": "3-att maker/source/Assets/Web",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "252bb85474d8b1e4b848d419b132d8da9be8b148",
+      "size": null
+    },
+    {
+      "path": "3-att maker/source/Assets/Web/app.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "2d1c2d879603f923cbd17bb116170f8787665382",
+      "size": 105551
+    },
+    {
+      "path": "3-att maker/source/Assets/Web/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "2867f30b8a9c6387a0edf0029f0b29e6a71df49b",
+      "size": 4472
+    },
+    {
+      "path": "3-att maker/source/Assets/Web/styles.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "0a98b6fdb7c79bf39ce41adc9d31e7e60359d0e4",
+      "size": 57411
+    },
+    {
+      "path": "3-att maker/source/Assets/app.ico",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "fb8b2b6b81c69b754b308f58ad54af90bcdebf25",
+      "size": 79064
+    },
+    {
+      "path": "3-att maker/source/Assets/block_ASFFA.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "7d352c4145b9b219919160b42b7bc8f0100803c6",
+      "size": 12707
+    },
+    {
+      "path": "3-att maker/source/Assets/block_POIS.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "7d352c4145b9b219919160b42b7bc8f0100803c6",
+      "size": 12707
+    },
+    {
+      "path": "3-att maker/source/Assets/block_POSSSSS.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "77fa86e567007e04413a19e1635e6495d53956e2",
+      "size": 12247
+    },
+    {
+      "path": "3-att maker/source/AttributeMakerApp.csproj",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d4ccc1e9b351540ff072983252f1257225ba3c34",
+      "size": 2861
+    },
+    {
+      "path": "3-att maker/source/Batch.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "4bdb5c96711b1863a4e2ffcb4062d6f807636343",
+      "size": 4427
+    },
+    {
+      "path": "3-att maker/source/Core",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "dd680722e0db6b78e4e52bc69e761e6690eb0776",
+      "size": null
+    },
+    {
+      "path": "3-att maker/source/Core/AmSettings.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "580840848b82769fa2e8e9d95a26394ad531344b",
+      "size": 20883
+    },
+    {
+      "path": "3-att maker/source/Core/AttributeModels.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5b3f4296ec31e47a4f87ce5dbe44f9a0f9e598f1",
+      "size": 16689
+    },
+    {
+      "path": "3-att maker/source/Core/AutoLabeler.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "56c248538a11b7003475374a12d7e352bee45519",
+      "size": 16618
+    },
+    {
+      "path": "3-att maker/source/Core/Listofer.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "bd7d208f0a07a75b18d3236b98302c62a4d8519d",
+      "size": 12538
+    },
+    {
+      "path": "3-att maker/source/Core/PlGeom.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e164fb4145b9ca9f89271361258e5b0525eaa419",
+      "size": 3955
+    },
+    {
+      "path": "3-att maker/source/Core/TextParser.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "418ddd84c69161ad315b0a3429b5f12eca731a22",
+      "size": 32646
+    },
+    {
+      "path": "3-att maker/source/Log.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e2a7dd72a6181677757e1dfe580b39d871e025dd",
+      "size": 855
+    },
+    {
+      "path": "3-att maker/source/Program.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "61f83973bf34d9f52c5ed20f447a8e99c07ef804",
+      "size": 5814
+    },
+    {
+      "path": "3-att maker/source/README.md",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "88a055b38bbd22d9b9b022c50d6f1b5ac7fbe2d5",
+      "size": 3202
+    },
+    {
+      "path": "3-att maker/source/SOURCE.md",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cee5d0a13a3a5f9015f6b717553881307df93c72",
+      "size": 2989
+    },
+    {
+      "path": "3-att maker/source/UI",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "2a8ca06036b79e76ee7540442fe38e94dac09ad4",
+      "size": null
+    },
+    {
+      "path": "3-att maker/source/UI/AttributesForm.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "98a49393314a04cfa295eba25e70242ab00e7109",
+      "size": 7338
+    },
+    {
+      "path": "3-att maker/source/UI/ListoferForm.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "6f6385b31edc8c90c15daf1bf29f41318fbe0b46",
+      "size": 1591
+    },
+    {
+      "path": "3-att maker/source/UI/MainForm.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "36f0557376bbbf6d17bd39dd8d0f48cfdade8ff3",
+      "size": 58175
+    },
+    {
+      "path": "3-att maker/source/UI/SettingsForms.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "9184af072686deff230f36a4bf5864459eda9be4",
+      "size": 55503
+    },
+    {
+      "path": "3-att maker/source/UI/SettingsShell.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "dcb5bd61730be3ccd6f4d6c3bd8b1497992bd286",
+      "size": 11168
+    },
+    {
+      "path": "3-att maker/source/UI/Theme.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "50217749ab403d7ef114036ac6f32e909dccbe0e",
+      "size": 31978
+    },
+    {
+      "path": "3-att maker/source/UI/WebShellForm.cs",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "c3babc1bffd05fe7f3377c402fb1a787d9a6c431",
+      "size": 37381
+    },
+    {
+      "path": "3-att maker/source/app.manifest",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "4d077164acc3eb67f80239d802d557ee3b2e6b71",
+      "size": 1233
+    },
+    {
+      "path": "3-att maker/گزارش تست نقشه ها.md",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "a554e565e789d2e1a9b6082afb11790b27543a85",
+      "size": 72299
+    },
+    {
+      "path": "4-برنامه متره میلگرد",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "bc1f2a492ac30e62096318e04430c7302cc931c9",
+      "size": null
+    },
+    {
+      "path": "4-برنامه متره میلگرد/resources",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "58613f0b6cc7e43c3bcaa51d164ddbc79112d4e5",
+      "size": null
+    },
+    {
+      "path": "4-برنامه متره میلگرد/resources/app.asar",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f77a451ebb76140e3e506847eadcaa02884b3f7f",
+      "size": 277644
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "c3d29b4b44534e8e209c6e77bd35605cdfdeeada",
+      "size": null
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/LICENSE",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "536d54efc3fd36ff7e079f82ce55f82c887758cd",
+      "size": 1096
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/resources",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "477ddecc14a6b4eebfdd8580744a3e81ae0ab77c",
+      "size": null
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/resources/app.asar",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5af7ecf48f8011391686633de7a38064009665e2",
+      "size": 300864
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/راهنمای اجرا.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "84443feb15ff355a9c0f0179beb1630ce694693c",
+      "size": 22152
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/نمونه خروجی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "c713d390d03f7e7736d1e81ca6ef680a3bb3e082",
+      "size": null
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/نمونه خروجی/خروجی نمونه - رادیه ۸۰×۱۰۰.csv",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "4488652f4dc0db9129dce8ff2808ebb3c940f7f5",
+      "size": 2044
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/نمونه خروجی/خروجی نمونه - رادیه ۸۰×۱۰۰.pdf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "fe6e0eb28e98abf9fdcccc54ff8261dadd22054b",
+      "size": 523123
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/نمونه خروجی/خروجی نمونه - وافل ۸۰×۱۰۰.csv",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "a1a37e0a695b194f15c11dedc8804936bd36fe4c",
+      "size": 2226
+    },
+    {
+      "path": "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/نمونه خروجی/خروجی نمونه - وافل ۸۰×۱۰۰.pdf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "aff5d12affd9a185c4b51f8bbfb3a7d034b84bf9",
+      "size": 553028
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "1de44db8b40a7a4500dd41616d3cffe93129bf22",
+      "size": null
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/app.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5034956f1c3747acde673a92356941eb52921b07",
+      "size": 44375
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3c0dac4b9084274905d5004d862051526e2ad30b",
+      "size": 10341
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/styles.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f3d35684282dfb98e91ee4b08a7b0873f18e9afa",
+      "size": 25218
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "bfa638b9599718befe0ae363c5cb89eb6146cb0c",
+      "size": null
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/LICENSE",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "536d54efc3fd36ff7e079f82ce55f82c887758cd",
+      "size": 1096
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "6bcb0bc8b74045f93944045fbee0b78b3ca95cf1",
+      "size": null
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "d7155a1f0e05c086156a7000a05c1a50143c53c4",
+      "size": null
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/app.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "07661051b82eaef530ca561a5140433f9de80897",
+      "size": 98538
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/cad",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "994771f1c1bd85c5ed5a6a8325aa758c9f09eedd",
+      "size": null
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/cad/MetreCAD.lsp",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d1a99eafa1a502d66b03746a3986b4c76672f44c",
+      "size": 9404
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/fonts.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "0188cd484f52339cc244dac1a4ba7318e92e7c8d",
+      "size": 272582
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/icon.ico",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "78b10bcd0963371f60774ff699e17893487a6d57",
+      "size": 11771
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/icon.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "88fa7e2fa63c5fc9b65ddefda44abeafc265571b",
+      "size": 1629
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "2511ea3925c07756ca5b47afc128859f50f5862e",
+      "size": 7923
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/main.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3ca5d39b1472e4f75a445c2dbc35d2daed7d4fd9",
+      "size": 9888
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/package.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "15aafc99411854b119f95dca1f91b74a665fb8fd",
+      "size": 282
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/preload.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "b3b0593f508dc387a3d38f7ea0dbfb34a68b24c2",
+      "size": 625
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/styles.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "7cd7d4cb1ba9d9dfecb2cfcff2b13b7dc939a191",
+      "size": 38958
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/راهنمای اجرا.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "85ec1f1a1f5c023ea3818b1d61fcfce94faeea78",
+      "size": 9200
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/نسخه مرورگری",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "facb6f547cca55d6cf27b52c67e73d271b852c89",
+      "size": null
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/نسخه مرورگری/app.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "07661051b82eaef530ca561a5140433f9de80897",
+      "size": 98538
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/نسخه مرورگری/fonts.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "0188cd484f52339cc244dac1a4ba7318e92e7c8d",
+      "size": 272582
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/نسخه مرورگری/icon.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "88fa7e2fa63c5fc9b65ddefda44abeafc265571b",
+      "size": 1629
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/نسخه مرورگری/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "2511ea3925c07756ca5b47afc128859f50f5862e",
+      "size": 7923
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/نسخه مرورگری/styles.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "7cd7d4cb1ba9d9dfecb2cfcff2b13b7dc939a191",
+      "size": 38958
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/تست احجام",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "e3e9ce551e5cb3436716ec2455b78f6a54b71140",
+      "size": null
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/تست احجام/E طول دیوار های برشی بلوک.dwg",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "308e002d12a25020389385c62d9045d72115749e",
+      "size": 180598
+    },
+    {
+      "path": "5-حجم بتن و سطح نمایان/تست احجام/سطح نمایان بتن - سه نوع دیوار.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "964d96c11a3c8ba130a44edd13f1a8acc47b49d5",
+      "size": 28257
+    },
+    {
+      "path": "6-کوپلر",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "4a401cdf06ea3e19d5fc0fec31ed5ad58c9ed461",
+      "size": null
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-preview-couplers.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "fb82f45c6ec7226932488a5f2b2d1e813e5b1a92",
+      "size": 161279
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-preview-gallery.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "eccd7ef5a0485035cd663af845662e9ce9af0b36",
+      "size": 21859
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-preview-member.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "665b2ba62eadb8f88c6cf9cec8cd2bfb4098bec4",
+      "size": 34863
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-preview-read.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "07a420b3f0268392f7ff21fa140bd11a4b92301b",
+      "size": 16655
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-preview-settings.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "bf986b849e6d82012987b8fbcb7251f0763c9951",
+      "size": 61941
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-preview-test.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d62077708c590d5d0657e8f6e886183201060c38",
+      "size": 73424
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-preview.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "58c848872f9878f2ac51627a0c9f1cf977b94789",
+      "size": 163400
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-src",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "a3bd79e5d14f09e4df5030616418ad8d57c76f17",
+      "size": null
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-src/acad.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5e92ab3655f1608553a0e71a325e37aed4376d92",
+      "size": 29134
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-src/engine.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "8d264f1ff87303284715ce796ba35b92cad4fddb",
+      "size": 37443
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-src/exporter.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "1192975ed6bd6e083fe2d869ae34e746f3830b62",
+      "size": 9981
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-src/main.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "6cdc7a62a782c1e533700845f201265cf653e11b",
+      "size": 773
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-src/shapes.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "1b51daf9f7d65f576d146b134067c0da629ec9ab",
+      "size": 7853
+    },
+    {
+      "path": "6-کوپلر/FUD-CuplerThread-src/ui.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3449c7929a04f59aa04b505696b51c3b221b32b1",
+      "size": 98801
+    },
+    {
+      "path": "6-کوپلر/coupler_shapes.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "9e26dfeeb6e641a33dae4961196235bdb965b21b",
+      "size": 2
+    },
+    {
+      "path": "6-کوپلر/shape_end.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3ef11368ab9d284ccb6582ca4a2cfc598a83a4c0",
+      "size": 3383
+    },
+    {
+      "path": "6-کوپلر/تست.dwg",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "829c3b232e7fb83ee86c32b712b1b418d8f5aeed",
+      "size": 2626958
+    },
+    {
+      "path": "7-چک لیست . پرمیت",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "cf7bfd4398eb8e8c5e2fa0bcbfed6afad935657a",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "f5bade1ed480ea1aa2623a5138443e62fb0deeba",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "df38e230b6ee1196747650ad7706d0e326f5268d",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/app_template.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3730cda0dd5e619ca7a73b2d975ff001130a1fbb",
+      "size": 85370
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/build_app.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "51426456db148366e15db54b7ee1e5cb2560ffd2",
+      "size": 1230
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/build_data.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "ae83b96069ca41788c376c069d8ffd7d279ecef9",
+      "size": 8094
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/build_permit.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e86b7a1fba491abd8a63f7bebbad7109cd7cf746",
+      "size": 9005
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/build_presets.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "60289b37f7bfc00f967667f5dc8f8a39b2578b51",
+      "size": 17329
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/build_xlsx.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "8514619dd2410a7be962a68946b9f94ad37384b4",
+      "size": 8053
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/data.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e55a727b6d8d9902c29a48c79b92c16a617b322b",
+      "size": 245315
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/presets.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "94d2275c91bdf278ceefb64a5e3da1e85b6ffdb0",
+      "size": 245169
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/presets_raw.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "9aec589580c32f087f9ae841d15400e22353bdac",
+      "size": 1697
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/tpl_module.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "641df6585f04ff1de834ca1e1bb5c024f15fe1da",
+      "size": 14600
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/build/ui_module.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "75f1558b900e0b826b154c1bbada2a820be20bbd",
+      "size": 4032
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/electron",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "80b002823cebac2d59c89f36567648cdf5f090e9",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/electron/assets",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "a2b65b3ed4c8fbd0bb8f2dfe486187e53c5d7ba1",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/electron/assets/icon.ico",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "be2ed837f0b4478edbd62ec55646a8d9113ea18c",
+      "size": 26729
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/electron/main.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d4c533ca24255cde978a46095a700a1213348cbd",
+      "size": 2039
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/electron/package.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "49b5b576fe0924371b3ba88c0cd34b02b00beed0",
+      "size": 343
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/electron/renderer",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "f37faff917f6d04f078b3e1b3a51be17c07c6a09",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/.workbuddy-ai/electron/renderer/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "1623ddbe4e1988b0a740c2fe6d89a46ea25c1fee",
+      "size": 122362
+    },
+    {
+      "path": "7-چک لیست . پرمیت/app.ico",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "be2ed837f0b4478edbd62ec55646a8d9113ea18c",
+      "size": 26729
+    },
+    {
+      "path": "7-چک لیست . پرمیت/ابنیه.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "7d554de262f950b5afa4ec159d415025661eb892",
+      "size": 1532663
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "f3554ebdbe8472b39cb9e36d113d30a761afc8b2",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/LICENSE",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "536d54efc3fd36ff7e079f82ce55f82c887758cd",
+      "size": 1096
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "723e82d11779c40b9e14ec6b30c80e60fd6b8e27",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "d05ec3f021cfe661277f1d3e1dccf83ed72f055d",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app/assets",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "a2b65b3ed4c8fbd0bb8f2dfe486187e53c5d7ba1",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app/assets/icon.ico",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "be2ed837f0b4478edbd62ec55646a8d9113ea18c",
+      "size": 26729
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app/main.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d4c533ca24255cde978a46095a700a1213348cbd",
+      "size": 2039
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app/package.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "49b5b576fe0924371b3ba88c0cd34b02b00beed0",
+      "size": 343
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app/renderer",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "358f3fe1ed0ab2438d461d76ef4a2ef611b99d1f",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست (ویندوز)/resources/app/renderer/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "ac8f742c076bfcb380c51c5f0ba444911d193f59",
+      "size": 398501
+    },
+    {
+      "path": "7-چک لیست . پرمیت/برنامه چک لیست.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "ac8f742c076bfcb380c51c5f0ba444911d193f59",
+      "size": 398501
+    },
+    {
+      "path": "7-چک لیست . پرمیت/راهنمای اجرا.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "71548aed17da54bd845f1c1741e81c19b4a3af22",
+      "size": 6434
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "9f98d3e32cf0884c941fa0346e3198c351d34b38",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/01 - کلاسیک نظارتی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "b47c366d5653fdcf1caf75382849128c4761691b",
+      "size": 6429
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/02 - مینیمال روشن.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "131b29972434f05e9f3939e90066045358c2fe2c",
+      "size": 6166
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/03 - سبز سازمانی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "9d0ec89e59e76eea352ce2d6cf33b186bb62598b",
+      "size": 6259
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/04 - زرشکی اداری.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5353f17e5166f211a3ab3100a9f0ee4b6a43eb5c",
+      "size": 6182
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/05 - کارتی مدرن.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "fb6712d7f81da892a70d2c1b8ea067d22f9aa0a6",
+      "size": 6239
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/06 - پرمیت عملیات.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "06a25f7d1e5f0ed32cf83ca785acda5bc135bf83",
+      "size": 6432
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/07 - فشرده عمودی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e03f2816bb7beb6a7c32b8495da6fb505a1c6a6c",
+      "size": 5996
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/08 - وزنی و امتیازی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "673c245b2b5980f77644c75f7b5c7dda25c5928a",
+      "size": 6397
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/09 - پیگیری اقدام.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d873a6fd59ee244000a1d87494d8fee773a3bacd",
+      "size": 6261
+    },
+    {
+      "path": "7-چک لیست . پرمیت/قالب های آماده/10 - تیره لوکس.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f8c9b2b3466accff00a628aa7e47a5c66ff6ac76",
+      "size": 6230
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "3e98b9ccf650e027dd622988657511dbd558d7ae",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "ff10f6cf6e8d060227f47436feca31816c7f05e4",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/app_template.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "8f107490bd0a64b9fe08240698edf7c002c8303e",
+      "size": 38509
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/build_app.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "225833499ee85d7ede6785ad4ef02e6732b4cfe0",
+      "size": 2683
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/build_electron.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "531db343f20a9509b963c0c1c7f45a96efb82b65",
+      "size": 5609
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/build_excel.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "6f61feb92a6843a21d63ddf6830de78cf92e9299",
+      "size": 35406
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/electron",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "a0221e869d1b4e665b08ab72a1e91ea850cb8f16",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/electron/main.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "99da857e2f8eb928363cce6d748ba3e8d8adeb4c",
+      "size": 3196
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/electron/package.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "0d960f41c7c80777c2e9f39588b7f78959791658",
+      "size": 293
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/fonts",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "bbaea0dbe8197b0c7db3e47311d6cacdcfec6750",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/fonts/Vazirmatn-Bold.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "65b427f86eba2cfa45900de247bc7cf3294cd1e5",
+      "size": 51020
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/fonts/Vazirmatn-ExtraBold.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "c074e70fcd70459f8ffb4c6d4ecd5448197ea4a7",
+      "size": 51120
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/fonts/Vazirmatn-Medium.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "495af75762ea16d890d9c8af7647be22216f9725",
+      "size": 51128
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/fonts/Vazirmatn-Regular.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "c9824c872b3b4f2eb13a102748f8ef1a6ef97da0",
+      "size": 50684
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/fonts/Vazirmatn-SemiBold.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "53016415ab9f67a8deac98dfe4c9cd2e40d922a0",
+      "size": 51032
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/icon.ico",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "b10398932f73c39547e681c43fdcb4052265cb73",
+      "size": 31896
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/seed_asbuilt.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d1818a6fe3595aa6a9840352ee1661ae5776b438",
+      "size": 39968
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/build/seed_shop.py",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d4da79330084fe6d74da6db839b007c786171b7f",
+      "size": 58073
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "f5fbe69b6857a14ebce27d0a4c1507b3deac1795",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/LICENSE",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "536d54efc3fd36ff7e079f82ce55f82c887758cd",
+      "size": 1096
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "6f3171cea5b48a820bb16e26db3e5bb3f0c48454",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "a2b72501783634f70a13ab537658cc959f2aef03",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app/assets",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "45752c3a5104b718a8611db0be2c86dea18aca8f",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app/assets/icon.ico",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "b10398932f73c39547e681c43fdcb4052265cb73",
+      "size": 31896
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app/main.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "99da857e2f8eb928363cce6d748ba3e8d8adeb4c",
+      "size": 3196
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app/package.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "0d960f41c7c80777c2e9f39588b7f78959791658",
+      "size": 293
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app/renderer",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "3fa3599481afcf8308095a0b85e4caa4d84a9c67",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/resources/app/renderer/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cfe414fcf8aceaaec2f2d83bd319527bcfd0445c",
+      "size": 410966
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/راهنمای اجرا.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "07b783ac41aa86f492f7967593cfe0ec5322650d",
+      "size": 2872
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/نسخه مرورگری",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "0bdeedbb33c3dc0e972d4b076c8a7c1d8caaf16f",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک لیست ازبیلت و شاپ (ویندوز)/نسخه مرورگری/چک‌لیست ازبیلت و شاپ.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cfe414fcf8aceaaec2f2d83bd319527bcfd0445c",
+      "size": 410966
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک‌لیست ازبیلت و شاپ.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cfe414fcf8aceaaec2f2d83bd319527bcfd0445c",
+      "size": 410966
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک‌لیست ازبیلت.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3ee79f09dd9e54ff8353f7929578e3c4b4299df6",
+      "size": 35091
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ازبیلت و شاپ/چک‌لیست نقشه های شاپ.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "c7fc9bf4c876c86e19d4939baceab14494b4269f",
+      "size": 36638
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "9d2c18683fae944b9e034f7abb47436e34a502b4",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/01 - مجوز (order)",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "b2df733a63bf9ee41d31bca1ede907c61d082062",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/01 - مجوز (order)/چک لیست - مجوز (order).xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "21b03209c65c15cd620f239ceb0fee9dfdcb617f",
+      "size": 7420
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/02 - تجهیز کارگاه",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "0206b5f8f825ab440800134088d8c1c297c6aa66",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/02 - تجهیز کارگاه/چک لیست - تجهیز کارگاه.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "c595b3ba74c4203570e8996c9a17a13342ad6698",
+      "size": 8384
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/03 - آماده‌سازی قبل از پی‌کنی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "df3151ddbd12d4bd298259ce723b38b3164a25fa",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/03 - آماده‌سازی قبل از پی‌کنی/چک لیست - آماده‌سازی قبل از پی‌کنی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3f8910ac5f42ccd62fa4c4ccf15b7c015b3f7842",
+      "size": 7687
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/04 - پی‌کنی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "bedae6540054ac9305a176081d049341d9d05aa5",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/04 - پی‌کنی/چک لیست - پی‌کنی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "a99b4f3e9bc85decad602d24e6298480f2359b7b",
+      "size": 7396
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/05 - بتن مگر",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "b2522f9dced991b83e42cc0c03fd2cc8e8df9fa7",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/05 - بتن مگر/چک لیست - بتن مگر.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "014dba802b359a97c6125652da942bb71f3b07d1",
+      "size": 7351
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/06 - قالب‌بندی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "a667665d55b6ad45e2e7022a68e0f4f06d10b584",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/06 - قالب‌بندی/چک لیست - قالب‌بندی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "08aa6d1af601fc561780666fafa07a75766b38c0",
+      "size": 7630
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/07 - آرماتوربندی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "0e553c5113422836d49ef793b9fba3e552b0fef6",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/07 - آرماتوربندی/چک لیست - آرماتوربندی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "00640f191a26744f63ef7d6d3871a4ef11dc13ad",
+      "size": 9374
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/08 - بتن‌ریزی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "6957e77e5ec1e76177dbd02c8d97f71b0e8def4f",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/08 - بتن‌ریزی/چک لیست - بتن‌ریزی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "ef46e82aa508e1221bcfd3f030879ac8b6a63ec4",
+      "size": 7586
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/09 - کرسی چینی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "2a8285fc655f818001ae511c22c26f1839f89bf0",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/09 - کرسی چینی/چک لیست - کرسی چینی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f40b6d9b945b6b5c1434cfed1cfc229e1782f12c",
+      "size": 6913
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/10 - عایق‌کاری روی کرسی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "0a46dda135ea372f0c5d3e387b18ba241aaf7262",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/10 - عایق‌کاری روی کرسی/چک لیست - عایق‌کاری روی کرسی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "50c3e6d4ded1a1ce991b2ba225af191d189850f9",
+      "size": 7056
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/11 - بلوکاژ",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "6fcc275031c36b69c32441ff08d366c5e6e61cb9",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/11 - بلوکاژ/چک لیست - بلوکاژ.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "8d646031fea54108c9a5d205fa869a558d7d4b0e",
+      "size": 7196
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/12 - اسکلت فلزی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "d94cb9da3260efd89f6da7a245223b5a97d01a38",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/12 - اسکلت فلزی/چک لیست - اسکلت فلزی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "1bd8ebec6eccc894d3cdccb49329fe565e547d77",
+      "size": 9923
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/13 - ساخت و نصب اسکلت (ستون)",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "ad59b437259ff9f3ba3d4f4addd16217e7e72491",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/13 - ساخت و نصب اسکلت (ستون)/چک لیست - ساخت و نصب اسکلت (ستون).xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "35388a373ff7e163f4f8ba9c920b9d4bb96792d7",
+      "size": 7709
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/14 - ساخت و نصب اسکلت (تیر)",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "2832c47aa3c796e1856a67c405108530cffe4019",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/14 - ساخت و نصب اسکلت (تیر)/چک لیست - ساخت و نصب اسکلت (تیر).xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "fd12bbf1bd9acbe9ba6f3c2ff05052a7fb3e8e93",
+      "size": 7458
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/15 - سقف عرشه فولادی",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "46f4425c1197317822d5f8915025bf597066097b",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/15 - سقف عرشه فولادی/چک لیست - سقف عرشه فولادی.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "c2e2ec7a193da9b076be17f5938d038613e446c0",
+      "size": 8064
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/16 - تیرریزی پله",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "926309189244c50abf4ce5dda8126a21522ae439",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/16 - تیرریزی پله/چک لیست - تیرریزی پله.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "de90be43cd625f9e0959431de817701482833731",
+      "size": 6898
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/17 - سقف تیرچه و بلوک",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "199dda73556452818447c8bc675e2fe087c41be1",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/17 - سقف تیرچه و بلوک/چک لیست - سقف تیرچه و بلوک.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e8e7b2ae4e7e2015aeca37a666a480de8a7cff7a",
+      "size": 8429
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/18 - اجرای دیوار",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "f0594bc3148833efc1a25856626ed1233b98c30e",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/18 - اجرای دیوار/چک لیست - اجرای دیوار.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "4da0de319ab102e16d58e7fed1941dce922faea2",
+      "size": 7426
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/19 - نعل درگاهی در و پنجره",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "154fd36dbfbba29858220b5ee1e307bb14bf126e",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/19 - نعل درگاهی در و پنجره/چک لیست - نعل درگاهی در و پنجره.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "279cea071c911f048b4281e77fec51a7c1acf298",
+      "size": 7125
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/20 - کرم‌بندی و شیب‌بندی بام",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "c95a2147c4a71095965e2bfdf21e51d0763b1ba3",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/20 - کرم‌بندی و شیب‌بندی بام/چک لیست - کرم‌بندی و شیب‌بندی بام.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "fbf60a8caeefae7d6828c985980bedca4b48fcb9",
+      "size": 7303
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/21 - عایق رطوبتی بام، سرویس و آبدارخانه‌ها",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "9dcaec13545af3faee2f70031b38b7b3d28e4b02",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/21 - عایق رطوبتی بام، سرویس و آبدارخانه‌ها/چک لیست - عایق رطوبتی بام، سرویس و آبدارخانه‌ها.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "53c35b3ab356144a9591c58ae7ff6b0d1f863783",
+      "size": 7704
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/22 - قرنیز روی دیوارها",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "12c44d2c143bcb26a24cb02993bf63c969d3cc14",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/22 - قرنیز روی دیوارها/چک لیست - قرنیز روی دیوارها.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "3fab7f22eb389db43e159dd481e2d356ce1a9f1c",
+      "size": 7043
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/23 - اندود گچ و خاک",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "dad15d05b937be60884e1073c2ba56c2d32dc5b3",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/23 - اندود گچ و خاک/چک لیست - اندود گچ و خاک.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "46ee7504bab803e12ff6fe2260c69e3261b7add4",
+      "size": 7685
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/24 - چهارچوب درب و پنجره",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "2f42bd15dee6e28caa97426f0cf1e287f1efe54e",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/24 - چهارچوب درب و پنجره/چک لیست - چهارچوب درب و پنجره.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "99838ab4310c76ec71a3ffa982e372acce40ab9f",
+      "size": 7113
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/25 - سنگ‌کاری روی دیوار",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "83c2c83a238bb110fc8898036761d7f1a44cdf33",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/25 - سنگ‌کاری روی دیوار/چک لیست - سنگ‌کاری روی دیوار.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "8c85bbb54303ebcd4121ba16ad1af60b14b01667",
+      "size": 7333
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/26 - موزاییک و سنگ فرش",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "116b332434283986d787bea04e7dec506657e995",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/26 - موزاییک و سنگ فرش/چک لیست - موزاییک و سنگ فرش.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "e261dd301aad423e7a078da95285740fd8e65830",
+      "size": 7416
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/27 - کاشی کاری",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "879b9fc0f1dc44384506b1d2b2e650f3f1b77823",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/27 - کاشی کاری/چک لیست - کاشی کاری.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "9db5449fe966898b976ce14715aa59ab4f6031d9",
+      "size": 7317
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/28 - سفیدکاری",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "52903089f25c026e3eda00d50d765b7c0cbd937f",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/28 - سفیدکاری/چک لیست - سفیدکاری.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5b6df488628868eb3b1cfd583d72be26dd8b313f",
+      "size": 7072
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/29 - شیشه، قفل، لوله و یراق آلات",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "587aa50f930d2bb6897c5219c8a0f920590c4b73",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/29 - شیشه، قفل، لوله و یراق آلات/چک لیست - شیشه، قفل، لوله و یراق آلات.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "da91a265eeeeb79d2c74f4ec50b1fbd284824613",
+      "size": 6869
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/30 - آماده شدن جهت تحویل موقت",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "e02931a646a9cb58f97c92db3633edc21e6ac0e4",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/30 - آماده شدن جهت تحویل موقت/چک لیست - آماده شدن جهت تحویل موقت.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "04d653fcc01a8afa5867eed43bb781b866cada21",
+      "size": 6992
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/31 - آرماتوربندی و قالب‌بندی ستون",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "47dc2295456671d024ffc8d510f434a2c53818d0",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/31 - آرماتوربندی و قالب‌بندی ستون/چک لیست - آرماتوربندی و قالب‌بندی ستون.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "2c584121f6a12c0e84cc0e3a0182e236e8a2799e",
+      "size": 7792
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/32 - کنترل نقشه‌برداری",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "0eff6af58474678e366311ce039a1802b42d92ef",
+      "size": null
+    },
+    {
+      "path": "7-چک لیست . پرمیت/چک لیست ها/32 - کنترل نقشه‌برداری/چک لیست - کنترل نقشه‌برداری.xlsx",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "022c89cb7dc72202e05ddd92b14f516f8ca69b61",
+      "size": 6933
+    },
+    {
+      "path": "8-مکاتبه گر",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "198b4798bd1a1652aa2d008dc36422e0c4ee4dcf",
+      "size": null
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "0b2698cf68005e8c3b4b8b1adbf3e97ce9e55428",
+      "size": null
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/LICENSE",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "536d54efc3fd36ff7e079f82ce55f82c887758cd",
+      "size": 1096
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "aa570ebd0ff933f7f02d5df2b0bc2a89b77c56f0",
+      "size": null
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "b7f7567daa9f007098bfeab70b0c0da6f9cb5ac1",
+      "size": null
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "f057981d22d7b6a0048216fc1e1ed424feb6f30e",
+      "size": null
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/compose.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d7e8a99058650b90370cab6bdaf5db2677ab033c",
+      "size": 9631
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/docx.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "f9d0276cb8023a010388ca7a26896e10d65cd020",
+      "size": 22323
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/pdf.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "67aefebda9a6daccc24a7a51737124a7f54b08c5",
+      "size": 13774
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/template.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "07df8fe12bdc8559c3ea5704a9a108f688632d1d",
+      "size": 10536
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/tokens.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "18216469c6a9be57ffc8027cbd1f9614ca198eac",
+      "size": 2001
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/unzip.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "dc32023b04132a9b8a24834cafd17f08ec2ea160",
+      "size": 2598
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/xlsx.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "b99da0030657dde5874468a58a468358af75a639",
+      "size": 19385
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/zip.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "60139b533ccdd612642b0d967e18fc31ce57a9db",
+      "size": 2872
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/main.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "cbe835d9eddee02b32a9a6fcf1b94f6bb7e50060",
+      "size": 23786
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/package.json",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "fd41f3505144f992fa32756f49cd62ec282b26d1",
+      "size": 274
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/preload.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "5c568e1803582aa6fd1ea11993cf452066c11818",
+      "size": 1687
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "86defc5cf3d7da290dd22050046966517efe1abf",
+      "size": null
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/app.js",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "11a08d0a561f17bfe7fc8a01fcdab0cf5a498bad",
+      "size": 58598
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts",
+      "type": "tree",
+      "mode": "040000",
+      "gitObject": "fcd71dc3b0b4549ed5aff75cfd28cb3d45f5e958",
+      "size": null
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/BNazanin-Bold.ttf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "52074060f98201c6e130f9d059687d83ddb737f0",
+      "size": 39888
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/BNazanin.ttf",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "bcc1f753434bc9a48ba19b4ed3e7e2a45668adf1",
+      "size": 61560
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Bold.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "65b427f86eba2cfa45900de247bc7cf3294cd1e5",
+      "size": 51020
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Light.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "d154722a60c07c8ee3da789bef46354d9d0166eb",
+      "size": 51180
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Medium.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "495af75762ea16d890d9c8af7647be22216f9725",
+      "size": 51128
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-Regular.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "c9824c872b3b4f2eb13a102748f8ef1a6ef97da0",
+      "size": 50684
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/fonts/Vazirmatn-SemiBold.woff2",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "53016415ab9f67a8deac98dfe4c9cd2e40d922a0",
+      "size": 51032
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/icon.png",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "a6fbb726d0d9dd89db0878af5f1fa913db6f54b7",
+      "size": 12636
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/index.html",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "839e9c009a113e5b3c6a09c7a2b6adaa70c98ab3",
+      "size": 27651
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/renderer/styles.css",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "475afe06aaf60377385c45f7a9ab5d9dc0172bdf",
+      "size": 29209
+    },
+    {
+      "path": "8-مکاتبه گر/مکاتبه گر (ویندوز)/راهنمای اجرا.txt",
+      "type": "blob",
+      "mode": "100644",
+      "gitObject": "4ddb6b5735ea5ff70f5de8ddf1e28d02624fe46b",
+      "size": 15677
+    }
+  ]
+}

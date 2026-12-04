@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MODULES,ROUTES} from '../src/modules/registry.js';
+import {normalizeState,navigate,favorite,searchModules} from '../src/core/state.js';
+import {readPreferences,writePreferences} from '../src/core/storage.js';
+test('eight groups and nine unique workspaces',()=>{assert.equal(new Set(MODULES.map(m=>m.group)).size,8);assert.equal(new Set(MODULES.map(m=>m.id)).size,9)});
+test('reject invalid route and corrupt saved state',()=>{const s=normalizeState({route:'bad',theme:'bad',favorites:['warehouse','bad','warehouse','settings']},ROUTES);assert.equal(s.route,'dashboard');assert.equal(s.theme,'light');assert.deepEqual(s.favorites,['warehouse']);assert.equal(navigate(s,'bad',ROUTES),s)});
+test('recent order and bound',()=>{let s=normalizeState(null,ROUTES);for(const m of MODULES)s=navigate(s,m.id,ROUTES);s=navigate(s,'warehouse',ROUTES);assert.equal(s.recent[0],'warehouse');assert.equal(s.recent.length,6);assert.equal(new Set(s.recent).size,6)});
+test('favorites toggle and system routes rejected',()=>{const s=normalizeState(null,ROUTES),f=favorite(s,'warehouse',ROUTES);assert.deepEqual(f.favorites,['warehouse']);assert.deepEqual(favorite(f,'warehouse',ROUTES).favorites,[]);assert.equal(favorite(s,'settings',ROUTES),s)});
+test('search Persian variants and English',()=>{assert.equal(searchModules(MODULES,'كوپلر')[0].id,'coupler');assert.equal(searchModules(MODULES,'att maker')[0].id,'attribute-maker');assert.equal(searchModules(MODULES,'no-result').length,0)});
+test('storage round trip and unavailable storage',()=>{const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},s=navigate(normalizeState(null,ROUTES),'contracts',ROUTES);assert.equal(writePreferences(storage,s),true);assert.deepEqual(readPreferences(storage,ROUTES),s);const broken={getItem(){throw Error()},setItem(){throw Error()}};assert.equal(readPreferences(broken,ROUTES).route,'dashboard');assert.equal(writePreferences(broken,s),false)});

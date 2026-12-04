@@ -1,0 +1,24 @@
+'use strict';
+const {app,BrowserWindow,ipcMain,session}=require('electron');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const indexFile=path.join(__dirname,'..','dist','index.html');
+const allowedURL=pathToFileURL(indexFile).href;
+let win=null;
+if(!app.requestSingleInstanceLock())app.quit();
+else{
+ app.on('second-instance',()=>{if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.focus();}});
+ app.whenReady().then(async()=>{
+  session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
+  session.defaultSession.setPermissionCheckHandler(()=>false);
+  win=new BrowserWindow({width:1440,height:900,minWidth:850,minHeight:600,show:false,title:'دفتر مرکزی',backgroundColor:'#fbfaf8',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false}});
+  win.setMenuBarVisibility(false);
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  for(const name of ['will-navigate','will-redirect','will-attach-webview'])win.webContents.on(name,e=>e.preventDefault());
+  ipcMain.handle('panel:info',e=>{if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==allowedURL)throw Error('Untrusted IPC sender');return {version:app.getVersion(),platform:process.platform,phase:1};});
+  win.once('ready-to-show',()=>win?.show());
+  win.on('closed',()=>{win=null;});
+  await win.loadFile(indexFile);
+ }).catch(e=>{console.error('Panel startup failed:',e.message);app.exit(1);});
+ app.on('window-all-closed',()=>app.quit());
+}
