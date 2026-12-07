@@ -33,7 +33,8 @@
     ],
     "extensions": [
       "csv",
-      "json"
+      "json",
+      "xlsx"
     ],
     "storage": "rebar-slab-calc-v1",
     "partition": "persist:dm-pilot-rebar-v1"

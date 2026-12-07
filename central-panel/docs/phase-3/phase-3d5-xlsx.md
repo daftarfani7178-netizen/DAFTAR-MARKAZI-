@@ -1,0 +1,2 @@
+# Phase 3D5 — XLSX and diameter summary
+Adds real OOXML workbook (details and grouped summary, numeric cells, text not formulas, RTL) and retains CSV/JSON. Rebar allowlist adds XLSX for user-initiated blob save; no IPC expansion. Steel summaries now separate diameter and unit mass. ZIP structure, two worksheets and script syntax checked in isolated runtime; actual Excel open, file Save As, print and Node suite still pending.
