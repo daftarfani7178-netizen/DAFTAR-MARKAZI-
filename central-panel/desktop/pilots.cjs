@@ -5,7 +5,7 @@ const {createHash}=require('node:crypto');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {lookup,safeBounds,allowedDownload,allowedRequest}=require('./pilot-policy.cjs');
-const {concreteHandlers}=require('./concrete-pilot.cjs');
+const {concreteHandlers,concreteRendererScript}=require('./concrete-pilot.cjs');
 const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
 const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
@@ -57,6 +57,7 @@ function createPilots(win){
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
    if(id==='rebar')await wc.executeJavaScript(rendererScript());
+   if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
   })();
   return item;
  }

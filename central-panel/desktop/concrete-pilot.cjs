@@ -21,4 +21,18 @@ function concreteHandlers(win,root){
  ['cad-status',async()=>null],['read-cad',async()=>null]
  ]);
 }
-module.exports={concreteHandlers,validName};
+function limitConcreteCounts(renderer, parseCount) {
+  for (const name of ['calcFw', 'calcSf', 'calcVol', 'calcPost']) {
+    const calculate = renderer[name];
+    renderer[name] = (item, parameters) => calculate(
+      parseCount(item.count) < 0 ? { ...item, count: 0 } : item,
+      parameters,
+    );
+  }
+}
+
+function concreteRendererScript() {
+  return `(${limitConcreteCounts})(window, num); renderAll();`;
+}
+
+module.exports={concreteHandlers,validName,limitConcreteCounts,concreteRendererScript};

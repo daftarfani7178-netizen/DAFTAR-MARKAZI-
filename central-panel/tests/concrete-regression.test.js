@@ -4,15 +4,29 @@ import {readFileSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import registry from '../shared/pilot-registry.json' with {type:'json'};
+import concretePilot from '../desktop/concrete-pilot.cjs';
 // Baseline arithmetic tests: no Electron, no AutoCAD, no DOM. These do not certify engineering correctness for arbitrary inputs.
 const repo=fileURLToPath(new URL('../../',import.meta.url));
 const source=readFileSync(resolve(repo,dirname(registry.find(m=>m.id==='concrete').path),'app.js'),'utf8');
 const clean=source.replace(/\binit\(\);\s*$/,'');
 assert.notEqual(clean,source);
-const legacy=new Function('localStorage','window',clean+'\nreturn {calcFw,calcSf,calcVol,calcPost,parseCad,VOL_TYPES}')({getItem:()=>null},{});
+const legacy=new Function('localStorage','window',clean+'\nreturn {calcFw,calcSf,calcVol,calcPost,parseCad,VOL_TYPES,num}')({getItem:()=>null},{});
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8, actual+' != '+expected);
 const p={waste:10,weight:2,price:3};
+test('concrete pilot treats a negative quantity as zero without changing saved rows',()=>{
+ const renderer={...legacy};
+ concretePilot.limitConcreteCounts(renderer, legacy.num);
+ for(const [calc,key,type] of [['calcFw','area','wall'],['calcSf','area','wall'],['calcVol','vol','foot'],['calcPost','q','paint']]){
+  const item={type,a:2,b:3,c:4,count:-1};
+  assert.ok(legacy[calc](item,p)[key] < 0);
+  assert.equal(renderer[calc](item,p)[key],0);
+  assert.equal(item.count,-1);
+  assert.equal(renderer[calc]({...item,count:'-1,200'},p)[key],0);
+  const valid={...item,count:2};
+  assert.deepEqual(renderer[calc](valid,p),legacy[calc](valid,p));
+ }
+});
 test('formwork reference dimensions, openings and waste',()=>{
  const cases=[['wall',5,3,0,2,2,26],['col',2,1,3,1,0,18],['beam',5,0.3,0.5,1,0,6.5],['slab',5,4,0.2,1,0,23.6],['found',2,3,0.5,1,0,5],['corner',2,3,0,2,0,12],['stair',3,2,0,1,0,6],['opening',2,3,2,1,0,12],['other',0,0,0,1,0,7]];
  for(const [type,a,b,c,faces,op,expected] of cases){
