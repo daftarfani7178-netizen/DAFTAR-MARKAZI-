@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "node desktop/build-exact-cad.cjs && vite build",
     "start": "npm run build && electron .",
     "test": "node --test tests/*.test.js"
   },

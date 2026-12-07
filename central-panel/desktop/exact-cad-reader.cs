@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+
+internal static class ExactCadReader
+{
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        if (args.Length != 2 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")
+            || (args[1] != "area" && args[1] != "length")) return 2;
+        try
+        {
+            dynamic application;
+            try { application = Marshal.GetActiveObject("AutoCAD.Application"); }
+            catch (COMException) { return Reply("NOT_CONNECTED"); }
+            if (!application.GetAcadState().IsQuiescent) return Reply("BUSY");
+            if (application.Documents.Count == 0) return Reply("NO_DRAWING");
+            dynamic document = application.ActiveDocument;
+            var secureLoad = Convert.ToInt32((object)document.GetVariable("SECURELOAD"), Invariant);
+            if (secureLoad != 1 && secureLoad != 2) return Reply("UNSAFE_SECURELOAD");
+            var fullName = (string)document.FullName;
+            if (String.IsNullOrWhiteSpace((string)document.Path) || String.IsNullOrWhiteSpace(fullName))
+                return Reply("UNSAVED_DRAWING");
+            var documentId = Identity(fullName, (long)application.HWND, (long)document.HWND);
+            var insunits = Convert.ToInt32((object)document.GetVariable("INSUNITS"), Invariant);
+            dynamic selected = document.PickfirstSelectionSet;
+            int selectionCount = selected.Count;
+            if (selectionCount > 2000) return Reply("SELECTION_LIMIT");
+            var entities = new List<object>();
+            var handles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < selectionCount; i++)
+            {
+                dynamic entity = selected.Item(i);
+                var handle = (string)entity.Handle;
+                var type = CanonicalType((string)entity.ObjectName);
+                if (type == null || !Regex.IsMatch(handle, "^[0-9a-fA-F]{1,32}$")) return Reply("UNSUPPORTED_ENTITY");
+                if (!handles.Add(handle)) continue;
+                if (args[1] == "area")
+                {
+                    if (!ClosedArea(entity, type)) return Reply("UNSUPPORTED_AREA");
+                    entities.Add(new { handle, type, closed = true, area = (double)entity.Area });
+                }
+                else
+                {
+                    double length;
+                    switch (type)
+                    {
+                        case "ARC": length = (double)entity.ArcLength; break;
+                        case "CIRCLE": length = (double)entity.Circumference; break;
+                        case "LINEAR_DIMENSION": length = (double)entity.Measurement; break;
+                        case "LINE": case "LWPOLYLINE": case "POLYLINE": length = (double)entity.Length; break;
+                        default: return Reply("UNSUPPORTED_LENGTH");
+                    }
+                    entities.Add(new { handle, type, length });
+                }
+            }
+            if (args[1] == "area" && entities.Count > 1) return Reply("COMPOSITE_AREA");
+            dynamic after = application.ActiveDocument;
+            if (Identity((string)after.FullName, (long)application.HWND, (long)after.HWND) != documentId
+                || Convert.ToInt32((object)after.GetVariable("INSUNITS"), Invariant) != insunits
+                || Convert.ToInt32((object)after.GetVariable("SECURELOAD"), Invariant) != secureLoad)
+                return Reply("DRAWING_CHANGED");
+            Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode = args[1], documentId,
+                drawing = (string)document.Name, insunits, status = entities.Count == 0 ? "empty" : "done", entities }));
+            return 0;
+        }
+        catch (COMException) { return Reply("COM_UNAVAILABLE"); }
+        catch (Exception) { return Reply("READ_FAILED"); }
+    }
+
+    private static int Reply(string code) { Console.WriteLine(Json.Serialize(new { code })); return 0; }
+
+    private static string Identity(string fullName, long application, long document)
+    {
+        using (var sha = SHA256.Create())
+        {
+            var input = fullName.ToUpperInvariant() + "|" + application + "|" + document;
+            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(input))).Replace("-", "");
+        }
+    }
+
+    private static string CanonicalType(string type)
+    {
+        switch (type)
+        {
+            case "AcDbLine": return "LINE";
+            case "AcDbPolyline": return "LWPOLYLINE";
+            case "AcDb2dPolyline": return "POLYLINE";
+            case "AcDbArc": return "ARC";
+            case "AcDbCircle": return "CIRCLE";
+            case "AcDbEllipse": return "ELLIPSE";
+            case "AcDbSpline": return "SPLINE";
+            case "AcDbHatch": return "HATCH";
+            case "AcDbRegion": return "REGION";
+            case "AcDbRotatedDimension": case "AcDbAlignedDimension": return "LINEAR_DIMENSION";
+            default: return null;
+        }
+    }
+
+    private static bool ClosedArea(dynamic entity, string type)
+    {
+        switch (type)
+        {
+            case "CIRCLE": case "HATCH": case "REGION": return true;
+            case "ELLIPSE": return Math.Abs((double)entity.EndParameter - (double)entity.StartParameter - 2 * Math.PI) < 1e-8;
+            case "LWPOLYLINE": case "POLYLINE": return (bool)entity.Closed;
+            case "SPLINE": return (bool)entity.Closed && (bool)entity.IsPlanar;
+            default: return false;
+        }
+    }
+}

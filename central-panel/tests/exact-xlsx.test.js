@@ -9,6 +9,7 @@ test('OOXML contains two sheets, numeric quantities, inline text and central dir
  let pos=0;const files=new Map();while(b.readUInt32LE(pos)===0x04034b50){const n=b.readUInt16LE(pos+26),l=b.readUInt32LE(pos+18),name=b.subarray(pos+30,pos+30+n).toString();files.set(name,b.subarray(pos+30+n,pos+30+n+l).toString());pos+=30+n+l}
  assert.equal(files.size,6);assert.equal(b.readUInt32LE(pos),0x02014b50);assert.equal(b.readUInt32LE(b.length-22),0x06054b50);
  const sheet=files.get('xl/worksheets/sheet1.xml');assert.ok(sheet.includes('=2+2 &amp; &lt;'));assert.ok(sheet.includes('<v>12.5</v>'));assert.ok(!sheet.includes('<f>'));assert.ok(files.has('xl/worksheets/sheet2.xml'));
+ assert.ok(sheet.includes('workbookViewId="0"'));assert.ok(files.get('xl/workbook.xml').includes('<bookViews><workbookView/></bookViews>'));
 });
 test('steel totals separate diameter and kg/m',()=>{
  const pt=project.createProjectTools(geometry.createExactEngine(),catalog);

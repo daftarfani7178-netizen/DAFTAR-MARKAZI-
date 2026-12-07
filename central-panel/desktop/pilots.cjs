@@ -11,12 +11,21 @@ const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
 const {rendererScript}=require('./rebar-parameter-links.cjs');
 const {exactRendererScript}=require('./exact-workspace.cjs');
+const {createExactReportHandler}=require('./exact-report.cjs');
+const {createExactCad}=require('./exact-cad.cjs');
 function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')}
 async function verifyFile(file,expected,archive=false){const bytes=archive?await originalFs.promises.readFile(file):await readFile(file);if(gitHash(bytes)===expected)return;if(!archive){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8'),crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');if([lf,crlf].some(b=>gitHash(b)===expected))return}throw Error('Legacy source differs from baseline')}
 const repoRoot=path.resolve(__dirname,'..','..');
 function createPilots(win){
- const entries=new Map();let sequence=0,active=null,disposed=false;
- ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{const item=[...entries.values()].find(x=>x.view.webContents===e.sender);if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');return item.handlers.get(name)(payload)});
+ const entries=new Map(), exactCad=createExactCad();let sequence=0,active=null,disposed=false;
+ ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
+  const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
+  if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
+  if(name==='exact-cad-read'&&active!==item.module.id)return {status:'cancelled'};
+  const result=await item.handlers.get(name)(payload);
+  if(name==='exact-cad-read'&&active!==item.module.id)return {status:'cancelled'};
+  return result;
+ });
  function hide(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
  function signal(id,status){if(!disposed&&!win.isDestroyed())win.webContents.send('panel:pilot-status',{id,status})}
  async function init(id){
@@ -28,7 +37,8 @@ function createPilots(win){
   ses.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   ses.setPermissionCheckHandler(()=>false);
   ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,entry,resources)}));
-  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
+  const exact=id==='rebar'||id==='concrete';
+  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge||exact?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
   const item={view,ready:null,module,entry,failed:false,handlers:null,theme:null,themeKey:null,themeQueue:Promise.resolve()};
   entries.set(id,item);view.setVisible(false);win.contentView.addChildView(view);
   const wc=view.webContents;
@@ -55,6 +65,8 @@ function createPilots(win){
    for(const resource of module.verified||[])await verifyFile(path.join(repoRoot,resource.path),resource.blob);
    if(module.bridge==='concrete')item.handlers=concreteHandlers(win,path.dirname(file));
    if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
+   if(exact){item.handlers??=new Map();item.handlers.set('exact-pdf',createExactReportHandler(win));}
+   if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
    if(id==='rebar')await wc.executeJavaScript(rendererScript());
@@ -93,7 +105,7 @@ function createPilots(win){
    return {status:'failed'};
   }
  }
- function dispose(){ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;for(const item of entries.values()){item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ function dispose(){ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
  return {update,hide,dispose};
 }
 module.exports={createPilots};

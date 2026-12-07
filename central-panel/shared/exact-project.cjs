@@ -4,7 +4,7 @@ function createProjectTools(engine,catalog){
  const modelIds=new Set(catalog.map(x=>x.id));
  function normalize(row){
   if(!row||!modelIds.has(row.model)||!Object.hasOwn(engine.fields,row.method))throw Error('Invalid model or method');
-  const data={};for(const [key] of engine.fields[row.method]){const v=row.data?.[key];if((typeof v!=='string'&&typeof v!=='number')||String(v).length>64)throw Error('Invalid field');data[key]=v}
+  const data={};for(const [key] of engine.fields[row.method]){const v=row.data?.[key];if((typeof v!=='string'&&typeof v!=='number')||String(v).length>(key==='bends'?240:64))throw Error('Invalid field');data[key]=v}
   const out={model:row.model,method:row.method,label:str(row.label),member:str(row.member),mark:str(row.mark),shape:str(row.shape),reference:str(row.reference),source:row.source,unit:row.unit,count:row.count,waste:row.waste,data};
   if(!out.label.trim()||!out.reference.trim()||!['site','factory'].includes(out.source))throw Error('Required label, drawing reference or source');
   const r=engine.calculate(out);out.unit=r.unit;return out;
