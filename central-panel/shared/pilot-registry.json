@@ -32,7 +32,8 @@
       "4-برنامه متره میلگرد/برنامه متره میلگرد (ویندوز)/resources/app.asar/renderer/styles.css"
     ],
     "extensions": [
-      "csv"
+      "csv",
+      "json"
     ],
     "storage": "rebar-slab-calc-v1",
     "partition": "persist:dm-pilot-rebar-v1"
@@ -66,7 +67,8 @@
     ],
     "extensions": [
       "xlsx",
-      "json"
+      "json",
+      "csv"
     ],
     "storage": "metre-beton-v3",
     "partition": "persist:dm-pilot-concrete-v1",

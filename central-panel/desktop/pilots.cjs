@@ -10,6 +10,7 @@ const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
 const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
 const {rendererScript}=require('./rebar-parameter-links.cjs');
+const {exactRendererScript}=require('./exact-workspace.cjs');
 function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')}
 async function verifyFile(file,expected,archive=false){const bytes=archive?await originalFs.promises.readFile(file):await readFile(file);if(gitHash(bytes)===expected)return;if(!archive){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8'),crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');if([lf,crlf].some(b=>gitHash(b)===expected))return}throw Error('Legacy source differs from baseline')}
 const repoRoot=path.resolve(__dirname,'..','..');
@@ -43,7 +44,7 @@ function createPilots(win){
    if(source!==wc||!allowedDownload(module,download.getFilename())||!download.getURL().startsWith('blob:')){event.preventDefault();return}
    const name=download.getFilename(),ext=path.extname(name).slice(1).toLowerCase();
    try{
-    const target=dialog.showSaveDialogSync(win,{title:id==='rebar'?'ذخیره خروجی CSV':id==='checklists-permit'?'ذخیره خروجی اکسل':'ذخیره خروجی',defaultPath:path.join(app.getPath('downloads'),name),filters:[ext==='csv'?{name:'CSV',extensions:['csv']}:ext==='json'?{name:'پشتیبان JSON',extensions:['json']}:{name:'فایل اکسل',extensions:module.extensions.filter(x=>x!=='json')}]});
+    const target=dialog.showSaveDialogSync(win,{title:ext==='csv'?'ذخیره خروجی CSV':id==='checklists-permit'?'ذخیره خروجی اکسل':'ذخیره خروجی',defaultPath:path.join(app.getPath('downloads'),name),filters:[ext==='csv'?{name:'CSV',extensions:['csv']}:ext==='json'?{name:'پشتیبان JSON',extensions:['json']}:{name:'فایل اکسل',extensions:module.extensions.filter(x=>x!=='json')}]});
     if(target)download.setSavePath(target);else download.cancel();
    }catch{download.cancel();signal(id,'download-error')}
   };
@@ -58,6 +59,7 @@ function createPilots(win){
    await wc.loadFile(file);
    if(id==='rebar')await wc.executeJavaScript(rendererScript());
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
+   if(id==='rebar'||id==='concrete')await wc.executeJavaScript(exactRendererScript(id));
   })();
   return item;
  }

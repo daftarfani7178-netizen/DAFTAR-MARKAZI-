@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import geometry from '../shared/exact-geometry.cjs';
+import catalog from '../shared/exact-models.cjs';
+import project from '../shared/exact-project.cjs';
+import workspace from '../desktop/exact-workspace.cjs';
+const pt=project.createProjectTools(geometry.createExactEngine(),catalog);
+const row={model:'waffle',method:'bar',label:'=unsafe',member:'A',mark:'1',shape:'L',reference:'S-1',source:'site',unit:'kg',count:2,waste:5,data:{diameter:16,cut:3,mass:0}};
+test('exact project versioned round trip and independent source totals',()=>{const p=pt.parse({version:1,name:'test',rows:[row,{...row,source:'factory'}]});assert.deepEqual(pt.parse(JSON.parse(JSON.stringify(p))),p);assert.equal(pt.totals(p.rows).length,2)});
+test('CSV spreadsheet injection protection and required drawing reference',()=>{const p=pt.parse({version:1,name:'test',rows:[row]});assert.ok(pt.csv(p).includes("'=unsafe"));assert.throws(()=>pt.parse({...p,rows:[{...row,reference:''}]}));assert.throws(()=>pt.parse({...p,rows:[{...row,model:'unknown'}]}))});
+test('both renderer scripts parse; no unsupported module',()=>{for(const id of ['concrete','rebar'])assert.doesNotThrow(()=>new Function(workspace.exactRendererScript(id)));assert.throws(()=>workspace.exactRendererScript('warehouse'))});
