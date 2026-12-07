@@ -100,7 +100,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    UNSUPPORTED_AREA:'مساحت این نوع یا شکل باز قابل برداشت نیست.',UNSUPPORTED_LENGTH:'طول این نوع شکل قابل برداشت نیست.',
    UNSUPPORTED_ENTITY:'نوع یکی از اشیا پشتیبانی نمی‌شود.'};
   let request=0;
-  for(const control of [form,fields,top]){control.addEventListener('input',()=>formRevision++);control.addEventListener('change',()=>formRevision++)}
+  for(const control of [form,fields,top,options]){control.addEventListener('input',()=>formRevision++);control.addEventListener('change',()=>formRevision++)}
   const read=button('خواندن انتخاب فعلی AutoCAD',async()=>{
    const ticket=++request,revision=formRevision;
    read.disabled=true; stop.disabled=false;
