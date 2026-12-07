@@ -19,6 +19,8 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  #dm-exact-dialog label{display:flex;flex-direction:column;gap:4px;font-size:13px}
  #dm-exact-dialog input,#dm-exact-dialog select{width:100%;box-sizing:border-box;padding:7px;border:1px solid var(--dm-control-border,#aaa);border-radius:5px;background:var(--dm-surface,#fff);color:var(--dm-text,#222);font:inherit}
  #dm-exact-dialog .dm-exact-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0}
+ #dm-exact-dialog .dm-cad-roles label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:4px}
+ #dm-exact-dialog .dm-cad-roles input{width:auto}
  #dm-exact-dialog button:disabled{opacity:.55;cursor:default}
  #dm-exact-dialog .dm-exact-scroll{overflow:auto}
  #dm-exact-dialog table{width:100%;border-collapse:collapse;font-size:12px}
@@ -64,7 +66,15 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  }
  function reset(){formRevision++;editing=-1;for(const x of [label,member,mark,shape,reference])x.value='';source.value='site';count.value='1';waste.value='0';item.value='';updateFields();save.textContent='افزودن قلم'}
  function edit(i){formRevision++;const row=project.rows[i];editing=i;model.value=row.model;updateModel();for(const [x,k] of [[label,'label'],[member,'member'],[mark,'mark'],[shape,'shape'],[reference,'reference'],[source,'source'],[method,'method'],[unit,'unit'],[count,'count'],[waste,'waste']])x.value=row[k];updateFields(row.data);save.textContent='ثبت ویرایش';form.scrollIntoView({block:'nearest'})}
- const save=button('افزودن قلم',()=>{try{const row=pt.normalize({model:model.value,label:label.value,member:member.value,mark:mark.value,shape:shape.value,reference:reference.value,source:source.value,method:method.value,unit:unit.value,count:count.value,waste:waste.value,data:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))});const rows=project.rows.slice();if(editing<0)rows.push(row);else rows[editing]=row;if(commit({...project,name:name.value,rows}))reset()}catch(e){status.textContent='ورودی نامعتبر: '+e.message}});
+ const save=button('افزودن قلم',()=>{
+  try{
+   const row=pt.normalize({model:model.value,label:label.value,member:member.value,mark:mark.value,shape:shape.value,reference:reference.value,source:source.value,method:method.value,unit:unit.value,count:count.value,waste:waste.value,data:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))});
+   const rows=project.rows.slice(),duplicate=pt.conflictingRow(rows,row,editing);
+   if(duplicate>=0){status.textContent='این قلم یا روش جایگزین آن برای همین عضو، پوز و مرجع در ردیف '+(duplicate+1)+' ثبت شده است.';return}
+   if(editing<0)rows.push(row);else rows[editing]=row;
+   if(commit({...project,name:name.value,rows}))reset();
+  }catch(e){status.textContent='ورودی نامعتبر: '+e.message}
+ });
  const actions=el('div',undefined,{class:'dm-exact-actions'});actions.append(save,button('انصراف از ویرایش',reset),button('ذخیره نام پروژه',()=>commit({...project,name:name.value})));
  const downloads=el('div',undefined,{class:'dm-exact-actions'});
  function download(filename,body,type){const url=URL.createObjectURL(new Blob([body],{type}));const link=el('a',undefined,{href:url,download:filename});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
@@ -91,43 +101,75 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
   const cadActions=el('div',undefined,{class:'dm-exact-actions'});
   const cadMode=select(options,'نوع برداشت زنده',[['length','طول'],['area','مساحت']]);
   const cadUnit=select(options,'واحد فقط برای نقشهٔ بدون واحد',[['','اعلام نشده'],['0.001','میلی‌متر'],['0.01','سانتی‌متر'],['1','متر']]);
-  const openings=labelInput(options,'Handle بازشوها (جداشده با ویرگول؛ خالی = اجتماع سطوح)');openings.maxLength=1024;
+  cadMode.dataset.exactCad='mode';cadUnit.dataset.exactCad='unit';
+  const cadRoles=el('fieldset',undefined,{class:'dm-cad-roles'});cadRoles.hidden=true;
   const errors={UNSAFE_SECURELOAD:'مقدار SECURELOAD برای برداشت امن مجاز نیست.',UNITLESS:'واحد نقشه نامشخص است. واحد را صریح انتخاب کنید.',
-   COMPOSITE_AREA:'برای مرزهای منحنی یا غیرهم‌صفحه، یک Hatch یا Region نهاییِ محاسبه‌شده در AutoCAD انتخاب کنید.',
+   COMPOSITE_AREA:'سطح مرکب یا مرز Hatch قابل تبدیل نیست. هم‌صفحه بودن، بسته بودن و مرزهای Hatch را بررسی کنید.',
+   NONASSOCIATIVE_HATCH:'AutoCAD مرزهای این Hatch غیرارتباطی را در اختیار نمی‌گذارد. برای برداشت مرکب مرزها را جداگانه یا به صورت Region انتخاب کنید.',
+   NONCOPLANAR:'مرزهای انتخاب‌شده هم‌صفحه نیستند.',SELF_INTERSECTION:'یکی از مرزها خودش را قطع می‌کند.',
+   OPENING_OUTSIDE:'بازشو باید کاملاً در سطح بیرونی قرار بگیرد.',SELECTION_CHANGED:'نقشه یا اشیای انتخاب‌شده تغییر کرده‌اند. دوباره بخوانید.',
    BUSY:'اتوکد یا برداشت قبلی مشغول است.',DRAWING_CHANGED:'نقشه یا تنظیمات حین برداشت عوض شدند.',
    NOT_CONNECTED:'اتوکد باز یا قابل دسترسی نیست.',NO_DRAWING:'نقشه‌ای باز نیست.',UNSAVED_DRAWING:'ابتدا نقشهٔ آزمایشی را ذخیره کنید.',
    TIMEOUT:'پاسخ اتوکد در مهلت مقرر نرسید.',READER_MISSING:'خوانندهٔ ویندوزی ساخته یا نصب نشده است.',
    UNSUPPORTED_AREA:'مساحت این نوع یا شکل باز قابل برداشت نیست.',UNSUPPORTED_LENGTH:'طول این نوع شکل قابل برداشت نیست.',
    UNSUPPORTED_ENTITY:'نوع یکی از اشیا پشتیبانی نمی‌شود.'};
-  let request=0;
-  for(const control of [form,fields,top,options]){control.addEventListener('input',()=>formRevision++);control.addEventListener('change',()=>formRevision++)}
-  const read=button('خواندن انتخاب فعلی AutoCAD',async()=>{
+  let request=0,draft=null;
+  function clearPreview(){draft=null;cadRoles.hidden=true;cadRoles.replaceChildren();recalculate.hidden=true;apply.hidden=true;}
+  function markChanged(){formRevision++;if(draft)apply.disabled=true;}
+  for(const control of [form,fields,top,options]){control.addEventListener('input',markChanged);control.addEventListener('change',markChanged)}
+  function transfer(result,revision){
+   if(revision!==formRevision){status.textContent='فرم تغییر کرده؛ برداشت دوباره لازم است.';return;}
+   if(!confirm('نقشه: '+result.drawing+'\nمقدار: '+fmt(result.value)+' '+result.unit+' از '+result.uniqueCount+' شیء'+(result.outerArea===undefined?'':'\nاجتماع بیرونی: '+fmt(result.outerArea)+' m² | بازشو: '+fmt(result.openingArea)+' m²')+'\nانتقال به فرم؟')){
+    status.textContent='مقدار قبلی حفظ شد.';return;
+   }
+   method.value='manual';unit.value=result.unit;updateFields({quantity:result.value});
+   clearPreview();
+   status.textContent='برداشت در فرم است. برای تغییر پروژه، قلم را ثبت کنید.';
+  }
+  function preview(result,revision){
+   draft={result,revision};
+   cadRoles.replaceChildren(el('legend','بازشوها را مشخص کنید'));
+   for(const item of result.candidates){
+    const label=el('label'),check=el('input',undefined,{type:'checkbox',value:item.handle});
+    check.checked=result.openingHandles?.includes(item.handle)??false;
+    label.append(check,el('span',item.type+' · '+item.handle+' · '+fmt(item.area)+' m²'));cadRoles.append(label);
+   }
+   cadRoles.hidden=false;recalculate.hidden=false;apply.hidden=false;apply.disabled=false;
+   status.textContent='ناخالص '+fmt(result.outerArea)+' m²، بازشو '+fmt(result.openingArea)+' m²، خالص '+fmt(result.value)+' m²';
+  }
+  async function capture(openings=[],selection,transferPreview=false){
    const ticket=++request,revision=formRevision;
-   read.disabled=true; stop.disabled=false;
+   read.disabled=true; recalculate.disabled=true; apply.disabled=true; stop.disabled=false;
    status.textContent='در حال خواندن انتخاب فعلی AutoCAD…';
    try{
     const mode=cadMode.value, unitless=cadUnit.value?Number(cadUnit.value):undefined;
-    const holes=mode==='area'?openings.value.split(/[,،\s]+/).filter(Boolean):[];
-    const r=await window.api.exactCadRead({mode,unitless,openings:holes});
+    const r=await window.api.exactCadRead({mode,unitless,openings,selection});
     if(ticket!==request||!d.open)return;
     if(revision!==formRevision){status.textContent='فرم هنگام برداشت تغییر کرده؛ برداشت دوباره لازم است.';return;}
     if(r.status==='error'){status.textContent=errors[r.code]||'برداشت ناموفق بود. اتصال و انتخاب را بررسی کنید.';return;}
     if(r.status!=='done'){status.textContent='برداشت لغو شد یا انتخاب خالی بود.';return;}
-    if(!confirm('نقشه: '+r.drawing+'\nمقدار: '+fmt(r.value)+' '+r.unit+' از '+r.uniqueCount+' شیء'+(r.outerArea===undefined?'':'\nاجتماع بیرونی: '+fmt(r.outerArea)+' m² | بازشو: '+fmt(r.openingArea)+' m² | Handle: '+r.openingHandles.join(', '))+'\nانتقال به فرم؟')){
-     status.textContent='مقدار قبلی حفظ شد.';return;
-    }
-    method.value='manual';unit.value=r.unit;updateFields({quantity:r.value});
-    status.textContent='برداشت در فرم است. برای تغییر پروژه، قلم را ثبت کنید.';
+    if(mode==='area'&&r.candidates?.length>1&&!transferPreview)preview(r,revision);
+    else transfer(r,revision);
    }catch(e){if(ticket===request)status.textContent='برداشت ناموفق بود: '+e.message}
-   finally{if(ticket===request){read.disabled=false;stop.disabled=true}}
+   finally{if(ticket===request){read.disabled=false;recalculate.disabled=false;stop.disabled=true}}
+  }
+  const read=button('خواندن انتخاب فعلی AutoCAD',()=>{clearPreview();capture()});
+  const recalculate=button('محاسبه با بازشوهای انتخاب‌شده',()=>{
+   if(draft)capture([...cadRoles.querySelectorAll('input:checked')].map(x=>x.value),draft.result.selection);
   });
+  const apply=button('انتقال پیش‌نمایش به فرم',()=>{
+   if(draft&&draft.revision===formRevision)capture(draft.result.openingHandles,draft.result.selection,true);
+  });
+  recalculate.hidden=true;apply.hidden=true;
+  cadRoles.addEventListener('change',()=>{apply.disabled=true;status.textContent='ابتدا مساحت را با بازشوهای انتخاب‌شده دوباره محاسبه کنید.';});
+  options.addEventListener('change',clearPreview);
   const stop=button('لغو برداشت',async()=>{
-   request++;stop.disabled=true;status.textContent='برداشت لغو شد. مقدار قبلی حفظ شد.';
-   try{await window.api.exactCadCancel();}finally{read.disabled=false}
+   request++;clearPreview();stop.disabled=true;status.textContent='برداشت لغو شد. مقدار قبلی حفظ شد.';
+   try{await window.api.exactCadCancel();}finally{read.disabled=false;recalculate.disabled=false}
   });
   stop.disabled=true;d.addEventListener('close',()=>{if(!stop.disabled)stop.click()});
-  cadActions.append(read,stop,button('ورود اندازه‌گیری CAD (JSON آفلاین)',()=>cadFile.click()),cadFile);
-  cadControls.append(el('h3','برداشت از AutoCAD'),options,cadActions);
+  cadActions.append(read,stop,recalculate,apply,button('ورود اندازه‌گیری CAD (JSON آفلاین)',()=>cadFile.click()),cadFile);
+  cadControls.append(el('h3','برداشت از AutoCAD'),options,cadRoles,cadActions);
  }
  downloads.append(button('بازیابی / انتقال JSON',()=>file.click()),button('بازگشت به پیش از بازیابی',()=>{
   try{

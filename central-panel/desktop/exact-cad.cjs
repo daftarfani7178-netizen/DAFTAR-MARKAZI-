@@ -1,6 +1,6 @@
 'use strict';
 const { execFile } = require('node:child_process');
-const { randomBytes } = require('node:crypto');
+const { createHash, randomBytes } = require('node:crypto');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const { createCadContract } = require('../shared/exact-cad-contract.cjs');
@@ -11,24 +11,53 @@ const contract = createCadContract();
 const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
 
-function validateLiveResponse(raw, requestId, mode, openings = []) {
+function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelection) {
   if (!raw || raw.requestId !== requestId || raw.mode !== mode || !Array.isArray(raw.entities)) throw Error('Wrong request');
+  if (raw.areaResult === null) {
+    raw = { ...raw };
+    delete raw.areaResult;
+  }
+  const selection = createHash('sha256').update(JSON.stringify([raw.documentId, raw.insunits, raw.confirmedMetersPerUnit,
+    raw.entities.map(e => [e.handle.toUpperCase(), e.type, e.area, e.length]).sort(),
+    Array.isArray(raw.polygons) ? raw.polygons.map(p => [p.handle, p.elevation, p.points]).sort() : []
+  ])).digest('hex');
+  if (expectedSelection && selection !== expectedSelection) throw Error('CAD selection changed');
   let details;
   if (raw.status === 'done' && mode === 'area' && (raw.entities.length > 1 || openings.length)) {
-    if (!Array.isArray(raw.polygons) || raw.polygons.length !== raw.entities.length) throw Error('Missing polygon data');
     const ids = raw.entities.map(e => e.handle.toUpperCase());
-    if (new Set(ids).size !== ids.length || raw.polygons.some(p => !ids.includes(p.handle.toUpperCase()))) throw Error('Wrong polygon identity');
-    for (const p of raw.polygons) {
-      const a = planarNet([p]).netArea, e = raw.entities.find(e => e.handle.toUpperCase() === p.handle.toUpperCase());
-      if (Math.abs(a - e.area) > 1e-8 * Math.max(1, a, e.area)) throw Error('Polygon area disagrees with CAD');
+    const selected = openings.map(h=>h.toUpperCase()).sort();
+    if (new Set(ids).size !== ids.length || new Set(selected).size !== selected.length || selected.some(h=>!ids.includes(h))) throw Error('Wrong area identity');
+    const native = raw.areaResult;
+    if (native?.method === 'cad-boolean-net') {
+      const { outerArea, openingArea, netArea, openingHandles } = native;
+      if (![outerArea, openingArea, netArea].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)
+        || !Array.isArray(openingHandles) || JSON.stringify([...openingHandles].sort()) !== JSON.stringify(selected)
+        || Math.abs(outerArea - openingArea - netArea) > 1e-8 * Math.max(outerArea, 1e-6))
+        throw Error('Inconsistent native area');
+      const bounds = raw.entities.reduce((sum,e)=>{
+        const role = selected.includes(e.handle.toUpperCase()) ? 'opening' : 'outer';
+        sum[role] += e.area;
+        return sum;
+      },{outer:0,opening:0});
+      if (outerArea > bounds.outer + 1e-8 * Math.max(bounds.outer, 1e-6)
+        || openingArea > bounds.opening + 1e-8 * Math.max(bounds.opening, 1e-6)
+        || (!selected.length && openingArea !== 0)) throw Error('Invalid native area bounds');
+      details = native;
+    } else {
+      if (native !== undefined || !Array.isArray(raw.polygons) || raw.polygons.length !== raw.entities.length) throw Error('Missing polygon data');
+      if (new Set(raw.polygons.map(p=>p.handle.toUpperCase())).size!==ids.length || raw.polygons.some(p=>!ids.includes(p.handle.toUpperCase()))) throw Error('Wrong polygon identity');
+      for (const p of raw.polygons) {
+        const a = planarNet([p]).netArea, e = raw.entities.find(e => e.handle.toUpperCase() === p.handle.toUpperCase());
+        if (Math.abs(a - e.area) > 1e-8 * Math.max(1, a, e.area)) throw Error('Polygon area disagrees with CAD');
+      }
+      details = planarNet(raw.polygons, openings);
+      raw = { ...raw, areaResult: { method:'planar-linear-net', handles:ids, netArea:details.netArea } };
     }
-    const result = planarNet(raw.polygons, openings);
-    raw = { ...raw, areaResult: { method:'planar-linear-net', handles:ids, netArea:result.netArea } };
-    details = result;
   }
   const r = contract.measure(raw, { requestId, mode, documentId: raw.documentId });
   const factor = r.metersPerUnit;
-  return { ...r, drawing: raw.drawing,
+  return { ...r, drawing: raw.drawing, selection,
+    ...(mode==='area' && r.status==='done' ? { candidates: raw.entities.map(e=>({handle:e.handle.toUpperCase(),type:e.type,area:e.area*factor*factor})) } : {}),
     ...(details ? { outerArea: details.outerArea*factor*factor, openingArea:details.openingArea*factor*factor,
       openingHandles: openings.map(h=>h.toUpperCase()) } : {}) };
 }
@@ -41,8 +70,8 @@ function createExactCad() {
       return { status: 'cancelled' };
     },
     async read(request) {
-      const { mode, unitless, openings = [] } = request ?? {};
-      if (!['length', 'area'].includes(mode) || (unitless !== undefined && !units.includes(unitless)) || !Array.isArray(openings) || openings.length > 64 || openings.some(h => typeof h !== 'string' || !/^[a-f0-9]{1,32}$/i.test(h)) || (mode !== 'area' && openings.length))
+      const { mode, unitless, openings = [], selection } = request ?? {};
+      if (!['length', 'area'].includes(mode) || (unitless !== undefined && !units.includes(unitless)) || !Array.isArray(openings) || openings.length > 64 || openings.some(h => typeof h !== 'string' || !/^[a-f0-9]{1,32}$/i.test(h)) || (mode !== 'area' && openings.length) || (selection !== undefined && (typeof selection !== 'string' || !/^[a-f0-9]{64}$/.test(selection))))
         return { status: 'error', code: 'INVALID_REQUEST' };
       if (process.platform !== 'win32') return { status: 'error', code: 'WINDOWS_ONLY' };
       if (current) return { status: 'error', code: 'BUSY' };
@@ -51,7 +80,9 @@ function createExactCad() {
       current = operation;
       let raw;
       try {
-        const { stdout } = await run(reader, [requestId, mode], {
+        const args = [requestId, mode];
+        if (openings.length) args.push(openings.map(h=>h.toUpperCase()).join(','));
+        const { stdout } = await run(reader, args, {
           shell: false, windowsHide: true, timeout: 10000, maxBuffer: 512 * 1024, signal: operation.signal,
         });
         raw = JSON.parse(stdout);
@@ -69,9 +100,11 @@ function createExactCad() {
         return { status: 'error', code: 'UNITLESS' };
       if (raw.insunits === 0 && unitless !== undefined) raw.confirmedMetersPerUnit = unitless;
       try {
-        return validateLiveResponse(raw, requestId, mode, openings);
-      } catch {
-        return { status: 'error', code: 'INVALID_RESPONSE' };
+        return validateLiveResponse(raw, requestId, mode, openings, selection);
+      } catch (error) {
+        const codes = { 'CAD selection changed': 'SELECTION_CHANGED', 'Noncoplanar polygons': 'NONCOPLANAR',
+          'Self-intersecting polygon': 'SELF_INTERSECTION', 'Opening outside outer surface': 'OPENING_OUTSIDE' };
+        return { status: 'error', code: codes[error.message] ?? 'INVALID_RESPONSE' };
       }
     },
   };

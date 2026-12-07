@@ -12,3 +12,17 @@ test('live compound validation rejects stale requests, wrong handles and CAD are
  assert.throws(()=>bridge.validateLiveResponse({...base,entities:[base.entities[0],{...base.entities[1],area:3}]},'req','area',['B']));
  assert.throws(()=>bridge.validateLiveResponse(base,'req','area',['C']));
 });
+test('native region measurements bind opening roles, geometry and document identity',()=>{
+ const raw={...base,entities:[base.entities[0],{...base.entities[1],type:'CIRCLE'}],polygons:[],
+  areaResult:{method:'cad-boolean-net',handles:['A','B'],openingHandles:['B'],outerArea:20,openingArea:2,netArea:18}};
+ const r=bridge.validateLiveResponse(raw,'req','area',['B']);
+ assert.equal(r.value,18);assert.equal(r.candidates[1].type,'CIRCLE');
+ assert.equal(bridge.validateLiveResponse(raw,'req','area',['B'],r.selection).value,18);
+ assert.throws(()=>bridge.validateLiveResponse({...raw,documentId:'different'},'req','area',['B'],r.selection),/selection changed/);
+ assert.throws(()=>bridge.validateLiveResponse(raw,'req','area',['A']),/native area/);
+ assert.throws(()=>bridge.validateLiveResponse({...raw,areaResult:{...raw.areaResult,netArea:19}},'req','area',['B']),/native area/);
+});
+test('a single native surface with no Boolean result still yields its local area',()=>{
+ const raw={...base,entities:[base.entities[0]],polygons:[],areaResult:null};
+ assert.equal(bridge.validateLiveResponse(raw,'req','area').value,20);
+});

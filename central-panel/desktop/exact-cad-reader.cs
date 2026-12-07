@@ -16,8 +16,16 @@ internal static class ExactCadReader
     private static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
-        if (args.Length != 2 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")
+        if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")
             || (args[1] != "area" && args[1] != "length")) return 2;
+        var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (args.Length == 3 && args[2].Length > 0)
+        {
+            if (args[1] != "area" || args[2].Length > 2111) return 2;
+            foreach (var handle in args[2].Split(','))
+                if (!Regex.IsMatch(handle, "^[0-9A-Fa-f]{1,32}$") || !openings.Add(handle.ToUpperInvariant())) return 2;
+            if (openings.Count > 64) return 2;
+        }
         try
         {
             dynamic application;
@@ -38,6 +46,7 @@ internal static class ExactCadReader
             if (selectionCount > 2000) return Reply("SELECTION_LIMIT");
             var entities = new List<object>();
             var polygons = new List<object>();
+            var areaSources = new List<CadAreaSource>();
             bool allLinearPolygons = true;
             var handles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < selectionCount; i++)
@@ -50,7 +59,9 @@ internal static class ExactCadReader
                 if (args[1] == "area")
                 {
                     if (!ClosedArea(entity, type)) return Reply("UNSUPPORTED_AREA");
-                    entities.Add(new { handle, type, closed = true, area = (double)entity.Area });
+                    var area = (double)entity.Area;
+                    entities.Add(new { handle, type, closed = true, area });
+                    areaSources.Add(new CadAreaSource { Handle = handle, Type = type, Entity = entity, Area = area });
                     if (selectionCount > 1) {
                         object polygon;
                         if (type != "LWPOLYLINE" || !TryLinearPolygon((object)entity, handle, out polygon)) allLinearPolygons = false;
@@ -64,6 +75,7 @@ internal static class ExactCadReader
                     {
                         case "ARC": length = (double)entity.ArcLength; break;
                         case "CIRCLE": length = (double)entity.Circumference; break;
+                        case "REGION": length = (double)entity.Perimeter; type = "REGION"; break;
                         case "LINEAR_DIMENSION": length = (double)entity.Measurement; break;
                         case "LINE": case "LWPOLYLINE": case "POLYLINE": length = (double)entity.Length; break;
                         default: return Reply("UNSUPPORTED_LENGTH");
@@ -71,21 +83,52 @@ internal static class ExactCadReader
                     entities.Add(new { handle, type, length });
                 }
             }
-            if (args[1] == "area" && entities.Count > 1 && !allLinearPolygons) return Reply("COMPOSITE_AREA");
+            object areaResult = null;
+            if (args[1] == "area" && entities.Count > 1 && !allLinearPolygons)
+            {
+                try
+                {
+                    foreach (var source in areaSources)
+                        if (source.Type == "HATCH" && !(bool)((dynamic)source.Entity).AssociativeHatch)
+                            return Reply("NONASSOCIATIVE_HATCH");
+                    using (var workspace = new CadRegionWorkspace((object)application, (object)document))
+                        areaResult = workspace.Measure(areaSources, openings);
+                }
+                catch (COMException error)
+                {
+                    if (IsDisconnectedOrBusy(error)) throw;
+                    return Reply("COMPOSITE_AREA");
+                }
+                catch (Exception) { return Reply("COMPOSITE_AREA"); }
+            }
             dynamic after = application.ActiveDocument;
             if (Identity((string)after.FullName, (long)application.HWND, (long)after.HWND) != documentId
                 || Convert.ToInt32((object)after.GetVariable("INSUNITS"), Invariant) != insunits
                 || Convert.ToInt32((object)after.GetVariable("SECURELOAD"), Invariant) != secureLoad)
                 return Reply("DRAWING_CHANGED");
             Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode = args[1], documentId,
-                drawing = (string)document.Name, insunits, status = entities.Count == 0 ? "empty" : "done", entities, polygons }));
+                drawing = (string)document.Name, insunits, status = entities.Count == 0 ? "empty" : "done", entities, polygons, areaResult }));
             return 0;
         }
-        catch (COMException) { return Reply("COM_UNAVAILABLE"); }
+        catch (COMException error)
+        {
+            return Reply(IsBusy(error) ? "BUSY" : "COM_UNAVAILABLE");
+        }
         catch (Exception) { return Reply("READ_FAILED"); }
     }
 
     private static int Reply(string code) { Console.WriteLine(Json.Serialize(new { code })); return 0; }
+
+    private static bool IsBusy(COMException error)
+    {
+        return error.ErrorCode == unchecked((int)0x80010001) || error.ErrorCode == unchecked((int)0x8001010A);
+    }
+
+    private static bool IsDisconnectedOrBusy(COMException error)
+    {
+        return IsBusy(error) || error.ErrorCode == unchecked((int)0x80010108)
+            || error.ErrorCode == unchecked((int)0x800706BA) || error.ErrorCode == unchecked((int)0x800706BE);
+    }
 
     private static string Identity(string fullName, long application, long document)
     {

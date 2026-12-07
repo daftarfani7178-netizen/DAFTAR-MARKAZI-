@@ -2,6 +2,25 @@
 function createProjectTools(engine,catalog){
  const str=(v,max=240)=>{if(typeof v!=='string'||v.length>max)throw Error('Invalid text');return v};
  const modelIds=new Set(catalog.map(x=>x.id));
+ const canonical=value=>value.normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200d\s]+/gu,' ').trim().toLowerCase();
+ const alternatives={
+  metalDeck:[['ورق عرشه (با همپوشانی مصوب)','تعداد ورق بر اساس عرض مفید']],
+  cobiax:[['ماژول حفره‌ساز','حفره‌ساز با نوع و حجم واقعی']],
+  roofix:[['قالب ماندگار روفیکس','تعداد ورق روفیکس بر اساس عرض مفید','وزن قالب ماندگار با جرم واحد محصول']],
+  hollowCore:[['پانل پیش‌ساخته','تعداد پانل با عرض مفید'],['گروت درز','گروت درز طولی']],
+  foundPileCap:[['بتن شمع','بتن شمع بر اساس قطر و طول']],
+ };
+ function conflictingRow(rows,row,editing=-1){
+  const label=canonical(row.label), group=alternatives[row.model]?.find(labels=>labels.some(x=>canonical(x)===label));
+  const scope=['member','mark','reference'];
+  return rows.findIndex((old,i)=>{
+   if(i===editing||old.model!==row.model||!scope.every(k=>canonical(old[k])===canonical(row[k])))return false;
+   const previous=canonical(old.label);
+   if(group?.some(x=>canonical(x)===previous))return true;
+   return previous===label&&old.source===row.source&&old.unit===row.unit
+    &&(canonical(row.mark)!==''||canonical(row.member)!==''||old.method===row.method&&JSON.stringify(old.data)===JSON.stringify(row.data));
+  });
+ }
  function normalize(row){
   if(!row||!modelIds.has(row.model)||!Object.hasOwn(engine.fields,row.method))throw Error('Invalid model or method');
   const data={};for(const [key] of engine.fields[row.method]){const v=row.data?.[key];if((typeof v!=='string'&&typeof v!=='number')||String(v).length>(key==='bends'?240:64))throw Error('Invalid field');data[key]=v}
@@ -23,6 +42,6 @@ function createProjectTools(engine,catalog){
  }
  function csv(p){const safe=v=>{let s=String(v??'');if(typeof v==='string'&&(/^\s*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s)))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};return '\ufeff'+table(p).map(row=>row.map(safe).join(',')).join('\r\n')}
  function summaryTable(p){return [['قلم','منبع','واحد','قطر mm','kg/m','مقدار خالص','مقدار با پرت'],...totals(p.rows).map(r=>[r.label,r.source,r.unit,r.diameter,r.kgm,r.quantity,r.withWaste])]}
- return {normalize,parse,totals,csv,table,summaryTable};
+ return {normalize,parse,totals,csv,table,summaryTable,conflictingRow};
 }
 module.exports={createProjectTools};

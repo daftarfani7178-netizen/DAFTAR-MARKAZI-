@@ -2,7 +2,7 @@
 // Validation boundary only: does NOT start AutoCAD, load LISP, or trust arbitrary files.
 function createCadContract(){
  const factors={1:.0254,2:.3048,4:.001,5:.01,6:1,7:1000,8:2.54e-8,9:2.54e-5,10:.9144,11:1e-10,12:1e-9,13:1e-6,14:.1,15:10,16:100,21:1200/3937,22:100/3937,23:3600/3937,24:6336000/3937};
- const linear=new Set(['LINE','LWPOLYLINE','POLYLINE','ARC','CIRCLE','ELLIPSE','SPLINE','LINEAR_DIMENSION']);
+ const linear=new Set(['LINE','LWPOLYLINE','POLYLINE','ARC','CIRCLE','ELLIPSE','SPLINE','LINEAR_DIMENSION','REGION']);
  const surface=new Set(['LWPOLYLINE','POLYLINE','CIRCLE','ELLIPSE','SPLINE','HATCH','REGION']);
  const number=(v,k)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<0)throw Error('Invalid '+k);return v};
  const text=(v,k,max=256)=>{if(typeof v!=='string'||!v.trim()||v.length>max||/[\x00-\x1f]/.test(v))throw Error('Invalid '+k);return v};
@@ -34,6 +34,8 @@ function createCadContract(){
    value*=factor*factor;
   }else value*=factor;
   number(value,'converted value');
+  const integer=Math.round(value);
+  if(Math.abs(value-integer)<=Number.EPSILON*Math.abs(value)*4)value=integer;
   return {status:'done',mode:raw.mode,unit:raw.mode==='area'?'m²':'m',value,requestId,documentId,uniqueCount:entities.length,duplicateCount:raw.entities.length-entities.length,metersPerUnit:factor};
  }
  return {measure};

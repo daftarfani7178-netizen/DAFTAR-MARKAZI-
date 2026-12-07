@@ -1,10 +1,10 @@
 'use strict';
-const {app,dialog}=require('electron');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const LIMIT=32*1024*1024;
 function validName(name,ext){return typeof name==='string'&&name.length<=240&&name===path.win32.basename(name)&&name===path.posix.basename(name)&&!/[\x00-\x1f<>:"|?*]/.test(name)&&path.extname(name).toLowerCase()==='.'+ext}
 function concreteHandlers(win,root){
+ const {app,dialog}=require('electron');
  async function save(name,ext,bytes,title,label){
   if(!validName(name,ext)||!Buffer.isBuffer(bytes)||bytes.length>LIMIT)throw Error('نام یا اندازه فایل نامعتبر است.');
   const result=await dialog.showSaveDialog(win,{title,defaultPath:path.join(app.getPath('documents'),name),filters:[{name:label,extensions:[ext]}]});

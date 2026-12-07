@@ -1,5 +1,4 @@
 'use strict';
-const { app, dialog, session, WebContentsView } = require('electron');
 const { writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const { createExactEngine } = require('../shared/exact-geometry.cjs');
@@ -23,6 +22,7 @@ function renderExactReport(raw) {
 }
 
 function createExactReportHandler(win) {
+  const { app, dialog, session, WebContentsView } = require('electron');
   let busy = false;
   return async raw => {
     if (busy) throw Error('گزارش دیگری در حال آماده‌سازی است.');
