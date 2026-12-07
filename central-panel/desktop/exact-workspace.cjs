@@ -29,7 +29,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  const d=el('dialog',undefined,{id:'dm-exact-dialog','aria-label':'متره دقیق اجرایی'});
  const title=el('h2','متره دقیق اجرایی و لیستوفر'),notice=el('p','مقادیر از نقشه مصوب؛ بدون فرض طراحی. روش قدیمی و داده‌های آن تغییر نمی‌کنند. پروژه دقیق جداگانه ذخیره می‌شود؛ خروجی JSON برای انتقال بین دو ماژول و Excel یا CSV برای گزارش.');
  const status=el('p','',{id:'dm-exact-status',role:'status'});
- let project={version:1,name:'',rows:[]},editing=-1,loadError=false;
+ let project={version:1,name:'',rows:[]},editing=-1,loadError=false,formRevision=0;
  try{const s=localStorage.getItem(key);if(s)project=pt.parse(JSON.parse(s))}catch{loadError=true;status.textContent='داده دقیق قبلی قابل خواندن نیست. از پشتیبان بازیابی کنید؛ بازنویسی خودکار انجام نمی‌شود.'}
  const persist=()=>{if(loadError)throw Error('ابتدا پشتیبان معتبر بازیابی کنید');localStorage.setItem(key,JSON.stringify(project))};
  const labelInput=(parent,label,type='text',value='')=>{const wrap=el('label',label),x=el('input',undefined,{type});x.value=value;if(type==='number'){x.step='any';x.min='0'}wrap.append(x);parent.append(wrap);return x};
@@ -62,8 +62,8 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
   if(!hadError){if(previousBackup===null)localStorage.removeItem(rollbackKey);else localStorage.setItem(rollbackKey,previousBackup)}
   return false;
  }
- function reset(){editing=-1;for(const x of [label,member,mark,shape,reference])x.value='';source.value='site';count.value='1';waste.value='0';item.value='';updateFields();save.textContent='افزودن قلم'}
- function edit(i){const row=project.rows[i];editing=i;model.value=row.model;updateModel();for(const [x,k] of [[label,'label'],[member,'member'],[mark,'mark'],[shape,'shape'],[reference,'reference'],[source,'source'],[method,'method'],[unit,'unit'],[count,'count'],[waste,'waste']])x.value=row[k];updateFields(row.data);save.textContent='ثبت ویرایش';form.scrollIntoView({block:'nearest'})}
+ function reset(){formRevision++;editing=-1;for(const x of [label,member,mark,shape,reference])x.value='';source.value='site';count.value='1';waste.value='0';item.value='';updateFields();save.textContent='افزودن قلم'}
+ function edit(i){formRevision++;const row=project.rows[i];editing=i;model.value=row.model;updateModel();for(const [x,k] of [[label,'label'],[member,'member'],[mark,'mark'],[shape,'shape'],[reference,'reference'],[source,'source'],[method,'method'],[unit,'unit'],[count,'count'],[waste,'waste']])x.value=row[k];updateFields(row.data);save.textContent='ثبت ویرایش';form.scrollIntoView({block:'nearest'})}
  const save=button('افزودن قلم',()=>{try{const row=pt.normalize({model:model.value,label:label.value,member:member.value,mark:mark.value,shape:shape.value,reference:reference.value,source:source.value,method:method.value,unit:unit.value,count:count.value,waste:waste.value,data:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))});const rows=project.rows.slice();if(editing<0)rows.push(row);else rows[editing]=row;if(commit({...project,name:name.value,rows}))reset()}catch(e){status.textContent='ورودی نامعتبر: '+e.message}});
  const actions=el('div',undefined,{class:'dm-exact-actions'});actions.append(save,button('انصراف از ویرایش',reset),button('ذخیره نام پروژه',()=>commit({...project,name:name.value})));
  const downloads=el('div',undefined,{class:'dm-exact-actions'});
@@ -100,8 +100,9 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    UNSUPPORTED_AREA:'مساحت این نوع یا شکل باز قابل برداشت نیست.',UNSUPPORTED_LENGTH:'طول این نوع شکل قابل برداشت نیست.',
    UNSUPPORTED_ENTITY:'نوع یکی از اشیا پشتیبانی نمی‌شود.'};
   let request=0;
+  for(const control of [form,fields,top]){control.addEventListener('input',()=>formRevision++);control.addEventListener('change',()=>formRevision++)}
   const read=button('خواندن انتخاب فعلی AutoCAD',async()=>{
-   const ticket=++request;
+   const ticket=++request,revision=formRevision;
    read.disabled=true; stop.disabled=false;
    status.textContent='در حال خواندن انتخاب فعلی AutoCAD…';
    try{
@@ -109,9 +110,10 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
     const holes=mode==='area'?openings.value.split(/[,،\s]+/).filter(Boolean):[];
     const r=await window.api.exactCadRead({mode,unitless,openings:holes});
     if(ticket!==request||!d.open)return;
+    if(revision!==formRevision){status.textContent='فرم هنگام برداشت تغییر کرده؛ برداشت دوباره لازم است.';return;}
     if(r.status==='error'){status.textContent=errors[r.code]||'برداشت ناموفق بود. اتصال و انتخاب را بررسی کنید.';return;}
     if(r.status!=='done'){status.textContent='برداشت لغو شد یا انتخاب خالی بود.';return;}
-    if(!confirm('نقشه: '+r.drawing+'\nمقدار: '+fmt(r.value)+' '+r.unit+' از '+r.uniqueCount+' شیء. انتقال به فرم؟')){
+    if(!confirm('نقشه: '+r.drawing+'\nمقدار: '+fmt(r.value)+' '+r.unit+' از '+r.uniqueCount+' شیء'+(r.outerArea===undefined?'':'\nاجتماع بیرونی: '+fmt(r.outerArea)+' m² | بازشو: '+fmt(r.openingArea)+' m² | Handle: '+r.openingHandles.join(', '))+'\nانتقال به فرم؟')){
      status.textContent='مقدار قبلی حفظ شد.';return;
     }
     method.value='manual';unit.value=r.unit;updateFields({quantity:r.value});

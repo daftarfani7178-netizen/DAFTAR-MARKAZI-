@@ -17,16 +17,18 @@ function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\
 async function verifyFile(file,expected,archive=false){const bytes=archive?await originalFs.promises.readFile(file):await readFile(file);if(gitHash(bytes)===expected)return;if(!archive){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8'),crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');if([lf,crlf].some(b=>gitHash(b)===expected))return}throw Error('Legacy source differs from baseline')}
 const repoRoot=path.resolve(__dirname,'..','..');
 function createPilots(win){
- const entries=new Map(), exactCad=createExactCad();let sequence=0,active=null,disposed=false;
+ const entries=new Map(), exactCad=createExactCad();let sequence=0,active=null,requestedId=null,cadEpoch=0,disposed=false;
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
   const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
   if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
   if(name==='exact-cad-read'&&active!==item.module.id)return {status:'cancelled'};
+  const epoch=cadEpoch;
   const result=await item.handlers.get(name)(payload);
-  if(name==='exact-cad-read'&&active!==item.module.id)return {status:'cancelled'};
+  if(name==='exact-cad-read'&&(active!==item.module.id||epoch!==cadEpoch))return {status:'cancelled'};
   return result;
  });
- function hide(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
+ function hideViews(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
+ function hide(){cadEpoch++;exactCad.cancel();requestedId=null;active=null;hideViews()}
  function signal(id,status){if(!disposed&&!win.isDestroyed())win.webContents.send('panel:pilot-status',{id,status})}
  async function init(id){
   const module=lookup(id);if(!module)throw Error('Unknown pilot');
@@ -44,7 +46,7 @@ function createPilots(win){
   const wc=view.webContents;
   wc.setWindowOpenHandler(()=>({action:'deny'}));
   for(const name of ['will-navigate','will-redirect','will-attach-webview'])wc.on(name,e=>e.preventDefault());
-  wc.on('render-process-gone',()=>{item.failed=true;view.setVisible(false);signal(id,'failed')});
+  wc.on('render-process-gone',()=>{if(id==='concrete'){cadEpoch++;exactCad.cancel()}item.failed=true;view.setVisible(false);signal(id,'failed')});
   wc.on('before-input-event',(event,input)=>{
    if(input.type==='keyDown'&&(input.control||input.meta)&&input.key.toLowerCase()==='k'){
     event.preventDefault();hide();win.webContents.focus();win.webContents.send('panel:pilot-search');
@@ -88,7 +90,9 @@ function createPilots(win){
   return item.themeQueue;
  }
  async function update(payload){
-  const ticket=++sequence;hide();active=null;
+  const nextId=payload?.id??null;
+  if(requestedId!==nextId){cadEpoch++;exactCad.cancel();requestedId=nextId;}
+  const ticket=++sequence;hideViews();active=null;
   if(payload===null)return {status:'hidden'};
   const id=payload?.id;
   if(!lookup(id))return {status:'rejected'};

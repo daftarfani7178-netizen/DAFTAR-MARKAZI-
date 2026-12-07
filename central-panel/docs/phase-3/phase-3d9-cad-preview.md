@@ -1,0 +1,2 @@
+# Phase 3D9 — CAD preview guard
+Validate native response before applying; show outer union and opening area in preview. Reject stale request and geometry mismatch. Invalidate CAD operations on leaving the pilot, Ctrl+K and renderer failure. Detect form edits during an active read. Two logical test groups passed; native Windows and COM acceptance remain mandatory.

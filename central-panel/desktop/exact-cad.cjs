@@ -11,6 +11,28 @@ const contract = createCadContract();
 const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
 
+function validateLiveResponse(raw, requestId, mode, openings = []) {
+  if (!raw || raw.requestId !== requestId || raw.mode !== mode || !Array.isArray(raw.entities)) throw Error('Wrong request');
+  let details;
+  if (raw.status === 'done' && mode === 'area' && (raw.entities.length > 1 || openings.length)) {
+    if (!Array.isArray(raw.polygons) || raw.polygons.length !== raw.entities.length) throw Error('Missing polygon data');
+    const ids = raw.entities.map(e => e.handle.toUpperCase());
+    if (new Set(ids).size !== ids.length || raw.polygons.some(p => !ids.includes(p.handle.toUpperCase()))) throw Error('Wrong polygon identity');
+    for (const p of raw.polygons) {
+      const a = planarNet([p]).netArea, e = raw.entities.find(e => e.handle.toUpperCase() === p.handle.toUpperCase());
+      if (Math.abs(a - e.area) > 1e-8 * Math.max(1, a, e.area)) throw Error('Polygon area disagrees with CAD');
+    }
+    const result = planarNet(raw.polygons, openings);
+    raw = { ...raw, areaResult: { method:'planar-linear-net', handles:ids, netArea:result.netArea } };
+    details = result;
+  }
+  const r = contract.measure(raw, { requestId, mode, documentId: raw.documentId });
+  const factor = r.metersPerUnit;
+  return { ...r, drawing: raw.drawing,
+    ...(details ? { outerArea: details.outerArea*factor*factor, openingArea:details.openingArea*factor*factor,
+      openingHandles: openings.map(h=>h.toUpperCase()) } : {}) };
+}
+
 function createExactCad() {
   let current;
   return {
@@ -47,23 +69,11 @@ function createExactCad() {
         return { status: 'error', code: 'UNITLESS' };
       if (raw.insunits === 0 && unitless !== undefined) raw.confirmedMetersPerUnit = unitless;
       try {
-        if (raw.requestId !== requestId || raw.mode !== mode) throw Error('Wrong request');
-        if (raw.status === 'done' && mode === 'area' && (raw.entities.length > 1 || openings.length)) {
-          if (!Array.isArray(raw.polygons) || raw.polygons.length !== raw.entities.length) throw Error('Missing polygon data');
-          const ids = raw.entities.map(e => e.handle.toUpperCase());
-          if (new Set(ids).size !== ids.length || raw.polygons.some(p => !ids.includes(p.handle.toUpperCase()))) throw Error('Wrong polygon identity');
-          for (const p of raw.polygons) {
-            const a = planarNet([p]).netArea, e = raw.entities.find(e => e.handle.toUpperCase() === p.handle.toUpperCase());
-            if (Math.abs(a - e.area) > 1e-8 * Math.max(1, a, e.area)) throw Error('Polygon area disagrees with CAD');
-          }
-          const result = planarNet(raw.polygons, openings);
-          raw.areaResult = { method:'planar-linear-net', handles:ids, netArea:result.netArea };
-        }
-        return { ...contract.measure(raw, { requestId, mode, documentId: raw.documentId }), drawing: raw.drawing };
+        return validateLiveResponse(raw, requestId, mode, openings);
       } catch {
         return { status: 'error', code: 'INVALID_RESPONSE' };
       }
     },
   };
 }
-module.exports = { createExactCad };
+module.exports = { createExactCad, validateLiveResponse };
