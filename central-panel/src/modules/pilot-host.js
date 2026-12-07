@@ -1,6 +1,7 @@
 import registry from '../../shared/pilot-registry.json';
+import {CHECKLIST_SECTIONS,isChecklist} from './registry.js';
 export const isPilot=id=>registry.some(m=>m.id===id);
-export function createPilotHost({workspace,getRoute,isObscured,notify}){
+export function createPilotHost({workspace,getRoute,isObscured,notify,navigate}){
  const enabled=new Set(),hosts=new Map();let frame=0,request=0,disposed=false;
  const api=window.centralPanel;
  function hide(){request++;if(api?.pilot)api.pilot(null).catch(()=>{})}
@@ -10,7 +11,7 @@ export function createPilotHost({workspace,getRoute,isObscured,notify}){
    const id=getRoute(),host=hosts.get(id),token=++request;
    if(!api?.pilot||!enabled.has(id)||!host||isObscured()){hide();return}
    const r=host.slot.getBoundingClientRect();
-   const payload={id,rect:{x:r.x,y:r.y,width:r.width,height:r.height}};
+   const payload={id,theme:document.documentElement.dataset.theme,rect:{x:r.x,y:r.y,width:r.width,height:r.height}};
    try{
     const result=await api.pilot(payload);
     if(token!==request||getRoute()!==id)return;
@@ -33,7 +34,7 @@ export function createPilotHost({workspace,getRoute,isObscured,notify}){
   if(!api?.pilot){open.disabled=true;status.textContent='فقط در نسخه دسکتاپ قابل اجراست';}
   open.addEventListener('click',()=>{enabled.add(m.id);intro.hidden=true;close.hidden=false;status.textContent='در حال بارگذاری…';sync()});
   close.addEventListener('click',()=>{enabled.delete(m.id);hide();intro.hidden=false;close.hidden=true;status.textContent='ابزار پنهان شد؛ وضعیت جلسه حفظ می‌شود.'});
-  const limits=document.createElement('p');limits.textContent=m.id==='concrete'?'اتصال خودکار AutoCAD در این پایلوت غیرفعال است؛ محاسبات دستی و فایل پروژه آزمایشی را بررسی کنید.':m.id==='correspondence'?'قالب PDF، کشیدن فایل، باز کردن فایل بیرونی و حذف فایل خارج از پوشه آزمایشی محدود هستند؛ Word/Excel/PDF آزمایشی نیازمند آزمون است.':m.id==='rebar'?'نسخه کاندید ویندوز از ASAR بدون استخراج یا تغییر اجرا می‌شود؛ تطابق محاسبات و CSV/PDF باید آزموده شود.':'';limits.hidden=!limits.textContent;intro.append(h,p,limits,open);slot.append(intro);bar.append(title,status,close);page.append(bar,slot);hosts.set(m.id,{slot,status});observer.observe(slot);return page;
+  const limits=document.createElement('p');limits.textContent=m.id==='concrete'?'اتصال خودکار AutoCAD در این پایلوت غیرفعال است؛ محاسبات دستی و فایل پروژه آزمایشی را بررسی کنید.':m.id==='correspondence'?'قالب PDF، کشیدن فایل، باز کردن فایل بیرونی و حذف فایل خارج از پوشه آزمایشی محدود هستند؛ Word/Excel/PDF آزمایشی نیازمند آزمون است.':m.id==='rebar'?'نسخه کاندید ویندوز از ASAR بدون استخراج یا تغییر اجرا می‌شود؛ تطابق محاسبات و CSV/PDF باید آزموده شود.':'';limits.hidden=!limits.textContent;intro.append(h,p,limits,open);slot.append(intro);bar.append(title,status,close);if(isChecklist(m.id)){const sections=document.createElement('nav');sections.className='pilot-sections';sections.setAttribute('aria-label','بخش‌های چک لیست و پرمیت');for(const section of CHECKLIST_SECTIONS){const tab=document.createElement('button');tab.type='button';tab.className='dm-button';tab.textContent=section.label;if(section.id===m.id){tab.dataset.variant='primary';tab.setAttribute('aria-current','page')}tab.addEventListener('click',()=>navigate(section.id));sections.append(tab)}bar.append(sections)}page.append(bar,slot);hosts.set(m.id,{slot,status});observer.observe(slot);return page;
  }
  const observer=new ResizeObserver(sync);observer.observe(workspace);window.addEventListener('resize',sync);
  const unsubscribe=api?.onPilotStatus?.(({id,status})=>{const host=hosts.get(id);if(!host)return;if(status==='failed')host.status.textContent='خطا در اجرای نسخه آزمایشی؛ برنامه را ببندید و دوباره باز کنید.';if(status==='download-error')notify('ذخیره خروجی انجام نشد.')});

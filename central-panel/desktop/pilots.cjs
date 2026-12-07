@@ -8,6 +8,7 @@ const {lookup,safeBounds,allowedDownload,allowedRequest}=require('./pilot-policy
 const {concreteHandlers}=require('./concrete-pilot.cjs');
 const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
 const originalFs=require('original-fs');
+const {pilotTheme}=require('./pilot-theme.cjs');
 function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')}
 async function verifyFile(file,expected,archive=false){const bytes=archive?await originalFs.promises.readFile(file):await readFile(file);if(gitHash(bytes)===expected)return;if(!archive){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8'),crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');if([lf,crlf].some(b=>gitHash(b)===expected))return}throw Error('Legacy source differs from baseline')}
 const repoRoot=path.resolve(__dirname,'..','..');
@@ -26,7 +27,7 @@ function createPilots(win){
   ses.setPermissionCheckHandler(()=>false);
   ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,entry,resources)}));
   const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
-  const item={view,ready:null,module,entry,failed:false,handlers:null};
+  const item={view,ready:null,module,entry,failed:false,handlers:null,theme:null,themeKey:null,themeQueue:Promise.resolve()};
   entries.set(id,item);view.setVisible(false);win.contentView.addChildView(view);
   const wc=view.webContents;
   wc.setWindowOpenHandler(()=>({action:'deny'}));
@@ -57,6 +58,18 @@ function createPilots(win){
   })();
   return item;
  }
+ function syncTheme(item,theme){
+  const mode=theme==='dark'?'dark':'light';
+  item.themeQueue=item.themeQueue.catch(()=>{}).then(async()=>{
+   if(item.theme===mode)return;
+   const wc=item.view.webContents;
+   if(wc.isDestroyed())throw Error('Pilot closed');
+   const key=await wc.insertCSS(pilotTheme(item.module.id,mode),{cssOrigin:'user'});
+   if(item.themeKey)await wc.removeInsertedCSS(item.themeKey);
+   item.themeKey=key;item.theme=mode;
+  });
+  return item.themeQueue;
+ }
  async function update(payload){
   const ticket=++sequence;hide();active=null;
   if(payload===null)return {status:'hidden'};
@@ -65,7 +78,7 @@ function createPilots(win){
   const bounds=safeBounds(payload.rect,win.getContentBounds());
   if(!bounds)return {status:'hidden'};
   try{
-   const item=await init(id);await item.ready;
+   const item=await init(id);await item.ready;await syncTheme(item,payload.theme);
    if(disposed||ticket!==sequence)return {status:'stale'};
    if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};
    item.view.setBounds(bounds);item.view.setVisible(true);active=id;

@@ -74,3 +74,10 @@ export const MODULES=Object.freeze([
 ].map(Object.freeze));
 export const ROUTES=Object.freeze(['dashboard',...MODULES.map(m=>m.id),'design-system','settings']);
 export const findModule=id=>MODULES.find(m=>m.id===id);
+
+export const CHECKLIST_SECTIONS=Object.freeze([
+ Object.freeze({id:'checklists-permit',label:'چک‌لیست‌های اجرایی و پرمیت'}),
+ Object.freeze({id:'checklists-asbuilt-shop',label:'دفتر فنی · ازبیلت و شاپ'})
+]);
+export const isChecklist=id=>CHECKLIST_SECTIONS.some(m=>m.id===id);
+export const TOP_LEVEL_MODULES=Object.freeze(MODULES.filter(m=>m.id!=='checklists-asbuilt-shop'));
