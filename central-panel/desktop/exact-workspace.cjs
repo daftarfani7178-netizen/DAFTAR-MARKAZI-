@@ -91,8 +91,9 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
   const cadActions=el('div',undefined,{class:'dm-exact-actions'});
   const cadMode=select(options,'نوع برداشت زنده',[['length','طول'],['area','مساحت']]);
   const cadUnit=select(options,'واحد فقط برای نقشهٔ بدون واحد',[['','اعلام نشده'],['0.001','میلی‌متر'],['0.01','سانتی‌متر'],['1','متر']]);
+  const openings=labelInput(options,'Handle بازشوها (جداشده با ویرگول؛ خالی = اجتماع سطوح)');openings.maxLength=1024;
   const errors={UNSAFE_SECURELOAD:'مقدار SECURELOAD برای برداشت امن مجاز نیست.',UNITLESS:'واحد نقشه نامشخص است. واحد را صریح انتخاب کنید.',
-   COMPOSITE_AREA:'برای مساحت مرکب، یک Hatch یا Region نهاییِ محاسبه‌شده در AutoCAD انتخاب کنید.',
+   COMPOSITE_AREA:'برای مرزهای منحنی یا غیرهم‌صفحه، یک Hatch یا Region نهاییِ محاسبه‌شده در AutoCAD انتخاب کنید.',
    BUSY:'اتوکد یا برداشت قبلی مشغول است.',DRAWING_CHANGED:'نقشه یا تنظیمات حین برداشت عوض شدند.',
    NOT_CONNECTED:'اتوکد باز یا قابل دسترسی نیست.',NO_DRAWING:'نقشه‌ای باز نیست.',UNSAVED_DRAWING:'ابتدا نقشهٔ آزمایشی را ذخیره کنید.',
    TIMEOUT:'پاسخ اتوکد در مهلت مقرر نرسید.',READER_MISSING:'خوانندهٔ ویندوزی ساخته یا نصب نشده است.',
@@ -105,7 +106,8 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    status.textContent='در حال خواندن انتخاب فعلی AutoCAD…';
    try{
     const mode=cadMode.value, unitless=cadUnit.value?Number(cadUnit.value):undefined;
-    const r=await window.api.exactCadRead({mode,unitless});
+    const holes=mode==='area'?openings.value.split(/[,،\s]+/).filter(Boolean):[];
+    const r=await window.api.exactCadRead({mode,unitless,openings:holes});
     if(ticket!==request||!d.open)return;
     if(r.status==='error'){status.textContent=errors[r.code]||'برداشت ناموفق بود. اتصال و انتخاب را بررسی کنید.';return;}
     if(r.status!=='done'){status.textContent='برداشت لغو شد یا انتخاب خالی بود.';return;}

@@ -8,6 +8,7 @@ const { createCadContract } = require('../shared/exact-cad-contract.cjs');
 const run = promisify(execFile);
 const reader = path.join(__dirname, '.exact-cad-bin', 'exact-cad-reader.exe');
 const contract = createCadContract();
+const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
 
 function createExactCad() {
@@ -18,8 +19,8 @@ function createExactCad() {
       return { status: 'cancelled' };
     },
     async read(request) {
-      const { mode, unitless } = request ?? {};
-      if (!['length', 'area'].includes(mode) || (unitless !== undefined && !units.includes(unitless)))
+      const { mode, unitless, openings = [] } = request ?? {};
+      if (!['length', 'area'].includes(mode) || (unitless !== undefined && !units.includes(unitless)) || !Array.isArray(openings) || openings.length > 64 || openings.some(h => typeof h !== 'string' || !/^[a-f0-9]{1,32}$/i.test(h)) || (mode !== 'area' && openings.length))
         return { status: 'error', code: 'INVALID_REQUEST' };
       if (process.platform !== 'win32') return { status: 'error', code: 'WINDOWS_ONLY' };
       if (current) return { status: 'error', code: 'BUSY' };
@@ -46,6 +47,18 @@ function createExactCad() {
         return { status: 'error', code: 'UNITLESS' };
       if (raw.insunits === 0 && unitless !== undefined) raw.confirmedMetersPerUnit = unitless;
       try {
+        if (raw.requestId !== requestId || raw.mode !== mode) throw Error('Wrong request');
+        if (raw.status === 'done' && mode === 'area' && (raw.entities.length > 1 || openings.length)) {
+          if (!Array.isArray(raw.polygons) || raw.polygons.length !== raw.entities.length) throw Error('Missing polygon data');
+          const ids = raw.entities.map(e => e.handle.toUpperCase());
+          if (new Set(ids).size !== ids.length || raw.polygons.some(p => !ids.includes(p.handle.toUpperCase()))) throw Error('Wrong polygon identity');
+          for (const p of raw.polygons) {
+            const a = planarNet([p]).netArea, e = raw.entities.find(e => e.handle.toUpperCase() === p.handle.toUpperCase());
+            if (Math.abs(a - e.area) > 1e-8 * Math.max(1, a, e.area)) throw Error('Polygon area disagrees with CAD');
+          }
+          const result = planarNet(raw.polygons, openings);
+          raw.areaResult = { method:'planar-linear-net', handles:ids, netArea:result.netArea };
+        }
         return { ...contract.measure(raw, { requestId, mode, documentId: raw.documentId }), drawing: raw.drawing };
       } catch {
         return { status: 'error', code: 'INVALID_RESPONSE' };

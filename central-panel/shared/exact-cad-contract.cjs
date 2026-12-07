@@ -26,7 +26,7 @@ function createCadContract(){
   if(raw.mode==='area'){
    if(entities.length>1||raw.areaResult!==undefined){
     const result=raw.areaResult;
-    if(!result||!['cad-boolean-net','verified-disjoint'].includes(result.method)||!Array.isArray(result.handles))throw Error('Multiple surfaces require explicit union/net area');
+    if(!result||!['cad-boolean-net','verified-disjoint','planar-linear-net'].includes(result.method)||!Array.isArray(result.handles))throw Error('Multiple surfaces require explicit union/net area');
     const handles=result.handles.map(h=>typeof h==='string'?h.toUpperCase():'');if(handles.length!==seen.size||new Set(handles).size!==seen.size||handles.some(h=>!seen.has(h)))throw Error('Area result does not match selection');
     value=number(result.netArea,'net area');if(value>gross+1e-9*Math.max(1,gross))throw Error('Net area exceeds gross');
     if(result.method==='verified-disjoint'&&Math.abs(value-gross)>1e-9*Math.max(1,gross))throw Error('Disjoint area does not match sum');

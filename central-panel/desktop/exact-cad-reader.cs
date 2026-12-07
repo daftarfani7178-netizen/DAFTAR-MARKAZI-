@@ -37,6 +37,8 @@ internal static class ExactCadReader
             int selectionCount = selected.Count;
             if (selectionCount > 2000) return Reply("SELECTION_LIMIT");
             var entities = new List<object>();
+            var polygons = new List<object>();
+            bool allLinearPolygons = true;
             var handles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < selectionCount; i++)
             {
@@ -49,6 +51,11 @@ internal static class ExactCadReader
                 {
                     if (!ClosedArea(entity, type)) return Reply("UNSUPPORTED_AREA");
                     entities.Add(new { handle, type, closed = true, area = (double)entity.Area });
+                    if (selectionCount > 1) {
+                        object polygon;
+                        if (type != "LWPOLYLINE" || !TryLinearPolygon(entity, handle, out polygon)) allLinearPolygons = false;
+                        else polygons.Add(polygon);
+                    }
                 }
                 else
                 {
@@ -64,14 +71,14 @@ internal static class ExactCadReader
                     entities.Add(new { handle, type, length });
                 }
             }
-            if (args[1] == "area" && entities.Count > 1) return Reply("COMPOSITE_AREA");
+            if (args[1] == "area" && entities.Count > 1 && !allLinearPolygons) return Reply("COMPOSITE_AREA");
             dynamic after = application.ActiveDocument;
             if (Identity((string)after.FullName, (long)application.HWND, (long)after.HWND) != documentId
                 || Convert.ToInt32((object)after.GetVariable("INSUNITS"), Invariant) != insunits
                 || Convert.ToInt32((object)after.GetVariable("SECURELOAD"), Invariant) != secureLoad)
                 return Reply("DRAWING_CHANGED");
             Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode = args[1], documentId,
-                drawing = (string)document.Name, insunits, status = entities.Count == 0 ? "empty" : "done", entities }));
+                drawing = (string)document.Name, insunits, status = entities.Count == 0 ? "empty" : "done", entities, polygons }));
             return 0;
         }
         catch (COMException) { return Reply("COM_UNAVAILABLE"); }
@@ -105,6 +112,27 @@ internal static class ExactCadReader
             case "AcDbRotatedDimension": case "AcDbAlignedDimension": return "LINEAR_DIMENSION";
             default: return null;
         }
+    }
+
+    // Read coordinates only; reject bulges and non-WCS-XY planes. No drawing edits.
+    private static bool TryLinearPolygon(dynamic entity, string handle, out object polygon)
+    {
+        polygon = null;
+        try {
+            var normal = (Array)entity.Normal;
+            if (normal.Length != 3 || Math.Abs(Convert.ToDouble(normal.GetValue(0))) > 1e-10
+                || Math.Abs(Convert.ToDouble(normal.GetValue(1))) > 1e-10
+                || Math.Abs(Convert.ToDouble(normal.GetValue(2)) - 1) > 1e-10) return false;
+            var coordinates = (Array)entity.Coordinates;
+            if (coordinates.Length < 6 || coordinates.Length % 2 != 0 || coordinates.Length > 512) return false;
+            var points = new List<double[]>();
+            for (int i = 0; i < coordinates.Length / 2; i++) {
+                if (Math.Abs((double)entity.GetBulge(i)) > 1e-12) return false;
+                points.Add(new double[] { Convert.ToDouble(coordinates.GetValue(i*2)), Convert.ToDouble(coordinates.GetValue(i*2+1)) });
+            }
+            polygon = new { handle, elevation = (double)entity.Elevation, points };
+            return true;
+        } catch { return false; }
     }
 
     private static bool ClosedArea(dynamic entity, string type)
