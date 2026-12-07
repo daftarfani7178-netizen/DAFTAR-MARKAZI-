@@ -3,9 +3,10 @@ const {createExactEngine}=require('../shared/exact-geometry.cjs');
 const {createProjectTools}=require('../shared/exact-project.cjs');
 const catalog=require('../shared/exact-models.cjs');
 const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
-function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx){
+const {createCadContract}=require('../shared/exact-cad-contract.cjs');
+function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad){
  if(document.getElementById('dm-exact-open'))return;
- const engine=createEngine(),pt=createTools(engine,models),key='dm-exact-v1:'+moduleId;
+ const engine=createEngine(),pt=createTools(engine,models),cad=createCad(),key='dm-exact-v1:'+moduleId;
  const el=(tag,text,attrs={})=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);return x};
  const button=(text,fn)=>{const x=el('button',text,{type:'button',class:'dm-exact-button'});x.addEventListener('click',fn);return x};
  const style=el('style');style.textContent=`
@@ -59,10 +60,16 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  downloads.append(button('خروجی Excel',()=>{try{const p=pt.parse({...project,name:name.value});download('exact-takeoff.xlsx',makeXlsx([{name:'متره دقیق',rows:pt.table(p)},{name:'خلاصه اقلام',rows:pt.summaryTable(p)}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}catch(e){status.textContent=e.message}}),button('خروجی CSV (Excel)',()=>{try{download('exact-takeoff.csv',pt.csv(pt.parse({...project,name:name.value})),'text/csv;charset=utf-8')}catch(e){status.textContent=e.message}}),button('پشتیبان JSON',()=>{try{download('exact-takeoff.json',JSON.stringify(pt.parse({...project,name:name.value}),null,2),'application/json')}catch(e){status.textContent=e.message}}));
  const file=el('input',undefined,{type:'file',accept:'.json,application/json','aria-label':'بازیابی پشتیبان دقیق'});file.hidden=true;
  file.addEventListener('change',async()=>{try{const chosen=file.files[0];if(!chosen)return;if(chosen.size>4*1024*1024)throw Error('فایل بیش از حد بزرگ است');const p=pt.parse(JSON.parse((await chosen.text()).replace(/^\ufeff/,'')));if(!confirm('جایگزینی پروژه دقیق فعلی با پشتیبان انتخاب‌شده؟'))return;const prev=loadError;loadError=false;if(commit(p)){name.value=p.name;reset()}else loadError=prev}catch(e){status.textContent='بازیابی نشد: '+e.message}finally{file.value=''}});
+ const cadFile=el('input',undefined,{type:'file',accept:'.json,application/json','aria-label':'ورود فایل اندازه‌گیری CAD'});cadFile.hidden=true;
+ cadFile.addEventListener('change',async()=>{try{const chosen=cadFile.files[0];if(!chosen)return;if(chosen.size>4*1024*1024)throw Error('فایل بیش از حد بزرگ است');const r=cad.measure(JSON.parse((await chosen.text()).replace(/^\ufeff/,'')));if(r.status!=='done'){status.textContent='انتخاب CAD خالی یا لغو شده است.';return}
+ if(!confirm('فایل اندازه‌گیری آفلاین؛ صحت نقشه و محاسبه را کنترل کنید. مقدار '+fmt(r.value)+' '+r.unit+' از '+r.uniqueCount+' شناسه یکتا. انتقال به فرم؟'))return;
+ method.value='manual';unit.value=r.unit;updateFields({quantity:r.value});status.textContent='مقدار در فرم آماده است؛ شرح، مرجع نقشه و تعداد را بررسی و ثبت کنید. هیچ قلمی خودکار تغییر نکرد.';
+ }catch(e){status.textContent='ورود CAD رد شد: '+e.message}finally{cadFile.value=''}});
+ if(moduleId==='concrete')downloads.append(button('ورود اندازه‌گیری CAD (JSON آفلاین)',()=>cadFile.click()),cadFile);
  downloads.append(button('بازیابی / انتقال JSON',()=>file.click()),button('بستن',()=>d.close()),file);
  d.append(title,notice,top,form,fields,actions,status,downloads,tableWrap,summary);document.body.append(d);updateModel();render();
  const open=button('متره دقیق / لیستوفر',()=>{if(!d.open)d.showModal()});open.id='dm-exact-open';open.classList.add('no-print');
  const host=document.querySelector('.header-actions')||document.querySelector('.app-header')||document.querySelector('header');if(host)host.append(open);else{open.style.position='fixed';open.style.insetInlineEnd='12px';open.style.bottom='12px';open.style.zIndex='99';document.body.append(open)}
 }
-function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+');'}
+function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+');'}
 module.exports={exactRendererScript,installExactWorkspace};
