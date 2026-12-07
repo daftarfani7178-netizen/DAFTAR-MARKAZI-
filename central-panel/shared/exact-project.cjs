@@ -18,8 +18,8 @@ function createProjectTools(engine,catalog){
  }
  function csv(p){
   const safe=v=>{let s=String(v??'');if(/^\s*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-  const headers=['پروژه','مدل','قلم','عضو','پوز','شکل','مرجع نقشه','منبع','روش','تعداد','پرت درصد','واحد','مقدار واحد','مقدار خالص','مقدار با پرت','طول برش m','kg/m','طول کل m','ورودی‌ها'];
-  const data=p.rows.map(row=>{const r=engine.calculate(row);return [p.name,row.model,row.label,row.member,row.mark,row.shape,row.reference,row.source,row.method,row.count,row.waste,r.unit,r.perItem,r.quantity,r.withWaste,r.cut,r.kgm,r.totalLength,JSON.stringify(row.data)]});
+  const headers=['پروژه','مدل','قلم','عضو','پوز','شکل','مرجع نقشه','منبع','روش','تعداد تکرار','تعداد قطعه/شاخه','پرت درصد','واحد','مقدار واحد','مقدار خالص','مقدار با پرت','طول برش m','kg/m','طول کل m','ورودی‌ها'];
+  const data=p.rows.map(row=>{const r=engine.calculate(row);return [p.name,row.model,row.label,row.member,row.mark,row.shape,row.reference,row.source,row.method,row.count,r.pieces,row.waste,r.unit,r.perItem,r.quantity,r.withWaste,r.cut,r.kgm,r.totalLength,JSON.stringify(row.data)]});
   return '\ufeff'+[headers,...data].map(row=>row.map(safe).join(',')).join('\r\n');
  }
  return {normalize,parse,totals,csv};

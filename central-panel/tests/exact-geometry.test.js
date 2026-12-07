@@ -40,3 +40,15 @@ test('reject negative, fractional counts, blank inputs and excess deductions',()
  assert.throws(()=>q('face',{length:1,width:2,height:3,longFaces:3,shortFaces:0,deduct:0}));
  near(q('manual',{quantity:2},0,0,'عدد').quantity,0);
 });
+
+test('actual bar centerline spacing and repetition, no guessed cover',()=>{
+ const r=q('spacedBar',{diameter:16,cut:4,extent:3,spacing:.2,perStation:1,mass:1.58},2);
+ assert.equal(r.pieces,32);near(r.totalLength,128);near(r.quantity,128*1.58);
+ const x=q('spacedBar',{diameter:12,cut:2,extent:1.01,spacing:.25,perStation:2,mass:1});
+ assert.equal(x.pieces,12);near(x.totalLength,24);
+ assert.throws(()=>q('spacedBar',{diameter:12,cut:2,extent:1,spacing:0,perStation:1,mass:1}));
+});
+test('explicit line and grid counts for spacers, studs and other pieces',()=>{
+ assert.equal(q('gridCount',{extentX:4,spacingX:1,extentY:3,spacingY:1,perStation:1},2).pieces,40);
+ assert.equal(q('lineCount',{extent:0,spacing:.25,perStation:2},3).pieces,6);
+});
