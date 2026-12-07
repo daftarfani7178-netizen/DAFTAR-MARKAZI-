@@ -53,7 +53,7 @@ internal static class ExactCadReader
                     entities.Add(new { handle, type, closed = true, area = (double)entity.Area });
                     if (selectionCount > 1) {
                         object polygon;
-                        if (type != "LWPOLYLINE" || !TryLinearPolygon(entity, handle, out polygon)) allLinearPolygons = false;
+                        if (type != "LWPOLYLINE" || !TryLinearPolygon((object)entity, handle, out polygon)) allLinearPolygons = false;
                         else polygons.Add(polygon);
                     }
                 }
@@ -115,9 +115,10 @@ internal static class ExactCadReader
     }
 
     // Read coordinates only; reject bulges and non-WCS-XY planes. No drawing edits.
-    private static bool TryLinearPolygon(dynamic entity, string handle, out object polygon)
+    private static bool TryLinearPolygon(object value, string handle, out object polygon)
     {
         polygon = null;
+        dynamic entity = value;
         try {
             var normal = (Array)entity.Normal;
             if (normal.Length != 3 || Math.Abs(Convert.ToDouble(normal.GetValue(0))) > 1e-10
