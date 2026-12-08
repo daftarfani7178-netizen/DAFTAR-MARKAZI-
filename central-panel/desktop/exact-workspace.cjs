@@ -4,10 +4,11 @@ const {createProjectTools}=require('../shared/exact-project.cjs');
 const catalog=require('../shared/exact-models.cjs');
 const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
 const {createCadContract}=require('../shared/exact-cad-contract.cjs');
+const {mapAttributeRows}=require('../shared/attribute-import.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const workspaceCss=readFileSync(path.join(__dirname,'../src/styles/exact-workspace.css'),'utf8');
-function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad,css){
+function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad,css,mapAttributes){
  if(document.getElementById('dm-exact-open'))return;
  const engine=createEngine(),pt=createTools(engine,models),cad=createCad(),key='dm-exact-v1:'+moduleId,rollbackKey=key+':before-import';
  const el=(tag,text,attrs={})=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);return x};
@@ -56,7 +57,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  function edit(i){formRevision++;const row=project.rows[i];editing=i;model.value=row.model;updateModel();for(const [x,k] of [[label,'label'],[member,'member'],[mark,'mark'],[shape,'shape'],[reference,'reference'],[source,'source'],[method,'method'],[unit,'unit'],[count,'count'],[waste,'waste']])x.value=row[k];updateFields(row.data);save.textContent='ثبت ویرایش';form.scrollIntoView({block:'nearest'})}
  const save=button('افزودن قلم',()=>{
   try{
-   const row=pt.normalize({model:model.value,label:label.value,member:member.value,mark:mark.value,shape:shape.value,reference:reference.value,source:source.value,method:method.value,unit:unit.value,count:count.value,waste:waste.value,data:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))});
+   const row=pt.normalize({...(editing>=0&&project.rows[editing].origin?{origin:project.rows[editing].origin}:{}),model:model.value,label:label.value,member:member.value,mark:mark.value,shape:shape.value,reference:reference.value,source:source.value,method:method.value,unit:unit.value,count:count.value,waste:waste.value,data:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))});
    const rows=project.rows.slice(),duplicate=pt.conflictingRow(rows,row,editing);
    if(duplicate>=0){status.textContent='این قلم یا روش جایگزین آن برای همین عضو، پوز و مرجع در ردیف '+(duplicate+1)+' ثبت شده است.';return}
    if(editing<0)rows.push(row);else rows[editing]=row;
@@ -168,11 +169,29 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    if(confirm('پروژهٔ پیش از بازیابی برگردانده شود؟')&&replaceProject(previous))status.textContent='پروژهٔ قبل از بازیابی برگشت.';
   }catch(e){status.textContent='بازگشت ناموفق بود: '+e.message}
  }),file);
+ const attPanel=el('section',undefined,{class:'dm-exact-card'});
+ if(moduleId==='rebar'){
+  const attNote=el('p','بلوک‌های Attributeدار لیستوفر را در AutoCAD انتخاب کنید. تگ قطر، طول برش و تعداد را یک‌بار تطبیق دهید؛ واحد طول را صریح انتخاب کنید. اطلاعات فقط پس از پیش‌نمایش و تأیید ثبت می‌شود.',{class:'dm-exact-note'});
+  const mapping=el('div',undefined,{class:'dm-exact-grid'}),attTable=el('div',undefined,{class:'dm-exact-scroll'}),attInfo=el('p','',{role:'status'});let draft=null,sourceData=null,ticket=0;
+  const attUnit=select(mapping,'واحد طول برش Attribute',[['','انتخاب واحد'],['mm','میلی‌متر (mm)'],['cm','سانتی‌متر (cm)'],['m','متر (m)']]);
+  const attModel=select(mapping,'مدل سازه برای برداشت',models.map(m=>[m.id,m.label]));
+  const attRef=labelInput(mapping,'مرجع نقشه (اختیاری؛ پیش‌فرض نام DWG)');
+  const tags={};for(const [k,l] of [['diameter','تگ قطر (mm)'],['length','تگ طول برش'],['quantity','تگ تعداد (خالی = هر بلوک یک قطعه)'],['mark','تگ پوز'],['member','تگ عضو'],['shape','تگ شکل'],['label','تگ شرح'],['reference','تگ مرجع']])tags[k]=select(mapping,l,[['','—']]);
+  const importButton=button('ثبت گروهی اقلام تأییدشده',()=>{if(!draft)return;const rows=project.rows.slice(),accepted=[];let duplicates=0;for(const row of draft.rows){try{const r=pt.normalize(row);if(pt.conflictingRow(rows,r)>=0){duplicates++;continue}rows.push(r);accepted.push(r)}catch(e){attInfo.textContent='ورود رد شد: '+e.message;return}}if(!accepted.length){attInfo.textContent='قلم جدیدی وجود ندارد؛ '+duplicates+' تکراری.';return}if(!confirm(accepted.length+' قلم جدید ثبت شود؟ '+duplicates+' قلم تکراری نادیده گرفته می‌شود.'))return;if(commit({...project,name:name.value,rows})){reset();attInfo.textContent=accepted.length+' قلم ثبت شد؛ '+duplicates+' تکراری.';draft=null;importButton.disabled=true}});
+  importButton.disabled=true;
+  const recalcAtt=button('پیش‌نمایش لیستوفر',()=>{try{if(!sourceData)throw Error('ابتدا بلوک‌ها را بخوانید.');draft=mapAttributes(sourceData,{model:attModel.value,lengthUnit:attUnit.value,reference:attRef.value,...Object.fromEntries(Object.entries(tags).map(([k,v])=>[k,v.value]))});const t=el('table'),h=el('tr');for(const x of ['Handle','پوز','شرح','قطر mm','طول برش m','تعداد','وزن kg'])h.append(el('th',x));const thead=el('thead');thead.append(h);t.append(thead);const body=el('tbody');let weight=0;for(const row of draft.rows){const r=engine.calculate(row);weight+=r.quantity;const tr=el('tr');for(const x of [row.origin.handle,row.mark,row.label,row.data.diameter,fmt(row.data.cut),row.count,fmt(r.quantity)])tr.append(el('td',String(x)));body.append(tr)}t.append(body);attTable.replaceChildren(t);for(const err of draft.errors)attTable.append(el('p',err.handle+' — '+err.error));attInfo.textContent=draft.rows.length+' قلم معتبر | '+draft.errors.length+' نامعتبر | وزن '+fmt(weight)+' kg';importButton.disabled=!draft.rows.length||draft.errors.length>0;}catch(e){draft=null;importButton.disabled=true;attInfo.textContent=e.message}});
+  const read=button('خواندن Attribute از انتخاب فعلی AutoCAD',async()=>{const rev=++ticket;read.disabled=true;draft=null;importButton.disabled=true;try{const r=await window.api.exactCadAttributes();if(rev!==ticket||!d.open)return;if(r.status!=='done')throw Error('برداشت انجام نشد: '+(r.code||r.status));sourceData=r;const available=[...new Set(r.blocks.flatMap(b=>Object.keys(b.attributes)))].sort();for(const [key,control] of Object.entries(tags)){const old=control.value;control.replaceChildren(el('option','—',{value:''}),...available.map(x=>el('option',x,{value:x})));if(available.includes(old))control.value=old}attInfo.textContent=r.drawing+' | '+r.blocks.length+' بلوک خوانده شد؛ تگ‌ها را تطبیق دهید.';attTable.replaceChildren();}catch(e){sourceData=null;attInfo.textContent=e.message}finally{read.disabled=false}});
+  mapping.addEventListener('input',()=>{draft=null;importButton.disabled=true});mapping.addEventListener('change',()=>{draft=null;importButton.disabled=true});
+  d.addEventListener('close',()=>{ticket++;draft=null;importButton.disabled=true});
+  const controls=el('div',undefined,{class:'dm-exact-actions'});controls.append(read,recalcAtt,importButton);
+  attPanel.append(el('h3','ورود گروهی لیستوفر از Attribute'),attNote,mapping,controls,attInfo,attTable);
+ }
  const section=(heading,...nodes)=>{const card=el('section',undefined,{class:'dm-exact-card'});card.append(el('h3',heading),...nodes);return card};
  const heading=el('div',undefined,{class:'dm-exact-heading'});heading.append(el('p',moduleId==='rebar'?'متره میلگرد / دفتر فنی':'متره بتن و سطح / دفتر فنی',{class:'dm-exact-eyebrow'}),title,el('p','متره بر اساس نقشه مصوب، مستقل از برآورد سریع',{class:'dm-exact-note'}));
  const header=el('header',undefined,{class:'dm-exact-header'});header.append(heading,button('بستن',()=>d.close()));
  const body=el('div',undefined,{class:'dm-exact-body'}),columns=el('div',undefined,{class:'dm-exact-columns'}),main=el('div',undefined,{class:'dm-exact-stack'}),side=el('div',undefined,{class:'dm-exact-stack'});
  fields.classList.add('dm-exact-fields');notice.className='dm-exact-note';
+ if(moduleId==='rebar')main.append(attPanel);
  main.append(section('۱. مشخصات قلم و مدل سازه',form),section('۲. داده‌های محاسباتی',fields,actions));
  if(moduleId==='concrete'){cadControls.classList.add('dm-exact-card');main.append(cadControls)}
  side.append(section('پروژه',top,notice),section('نتیجه پیش از ثبت',preview),section('مدیریت و خروجی پروژه',downloads));
@@ -180,5 +199,5 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  const open=button('متره دقیق / لیستوفر',()=>{if(!d.open)d.showModal()});open.id='dm-exact-open';open.classList.add('no-print');
  const host=document.querySelector('.header-actions')||document.querySelector('.app-header')||document.querySelector('header');if(host)host.append(open);else{open.style.position='fixed';open.style.insetInlineEnd='12px';open.style.bottom='12px';open.style.zIndex='99';document.body.append(open)}
 }
-function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+','+JSON.stringify(workspaceCss)+');'}
+function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+','+JSON.stringify(workspaceCss)+','+mapAttributeRows.toString()+');'}
 module.exports={exactRendererScript,installExactWorkspace};

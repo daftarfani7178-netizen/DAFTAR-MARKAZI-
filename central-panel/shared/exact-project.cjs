@@ -14,7 +14,9 @@ function createProjectTools(engine,catalog){
   const label=canonical(row.label), group=alternatives[row.model]?.find(labels=>labels.some(x=>canonical(x)===label));
   const scope=['member','mark','reference'];
   return rows.findIndex((old,i)=>{
-   if(i===editing||old.model!==row.model||!scope.every(k=>canonical(old[k])===canonical(row[k])))return false;
+   if(i===editing)return false;
+   if(row.origin&&old.origin)return row.origin.documentId===old.origin.documentId&&row.origin.handle===old.origin.handle;
+   if(old.model!==row.model||!scope.every(k=>canonical(old[k])===canonical(row[k])))return false;
    const previous=canonical(old.label);
    if(group?.some(x=>canonical(x)===previous))return true;
    return previous===label&&old.source===row.source&&old.unit===row.unit
@@ -25,6 +27,7 @@ function createProjectTools(engine,catalog){
   if(!row||!modelIds.has(row.model)||!Object.hasOwn(engine.fields,row.method))throw Error('Invalid model or method');
   const data={};for(const [key] of engine.fields[row.method]){const v=row.data?.[key];if((typeof v!=='string'&&typeof v!=='number')||String(v).length>(key==='bends'?240:64))throw Error('Invalid field');data[key]=v}
   const out={model:row.model,method:row.method,label:str(row.label),member:str(row.member),mark:str(row.mark),shape:str(row.shape),reference:str(row.reference),source:row.source,unit:row.unit,count:row.count,waste:row.waste,data};
+  if(row.origin!==undefined){if(!row.origin||! /^[A-F0-9]{64}$/.test(row.origin.documentId)||! /^[A-F0-9]{1,32}$/.test(row.origin.handle))throw Error('Invalid CAD origin');out.origin={documentId:row.origin.documentId,handle:row.origin.handle}}
   if(!out.label.trim()||!out.reference.trim()||!['site','factory'].includes(out.source))throw Error('Required label, drawing reference or source');
   const r=engine.calculate(out);out.unit=r.unit;return out;
  }

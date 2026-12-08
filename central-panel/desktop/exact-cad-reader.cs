@@ -29,7 +29,7 @@ internal static class ExactCadReader
         var operation = args[1];
         var interactive = operation == "length-pick";
         var verify = operation == "length-verify";
-        if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status") return 2;
+        if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status" && operation != "attributes") return 2;
         var mode = interactive || verify ? "length" : operation;
         var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string[] previousHandles = null;
@@ -98,6 +98,7 @@ internal static class ExactCadReader
             if (selected.Length > (interactive ? 512 : 2000)) return Reply("SELECTION_LIMIT");
             int selectionCount = selected.Length;
             var entities = new List<object>();
+            var blocks = new List<object>();
             var polygons = new List<object>();
             var areaSources = new List<CadAreaSource>();
             bool allLinearPolygons = true;
@@ -106,7 +107,22 @@ internal static class ExactCadReader
             {
                 dynamic entity = selected[i];
                 var handle = (string)entity.Handle;
-                var type = CanonicalType((string)entity.ObjectName);
+                var objectName = (string)entity.ObjectName;
+                if (mode == "attributes") {
+                    if (!Regex.IsMatch(handle, "^[0-9a-fA-F]{1,32}$")) return Reply("UNSUPPORTED_ENTITY");
+                    if (objectName != "AcDbBlockReference" || !handles.Add(handle) || !(bool)entity.HasAttributes) continue;
+                    var attributes = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var value in (Array)entity.GetAttributes()) {
+                        dynamic att = value; string tag = (string)att.TagString, text = (string)att.TextString;
+                        if (String.IsNullOrWhiteSpace(tag) || tag.Length > 128 || text.Length > 512 || attributes.ContainsKey(tag)) return Reply("INVALID_ATTRIBUTES");
+                        attributes.Add(tag,text);
+                    }
+                    if(attributes.Count > 64) return Reply("INVALID_ATTRIBUTES");
+                    if(attributes.Count > 0) blocks.Add(new { handle, name = (string)entity.EffectiveName, attributes });
+                    if(blocks.Count > 512) return Reply("SELECTION_LIMIT");
+                    continue;
+                }
+                var type = CanonicalType(objectName);
                 if (type == null || !Regex.IsMatch(handle, "^[0-9a-fA-F]{1,32}$")) return Reply("UNSUPPORTED_ENTITY");
                 if (!handles.Add(handle)) continue;
                 if (mode == "area")
@@ -160,7 +176,7 @@ internal static class ExactCadReader
                 || Convert.ToInt32((object)after.GetVariable("SECURELOAD"), Invariant) != secureLoad)
                 return Reply("DRAWING_CHANGED");
             Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
-                drawing = (string)document.Name, insunits, status = entities.Count == 0 ? "empty" : "done", entities, polygons, areaResult }));
+                drawing = (string)document.Name, insunits, status = (mode == "attributes" ? blocks.Count : entities.Count) == 0 ? "empty" : "done", entities, polygons, areaResult, blocks }));
             return 0;
         }
         catch (COMException error)

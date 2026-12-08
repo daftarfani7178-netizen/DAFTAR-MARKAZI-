@@ -123,6 +123,12 @@ function createExactCad() {
       }
       return { status: 'cancelled' };
     },
+    async attributes() {
+      const {raw,requestId,error}=await query('attributes');if(error)return error;
+      if(raw?.version!==1||raw.requestId!==requestId||raw.mode!=='attributes'||!['done','empty'].includes(raw.status)||!Array.isArray(raw.blocks)||raw.blocks.length>512)return errorResult('INVALID_RESPONSE');
+      const seen=new Set();for(const b of raw.blocks){if(!validHandle(b.handle)||seen.has(b.handle.toUpperCase())||!safeText(b.name,256)||!b.attributes||typeof b.attributes!=='object'||Array.isArray(b.attributes)||Object.keys(b.attributes).length>64||Object.entries(b.attributes).some(([k,v])=>!safeText(k,128)||typeof v!=='string'||v.length>512))return errorResult('INVALID_RESPONSE');seen.add(b.handle.toUpperCase());}
+      return {status:raw.status,documentId:raw.documentId,drawing:raw.drawing,blocks:raw.blocks};
+    },
     async probe() {
       const { raw, requestId, error } = await query('status');
       return error ?? validateConnection(raw, requestId);
