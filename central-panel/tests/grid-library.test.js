@@ -18,3 +18,5 @@ test('order and statement drafts link quantities to their takeoff versions',()=>
  assert.throws(()=>lib.allocations([{...statement,statementId:'S2'},statement],records,'statement'),/تکراری/);
  assert.deepEqual(lib.orderBalance({...records[0],summary:[{diameter:16,orderKg:50}]},input,records),[{diameter:16,requiredKg:50,assignedKg:40,remainingKg:10,excessKg:0}]);
 });
+
+test('exact table draft saves without weight mapping but cannot be used for order balance',()=>{const w={project:'P',title:'T',sheets:[g.sheet()]};const r=lib.snapshot(w,'exact',{rows:[],errors:[],pending:true},'draft-123456',1,'2026-12-08');assert.equal(lib.validateRecords([r])[0].summaryPending,true);assert.throws(()=>lib.orderBalance(r,[],[r]));assert.throws(()=>lib.snapshot(w,'quick',{rows:[],pending:true},'draft-123456',1,'2026-12-08'));});
