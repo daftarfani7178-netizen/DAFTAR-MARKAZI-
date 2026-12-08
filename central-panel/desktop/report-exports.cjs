@@ -1,0 +1,22 @@
+'use strict';
+const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
+function installReportExports(id,build){
+ const report=(name,rows,subtitle,widths)=>({name,report:true,title:name,subtitle,rows,widths});
+ function download(name,sheets){const url=URL.createObjectURL(new Blob([build(sheets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+ if(id==='rebar'){
+  const b=document.getElementById('btnCsv'),excel=document.createElement('button');excel.type='button';excel.className=b.className;excel.textContent='خروجی Excel';b.after(excel);
+  excel.addEventListener('click',()=>{try{const d=compute(),sub=d.t.name+' | مساحت '+d.totalArea+' m² | پرت '+d.waste+'٪';
+   const sheets=[report('خلاصه میلگرد',[['شرح','مقدار','واحد'],['مساحت',d.totalArea,'m²'],['وزن کل',d.totals.total,'kg'],['وزن کل',d.totals.total/1000,'تن'],['طول کل',d.totals.len,'m'],['وزن در سطح',d.totals.m2,'kg/m²']],sub,[32,20,12]),
+   report('ریز اقلام',[['شرح','قطر mm','روش','وزن در m²','وزن کل kg','طول کل m'],...d.rows.map(r=>[r.name,r.size,METHOD_LABEL[r.method],r.m2,r.total,r.lenTotal])],sub,[40,12,22,18,18,18]),
+   report('تفکیک قطر',[['قطر mm','جرم واحد kg/m','طول کل m','وزن در m²','وزن کل kg','شاخه ۱۲ متری'],...d.bySize.map(r=>[r.size,wUnit(r.size),r.lenTotal,r.m2,r.total,Math.ceil(r.lenTotal/12)])],sub),
+   report('مصالح جانبی',[['شرح','واحد','مقدار در m²','مقدار کل','قیمت واحد تومان','هزینه تومان','ملاحظات'],...(d.auxRows||[]).map(r=>[r.name,r.unit,r.qty,r.total,Number(state.auxPrices[r.key])||0,r.total*(Number(state.auxPrices[r.key])||0),r.note||''])],sub,[36,12,17,17,20,20,42]),
+   report('اسپیسر و کوپلر',[['شرح','نوع','ارتفاع mm','فاصله cm','تعداد خالص','تعداد کل','قیمت تومان','هزینه تومان'],...(d.spacerRows||[]).map(r=>[r.name,r.type,r.h,r.mode==='rib'?r.rib+' × '+r.spacer:r.sx+' × '+r.sy,r.raw,r.total,r.price,r.cost]),['کوپلر مکانیکی','کوپلر','','',d.coupler.base,d.coupler.count,d.coupler.price,d.coupler.cost]],sub)];
+   download('rebar-'+d.t.id+'.xlsx',sheets);toast('فایل Excel آماده شد');
+  }catch(e){toast('خروجی Excel ناموفق: '+e.message)}});
+ }else if(id==='concrete'){
+  const b=document.getElementById('btnXlsx');b.removeEventListener('click',exportXlsx);
+  b.addEventListener('click',()=>{try{const sheets=buildSheets().map((s,i)=>{const raw=s.rows.map(r=>r.map(c=>typeof c==='object'&&c!==null?c.v:c));const rows=raw.slice(i===0?3:1);return report(s.name,rows,'پروژه: '+(state.project||'—'),s.widths)});download('concrete-takeoff.xlsx',sheets)}catch(e){toast('خروجی Excel ناموفق: '+e.message)}});
+ }
+}
+function reportExportScript(id){return '('+installReportExports.toString()+')('+JSON.stringify(id)+','+buildExactXlsx.toString()+');'}
+module.exports={reportExportScript};

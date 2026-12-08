@@ -7,20 +7,32 @@ function buildExactXlsx(sheets){
  const decl='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
  const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
  const files=[];
+ const styled=sheets.some(s=>s.report===true);
  const add=(name,body)=>files.push([enc(name),enc(decl+body)]);
  const col=n=>{let s='';for(;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
  if(!Array.isArray(sheets)||sheets.length<1||sheets.length>8)throw Error('Invalid worksheets');
- add('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>');
+ add('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+(styled?'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>':'')+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>');
  add('_rels/.rels','<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>');
  add('xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+xml(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>');
- add('xl/_rels/workbook.xml.rels','<Relationships xmlns="'+pkg+'">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'</Relationships>');
+ add('xl/_rels/workbook.xml.rels','<Relationships xmlns="'+pkg+'">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+(styled?'<Relationship Id="rIdStyles" Type="'+rel+'/styles" Target="styles.xml"/>':'')+'</Relationships>');
+ if(styled)add('xl/styles.xml','<styleSheet xmlns="'+ns+'"><fonts count="3"><font><sz val="11"/><name val="Tahoma"/><color rgb="FF1D1C1A"/></font><font><b/><sz val="16"/><name val="Tahoma"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="11"/><name val="Tahoma"/><color rgb="FF1D1C1A"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4B5BD6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF0FF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBFAF8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFE9E7E2"/></left><right style="thin"><color rgb="FFE9E7E2"/></right><top style="thin"><color rgb="FFE9E7E2"/></top><bottom style="thin"><color rgb="FFE9E7E2"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="right" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="4" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
  sheets.forEach((s,i)=>{
-  const rows=s.rows.map((r,j)=>'<row r="'+(j+1)+'">'+r.map((v,k)=>{
-   const cell=col(k+1)+(j+1);
-   return typeof v==='number'&&Number.isFinite(v)?'<c r="'+cell+'"><v>'+v+'</v></c>':'<c r="'+cell+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
-  }).join('')+'</row>').join('');
-  const width=Math.max(1,...s.rows.map(r=>r.length)),last=col(width)+Math.max(1,s.rows.length);
-  add('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+width+'" width="21" customWidth="1"/></cols><sheetData>'+rows+'</sheetData><autoFilter ref="A1:'+last+'"/></worksheet>');
+  const report=s.report===true, offset=report?2:0;
+  const data=report?[[s.title||s.name],[s.subtitle||'دفتر فنی | گزارش متره'],...s.rows]:s.rows;
+  const width=Math.max(1,...data.map(r=>r.length)),last=col(width)+Math.max(1,data.length),header=offset+1;
+  const widths=Array.from({length:width},(_,k)=>Math.max(10,Math.min(42,Number(s.widths?.[k])||Math.max(13,...s.rows.slice(0,100).map(r=>Math.min(38,String(r[k]??'').length+3))))));
+  const rows=data.map((r,j)=>{
+   const row=j+1;
+   const height=report?(j===0?32:j===1?24:j===2?34:Math.min(180,Math.max(23,...r.map((v,k)=>Math.ceil(String(v??'').length/Math.max(8,widths[k]-3))*16)))):0;
+   return '<row r="'+row+'"'+(height?' ht="'+height+'" customHeight="1"':'')+'>'+r.map((v,k)=>{
+    const cell=col(k+1)+row,numeric=typeof v==='number'&&Number.isFinite(v);
+    const style=report?' s="'+(j===0?1:j<=2?2:numeric?5+(j%2):3+(j%2))+'"':'';
+    return numeric?'<c r="'+cell+'"'+style+'><v>'+v+'</v></c>':'<c r="'+cell+'"'+style+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+   }).join('')+'</row>';
+  }).join('');
+  const cols=report?widths.map((v,k)=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+v+'" customWidth="1"/>').join(''):'<col min="1" max="'+width+'" width="21" customWidth="1"/>';
+  add('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ns+'">'+(report?'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>':'')+'<sheetViews><sheetView workbookViewId="0" rightToLeft="1"'+(report?' showGridLines="0"':'')+'><pane ySplit="'+header+'" topLeftCell="A'+(header+1)+'" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData><autoFilter ref="A'+header+':'+last+'"/>'+(report&&width>1?'<mergeCells count="2"><mergeCell ref="A1:'+col(width)+'1"/><mergeCell ref="A2:'+col(width)+'2"/></mergeCells>':'')+(report?'<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>':'')+'</worksheet>');
+
  });
  const crc=b=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0};
  const parts=[],central=[];let offset=0,centralLength=0;

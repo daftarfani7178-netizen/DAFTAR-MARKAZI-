@@ -32,7 +32,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  const count=labelInput(form,'تعداد تکرار','number','1'),waste=labelInput(form,'پرت (%)','number','0');count.step='1';
  for(const [k,x] of Object.entries({name,model,item,label,member,mark,shape,reference,source,method,unit,count,waste}))x.dataset.exactControl=k;
  let inputs={};
- function updateFields(data={}){fields.replaceChildren();inputs={};for(const [k,l] of engine.fields[method.value]){inputs[k]=labelInput(fields,l,k==='bends'?'text':'number',data[k]??'');inputs[k].dataset.exactField=k;if(k==='bends')inputs[k].maxLength=240}unit.disabled=method.value!=='manual';if(engine.units[method.value])unit.value=engine.units[method.value];refreshPreview()}
+ function updateFields(data={}){fields.replaceChildren();inputs={};for(const [k,l] of engine.fields[method.value]){inputs[k]=labelInput(fields,l,k==='bends'?'text':'number',data[k]??(['mass','deduct','solidExtra','extra'].includes(k)?'0':''));inputs[k].dataset.exactField=k;if(k==='bends')inputs[k].maxLength=240}unit.disabled=method.value!=='manual';if(engine.units[method.value])unit.value=engine.units[method.value];refreshPreview()}
  function updateModel(){const m=models.find(x=>x.id===model.value);item.replaceChildren(el('option','انتخاب یا ورود دستی',{value:''}));for(const [index,entry] of m.items.entries())item.append(el('option',entry.group+' — '+entry.label,{value:String(index+1)}));method.value=moduleId==='rebar'?'bar':m.geometry;updateFields()}
  model.addEventListener('change',updateModel);method.addEventListener('change',()=>updateFields());
  item.addEventListener('change',()=>{if(!item.value)return;const entry=models.find(m=>m.id===model.value).items[Number(item.value)-1];label.value=entry.label;method.value=entry.method;source.value=entry.source;if(entry.unit)unit.value=entry.unit;updateFields()});
@@ -61,13 +61,13 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    if(duplicate>=0){status.textContent='این قلم یا روش جایگزین آن برای همین عضو، پوز و مرجع در ردیف '+(duplicate+1)+' ثبت شده است.';return}
    if(editing<0)rows.push(row);else rows[editing]=row;
    if(commit({...project,name:name.value,rows}))reset();
-  }catch(e){status.textContent='ورودی نامعتبر: '+e.message}
+  }catch(e){status.textContent='ثبت قلم انجام نشد: '+(e.message.includes('Required label')?'شرح قلم و مرجع نقشه را وارد کنید.':e.message)}
  });
  save.classList.add('dm-exact-primary');
  const actions=el('div',undefined,{class:'dm-exact-actions'});actions.append(save,button('انصراف از ویرایش',reset),button('ذخیره نام پروژه',()=>commit({...project,name:name.value})));
  const downloads=el('div',undefined,{class:'dm-exact-actions'});
  function download(filename,body,type){const url=URL.createObjectURL(new Blob([body],{type}));const link=el('a',undefined,{href:url,download:filename});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
- downloads.append(button('خروجی Excel',()=>{try{const p=pt.parse({...project,name:name.value});download('exact-takeoff.xlsx',makeXlsx([{name:'متره دقیق',rows:pt.table(p)},{name:'خلاصه اقلام',rows:pt.summaryTable(p)}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}catch(e){status.textContent=e.message}}),button('خروجی CSV (Excel)',()=>{try{download('exact-takeoff.csv',pt.csv(pt.parse({...project,name:name.value})),'text/csv;charset=utf-8')}catch(e){status.textContent=e.message}}),button('پشتیبان JSON',()=>{try{download('exact-takeoff.json',JSON.stringify(pt.parse({...project,name:name.value}),null,2),'application/json')}catch(e){status.textContent=e.message}}));
+ downloads.append(button('خروجی Excel',()=>{try{const p=pt.parse({...project,name:name.value});download('exact-takeoff.xlsx',makeXlsx([{name:'متره دقیق',report:true,title:'ریز متره اجرایی و لیستوفر',subtitle:'پروژه: '+p.name,rows:pt.table(p)},{name:'خلاصه اقلام',report:true,title:'خلاصه مقادیر و اقلام',subtitle:'پروژه: '+p.name,rows:pt.summaryTable(p)}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}catch(e){status.textContent=e.message}}),button('خروجی CSV (Excel)',()=>{try{download('exact-takeoff.csv',pt.csv(pt.parse({...project,name:name.value})),'text/csv;charset=utf-8')}catch(e){status.textContent=e.message}}),button('پشتیبان JSON',()=>{try{download('exact-takeoff.json',JSON.stringify(pt.parse({...project,name:name.value}),null,2),'application/json')}catch(e){status.textContent=e.message}}));
  const print=button('چاپ متره دقیق / PDF',async()=>{
   print.disabled=true;
   try {
