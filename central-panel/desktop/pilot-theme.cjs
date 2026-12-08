@@ -32,10 +32,11 @@ const sharedRules=[
  ['thead th','font-weight:600!important;'],
 ];
 const takeoffRules=[
+ ['.dm-quick-audit-note','background:var(--dm-warning-soft)!important;color:var(--dm-warning)!important;border:1px solid var(--dm-border)!important;border-radius:var(--dm-radius)!important;padding:10px 12px!important;font-size:var(--dm-fs-sm)!important;margin:0 0 12px!important;'],
  ['.app-header,.container,.summary-inner','max-width:none!important;padding-inline:var(--dm-page-pad)!important;'],
  ['.app-header','padding-block:16px!important;background:var(--dm-bg)!important;gap:var(--dm-gap)!important;'],
- ['.brand-mark','width:42px!important;height:42px!important;border-radius:var(--dm-radius-card)!important;box-shadow:none!important;background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast)!important;'],
- ['.brand-mark svg','width:24px!important;height:24px!important;'],
+ ['.brand-mark','inline-size:42px!important;block-size:42px!important;border-radius:var(--dm-radius-card)!important;box-shadow:none!important;background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast)!important;'],
+ ['.brand-mark svg','inline-size:24px!important;block-size:24px!important;'],
  ['.brand-text h1','font-size:var(--dm-fs-module)!important;color:var(--dm-text)!important;font-weight:700!important;'],
  ['.brand-text p,.panel-title p,.type-desc,.field-hint,.unit,.kpi-sub,.sum-item span,.spacer-note,.aux-note','color:var(--dm-muted)!important;font-size:var(--dm-fs-sm)!important;'],
  ['.container','padding-block:var(--dm-gap) 24px!important;'],
@@ -62,7 +63,7 @@ const takeoffRules=[
  ['.kpi,.kpi.primary,.kpi.amber','background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
  ['.kpi.primary','border-inline-start:3px solid var(--dm-accent)!important;'],
  ['.kpi-value,.kpi.primary .kpi-value','font-size:var(--dm-fs-kpi)!important;color:var(--dm-text)!important;'],
- ['.kpi::after,.home-card::before','display:none!important;'],
+ ['.kpi::after,.home-card::before','background:none!important;box-shadow:none!important;'],
  ['.mode-switch,.lap-block,.help,.spacer-calc,.cad-result,.coupler-out>div,.waste-box','background:var(--dm-sidebar)!important;border-color:var(--dm-border)!important;'],
  ['.item,.sub-panel,.modal,.table-wrap','background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
  ['thead th,tfoot td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
@@ -82,7 +83,7 @@ function pilotTheme(id,theme){
  const native=id==='checklists-asbuilt-shop'||id==='concrete';
  const takeoff=id==='rebar'||id==='concrete';
  const scope=':root:is(:not([data-theme]),[data-theme="light"],[data-theme="dark"])';
- const root=':root{'+light+(theme==='dark'?dark:'')+'}'+(native?scope+'{'+mapping+'}'+':root[data-theme="light"]{'+light+'}'+':root[data-theme="dark"]{'+dark+'}':':root{'+mapping+'}');
+ const root=':root{color-scheme:'+ (theme==='dark'?'dark':'light')+';'+light+(theme==='dark'?dark:'')+'}'+(native?scope+'{'+mapping+'}'+':root[data-theme="light"]{color-scheme:light;'+light+'}'+':root[data-theme="dark"]{color-scheme:dark;'+dark+'}':':root{'+mapping+'}');
  const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[])].map(([sel,decl])=>(native?sel.split(',').map(s=>scope+' '+s).join(','):sel)+'{'+decl+'}').join('');
  return '@media screen{'+root+scoped+'}';
 }

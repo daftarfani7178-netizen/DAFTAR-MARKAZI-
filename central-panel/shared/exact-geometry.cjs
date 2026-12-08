@@ -28,6 +28,8 @@ function createExactEngine(){
   cylinder:[['diameter','قطر (m)'],['length','طول (m)']],
   voided:[['length','طول (m)'],['width','عرض (m)'],['height','ضخامت کل (m)'],['voidCount','تعداد حفره واقعی'],['voidVolume','حجم هر حفره (m³)'],['deduct','سایر حجم کسر (m³)']],
   ribbed:[['length','طول (m)'],['width','عرض (m)'],['height','ضخامت کل (m)'],['topping','رویه (m)'],['nx','تعداد تیرچه در راستای طول'],['wx','عرض تیرچه طولی (m)'],['ny','تعداد تیرچه در راستای عرض'],['wy','عرض تیرچه عرضی (m)'],['solidExtra','حجم اضافی نواحی توپر غیرمشترک (m³)'],['deduct','حجم کسر (m³)']],
+  ribbedUnequal:[['length','طول (m)'],['width','عرض (m)'],['topping','ضخامت دال پایه (m)'],['nx','تعداد تیرهای راستای طول'],['wx','عرض تیر طولی (m)'],['dx','عمق اضافی تیر طولی خارج از دال (m)'],['ny','تعداد تیرهای راستای عرض'],['wy','عرض تیر عرضی (m)'],['dy','عمق اضافی تیر عرضی خارج از دال (m)'],['deduct','حجم کسر (m³)']],
+  meshRect:[['diameter','قطر مشترک میلگرد (mm)'],['extentX','فاصله محور اولین و آخرین میلگرد در X (m)'],['extentY','فاصله محور اولین و آخرین میلگرد در Y (m)'],['spacingX','حداکثر فاصله در X (m)'],['spacingY','حداکثر فاصله در Y (m)'],['cutX','طول برش میلگرد موازی X (m)'],['cutY','طول برش میلگرد موازی Y (m)'],['mass','جرم واحد (kg/m؛ صفر = فولاد معمولی)']],
   profile:[['section','سطح خالص مقطع (m²)'],['length','طول (m)'],['deduct','حجم کسر (m³)']],
   trapezoid:[['top','عرض بالای مقطع (m)'],['bottom','عرض پایین مقطع (m)'],['height','ارتفاع مقطع (m)'],['length','طول عضو (m)'],['deduct','حجم کسر (m³)']],
   tapered:[['startWidth','عرض ابتدا (m)'],['startHeight','ارتفاع ابتدا (m)'],['endWidth','عرض انتها (m)'],['endHeight','ارتفاع انتها (m)'],['length','طول عضو (m)'],['deduct','حجم کسر (m³)']],
@@ -46,13 +48,13 @@ function createExactEngine(){
   bent:[['diameter','قطر (mm)'],['straight','جمع قسمت‌های مستقیم تا مماس خم (m)'],['radius','شعاع محور خم (mm)'],['angle','جمع زاویه خم‌ها با همین شعاع (درجه)'],['extra','طول اضافه تأییدشده خارج از مسیر (m)'],['mass','وزن واحد اختصاصی (kg/m؛ صفر = فولاد معمولی)']],
   bentMulti:[['diameter','قطر (mm)'],['straight','جمع طول مستقیم تا مماس خم‌ها (m)'],['bends','خم‌ها به ترتیب شعاع mm:زاویه درجه، مانند 40:90;60:135'],['extra','طول اضافه تأییدشده خارج از مسیر (m)'],['mass','وزن واحد اختصاصی (kg/m؛ صفر = فولاد معمولی)']]
  };
- const units={area:'m²',face:'m²',reveal:'m²',prism:'m³',cylinder:'m³',voided:'m³',ribbed:'m³',profile:'m³',trapezoid:'m³',tapered:'m³',netLength:'m',slopedArea:'m²',perimeterArea:'m²',lengthMass:'kg',areaMass:'kg',sheetCount:'عدد',spiral:'kg',bar:'kg',bent:'kg',bentMulti:'kg',spacedBar:'kg',lineCount:'عدد',gridCount:'عدد'};
- const labels={area:'سطح مستطیل خالص',face:'وجوه واقعی مقطع',reveal:'قالب / سطح دور بازشو',prism:'حجم منشور خالص',cylinder:'حجم استوانه',voided:'دال با حفره‌های واقعی',ribbed:'دال تیرچه‌ای / وافل / رادیه تیرنواری',profile:'حجم بر اساس مقطع خالص',trapezoid:'حجم با مقطع ذوزنقه‌ای ثابت',tapered:'مقطع مستطیلی با تغییر خطی ابعاد',netLength:'طول خالص',slopedArea:'سطح شیبدار تخت',perimeterArea:'سطح تماس جانبی با محیط واقعی',lengthMass:'وزن محصول بر اساس طول',areaMass:'وزن محصول بر اساس سطح',sheetCount:'تعداد قطعات پوشش با عرض مفید',spiral:'میلگرد مارپیچ با طول محور',manual:'مقدار مستقیم طبق نقشه',spacedBar:'میلگرد با تعداد از فاصله واقعی',lineCount:'شمارش قطعات در امتداد خط',gridCount:'شمارش شبکه اسپیسر/قطعات',bar:'میلگرد با طول برش مصوب',bent:'میلگرد با طول محور خم',bentMulti:'میلگرد با چند شعاع خم'};
+ const units={area:'m²',face:'m²',reveal:'m²',prism:'m³',cylinder:'m³',voided:'m³',ribbed:'m³',ribbedUnequal:'m³',meshRect:'kg',profile:'m³',trapezoid:'m³',tapered:'m³',netLength:'m',slopedArea:'m²',perimeterArea:'m²',lengthMass:'kg',areaMass:'kg',sheetCount:'عدد',spiral:'kg',bar:'kg',bent:'kg',bentMulti:'kg',spacedBar:'kg',lineCount:'عدد',gridCount:'عدد'};
+ const labels={area:'سطح مستطیل خالص',face:'وجوه واقعی مقطع',reveal:'قالب / سطح دور بازشو',prism:'حجم منشور خالص',cylinder:'حجم استوانه',voided:'دال با حفره‌های واقعی',ribbed:'دال تیرچه‌ای / وافل / رادیه تیرنواری',ribbedUnequal:'دال با تیرهای متقاطع و عمق اضافی متفاوت',meshRect:'مش مستطیلی دوطرفه با طول برش مستقل',profile:'حجم بر اساس مقطع خالص',trapezoid:'حجم با مقطع ذوزنقه‌ای ثابت',tapered:'مقطع مستطیلی با تغییر خطی ابعاد',netLength:'طول خالص',slopedArea:'سطح شیبدار تخت',perimeterArea:'سطح تماس جانبی با محیط واقعی',lengthMass:'وزن محصول بر اساس طول',areaMass:'وزن محصول بر اساس سطح',sheetCount:'تعداد قطعات پوشش با عرض مفید',spiral:'میلگرد مارپیچ با طول محور',manual:'مقدار مستقیم طبق نقشه',spacedBar:'میلگرد با تعداد از فاصله واقعی',lineCount:'شمارش قطعات در امتداد خط',gridCount:'شمارش شبکه اسپیسر/قطعات',bar:'میلگرد با طول برش مصوب',bent:'میلگرد با طول محور خم',bentMulti:'میلگرد با چند شعاع خم'};
  function calculate(row){
   if(!row||!Object.hasOwn(fields,row.method))throw Error('Unknown method');
   const d=row.data||{},n=k=>number(d[k],k),p=k=>positive(d[k],k),c=k=>count(d[k],k),f=k=>{const x=c(k);if(x>2)throw Error('Invalid face count');return x};
   const quantity=count(row.count),waste=number(row.waste,'waste');if(waste>100)throw Error('Waste exceeds 100%');
-  let unit,cut=null,kgm=null,piecesPerItem=null;
+  let unit,cut=null,kgm=null,piecesPerItem=null,meshLength=null;
   switch(row.method){
    case 'area':unit=subtract(p('length')*p('width'),n('deduct'));break;
    case 'face':unit=subtract((p('length')*f('longFaces')+p('width')*f('shortFaces'))*p('height'),n('deduct'));break;
@@ -66,6 +68,17 @@ function createExactEngine(){
     const base=L*W*t+(X*L+Y*W-X*Y)*(H-t);
     const gross=base+n('solidExtra');if(gross>L*W*H+1e-9)throw Error('Solid zones exceed envelope');
     unit=subtract(gross,n('deduct'));break;
+   }
+   case 'ribbedUnequal':{
+    const L=p('length'),W=p('width'),t=n('topping'),nx=c('nx'),ny=c('ny'),wx=n('wx'),wy=n('wy'),dx=n('dx'),dy=n('dy'),X=nx*wx,Y=ny*wy;
+    if((nx>0&&wx===0)||(ny>0&&wy===0)||X>W+1e-9||Y>L+1e-9)throw Error('Ribs exceed footprint');
+    unit=subtract(L*W*t+X*L*dx+Y*W*dy-X*Y*Math.min(dx,dy),n('deduct'));break;
+   }
+   case 'meshRect':{
+    const dia=p('diameter'),mass=n('mass');kgm=mass||Math.PI*(dia/1000)**2/4*7850;
+    const nx=stations(n('extentY'),p('spacingY')),ny=stations(n('extentX'),p('spacingX'));
+    const lx=p('cutX'),ly=p('cutY');piecesPerItem=count(nx+ny,'mesh pieces');
+    meshLength=nx*lx+ny*ly;unit=meshLength*kgm;break;
    }
    case 'profile':unit=subtract(p('section')*p('length'),n('deduct'));break;
    case 'trapezoid':unit=subtract((p('top')+p('bottom'))/2*p('height')*p('length'),n('deduct'));break;
@@ -98,7 +111,7 @@ function createExactEngine(){
    }
   }
   const unitName=units[row.method]||row.unit;if(!['m','m²','m³','kg','عدد'].includes(unitName))throw Error('Invalid unit');
-  return {unit:unitName,perItem:result(unit),quantity:result(unit*quantity),withWaste:result(unit*quantity*(1+waste/100)),cut,kgm,piecesPerItem,pieces:piecesPerItem===null?null:count(piecesPerItem*quantity,'total pieces'),totalLength:cut===null?null:result(cut*quantity*piecesPerItem)};
+  return {unit:unitName,perItem:result(unit),quantity:result(unit*quantity),withWaste:result(unit*quantity*(1+waste/100)),cut,kgm,piecesPerItem,pieces:piecesPerItem===null?null:count(piecesPerItem*quantity,'total pieces'),totalLength:meshLength!==null?result(meshLength*quantity):cut===null?null:result(cut*quantity*piecesPerItem)};
  }
  return {calculate,fields,units,labels};
 }

@@ -10,6 +10,7 @@ const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
 const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
 const {rendererScript}=require('./rebar-parameter-links.cjs');
+const {quickAuditScript}=require('./rebar-quick-audit.cjs');
 const {exactRendererScript}=require('./exact-workspace.cjs');
 const {createExactReportHandler}=require('./exact-report.cjs');
 const {createExactCad}=require('./exact-cad.cjs');
@@ -73,7 +74,7 @@ function createPilots(win){
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
-   if(id==='rebar')await wc.executeJavaScript(rendererScript());
+   if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='rebar'||id==='concrete')await wc.executeJavaScript(exactRendererScript(id));
   })();
