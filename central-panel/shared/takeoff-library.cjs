@@ -23,9 +23,14 @@ function createTakeoffLibrary(g){
   const ids=new Set(records.map(r=>r.id+':'+r.revision)),seen=new Set();
   return raw.map(entry=>{const row=allocation(entry,ids,kind),key=JSON.stringify([row.orderId??row.contractId,row.contractorId,row.period,row.takeoffId,row.revision,row.diameter,row.unit]);if(seen.has(key))throw Error('تخصیص تکراری');seen.add(key);return row;});
  }
+ function orderBalance(record,raw,records){
+  const rows=allocations(raw,records,'order').filter(r=>r.takeoffId===record.id&&r.revision===record.revision),bySize=new Map();
+  for(const row of rows){if(row.unit!=='kg'||!record.summary.some(s=>s.diameter===row.diameter))throw Error('مبنای تخصیص با خلاصهٔ این نسخه سازگار نیست');bySize.set(row.diameter,(bySize.get(row.diameter)||0)+row.amount);}
+  return record.summary.map(r=>{const assigned=bySize.get(r.diameter)||0;return {diameter:r.diameter,requiredKg:r.orderKg,assignedKg:assigned,remainingKg:Math.max(0,r.orderKg-assigned),excessKg:Math.max(0,assigned-r.orderKg)};});
+ }
  function snapshot(w,kind,summary,id,revision,created){w=workbook(w);if(!w.project.trim()||!w.title.trim())throw Error('نام پروژه و عنوان متره الزامی است');if(!['quick','exact'].includes(kind)||typeof id!=='string'||!/^[a-z0-9-]{10,80}$/i.test(id)||!Number.isSafeInteger(revision)||revision<1)throw Error('شناسه نسخه نامعتبر');if(!summary||!Array.isArray(summary.rows)||!summary.rows.length||summary.errors?.length)throw Error('خلاصه نامعتبر؛ خطاها را رفع کنید');const rows=summary.rows.map(r=>{if(![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.diameter<=0||r.kg<0||r.orderKg<r.kg)throw Error('وزن نامعتبر');return {diameter:r.diameter,kg:r.kg,orderKg:r.orderKg,length:r.length??null,pieces:r.pieces??null,equivalentBars:r.equivalentBars??null}});return {version:1,id,revision,created,kind,workbook:w,summary:rows,approval:'draft',links:{orders:[],statements:[]}}}
  function append(records,record){if(!Array.isArray(records)||records.length>=100||records.some(r=>r.id===record.id&&r.revision===record.revision))throw Error('نسخه تکراری یا ظرفیت کتابخانه');const out=[...records,record];if(JSON.stringify(out).length>4*1024*1024)throw Error('ظرفیت کتابخانه تکمیل است؛ پشتیبان بگیرید');return out}
  function validateRecords(raw){if(!Array.isArray(raw)||raw.length>100||JSON.stringify(raw).length>4*1024*1024)throw Error('کتابخانه نامعتبر');const seen=new Set();return raw.map(r=>{const record=snapshot(r.workbook,r.kind,{rows:r.summary,errors:[]},r.id,r.revision,str(r.created,64));const k=record.id+':'+record.revision;if(seen.has(k))throw Error('نسخه تکراری');seen.add(k);return record})}
- return {workbook,snapshot,append,validateRecords,allocations}
+ return {workbook,snapshot,append,validateRecords,allocations,orderBalance}
 }
 module.exports={createTakeoffLibrary};

@@ -5,6 +5,11 @@ const path=require('node:path');
 const tokens=readFileSync(path.join(__dirname,'../src/styles/tokens.css'),'utf8');
 const vars=(selector)=>{const start=tokens.indexOf(selector+' {');if(start<0)throw Error('Missing design tokens');return (tokens.slice(start,tokens.indexOf('}',start)).match(/--dm-[\w-]+\s*:[^;{}]+;/g)||[]).join('')};
 const light=vars(':root'),dark=vars(':root[data-theme=dark]');
+const fontRoot=path.dirname(require.resolve('@fontsource/vazirmatn/package.json'));
+const screenFonts=[400,600,700].map(weight=>readFileSync(path.join(fontRoot,weight+'.css'),'utf8').replace(
+ /src: url\(\.\/(files\/[\w-]+\.woff2)\)[^;]*;/g,
+ (_match,file)=>'src:url(data:font/woff2;base64,'+readFileSync(path.join(fontRoot,file)).toString('base64')+") format('woff2');",
+)).join('');
 const maps={
  'checklists-permit':'bg:bg panel:surface ink:text muted:muted line:border navy:text blue:accent soft:sidebar green:success gold:warning shadow:shadow',
  'checklists-asbuilt-shop':'bg:bg bg2:sidebar panel:surface panel2:sidebar line:border line2:control-border tx:text tx2:muted tx3:muted desc:muted green:success amber:warning red:danger blue:accent chip:sidebar hover:hover sel:accent-soft gold:accent gold-soft:accent shadow:shadow radius:radius-card radius-sm:radius',
@@ -102,6 +107,6 @@ function pilotTheme(id,theme){
   ['.toolbar','background:var(--dm-bg)!important;']
  ]:[];
  const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules,...perf].map(([sel,decl])=>sel+'{'+decl+'}').join('');
- return '@media screen{'+root+scoped+'}';
+ return '@media screen{'+screenFonts+root+scoped+'}';
 }
 module.exports={pilotTheme};

@@ -16,4 +16,5 @@ test('order and statement drafts link quantities to their takeoff versions',()=>
  const statement={...line,statementId:'S1',contractId:'C1',contractorId:'P1',period:'2026-12',previous:20,current:14};
  assert.equal(lib.allocations([statement],records,'statement')[0].cumulative,34);
  assert.throws(()=>lib.allocations([{...statement,statementId:'S2'},statement],records,'statement'),/تکراری/);
+ assert.deepEqual(lib.orderBalance({...records[0],summary:[{diameter:16,orderKg:50}]},input,records),[{diameter:16,requiredKg:50,assignedKg:40,remainingKg:10,excessKg:0}]);
 });
