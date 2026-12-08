@@ -27,10 +27,10 @@ internal static class ExactCadReader
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")) return 2;
         var operation = args[1];
-        var interactive = operation == "length-pick";
+        var interactive = operation == "length-pick" || operation == "table-pick";
         var verify = operation == "length-verify";
         if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status" && operation != "attributes") return 2;
-        var mode = interactive || verify ? "length" : operation;
+        var mode = operation == "table-pick" ? "table" : interactive || verify ? "length" : operation;
         var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string[] previousHandles = null;
         string previousDocument = null;
@@ -77,7 +77,7 @@ internal static class ExactCadReader
             object[] selected;
             if (interactive)
             {
-                selected = SelectInAutoCAD((object)document, new IntPtr((long)application.HWND), args[0]);
+                selected = SelectInAutoCAD((object)document, new IntPtr((long)application.HWND), args[0], mode == "table" ? 2000 : 512);
                 if (selected == null) return Reply("SELECTION_CANCELLED");
             }
             else if (verify)
@@ -95,7 +95,18 @@ internal static class ExactCadReader
                 }
             }
             else selected = ReadSelection((object)document.PickfirstSelectionSet, 2000);
-            if (selected.Length > (interactive ? 512 : 2000)) return Reply("SELECTION_LIMIT");
+            if (selected.Length > (interactive && mode != "table" ? 512 : 2000)) return Reply("SELECTION_LIMIT");
+            if (mode == "table") {
+                var table = ReadTable(selected);
+                dynamic check = application.ActiveDocument;
+                if (Identity((string)check.FullName, (long)application.HWND, (long)check.HWND) != documentId
+                    || Convert.ToInt32((object)check.GetVariable("SECURELOAD"), Invariant) != secureLoad)
+                    return Reply("DRAWING_CHANGED");
+                Json.MaxJsonLength = 4 * 1024 * 1024;
+                Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
+                    drawing = (string)document.Name, status = selected.Length == 0 ? "empty" : "done", table }));
+                return 0;
+            }
             int selectionCount = selected.Length;
             var entities = new List<object>();
             var blocks = new List<object>();
@@ -186,6 +197,66 @@ internal static class ExactCadReader
         catch (Exception) { return Reply("READ_FAILED"); }
     }
 
+    private static double[] Point(object value)
+    {
+        var a = (Array)value;
+        if (a.Length != 3) throw new InvalidOperationException();
+        return new double[] { Convert.ToDouble(a.GetValue(0), Invariant), Convert.ToDouble(a.GetValue(1), Invariant), Convert.ToDouble(a.GetValue(2), Invariant) };
+    }
+    private static object ReadTable(object[] selected)
+    {
+        if (selected.Length == 0) return null;
+        var lines = new List<object>();
+        var texts = new List<object>();
+        foreach (object obj in selected)
+        {
+            dynamic e = obj;
+            string type = (string)e.ObjectName;
+            if (type == "AcDbTable") {
+                if (selected.Length != 1) throw new InvalidOperationException("Select a single table");
+                int nr = (int)e.Rows, nc = (int)e.Columns;
+                if (nr < 1 || nr > 500 || nc < 1 || nc > 40) throw new InvalidOperationException("Table size");
+                var cells = new List<string[]>();
+                var merges = new List<int[]>();
+                for (int r=0; r<nr; r++) {
+                    var row = new string[nc];
+                    for (int c=0; c<nc; c++) {
+                        int r0=0,r1=0,c0=0,c1=0;
+                        bool merged = (bool)e.IsMergedCell(r,c,out r0,out r1,out c0,out c1);
+                        if (merged && (r != r0 || c != c0)) { row[c]=""; continue; }
+                        if (merged) merges.Add(new int[] {r0,c0,r1,c1});
+                        row[c] = (string)e.GetText(r,c);
+                        if(row[c].Length>4000) throw new InvalidOperationException("Cell length");
+                    }
+                    cells.Add(row);
+                }
+                return new { native = new { cells, merges } };
+            }
+            if(type == "AcDbLine") lines.Add(new {a=Point((object)e.StartPoint),b=Point((object)e.EndPoint)});
+            else if(type == "AcDbPolyline") {
+                var normal=Point((object)e.Normal);
+                if(Math.Abs(normal[0])>1e-9||Math.Abs(normal[1])>1e-9||Math.Abs(normal[2]-1)>1e-9) throw new InvalidOperationException("Polyline plane");
+                var a=(Array)e.Coordinates; int n=a.Length/2;
+                if(n<2||n>4000)throw new InvalidOperationException("Polyline length");
+                int edges=(bool)e.Closed?n:n-1;double z=(double)e.Elevation;
+                for(int i=0;i<edges;i++){
+                    if(Math.Abs((double)e.GetBulge(i))>1e-10)throw new InvalidOperationException("Curved grid");
+                    int j=(i+1)%n;
+                    lines.Add(new {a=new double[]{Convert.ToDouble(a.GetValue(i*2)),Convert.ToDouble(a.GetValue(i*2+1)),z},b=new double[]{Convert.ToDouble(a.GetValue(j*2)),Convert.ToDouble(a.GetValue(j*2+1)),z}});
+                }
+            }
+            else if(type=="AcDbText"||type=="AcDbMText"){
+                object lo,hi;e.GetBoundingBox(out lo,out hi);var a=Point(lo);var b=Point(hi);
+                string text=(string)e.TextString;
+                if(text.Length>4000)throw new InvalidOperationException("Cell length");
+                texts.Add(new {p=new double[]{(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2},text,rotation=(double)e.Rotation});
+            }
+            else throw new InvalidOperationException("Unsupported table entity");
+            if(lines.Count>4000||texts.Count>2000)throw new InvalidOperationException("Table complexity");
+        }
+        return new {lines,texts};
+    }
+
     private static int Reply(string code) { Console.WriteLine(Json.Serialize(new { code })); return 0; }
 
     private static object[] ReadSelection(dynamic selection, int maxCount)
@@ -197,7 +268,7 @@ internal static class ExactCadReader
         return objects;
     }
 
-    private static object[] SelectInAutoCAD(dynamic document, IntPtr window, string requestId)
+    private static object[] SelectInAutoCAD(dynamic document, IntPtr window, string requestId, int limit)
     {
         dynamic selection = document.SelectionSets.Add("DaftarMarkazi_" + requestId);
         try
@@ -210,7 +281,7 @@ internal static class ExactCadReader
                 if (IsDisconnectedOrBusy(error)) throw;
                 return null;
             }
-            return ReadSelection((object)selection, 512);
+            return ReadSelection((object)selection, limit);
         }
         finally { selection.Delete(); }
     }

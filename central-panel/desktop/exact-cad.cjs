@@ -8,6 +8,7 @@ const { createCadContract } = require('../shared/exact-cad-contract.cjs');
 const run = promisify(execFile);
 const reader = path.join(__dirname, '.exact-cad-bin', 'exact-cad-reader.exe');
 const contract = createCadContract();
+const {readCadTable}=require('../shared/cad-table-grid.cjs');
 const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
 const safeText = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit && !/[\x00-\x1f]/.test(value);
@@ -92,14 +93,14 @@ function createExactCad() {
     if (process.platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
     if (current) return { error: errorResult('BUSY') };
     const requestId = randomBytes(16).toString('hex');
-    const interactive = operation === 'length-pick';
+    const interactive = operation === 'length-pick'||operation==='table-pick';
     const controller = new AbortController();
     current = { controller, interactive, cancelled: false };
     try {
       const args = [requestId, operation];
       if (argument) args.push(argument);
       const { stdout } = await run(reader, args, {
-        shell: false, windowsHide: true, timeout: interactive ? 0 : 10000, maxBuffer: 512 * 1024, signal: controller.signal,
+        shell: false, windowsHide: true, timeout: interactive ? 0 : 10000, maxBuffer: operation==='table-pick'?4*1024*1024:512*1024, signal: controller.signal,
       });
       const raw = JSON.parse(stdout);
       if (current.cancelled || raw?.code === 'SELECTION_CANCELLED') return { error: { status: 'cancelled' } };
@@ -122,6 +123,12 @@ function createExactCad() {
         if (!current.interactive) current.controller.abort();
       }
       return { status: 'cancelled' };
+    },
+    async table() {
+      const {raw,requestId,error}=await query('table-pick');if(error)return error;
+      if(raw?.version!==1||raw.requestId!==requestId||raw.mode!=='table'||!['done','empty'].includes(raw.status))return errorResult('INVALID_RESPONSE');
+      if(raw.status==='empty')return {status:'empty'};
+      try{return {status:'done',drawing:raw.drawing,...readCadTable(raw.table)}}catch(e){return errorResult(e.message)}
     },
     async attributes() {
       const {raw,requestId,error}=await query('attributes');if(error)return error;

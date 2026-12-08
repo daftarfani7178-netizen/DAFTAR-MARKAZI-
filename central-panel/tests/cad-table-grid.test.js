@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import cad from '../shared/cad-table-grid.cjs';
+const l=(a,b)=>({a:[...a,0],b:[...b,0]}),raw={lines:[l([0,0],[4,0]),l([0,1],[4,1]),l([0,2],[4,2]),l([0,0],[0,2]),l([2,0],[2,1]),l([4,0],[4,2])],texts:[{p:[2,1.5,0],text:'عنوان',rotation:0},{p:[1,.5,0],text:'16',rotation:0}]},expected={cells:[['عنوان',''],['16','']],merges:[[0,0,0,1]],kind:'geometry'};
+test('line grid preserves merge, text and empty cell',()=>assert.deepEqual(cad.readCadTable(raw),expected));
+test('rotated line grid preserves exact position',()=>{const a=.37,rot=p=>[p[0]*Math.cos(a)-p[1]*Math.sin(a)+10,p[0]*Math.sin(a)+p[1]*Math.cos(a)+20,p[2]];assert.deepEqual(cad.readCadTable({lines:raw.lines.map(l=>({a:rot(l.a),b:rot(l.b)})),texts:raw.texts.map(t=>({...t,p:rot(t.p),rotation:a}))}),expected)});
+test('native merged table and incomplete grid',()=>{assert.deepEqual(cad.readCadTable({native:expected}),{...expected,kind:'TABLE'});assert.throws(()=>cad.readCadTable({...raw,lines:raw.lines.slice(1)}));assert.throws(()=>cad.readCadTable({...raw,texts:[...raw.texts,raw.texts[1]]}))});

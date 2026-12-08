@@ -6,7 +6,7 @@ const api={
  saveText:(name,text)=>invoke('save-text',{name,text}),
  openText:()=>invoke('open-text'),
  exactPdf:project=>invoke('exact-pdf',project),exactPdfPreview:project=>invoke('exact-pdf-preview',project),reportPreview:()=>invoke('report-preview'),
- exactCadAttributes:()=>invoke('exact-cad-attributes'),exactCadRead:request=>invoke('exact-cad-read',request),exactCadProbe:()=>invoke('exact-cad-probe'),exactCadCancel:()=>invoke('exact-cad-cancel'),
+ gridCadRead:()=>invoke('grid-cad-read'),exactCadRead:request=>invoke('exact-cad-read',request),exactCadProbe:()=>invoke('exact-cad-probe'),exactCadCancel:()=>invoke('exact-cad-cancel'),
  info:()=>invoke('app:info'),getSettings:()=>invoke('settings:get'),saveSettings:patch=>invoke('settings:save',patch),
  archiveList:()=>invoke('archive:list'),archiveRemove:p=>invoke('archive:remove',p),archiveClear:p=>invoke('archive:clear',p),archiveOpen:p=>invoke('archive:open',p),archiveReveal:p=>invoke('archive:reveal',p),
  pickFolder:()=>invoke('dialog:pickFolder'),openPath:p=>invoke('shell:openPath',p),previewHtml:doc=>invoke('preview:html',doc),previewName:p=>invoke('name:preview',p),exportRun:p=>invoke('export:run',p),
