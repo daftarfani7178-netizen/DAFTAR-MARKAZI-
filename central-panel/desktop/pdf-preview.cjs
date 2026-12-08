@@ -12,7 +12,7 @@ async function showPdfPreview(parent,pdf,name){
  try{
   await fs.writeFile(file,pdf,{flag:'wx'});
   const url=pathToFileURL(file).href;
-  win=new BrowserWindow({parent,width:1100,height:850,minWidth:640,minHeight:500,title:'پیش‌نمایش PDF | دفتر فنی',show:false,webPreferences:{partition:'dm-pdf-preview',plugins:true,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+  win=new BrowserWindow({parent,modal:true,width:1100,height:850,minWidth:640,minHeight:500,title:'پیش‌نمایش PDF | دفتر فنی',show:false,webPreferences:{partition:'dm-pdf-preview',plugins:true,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
   const wc=win.webContents;
   const preferences=require('./output-preferences.cjs');
   const openAfter=await preferences.setting();

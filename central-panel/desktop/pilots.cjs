@@ -18,6 +18,7 @@ const {gridRendererScript}=require('./rebar-grid.cjs');
 const {gridHandlers}=require('./grid-export.cjs');
 const {openProduced,setting:outputSetting}=require('./output-preferences.cjs');
 const {reportExportScript}=require('./report-exports.cjs');
+const {modalLockScript}=require('./modal-scroll-lock.cjs');
 const {createLegacyPreview,printPreviewScript}=require('./pdf-preview.cjs');
 const {createExactReportHandler}=require('./exact-report.cjs');
 const {createExactCad}=require('./exact-cad.cjs');
@@ -85,7 +86,8 @@ function createPilots(win){
    await wc.loadFile(file);
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
-   if(id==='checklists-asbuilt-shop')await wc.executeJavaScript(asbuiltPerformanceScript());
+   if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}
+   await wc.executeJavaScript(modalLockScript(id));
    if(id==='rebar'||id==='concrete'){await wc.executeJavaScript(id==='rebar'?gridRendererScript():exactRendererScript(id));await wc.executeJavaScript(reportExportScript(id));await wc.executeJavaScript(printPreviewScript());}
   })();
   return item;
