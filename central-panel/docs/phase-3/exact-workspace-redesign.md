@@ -1,0 +1,2 @@
+# Phase 3 — exact workspace redesign
+Replaces the undifferentiated dialog with a token-based full workspace: project and exports, structured item and calculation cards, live unsaved quantity preview, scrollable registered rows, totals, accessible focus and responsive layout. Existing form controls, calculation methods, data keys, CAD and export actions preserved. No changes to standalone apps or printing. Syntax checked in isolated JavaScript; actual Windows/DPI visuals pending.

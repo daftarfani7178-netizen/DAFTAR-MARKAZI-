@@ -4,30 +4,15 @@ const {createProjectTools}=require('../shared/exact-project.cjs');
 const catalog=require('../shared/exact-models.cjs');
 const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
 const {createCadContract}=require('../shared/exact-cad-contract.cjs');
-function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad){
+const {readFileSync}=require('node:fs');
+const path=require('node:path');
+const workspaceCss=readFileSync(path.join(__dirname,'../src/styles/exact-workspace.css'),'utf8');
+function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad,css){
  if(document.getElementById('dm-exact-open'))return;
  const engine=createEngine(),pt=createTools(engine,models),cad=createCad(),key='dm-exact-v1:'+moduleId,rollbackKey=key+':before-import';
  const el=(tag,text,attrs={})=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);return x};
  const button=(text,fn)=>{const x=el('button',text,{type:'button',class:'dm-exact-button'});x.addEventListener('click',fn);return x};
- const style=el('style');style.textContent=`
- #dm-exact-open,.dm-exact-button{font:inherit;color:var(--dm-text,#222);background:var(--dm-surface,#fff);border:1px solid var(--dm-control-border,#aaa);border-radius:6px;padding:7px 12px;cursor:pointer}
- #dm-exact-open{color:var(--dm-accent,#3949ab);font-weight:700}
- #dm-exact-dialog{direction:rtl;color:var(--dm-text,#222);background:var(--dm-surface,#fff);border:1px solid var(--dm-border,#aaa);border-radius:12px;width:min(1100px,94vw);max-height:90vh;overflow:auto;padding:20px;font:inherit}
- #dm-exact-dialog::backdrop{background:rgba(0,0,0,.45)}
- #dm-exact-dialog h2,#dm-exact-dialog h3{margin:10px 0}
- #dm-exact-dialog .dm-exact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
- #dm-exact-dialog label{display:flex;flex-direction:column;gap:4px;font-size:13px}
- #dm-exact-dialog input,#dm-exact-dialog select{width:100%;box-sizing:border-box;padding:7px;border:1px solid var(--dm-control-border,#aaa);border-radius:5px;background:var(--dm-surface,#fff);color:var(--dm-text,#222);font:inherit}
- #dm-exact-dialog .dm-exact-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0}
- #dm-exact-dialog .dm-cad-roles label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:4px}
- #dm-exact-dialog .dm-cad-roles input{width:auto}
- #dm-exact-dialog button:disabled{opacity:.55;cursor:default}
- #dm-exact-dialog .dm-exact-scroll{overflow:auto}
- #dm-exact-dialog table{width:100%;border-collapse:collapse;font-size:12px}
- #dm-exact-dialog th,#dm-exact-dialog td{padding:7px;text-align:start;border-bottom:1px solid var(--dm-border,#ddd)}
- #dm-exact-status{min-height:22px;color:var(--dm-accent,#3949ab)}
- @media print{#dm-exact-dialog,#dm-exact-open{display:none!important}}
- `;document.head.append(style);
+ const style=el('style');style.textContent=css;document.head.append(style);
  const d=el('dialog',undefined,{id:'dm-exact-dialog','aria-label':'متره دقیق اجرایی'});
  const title=el('h2','متره دقیق اجرایی و لیستوفر'),notice=el('p','مقادیر از نقشه مصوب؛ بدون فرض طراحی. روش قدیمی و داده‌های آن تغییر نمی‌کنند. پروژه دقیق جداگانه ذخیره می‌شود؛ خروجی JSON برای انتقال بین دو ماژول و Excel یا CSV برای گزارش.');
  const status=el('p','',{id:'dm-exact-status',role:'status'});
@@ -47,13 +32,16 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  const count=labelInput(form,'تعداد تکرار','number','1'),waste=labelInput(form,'پرت (%)','number','0');count.step='1';
  for(const [k,x] of Object.entries({name,model,item,label,member,mark,shape,reference,source,method,unit,count,waste}))x.dataset.exactControl=k;
  let inputs={};
- function updateFields(data={}){fields.replaceChildren();inputs={};for(const [k,l] of engine.fields[method.value]){inputs[k]=labelInput(fields,l,k==='bends'?'text':'number',data[k]??'');inputs[k].dataset.exactField=k;if(k==='bends')inputs[k].maxLength=240}unit.disabled=method.value!=='manual';if(engine.units[method.value])unit.value=engine.units[method.value]}
+ function updateFields(data={}){fields.replaceChildren();inputs={};for(const [k,l] of engine.fields[method.value]){inputs[k]=labelInput(fields,l,k==='bends'?'text':'number',data[k]??'');inputs[k].dataset.exactField=k;if(k==='bends')inputs[k].maxLength=240}unit.disabled=method.value!=='manual';if(engine.units[method.value])unit.value=engine.units[method.value];refreshPreview()}
  function updateModel(){const m=models.find(x=>x.id===model.value);item.replaceChildren(el('option','انتخاب یا ورود دستی',{value:''}));for(const [index,entry] of m.items.entries())item.append(el('option',entry.group+' — '+entry.label,{value:String(index+1)}));method.value=moduleId==='rebar'?'bar':m.geometry;updateFields()}
  model.addEventListener('change',updateModel);method.addEventListener('change',()=>updateFields());
  item.addEventListener('change',()=>{if(!item.value)return;const entry=models.find(m=>m.id===model.value).items[Number(item.value)-1];label.value=entry.label;method.value=entry.method;source.value=entry.source;if(entry.unit)unit.value=entry.unit;updateFields()});
- const summary=el('div'),tableWrap=el('div',undefined,{class:'dm-exact-scroll'});const table=el('table');tableWrap.append(table);
+ const summary=el('div',undefined,{class:'dm-exact-summary'}),tableWrap=el('div',undefined,{class:'dm-exact-scroll'});const table=el('table');tableWrap.append(table);
  const fmt=n=>n===null?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:6});
- function render(){table.replaceChildren();const h=el('tr');for(const t of ['مدل','قلم / عضو / پوز','منبع','قطر mm','تکرار','قطعه/شاخه','واحد','خالص','با پرت','طول برش m','عملیات'])h.append(el('th',t));const head=el('thead');head.append(h);table.append(head);const body=el('tbody');project.rows.forEach((row,i)=>{const r=engine.calculate(row),tr=el('tr');for(const t of [models.find(m=>m.id===row.model).label,[row.label,row.member,row.mark].filter(Boolean).join(' / '),row.source==='factory'?'کارخانه':'کارگاه',r.cut===null?'—':row.data.diameter,row.count,r.pieces??'—',r.unit,fmt(r.quantity),fmt(r.withWaste),fmt(r.cut)])tr.append(el('td',String(t)));const td=el('td');td.append(button('ویرایش',()=>edit(i)),button('حذف',()=>{if(!confirm('حذف این قلم؟'))return;if(commit({...project,rows:project.rows.filter((_,j)=>j!==i)}))reset()}));tr.append(td);body.append(tr)});table.append(body);summary.replaceChildren(el('h3','جمع به تفکیک قلم، منبع و واحد'));for(const s of pt.totals(project.rows))summary.append(el('p',s.label+(s.diameter===null?'':' Ø'+s.diameter)+' | '+(s.source==='factory'?'کارخانه':'کارگاه')+' | '+fmt(s.quantity)+' '+s.unit+' | با پرت: '+fmt(s.withWaste)))}
+ const preview=el('div',undefined,{class:'dm-exact-preview','aria-live':'polite'});
+ function refreshPreview(){try{const r=engine.calculate({method:method.value,unit:unit.value,count:count.value,waste:waste.value,data:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))});preview.replaceChildren(el('p','مقدار خالص قلم'),el('strong',fmt(r.quantity)+' '+r.unit),el('p','با پرت: '+fmt(r.withWaste)+' '+r.unit),...(r.cut===null?[]:[el('p','طول برش: '+fmt(r.cut)+' m | تعداد: '+fmt(r.pieces))]));}catch{preview.replaceChildren(el('p','پیش‌نمایش محاسبه'),el('strong','—'),el('p','ورودی‌های روش محاسبه را کامل کنید.'))}}
+ for(const node of [form,fields]){node.addEventListener('input',refreshPreview);node.addEventListener('change',refreshPreview)}
+ function render(){table.replaceChildren();const h=el('tr');for(const t of ['مدل','قلم / عضو / پوز','منبع','قطر mm','تکرار','قطعه/شاخه','واحد','خالص','با پرت','طول برش m','عملیات'])h.append(el('th',t));const head=el('thead');head.append(h);table.append(head);const body=el('tbody');project.rows.forEach((row,i)=>{const r=engine.calculate(row),tr=el('tr');for(const t of [models.find(m=>m.id===row.model).label,[row.label,row.member,row.mark].filter(Boolean).join(' / '),row.source==='factory'?'کارخانه':'کارگاه',r.cut===null?'—':row.data.diameter,row.count,r.pieces??'—',r.unit,fmt(r.quantity),fmt(r.withWaste),fmt(r.cut)])tr.append(el('td',String(t)));const td=el('td');const remove=button('حذف',()=>{if(!confirm('حذف این قلم؟'))return;if(commit({...project,rows:project.rows.filter((_,j)=>j!==i)}))reset()});remove.classList.add('dm-exact-danger');td.append(button('ویرایش',()=>edit(i)),remove);tr.append(td);body.append(tr)});if(!project.rows.length){const tr=el('tr'),td=el('td','هنوز قلمی ثبت نشده است.',{colspan:'11',class:'dm-exact-empty'});tr.append(td);body.append(tr)}table.append(body);summary.replaceChildren(el('h3','جمع به تفکیک قلم، منبع و واحد'));for(const s of pt.totals(project.rows))summary.append(el('p',s.label+(s.diameter===null?'':' Ø'+s.diameter)+' | '+(s.source==='factory'?'کارخانه':'کارگاه')+' | '+fmt(s.quantity)+' '+s.unit+' | با پرت: '+fmt(s.withWaste)))}
  function commit(next){const old=project;try{const candidate=pt.parse(next);pt.totals(candidate.rows);project=candidate;persist();render();status.textContent='ذخیره شد.';return true}catch(e){project=old;status.textContent='ثبت نشد: '+e.message;return false}}
  function replaceProject(next){
   const hadError=loadError,previousBackup=localStorage.getItem(rollbackKey);
@@ -75,6 +63,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    if(commit({...project,name:name.value,rows}))reset();
   }catch(e){status.textContent='ورودی نامعتبر: '+e.message}
  });
+ save.classList.add('dm-exact-primary');
  const actions=el('div',undefined,{class:'dm-exact-actions'});actions.append(save,button('انصراف از ویرایش',reset),button('ذخیره نام پروژه',()=>commit({...project,name:name.value})));
  const downloads=el('div',undefined,{class:'dm-exact-actions'});
  function download(filename,body,type){const url=URL.createObjectURL(new Blob([body],{type}));const link=el('a',undefined,{href:url,download:filename});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
@@ -178,12 +167,18 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    const previous=pt.parse(JSON.parse(raw));
    if(confirm('پروژهٔ پیش از بازیابی برگردانده شود؟')&&replaceProject(previous))status.textContent='پروژهٔ قبل از بازیابی برگشت.';
   }catch(e){status.textContent='بازگشت ناموفق بود: '+e.message}
- }),button('بستن',()=>d.close()),file);
- d.append(title,notice,top,form,fields,actions,status,downloads);
- if(moduleId==='concrete')d.append(cadControls);
- d.append(tableWrap,summary);document.body.append(d);updateModel();render();
+ }),file);
+ const section=(heading,...nodes)=>{const card=el('section',undefined,{class:'dm-exact-card'});card.append(el('h3',heading),...nodes);return card};
+ const heading=el('div',undefined,{class:'dm-exact-heading'});heading.append(el('p',moduleId==='rebar'?'متره میلگرد / دفتر فنی':'متره بتن و سطح / دفتر فنی',{class:'dm-exact-eyebrow'}),title,el('p','متره بر اساس نقشه مصوب، مستقل از برآورد سریع',{class:'dm-exact-note'}));
+ const header=el('header',undefined,{class:'dm-exact-header'});header.append(heading,button('بستن',()=>d.close()));
+ const body=el('div',undefined,{class:'dm-exact-body'}),columns=el('div',undefined,{class:'dm-exact-columns'}),main=el('div',undefined,{class:'dm-exact-stack'}),side=el('div',undefined,{class:'dm-exact-stack'});
+ fields.classList.add('dm-exact-fields');notice.className='dm-exact-note';
+ main.append(section('۱. مشخصات قلم و مدل سازه',form),section('۲. داده‌های محاسباتی',fields,actions));
+ if(moduleId==='concrete'){cadControls.classList.add('dm-exact-card');main.append(cadControls)}
+ side.append(section('پروژه',top,notice),section('نتیجه پیش از ثبت',preview),section('مدیریت و خروجی پروژه',downloads));
+ columns.append(main,side);body.append(columns,section('۳. ریز متره و لیستوفر',tableWrap),section('۴. خلاصه مقادیر',summary));d.append(header,body,status);document.body.append(d);updateModel();render();
  const open=button('متره دقیق / لیستوفر',()=>{if(!d.open)d.showModal()});open.id='dm-exact-open';open.classList.add('no-print');
  const host=document.querySelector('.header-actions')||document.querySelector('.app-header')||document.querySelector('header');if(host)host.append(open);else{open.style.position='fixed';open.style.insetInlineEnd='12px';open.style.bottom='12px';open.style.zIndex='99';document.body.append(open)}
 }
-function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+');'}
+function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+','+JSON.stringify(workspaceCss)+');'}
 module.exports={exactRendererScript,installExactWorkspace};
