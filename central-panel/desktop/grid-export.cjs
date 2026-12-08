@@ -36,6 +36,11 @@ function exportSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];
  if(figures.length){let name='نشان شکل‌های CAD';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شیت','سلول خروجی','سلول مبدأ','نام شکل','Handle','نقشه'],...figures]})}
  if([w.project,w.title,w.location,w.reference,w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean)){let name='مشخصات متره';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شرح','مقدار'],['پروژه',w.project],['عنوان',w.title],['بلوک / محل',w.location],['مرجع نقشه',w.reference],['طبقه',w.floor??''],['محل اجرا',w.workArea??''],['نوع سازه',w.structure??''],['ویرایش نقشه',w.drawingRevision??'']]})}
  if(new Set(out.map(s=>s.name.toLowerCase())).size!==out.length)throw Error('نام شیت خروجی تکراری');return {w,out}}
+function formatExportValue(value,st={}){
+ if(typeof value!=='number'||!Number.isFinite(value)||st.format==='text')return String(value??'');
+ const places=Math.min(2,Math.max(0,Number.isInteger(st.decimals)?st.decimals:2)),fixed=st.format==='number'||st.format==='percent';
+ return (st.format==='percent'?value*100:value).toLocaleString('en-US',{minimumFractionDigits:fixed?places:0,maximumFractionDigits:places,useGrouping:st.format==='percent'?false:st.format==='number'?st.thousands!==false:true})+(st.format==='percent'?'%':'');
+}
 function renderGridPdf(raw){
  const {w,out}=exportSheets(raw),maxCols=raw.paper==='A3'?(raw.orientation==='portrait'?11:16):(raw.orientation==='portrait'?8:12);
  const body=out.flatMap(s=>{
@@ -46,7 +51,7 @@ function renderGridPdf(raw){
    const rows=s.rows.map((row,r)=>'<tr>'+Array.from({length:end-start},(_,offset)=>{
     const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
     const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+'px':'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':''].filter(Boolean).join(';');
-    let value=row[c];if(typeof value==='number'&&st.format==='percent')value=(value*100).toFixed(st.decimals??2)+'%';else if(typeof value==='number'&&st.format==='number')value=value.toFixed(st.decimals??2);
+    const value=formatExportValue(row[c],st);
     return '<td'+attr+' style="'+styles+'">'+esc(value)+'</td>';
    }).join('')+'</tr>');
    const repeat=(s.report||raw.repeatHeader===true)&&!merges.some(m=>m[0]===0&&m[2]>0);
@@ -71,4 +76,4 @@ function gridHandlers(win){
  ['grid-read-json',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب فایل جدول یا پشتیبان',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});if(r.canceled||!r.filePaths.length)return null;const p=r.filePaths[0],st=await fs.stat(p);if(!st.isFile()||st.size>12*1024*1024||path.extname(p).toLowerCase()!=='.json')throw Error('فایل نامعتبر');const raw=JSON.parse((await fs.readFile(p,'utf8')).replace(/^\ufeff/,''));if(raw.native||raw.lines)return {cad:true,drawing:path.basename(p),...readCadTable(raw)};return raw}]
  ])
 }
-module.exports={gridHandlers,exportSheets,renderGridPdf};
+module.exports={gridHandlers,exportSheets,renderGridPdf,formatExportValue};

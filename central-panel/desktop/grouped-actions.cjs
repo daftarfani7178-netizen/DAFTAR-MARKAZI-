@@ -16,7 +16,7 @@ function installGroupedActions(id){
   const hide=()=>{clearTimeout(timer);menu.hidden=true;trigger.setAttribute('aria-expanded','false')},show=()=>{clearTimeout(timer);menu.hidden=false;trigger.setAttribute('aria-expanded','true');place()};
   existing[0][0].before(wrap);wrap.append(trigger,menu);
   for(const [b,text] of existing){b.title=text;b.setAttribute('aria-label',text);if(!b.textContent.trim()){const t=document.createElement('span');t.textContent=text;b.append(t)}menu.append(b);b.addEventListener('click',hide)}
-  wrap.addEventListener('pointerenter',show);wrap.addEventListener('pointerleave',()=>{timer=setTimeout(hide,180)});
+  wrap.addEventListener('pointerenter',show);wrap.addEventListener('pointerleave',()=>{clearTimeout(timer);timer=setTimeout(hide,220)});menu.addEventListener('pointerenter',()=>clearTimeout(timer));menu.addEventListener('pointerleave',()=>{clearTimeout(timer);timer=setTimeout(hide,220)});
   trigger.addEventListener('click',()=>{if(menu.hidden)show();else if(!wrap.matches(':hover'))hide()});
   trigger.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();show();menu.querySelector('button')?.focus()}});
   wrap.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hide();trigger.focus()}});

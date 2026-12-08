@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import exp from '../desktop/grid-export.cjs';import lock from '../desktop/modal-scroll-lock.cjs';
+test('export display caps decimals without changing textual identifiers',()=>{const f=exp.formatExportValue;assert.equal(f(125.123456),'125.12');assert.equal(f(2500),'2,500');assert.equal(f('001'),'001');assert.equal(f(.123456,{format:'percent',decimals:8}),'12.35%');assert.equal(f(18.5,{format:'number',decimals:8,thousands:false}),'18.50')});
+test('native modal tracking is synchronous and injected code parses',()=>{const s=lock.modalLockScript('rebar');assert.ok(s.includes('nativeOrder.push(this);sync()'));assert.doesNotThrow(()=>new Function(s))});
