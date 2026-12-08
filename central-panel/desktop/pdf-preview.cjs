@@ -19,7 +19,7 @@ async function showPdfPreview(parent,pdf,name){
   wc.on('will-navigate',(event,target)=>{if(target!==url)event.preventDefault()});
   wc.on('will-redirect',(event)=>event.preventDefault());
   win.on('closed',cleanup);
-  win.setMenu(Menu.buildFromTemplate([{label:'گزارش',submenu:[{label:'ذخیره PDF…',click:async()=>{try{const r=await dialog.showSaveDialog(win,{title:'ذخیره گزارش PDF',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'PDF',extensions:['pdf']}]});if(!r.canceled&&r.filePath){if(path.extname(r.filePath).toLowerCase()!=='.pdf')throw Error('پسوند PDF لازم است.');await fs.writeFile(r.filePath,pdf)}}catch(e){dialog.showErrorBox('ذخیره ناموفق',e.message)}}},{label:'بستن',role:'close'}]}]));
+  win.setMenu(Menu.buildFromTemplate([{label:'گزارش',submenu:[{label:'ذخیره PDF…',click:async()=>{try{const r=await dialog.showSaveDialog(win,{title:'ذخیره گزارش PDF',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'PDF',extensions:['pdf']}]});if(!r.canceled&&r.filePath){if(path.extname(r.filePath).toLowerCase()!=='.pdf')throw Error('پسوند PDF لازم است.');await fs.writeFile(r.filePath,pdf);await require('./output-preferences.cjs').openProduced(r.filePath)}}catch(e){dialog.showErrorBox('ذخیره ناموفق',e.message)}}},{label:'بستن',role:'close'}]}]));
   await win.loadURL(url);win.show();return {status:'preview'};
  }catch(e){if(win&&!win.isDestroyed())win.destroy();await cleanup();throw e}
 }

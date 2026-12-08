@@ -15,6 +15,8 @@ const {rendererScript}=require('./rebar-parameter-links.cjs');
 const {quickAuditScript}=require('./rebar-quick-audit.cjs');
 const {exactRendererScript}=require('./exact-workspace.cjs');
 const {gridRendererScript}=require('./rebar-grid.cjs');
+const {gridHandlers}=require('./grid-export.cjs');
+const {openProduced,setting}=require('./output-preferences.cjs');
 const {reportExportScript}=require('./report-exports.cjs');
 const {createLegacyPreview,printPreviewScript}=require('./pdf-preview.cjs');
 const {createExactReportHandler}=require('./exact-report.cjs');
@@ -31,6 +33,8 @@ function createPilots(win){
   if(cadRequest&&active!==item.module.id)return {status:'cancelled'};
   const epoch=cadEpoch;
   const result=await item.handlers.get(name)(payload);
+  if(name==='save-binary'||name==='save-text'){if(typeof result==='string')void openProduced(result)}
+  if(name==='export:run'&&result?.ok&&typeof result.path==='string')void openProduced(result.path);
   if(cadRequest&&(active!==item.module.id||epoch!==cadEpoch))return {status:'cancelled'};
   if((name==='grid-cad-read'||(name==='exact-cad-read'&&payload?.pick===true))&&['done','empty','cancelled'].includes(result.status)&&!win.isDestroyed())win.focus();
   return result;
@@ -65,7 +69,7 @@ function createPilots(win){
    const name=download.getFilename(),ext=path.extname(name).slice(1).toLowerCase();
    try{
     const target=dialog.showSaveDialogSync(win,{title:ext==='csv'?'ذخیره خروجی CSV':id==='checklists-permit'?'ذخیره خروجی اکسل':'ذخیره خروجی',defaultPath:path.join(app.getPath('downloads'),name),filters:[ext==='csv'?{name:'CSV',extensions:['csv']}:ext==='json'?{name:'پشتیبان JSON',extensions:['json']}:{name:'فایل اکسل',extensions:module.extensions.filter(x=>x!=='json')}]});
-    if(target)download.setSavePath(target);else download.cancel();
+    if(target){download.setSavePath(target);download.once('done',(_event,state)=>{if(state==='completed')void openProduced(target)})}else download.cancel();
    }catch{download.cancel();signal(id,'download-error')}
   };
   ses.on('will-download',download);
@@ -75,7 +79,7 @@ function createPilots(win){
    for(const resource of module.verified||[])await verifyFile(path.join(repoRoot,resource.path),resource.blob);
    if(module.bridge==='concrete')item.handlers=concreteHandlers(win);
    if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
-   if(exact){item.handlers??=new Map();item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
+   if(exact){item.handlers??=new Map();item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);

@@ -17,6 +17,7 @@ else{
   pilots=createPilots(win);
   const trusted=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
   ipcMain.handle('panel:pilot', (e,payload)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.update(payload)});
+  ipcMain.handle('panel:output-setting',(e,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return require('./output-preferences.cjs').setting(value)});
   win.on('close',()=>pilots?.dispose());
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   for(const name of ['will-navigate','will-redirect','will-attach-webview'])win.webContents.on(name,e=>e.preventDefault());
