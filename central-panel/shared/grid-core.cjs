@@ -12,33 +12,95 @@ function createGrid(){
  const tsv=a=>a.map(r=>r.map(v=>/[\t\r\n"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v).join('\t')).join('\r\n');
  const norm=s=>String(s).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.');
  const num=v=>{if(typeof v==='number'&&Number.isFinite(v))return v;const s=norm(v).trim();if(!s)return 0;if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s)||!Number.isFinite(Number(s)))throw Error('#VALUE!');return Number(s)};
- function sheet(name='لیستوفر'){return {name,cells:empty(),styles:{},merges:[],widths:{},heights:{},rtl:false,freeze:false}}
- function validateSheet(s){const cells=matrix(s.cells),styles={},merges=[],widths={},heights={};const valid=(r,c)=>Number.isInteger(r)&&Number.isInteger(c)&&r>=0&&c>=0&&r<cells.length&&c<cells[0].length;
- for(const [k,v] of Object.entries(s.styles||{})){const [r,c]=k.split(',').map(Number);if(!valid(r,c)||!v||typeof v!=='object')throw Error('قالب سلول نامعتبر');const o={};for(const a of ['bold','italic','underline','wrap','border'])if(typeof v[a]==='boolean')o[a]=v[a];for(const a of ['color','fill'])if(/^#[0-9a-f]{6}$/i.test(v[a]||''))o[a]=v[a];if(['left','center','right'].includes(v.align))o.align=v.align;if(['top','middle','bottom'].includes(v.vertical))o.vertical=v.vertical;if(['ltr','rtl'].includes(v.direction))o.direction=v.direction;if(['general','text','number','percent'].includes(v.format))o.format=v.format;if(Number.isInteger(v.size)&&v.size>=8&&v.size<=28)o.size=v.size;if(['Tahoma','Vazirmatn','Arial','Calibri','Segoe UI'].includes(v.font))o.font=v.font;if(Number.isInteger(v.decimals)&&v.decimals>=0&&v.decimals<=8)o.decimals=v.decimals;styles[k]=o}
+ function sheet(name='لیستوفر'){return {name,cells:empty(),styles:{},merges:[],figures:{},widths:{},heights:{},rtl:false,freeze:false}}
+ function validateSheet(s){const cells=matrix(s.cells),styles={},merges=[],figures={},widths={},heights={};const valid=(r,c)=>Number.isInteger(r)&&Number.isInteger(c)&&r>=0&&c>=0&&r<cells.length&&c<cells[0].length;
+ for(const [k,v] of Object.entries(s.styles||{})){const [r,c]=k.split(',').map(Number);if(!valid(r,c)||!v||typeof v!=='object')throw Error('قالب سلول نامعتبر');const o={};for(const a of ['bold','italic','underline','wrap','border','thousands'])if(typeof v[a]==='boolean')o[a]=v[a];for(const a of ['color','fill'])if(/^#[0-9a-f]{6}$/i.test(v[a]||''))o[a]=v[a];if(['left','center','right'].includes(v.align))o.align=v.align;if(['top','middle','bottom'].includes(v.vertical))o.vertical=v.vertical;if(['ltr','rtl'].includes(v.direction))o.direction=v.direction;if(['general','text','number','percent'].includes(v.format))o.format=v.format;if(Number.isInteger(v.size)&&v.size>=8&&v.size<=28)o.size=v.size;if(['Tahoma','Vazirmatn','Arial','Calibri','Segoe UI'].includes(v.font))o.font=v.font;if(Array.isArray(v.borders))o.borders=['top','right','bottom','left'].filter(side=>v.borders.includes(side));if(Number.isInteger(v.decimals)&&v.decimals>=0&&v.decimals<=8)o.decimals=v.decimals;styles[k]=o}
  const occupied=new Set();for(const m of s.merges||[]){if(!Array.isArray(m)||m.length!==4||!valid(m[0],m[1])||!valid(m[2],m[3])||m[0]>m[2]||m[1]>m[3])throw Error('ادغام نامعتبر');for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++){const k=r+','+c;if(occupied.has(k))throw Error('همپوشانی ادغام');occupied.add(k);if((r!==m[0]||c!==m[1])&&cells[r][c]!=='')throw Error('ادغام دارای داده پنهان')}merges.push(m.slice())}
  for(const [k,v] of Object.entries(s.widths||{}))if(/^\d+$/.test(k)&&Number(k)<cells[0].length&&Number.isFinite(v)&&v>=40&&v<=600)widths[k]=v;
  for(const [k,v] of Object.entries(s.heights||{}))if(/^\d+$/.test(k)&&Number(k)<cells.length&&Number.isFinite(v)&&v>=20&&v<=300)heights[k]=v;
- return {name:text(String(s.name||'لیستوفر')).slice(0,31),cells,styles,merges,widths,heights,rtl:s.rtl===true,freeze:s.freeze===true}}
+ let figureCount=0;for(const [k,list] of Object.entries(s.figures||{})){const [r,c]=k.split(',').map(Number);if(!valid(r,c)||k!==r+','+c||!Array.isArray(list)||!list.length||(figureCount+=list.length)>2000)throw Error('نشانی شکل CAD نامعتبر');figures[k]=list.map(f=>{if(!f||!/^[0-9A-F]{1,32}$/i.test(f.handle||'')||typeof f.name!=='string'||!f.name.trim()||f.name.length>256||/[\x00-\x1f]/.test(f.name)||typeof (f.drawing??'')!=='string'||(f.drawing??'').length>256||/[\x00-\x1f]/.test(f.drawing??''))throw Error('شناسه شکل CAD نامعتبر');return {name:f.name,handle:f.handle.toUpperCase(),drawing:f.drawing??''}})}
+ const freezeRows=Number.isInteger(s.freezeRows)?Math.max(0,Math.min(s.freezeRows,cells.length-1)):0;
+ const freezeCols=Number.isInteger(s.freezeCols)?Math.max(0,Math.min(s.freezeCols,cells[0].length-1)):0;
+ return {name:text(String(s.name||'لیستوفر')).slice(0,31),cells,styles,merges,figures,widths,heights,rtl:s.rtl===true,freeze:s.freeze===true,freezeRows,freezeCols}}
  function paste(s,r,c,raw){const a=matrix(raw);if(!Number.isInteger(r)||!Number.isInteger(c)||r<0||c<0||r+a.length>R||c+a[0].length>C)throw Error('محدوده خارج از جدول');const b=validateSheet(s);for(const m of b.merges)if(!(m[2]<r||m[0]>=r+a.length||m[3]<c||m[1]>=c+a[0].length))throw Error('ابتدا ادغام محدوده مقصد را باز کنید');const w=Math.max(b.cells[0].length,c+a[0].length),h=Math.max(b.cells.length,r+a.length);while(b.cells.length<h)b.cells.push([]);for(const row of b.cells)while(row.length<w)row.push('');a.forEach((row,i)=>row.forEach((v,j)=>b.cells[r+i][c+j]=v));return validateSheet(b)}
  function evaluate(s){const cache=new Map(),visiting=new Set();let budget=200000;const err=m=>{throw Error(m)};
- function get(r,c){if(--budget<0)err('#LIMIT!');const k=r+','+c;if(cache.has(k))return cache.get(k);if(visiting.has(k))err('#CYCLE!');const raw=s.cells[r]?.[c]??'';if(!raw.startsWith('=')||s.styles[k]?.format==='text'){if(s.styles[k]?.format==='text')return raw;const v=norm(raw).trim();if(/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&v.length<=15)return Number(v);return raw;}visiting.add(k);try{const v=calc(raw.slice(1));if(typeof v==='number'&&!Number.isFinite(v))err('#NUM!');cache.set(k,v);return v}finally{visiting.delete(k)}}
- function calc(src){if(src.length>1000)err('#LIMIT!');src=norm(src);const tokens=[];let i=0;while(i<src.length){if(/\s/.test(src[i])){i++;continue}const m=/^(?:"(?:[^"]|"")*"|\$?[A-Za-z]{1,2}\$?[1-9]\d{0,2}(?![\w])|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]+|<=|>=|<>|[+\-*/^(),:<>=%])/.exec(src.slice(i));if(!m)err('#PARSE!');tokens.push(m[0]);i+=m[0].length;if(tokens.length>500)err('#LIMIT!')}let j=0,depth=0;const take=()=>tokens[j++],peek=()=>tokens[j],expect=x=>{if(take()!==x)err('#PARSE!')};const ref=t=>/^\$?[A-Z]{1,2}\$?[1-9]\d{0,2}$/i.test(t||'');
- function primary(){if(++depth>60)err('#LIMIT!');let t=take(),node;if(t==='('){node=expr(0);expect(')')}else if(t==='+'||t==='-')node=['un',t,primary()];else if(t?.startsWith('"'))node=['val',t.slice(1,-1).replace(/""/g,'"')];else if(ref(t)){node=['ref',...pos(t)];if(peek()===':'){take();const end=take();if(!ref(end))err('#REF!');node=['range',node.slice(1),pos(end)]}}else if(/^(?:\d|\.)/.test(t||''))node=['val',num(t)];else if(/^[A-Za-z_]+$/.test(t||'')){expect('(');const args=[];if(peek()!==')'){do{args.push(expr(0));if(peek()!==',')break;take()}while(true)}expect(')');node=['fn',t.toUpperCase(),args]}else err('#PARSE!');if(peek()==='%'){take();node=['bin','/',node,['val',100]]}depth--;return node}
+ function get(r,c){if(--budget<0)err('#LIMIT!');const k=r+','+c;if(cache.has(k))return cache.get(k);if(visiting.has(k))err('#CYCLE!');if(visiting.size>=200)err('#LIMIT!');const raw=s.cells[r]?.[c]??'';if(!raw.startsWith('=')||s.styles[k]?.format==='text'){if(s.styles[k]?.format==='text')return raw;const v=norm(raw).trim();if(/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&v.length<=15)return Number(v);return raw;}visiting.add(k);try{const v=calc(raw.slice(1));if(typeof v==='number'&&!Number.isFinite(v))err('#NUM!');cache.set(k,v);return v}finally{visiting.delete(k)}}
+ function calc(src){if(src.length>1000)err('#LIMIT!');src=norm(src);const tokens=[];let i=0;while(i<src.length){if(/\s/.test(src[i])){i++;continue}const m=/^(?:#REF!|"(?:[^"]|"")*"|\$?[A-Za-z]{1,2}\$?[1-9]\d{0,2}(?![\w])|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]+|<=|>=|<>|[+\-*/^(),:<>=%])/.exec(src.slice(i));if(!m)err('#PARSE!');tokens.push(m[0]);i+=m[0].length;if(tokens.length>500)err('#LIMIT!')}let j=0,depth=0;const take=()=>tokens[j++],peek=()=>tokens[j],expect=x=>{if(take()!==x)err('#PARSE!')};const ref=t=>/^\$?[A-Z]{1,2}\$?[1-9]\d{0,2}$/i.test(t||'');
+ function primary(){if(++depth>60)err('#LIMIT!');let t=take(),node;if(t==='#REF!')err('#REF!');if(t==='('){node=expr(0);expect(')')}else if(t==='+'||t==='-')node=['un',t,primary()];else if(t?.startsWith('"'))node=['val',t.slice(1,-1).replace(/""/g,'"')];else if(ref(t)){node=['ref',...pos(t)];if(peek()===':'){take();const end=take();if(!ref(end))err('#REF!');node=['range',node.slice(1),pos(end)]}}else if(/^(?:\d|\.)/.test(t||''))node=['val',num(t)];else if(/^[A-Za-z_]+$/.test(t||'')){if(!['SUM','COUNT','AVERAGE','MIN','MAX','ROUND','IF','SUMIF'].includes(t.toUpperCase()))err('#NAME?');expect('(');const args=[];if(peek()!==')'){do{args.push(expr(0));if(peek()!==',')break;take()}while(true)}expect(')');node=['fn',t.toUpperCase(),args]}else err('#PARSE!');if(peek()==='%'){take();node=['bin','/',node,['val',100]]}depth--;return node}
  const precedence={'=':1,'<>':1,'<':1,'>':1,'<=':1,'>=':1,'+':2,'-':2,'*':3,'/':3,'^':4};function expr(min){let a=primary();while(precedence[peek()]>=min){const op=take();a=['bin',op,a,expr(precedence[op]+(op==='^'?0:1))]}return a}
  const ast=expr(0);if(j!==tokens.length)err('#PARSE!');
  const numeric=v=>typeof v==='number'&&Number.isFinite(v);
  const compare=(a,b,op)=>{if(a!==''&&b!==''){try{a=num(a);b=num(b)}catch{a=String(a);b=String(b)}}else{a=String(a);b=String(b)}return {'=':a===b,'<>':a!==b,'<':a<b,'>':a>b,'<=':a<=b,'>=':a>=b}[op]?1:0};
  function run(n){if(--budget<0)err('#LIMIT!');const [k,a,b,c]=n;if(k==='val')return a;if(k==='ref')return get(a,b);if(k==='range'){const out=[];for(let r=Math.min(a[0],b[0]);r<=Math.max(a[0],b[0]);r++)for(let c=Math.min(a[1],b[1]);c<=Math.max(a[1],b[1]);c++)out.push(get(r,c));return out}if(k==='un')return (a==='-'?-1:1)*num(run(b));if(k==='bin'){const x=run(b),y=run(c);if(Array.isArray(x)||Array.isArray(y))err('#VALUE!');if(precedence[a]===1)return compare(x,y,a);const u=num(x),v=num(y);if(a==='/'&&!v)err('#DIV/0!');return a==='+'?u+v:a==='-'?u-v:a==='*'?u*v:a==='/'?u/v:u**v}
  if(a==='IF'){if(b.length!==3)err('#VALUE!');return num(run(b[0]))?run(b[1]):run(b[2])}const args=b.map(run),flat=args.flat(),ns=flat.filter(numeric).map(num);
- if(a==='SUM')return ns.reduce((s,v)=>s+v,0);if(a==='COUNT')return ns.length;if(a==='AVERAGE'){if(!ns.length)err('#DIV/0!');return ns.reduce((s,v)=>s+v,0)/ns.length}if(a==='MIN')return ns.length?Math.min(...ns):0;if(a==='MAX')return ns.length?Math.max(...ns):0;if(a==='ROUND'){const p=num(args[1]);if(args.length!==2||!Number.isInteger(p)||Math.abs(p)>10)err('#VALUE!');const n=num(args[0]),f=10**p;return Math.sign(n)*Math.round(Math.abs(n)*f+1e-10)/f}
- if(a==='SUMIF'){if(args.length!==3||!Array.isArray(args[0])||!Array.isArray(args[2])||args[0].length!==args[2].length)err('#VALUE!');const m=/^(<=|>=|<>|=|<|>)?(.*)$/.exec(String(args[1]));return args[0].reduce((s,v,i)=>s+(compare(v,m[2],m[1]||'=')?num(args[2][i]):0),0)}err('#NAME?')}
+ if(a==='SUM')return ns.reduce((s,v)=>s+v,0);if(a==='COUNT')return ns.length;if(a==='AVERAGE'){if(!ns.length)err('#DIV/0!');return ns.reduce((s,v)=>s+v,0)/ns.length}if(a==='MIN')return ns.length?Math.min(...ns):0;if(a==='MAX')return ns.length?Math.max(...ns):0;if(a==='ROUND'){const p=num(args[1]);if(args.length!==2||!Number.isInteger(p)||Math.abs(p)>10)err('#VALUE!');const n=num(args[0]);const [digits,exponent]=Math.abs(n).toExponential().split('e');const magnitude=Math.round(Number(digits+'e'+(+exponent+p)));return Math.sign(n)*Number(magnitude+'e'+(-p))}
+ if(a==='SUMIF'){if(args.length!==3||!Array.isArray(args[0])||!Array.isArray(args[2])||args[0].length!==args[2].length)err('#VALUE!');const m=/^(<=|>=|<>|=|<|>)?(.*)$/.exec(String(args[1]));return args[0].reduce((s,v,i)=>s+(compare(v,m[2],m[1]||'=')&&numeric(args[2][i])?args[2][i]:0),0)}err('#NAME?')}
  const result=run(ast);if(Array.isArray(result))err('#VALUE!');return result}
  return (r,c)=>{try{return get(r,c)}catch(e){return /^#/.test(e.message)?e.message:'#ERROR!'}}}
- function summary(s,cfg){const ev=evaluate(s),groups=new Map(),errors=[];if(!Number.isInteger(cfg.diameter)||cfg.diameter<0||cfg.diameter>=s.cells[0].length||!Number.isInteger(cfg.start)||cfg.start<0||cfg.start>=s.cells.length||!['weight','length'].includes(cfg.mode))throw Error('ستون‌ها را تعیین کنید');const factor={kg:1,t:1000}[cfg.weightUnit],lf={mm:.001,cm:.01,m:1}[cfg.lengthUnit];const waste=num(cfg.waste??0);if(waste<0||waste>100)throw Error('پرت نامعتبر');const end=cfg.end===undefined||cfg.end===null?s.cells.length-1:cfg.end;if(!Number.isInteger(end)||end<cfg.start||end>=s.cells.length)throw Error('آخرین ردیف داده نامعتبر');for(let r=cfg.start;r<=end;r++){if(s.cells[r].every(v=>v===''))continue;try{const read=c=>{if(!Number.isInteger(c)||c<0||c>=s.cells[0].length||ev(r,c)==='')throw Error('سلول ضروری خالی');return num(ev(r,c))};const d=read(cfg.diameter);if(d<=0||d>100)throw Error('قطر نامعتبر');let kg,n=null,length=null;if(cfg.mode==='weight'){if(!factor)throw Error('واحد وزن');kg=read(cfg.weight)*factor}else{if(!lf)throw Error('واحد طول');n=read(cfg.quantity);if(!Number.isSafeInteger(n)||n<0)throw Error('تعداد نامعتبر');const cut=read(cfg.length);if(cut<0)throw Error('طول برش نامعتبر');length=cut*lf*n;kg=length*Math.PI*(d/1000)**2/4*7850}if(!Number.isFinite(kg)||kg<0||length<0)throw Error('مقدار نامعتبر');const g=groups.get(d)||{diameter:d,kg:0,length:0,pieces:0};g.kg+=kg;g.length=length===null?null:(g.length??0)+length;g.pieces=n===null?null:(g.pieces??0)+n;groups.set(d,g)}catch(e){errors.push({row:r+1,error:e.message})}}return {rows:[...groups.values()].sort((a,b)=>a.diameter-b.diameter).map(g=>({...g,orderKg:g.kg*(1+waste/100),equivalentBars:g.length===null?null:Math.ceil(g.length/12)})),errors}}
+ function summary(s,cfg){
+  const ev=evaluate(s),groups=new Map(),errors=[];
+  if(!Number.isInteger(cfg.diameter)||cfg.diameter<0||cfg.diameter>=s.cells[0].length||!Number.isInteger(cfg.start)||cfg.start<0||cfg.start>=s.cells.length||!['weight','length'].includes(cfg.mode))throw Error('ستون‌ها را تعیین کنید');
+  const factor={kg:1,t:1000}[cfg.weightUnit],lf={mm:.001,cm:.01,m:1}[cfg.lengthUnit],df={mm:1,cm:10,m:1000}[cfg.diameterUnit??'mm'];
+  const waste=num(cfg.waste??0),end=cfg.end??s.cells.length-1;
+  if(waste<0||waste>100)throw Error('پرت نامعتبر');
+  if(!Number.isInteger(end)||end<cfg.start||end>=s.cells.length)throw Error('آخرین ردیف داده نامعتبر');
+  for(let r=cfg.start;r<=end;r++){
+   if(s.cells[r].every(v=>v===''))continue;
+   try{
+    const get=c=>{if(!Number.isInteger(c)||c<0||c>=s.cells[0].length||ev(r,c)==='')throw Error('سلول ضروری خالی');return ev(r,c)};
+    const read=c=>num(get(c)),diameter=num(norm(get(cfg.diameter)).trim().replace(/^(?:T|Ø|Φ)\s*/i,''))*df;
+    if(!Number.isFinite(diameter)||diameter<=0||diameter>100)throw Error('قطر نامعتبر');
+    const lengthMode=cfg.mode==='length';
+    const pieces=lengthMode||cfg.quantity>=0?read(cfg.quantity):null;
+    if(pieces!==null&&(!Number.isSafeInteger(pieces)||pieces<0))throw Error('تعداد نامعتبر');
+    let length=null;
+    if(lengthMode||(pieces!==null&&cfg.length>=0)){
+     if(!lf)throw Error('واحد طول');const cut=read(cfg.length);if(cut<0)throw Error('طول برش نامعتبر');length=cut*lf*pieces;
+    }
+    if(!lengthMode&&!factor)throw Error('واحد وزن');
+    const mass=cfg.mass>=0?read(cfg.mass):lengthMode?Math.PI*(diameter/1000)**2/4*7850:null;
+    if(mass!==null&&mass<=0)throw Error('جرم واحد طول نامعتبر');
+    const kg=lengthMode?length*mass:read(cfg.weight)*factor;
+    if(!Number.isFinite(kg)||kg<0)throw Error('مقدار نامعتبر');
+    const batch=groups.get(diameter)||{diameter,kg:0,length:0,pieces:0,mass};
+    batch.kg+=kg;batch.length=length===null||batch.length===null?null:batch.length+length;
+    batch.pieces=pieces===null||batch.pieces===null?null:batch.pieces+pieces;if(batch.mass!==mass)batch.mass=null;groups.set(diameter,batch);
+   }catch(e){errors.push({row:r+1,error:e.message})}
+  }
+  return {rows:[...groups.values()].sort((a,b)=>a.diameter-b.diameter).map(g=>({...g,ton:g.kg/1000,wasteKg:g.kg*waste/100,orderKg:g.kg*(1+waste/100),equivalentBars:g.length===null?null:Math.ceil(g.length/12)})),errors};
+ }
 
  function shiftFormula(v,dr,dc){if(!v.startsWith('='))return v;return v.replace(/"(?:[^"]|"")*"|(\$?)([A-Z]{1,2})(\$?)([1-9]\d{0,2})(?![\w])/gi,(m,ac,c,ar,r)=>{if(!c)return m;let old;try{old=pos(m)}catch{return '#REF!'}const rr=old[0]+(ar?0:dr),cc=old[1]+(ac?0:dc);return rr<0||cc<0||rr>=R||cc>=C?'#REF!':(ac||'')+col(cc)+(ar||'')+(rr+1)})}
- function structure(s,axis,index,remove){const b=validateSheet(s),isRow=axis==='row',n=isRow?b.cells.length:b.cells[0].length;if(!Number.isInteger(index)||index<0||index>=n||remove&&n<=1||!remove&&n>=(isRow?R:C))throw Error('محدوده نامعتبر');if(b.merges.length||b.cells.some(r=>r.some(v=>v.startsWith('='))))throw Error('برای جلوگیری از تغییر ارجاع فرمول یا ادغام، ابتدا آن‌ها را بررسی کنید؛ در این نسخه حذف/درج ساختاری فقط برای جدول بدون فرمول و Merge مجاز است.');
- const shift=k=>remove?(k===index?null:k>index?k-1:k):k>=index?k+1:k,styles={},dim={};for(const [k,v] of Object.entries(b.styles)){let [r,c]=k.split(',').map(Number);if(isRow)r=shift(r);else c=shift(c);if(r!==null&&c!==null)styles[r+','+c]=v}for(const [k,v] of Object.entries(isRow?b.heights:b.widths)){const next=shift(Number(k));if(next!==null)dim[next]=v}if(isRow){b.cells.splice(index,remove?1:0,...(remove?[]:[Array(b.cells[0].length).fill('')]));b.heights=dim}else{for(const r of b.cells)r.splice(index,remove?1:0,...(remove?[]:['']));b.widths=dim}b.styles=styles;return validateSheet(b)}
+ function structure(s,axis,index,remove){
+  const b=validateSheet(s),isRow=axis==='row',dir=isRow?0:1,n=isRow?b.cells.length:b.cells[0].length;
+  if(!['row','col'].includes(axis)||!Number.isInteger(index)||index<0||index>=n||remove&&n<=1||!remove&&n>=(isRow?R:C))throw Error('محدوده نامعتبر');
+  if(b.cells.some((row,r)=>row.some((v,c)=>v.startsWith('=')&&b.styles[r+','+c]?.format!=='text'&&/[!\[\]]/.test(v.replace(/"(?:[^"]|"")*"|#REF!/g,'')))))throw Error('درج یا حذف برای ارجاع خارجی یا میان‌شیتی پشتیبانی نمی‌شود.');
+  const shift=k=>remove?(k===index?null:k>index?k-1:k):k>=index?k+1:k;
+  const interval=(a,z)=>{
+   if(remove&&a===index&&z===index)return null;
+   return [shift(a)??index,shift(z)??(index-1)];
+  };
+  const remap=entries=>Object.fromEntries(Object.entries(entries).flatMap(([k,v])=>{const p=k.split(',').map(Number);p[dir]=shift(p[dir]);return p[dir]===null?[]:[[p.join(','),v]]}));
+  const styles=remap(b.styles),figures=remap(b.figures),dim={};
+  const shifts=[];
+  for(const m of b.merges){
+   const ns=interval(m[dir],m[dir+2]);if(!ns)continue;
+   const next=m.slice();next[dir]=ns[0];next[dir+2]=ns[1];
+   if(next[0]!==next[2]||next[1]!==next[3])shifts.push(next);
+   if(remove&&m[dir]===index){const key=m.slice(0,2).join(','),dest=next.slice(0,2).join(',');if(b.figures[key])figures[dest]=b.figures[key];if(b.styles[key])styles[dest]=b.styles[key];const original=b.cells[m[0]][m[1]];if(original){const neighbor=m.slice(0,2);neighbor[dir]++;b.cells[neighbor[0]][neighbor[1]]=original;}}
+  }
+  for(const [k,v] of Object.entries(isRow?b.heights:b.widths)){const next=shift(Number(k));if(next!==null)dim[next]=v}
+  if(isRow){b.cells.splice(index,remove?1:0,...(remove?[]:[Array(b.cells[0].length).fill('')]));b.heights=dim}
+  else {for(const r of b.cells)r.splice(index,remove?1:0,...(remove?[]:['']));b.widths=dim}
+  const reference=/"(?:[^"]|"")*"|(\$?[A-Z]{1,2}\$?[1-9]\d{0,2})(?![\w(])(?:\s*:\s*(\$?[A-Z]{1,2}\$?[1-9]\d{0,2})(?!\w))?/gi;
+  const ref=(p,model)=>p.some((x,i)=>x===null||x<0||x>=(i===0?R:C))?'#REF!':(model.startsWith('$')?'$':'')+col(p[1])+(/\$\d/.test(model)?'$':'')+(p[0]+1);
+  for(let r=0;r<b.cells.length;r++)for(let c=0;c<b.cells[r].length;c++)if(b.cells[r][c].startsWith('=')&&styles[r+','+c]?.format!=='text'){
+   b.cells[r][c]=b.cells[r][c].replace(reference,(m,x,y)=>{if(!x)return m;let a,z;try{a=pos(x);if(y)z=pos(y)}catch{return '#REF!'}if(!z){a[dir]=shift(a[dir]);return ref(a,x)}
+    const reverse=a[dir]>z[dir],part=interval(Math.min(a[dir],z[dir]),Math.max(a[dir],z[dir]));if(!part)return '#REF!';a[dir]=part[reverse?1:0];z[dir]=part[reverse?0:1];return ref(a,x)+':'+ref(z,y);
+   });
+  }
+  b.styles=styles;b.figures=figures;b.merges=shifts;return validateSheet(b);
+ }
  return {R,C,col,address,pos,empty,matrix,parseTSV,tsv,sheet,validateSheet,paste,evaluate,summary,num,shiftFormula,structure};
 }
 module.exports={createGrid};

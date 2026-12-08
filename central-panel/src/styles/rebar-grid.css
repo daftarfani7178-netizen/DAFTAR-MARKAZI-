@@ -22,3 +22,8 @@
 .dm-grid-export{max-width:94vw;max-height:90vh;overflow:auto}.dm-grid-export table{width:100%;margin:8px 0}.dm-grid-export td{white-space:pre-wrap;overflow-wrap:anywhere}
 }
 @media print{#dm-grid-dialog,#dm-exact-open,.dm-grid-export{display:none!important}}
+.dm-cad-figure{display:inline-block;border:1px solid var(--dm-control-border);border-radius:4px;padding:0 4px;margin-inline:3px;direction:ltr;font-size:.85em}
+#dm-grid-dialog thead th{position:relative}#dm-grid-dialog .dm-grid-resize{position:absolute;inset-block:0;inset-inline-end:0;width:8px;cursor:col-resize;touch-action:none}
+#dm-grid-dialog select[hidden]{display:none}
+#dm-grid-dialog .dm-grid-actions[hidden]{display:none}
+#dm-grid-dialog .dm-grid-ribbon nav{padding-bottom:4px;border-bottom:1px solid var(--dm-border)}

@@ -9,18 +9,53 @@ const fs=require('node:fs/promises'),path=require('node:path');
 const g=createGrid(),lib=createTakeoffLibrary(g);
 const {readCadTable}=require('../shared/cad-table-grid.cjs');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function exportSheets(raw){const w=lib.workbook(raw.workbook),out=[];for(const sh of w.sheets){const ev=g.evaluate(sh);let maxR=0,maxC=0;for(let r=0;r<sh.cells.length;r++)for(let c=0;c<sh.cells[r].length;c++)if(sh.cells[r][c]!==''||sh.styles[r+','+c]){maxR=Math.max(maxR,r);maxC=Math.max(maxC,c)}for(const m of sh.merges){maxR=Math.max(maxR,m[2]);maxC=Math.max(maxC,m[3])}
+function exportSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];const names=raw.sheets??w.sheets.map(s=>s.name);if(!Array.isArray(names)||!names.length||new Set(names).size!==names.length||names.some(name=>!w.sheets.some(s=>s.name===name)))throw Error('شیت خروجی نامعتبر');for(const original of w.sheets.filter(s=>names.includes(s.name))){let sh=original,offsetR=0,offsetC=0;const evalOriginal=g.evaluate(original);
+ if(raw.range!==undefined){
+  if(names.length!==1||!Array.isArray(raw.range)||raw.range.length!==2)throw Error('محدودهٔ خروجی به یک شیت نیاز دارد');
+  const [a,z]=raw.range.map(g.pos),[r0,c0]=a,[r1,c1]=z;
+  if(r1<r0||c1<c0||r1>=sh.cells.length||c1>=sh.cells[0].length)throw Error('محدودهٔ خروجی خارج از شیت است');
+  const merges=sh.merges.filter(m=>m[0]<=r1&&m[2]>=r0&&m[1]<=c1&&m[3]>=c0);
+  if(merges.some(m=>m[0]<r0||m[1]<c0||m[2]>r1||m[3]>c1))throw Error('محدوده، بخشی از یک سلول ادغام‌شده را قطع می‌کند');
+  const selected=entries=>Object.fromEntries(Object.entries(entries).flatMap(([k,v])=>{const [r,c]=k.split(',').map(Number);return r>=r0&&r<=r1&&c>=c0&&c<=c1?[[(r-r0)+','+(c-c0),v]]:[]}));
+  const dimensions=(entries,a,z)=>Object.fromEntries(Object.entries(entries).filter(([k])=>k>=a&&k<=z).map(([k,v])=>[k-a,v]));
+  offsetR=r0;offsetC=c0;sh={...sh,cells:sh.cells.slice(r0,r1+1).map(row=>row.slice(c0,c1+1)),merges:merges.map(([a,b,c,d])=>[a-r0,b-c0,c-r0,d-c0]),styles:selected(sh.styles),figures:selected(sh.figures),widths:dimensions(sh.widths,c0,c1),heights:dimensions(sh.heights,r0,r1)};
+ }
+ const ev=(r,c)=>evalOriginal(r+offsetR,c+offsetC);
+ let maxR=0,maxC=0;for(let r=0;r<sh.cells.length;r++)for(let c=0;c<sh.cells[r].length;c++)if(raw.range||sh.cells[r][c]!==''||sh.styles[r+','+c]||sh.figures[r+','+c]){maxR=Math.max(maxR,r);maxC=Math.max(maxC,c)}for(const m of sh.merges){maxR=Math.max(maxR,m[2]);maxC=Math.max(maxC,m[3]);}
  const rows=sh.cells.slice(0,maxR+1).map((row,r)=>row.slice(0,maxC+1).map((v,c)=>{const st=sh.styles[r+','+c],x=ev(r,c);if(st?.format==='text')return v;if(v.startsWith('=')){if(typeof x==='number'&&Number.isFinite(x))return x;return String(x)}if(typeof x==='number'&&Number.isFinite(x))return x;return v}));
- const formulas={};for(let r=0;r<rows.length;r++)for(let c=0;c<rows[r].length;c++){const v=sh.cells[r][c];if(v.startsWith('=')&&typeof rows[r][c]==='number'&&sh.styles[r+','+c]?.format!=='text'&&/^[\x20-\x7e]+$/.test(v)&&!/[!\[\]@]/.test(v))formulas[r+','+c]=v.slice(1)}
- out.push({name:sh.name.replace(/[\[\]:*?\/\\]/g,'_').slice(0,31)||'Sheet',rows,grid:true,styles:sh.styles,formulas,merges:sh.merges,rtl:sh.rtl,freeze:sh.freeze,widths:sh.widths,heights:sh.heights,orientation:raw.orientation,paper:raw.paper});
+ const formulas={};if(!raw.range)for(let r=0;r<rows.length;r++)for(let c=0;c<rows[r].length;c++){
+  const input=sh.cells[r][c],value=rows[r][c];
+  if(input.startsWith('=')&&sh.styles[r+','+c]?.format!=='text'&&!String(value).startsWith('#')&&/^[\x20-\x7e]+$/.test(input)&&!/[!\[\]@]/.test(input))formulas[r+','+c]=input.slice(1);
+ }
+ const name=sh.name.replace(/[\[\]:*?\/\\]/g,'_').slice(0,31)||'Sheet';
+ for(const [key,list] of Object.entries(sh.figures)){const [r,c]=key.split(',').map(Number);for(const f of list)figures.push([name,g.address(r,c),g.address(r+offsetR,c+offsetC),f.name,f.handle,f.drawing]);}
+ out.push({name,rows,grid:true,styles:sh.styles,formulas,figures:sh.figures,merges:sh.merges,rtl:sh.rtl,freeze:sh.freeze&&!raw.range,freezeRows:sh.freezeRows,freezeCols:sh.freezeCols,widths:sh.widths,heights:sh.heights,orientation:raw.orientation,paper:raw.paper});
  }
  const sum=raw.summary||[];if(!Array.isArray(sum)||sum.length>100||sum.some(r=>![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.kg<0||r.orderKg<r.kg))throw Error('خلاصه نامعتبر');
  if(sum.length){let name='خلاصه سفارش';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:'خلاصه سفارش میلگرد',subtitle:'پروژه: '+w.project,rows:[['قطر mm','خالص kg','سفارش kg','طول m','قطعه','معادل شاخه'],...sum.map(r=>[r.diameter,r.kg,r.orderKg,r.length??'',r.pieces??'',r.equivalentBars??''])]})}
+ if(figures.length){let name='نشان شکل‌های CAD';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شیت','سلول خروجی','سلول مبدأ','نام شکل','Handle','نقشه'],...figures]})}
+ if([w.project,w.title,w.location,w.reference,w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean)){let name='مشخصات متره';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شرح','مقدار'],['پروژه',w.project],['عنوان',w.title],['بلوک / محل',w.location],['مرجع نقشه',w.reference],['طبقه',w.floor??''],['محل اجرا',w.workArea??''],['نوع سازه',w.structure??''],['ویرایش نقشه',w.drawingRevision??'']]})}
  if(new Set(out.map(s=>s.name.toLowerCase())).size!==out.length)throw Error('نام شیت خروجی تکراری');return {w,out}}
-function renderGridPdf(raw){const {w,out}=exportSheets(raw);const body=out.map(s=>{const covered=new Set(),starts=new Map();for(const m of s.merges||[]){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])covered.add(r+','+c)}
- const rows=s.rows.map((row,r)=>'<tr>'+row.map((v,c)=>{const k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=(m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'');const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+'px':''].filter(Boolean).join(';');let value=v;if(typeof v==='number'&&st.format==='percent')value=(v*100).toFixed(st.decimals??2)+'%';else if(typeof v==='number'&&st.format==='number')value=v.toFixed(st.decimals??2);return '<td'+attr+' style="'+styles+'">'+esc(value)+'</td>'}).join('')+'</tr>').join('');
- return '<section><h2>'+esc(s.name)+'</h2><table dir="'+(s.rtl===false?'ltr':'rtl')+'">'+rows+'</table></section>'}).join('');
- return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><style>body{font:11px Tahoma,sans-serif;color:#1d1c1a}h1{font-size:21px;background:#4b5bd6;color:white;padding:12px}h2{font-size:15px}table{width:100%;table-layout:fixed;border-collapse:collapse}td{border:1px solid #d6d3cd;padding:4px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle}tr{break-inside:avoid}section+section{break-before:page}</style><h1>دفتر فنی | '+esc(w.title||'متره دقیق')+'</h1><p>'+esc(w.project)+' | '+esc(w.location)+' | '+esc(w.reference)+'</p>'+body+'</html>'}
+function renderGridPdf(raw){
+ const {w,out}=exportSheets(raw),maxCols=raw.paper==='A3'?(raw.orientation==='portrait'?11:16):(raw.orientation==='portrait'?8:12);
+ const body=out.flatMap(s=>{
+  const merges=s.merges||[],covered=new Set(),starts=new Map(),width=Math.max(...s.rows.map(row=>row.length));
+  for(const m of merges){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])covered.add(r+','+c)}
+  const bands=[];for(let start=0;start<width;){let end=Math.min(start+maxCols,width);if(end<width){while(end>start&&merges.some(m=>m[1]<end&&m[3]>=end))end--;if(end===start){end=Math.min(start+maxCols,width);while(merges.some(m=>m[1]<end&&m[3]>=end))end++;}}bands.push([start,end]);start=end;}
+  return bands.map(([start,end])=>{
+   const rows=s.rows.map((row,r)=>'<tr>'+Array.from({length:end-start},(_,offset)=>{
+    const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
+    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+'px':'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':''].filter(Boolean).join(';');
+    let value=row[c];if(typeof value==='number'&&st.format==='percent')value=(value*100).toFixed(st.decimals??2)+'%';else if(typeof value==='number'&&st.format==='number')value=value.toFixed(st.decimals??2);
+    return '<td'+attr+' style="'+styles+'">'+esc(value)+'</td>';
+   }).join('')+'</tr>');
+   const repeat=(s.report||raw.repeatHeader===true)&&!merges.some(m=>m[0]===0&&m[2]>0);
+   const label=bands.length>1?' — '+g.col(start)+' تا '+g.col(end-1):'';
+   return '<section><h2>'+esc(s.name+label)+'</h2><table dir="'+(s.rtl===false?'ltr':'rtl')+'">'+(repeat?'<thead>'+rows.shift()+'</thead>':'')+'<tbody>'+rows.join('')+'</tbody></table></section>';
+  });
+ }).join('');
+ return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><style>body{font:11px Tahoma,sans-serif;color:#1d1c1a}h1{font-size:21px;background:#4b5bd6;color:white;padding:12px}h2{font-size:15px}table{width:100%;table-layout:fixed;border-collapse:collapse}td{border:1px solid #d6d3cd;padding:4px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle}thead{display:table-header-group;background:#eef0ff;font-weight:bold}tr{break-inside:avoid}section+section{break-before:page}</style><h1>دفتر فنی | '+esc(w.title||'متره دقیق')+'</h1><p>'+esc(w.project)+' | '+esc(w.location)+' | '+esc(w.reference)+'</p>'+body+'</html>';
+}
 function gridHandlers(win){
  const {app,dialog,clipboard,session,WebContentsView}=require('electron');let busy=false;
  return new Map([

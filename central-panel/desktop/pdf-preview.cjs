@@ -14,12 +14,14 @@ async function showPdfPreview(parent,pdf,name){
   const url=pathToFileURL(file).href;
   win=new BrowserWindow({parent,width:1100,height:850,minWidth:640,minHeight:500,title:'پیش‌نمایش PDF | دفتر فنی',show:false,webPreferences:{partition:'dm-pdf-preview',plugins:true,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
   const wc=win.webContents;
+  const preferences=require('./output-preferences.cjs');
+  const openAfter=await preferences.setting();
   wc.session.setPermissionCheckHandler(()=>false);wc.session.setPermissionRequestHandler((_wc,_permission,reply)=>reply(false));
   wc.setWindowOpenHandler(()=>({action:'deny'}));
   wc.on('will-navigate',(event,target)=>{if(target!==url)event.preventDefault()});
   wc.on('will-redirect',(event)=>event.preventDefault());
   win.on('closed',cleanup);
-  win.setMenu(Menu.buildFromTemplate([{label:'گزارش',submenu:[{label:'ذخیره PDF…',click:async()=>{try{const r=await dialog.showSaveDialog(win,{title:'ذخیره گزارش PDF',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'PDF',extensions:['pdf']}]});if(!r.canceled&&r.filePath){if(path.extname(r.filePath).toLowerCase()!=='.pdf')throw Error('پسوند PDF لازم است.');await fs.writeFile(r.filePath,pdf);await require('./output-preferences.cjs').openProduced(r.filePath)}}catch(e){dialog.showErrorBox('ذخیره ناموفق',e.message)}}},{label:'بستن',role:'close'}]}]));
+  win.setMenu(Menu.buildFromTemplate([{label:'گزارش',submenu:[{label:'ذخیره PDF…',click:async()=>{try{const r=await dialog.showSaveDialog(win,{title:'ذخیره گزارش PDF',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'PDF',extensions:['pdf']}]});if(!r.canceled&&r.filePath){if(path.extname(r.filePath).toLowerCase()!=='.pdf')throw Error('پسوند PDF لازم است.');await fs.writeFile(r.filePath,pdf);const error=await preferences.openProduced(r.filePath);if(error)dialog.showErrorBox('فایل ذخیره شد',error)}}catch(e){dialog.showErrorBox('ذخیره ناموفق',e.message)}}},{label:'پس از ساخت فایل خروجی، آن را باز کن',type:'checkbox',checked:openAfter,click:async item=>{try{await preferences.setting(item.checked)}catch(e){item.checked=!item.checked;dialog.showErrorBox('تنظیم ذخیره نشد',e.message)}}},{label:'بستن',role:'close'}]}]));
   await win.loadURL(url);win.show();return {status:'preview'};
  }catch(e){if(win&&!win.isDestroyed())win.destroy();await cleanup();throw e}
 }
