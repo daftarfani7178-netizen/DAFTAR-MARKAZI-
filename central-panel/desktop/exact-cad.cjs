@@ -96,12 +96,21 @@ function createExactCad() {
     const interactive = operation === 'length-pick'||operation==='table-pick';
     const controller = new AbortController();
     current = { controller, interactive, cancelled: false };
+    let deadline, timedOut=false;
+    const arm=()=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);deadline.unref()};
     try {
       const args = [requestId, operation];
       if (argument) args.push(argument);
-      const { stdout } = await run(reader, args, {
+      const reading = run(reader, args, {
         shell: false, windowsHide: true, timeout: interactive ? 0 : 10000, maxBuffer: operation==='table-pick'?4*1024*1024:512*1024, signal: controller.signal,
       });
+      if(interactive){
+        arm();let message='';reading.child.stderr.setEncoding('utf8').on('data',chunk=>{
+          message+=chunk;const lines=message.split(/\r?\n/);message=lines.pop();
+          for(const line of lines){if(line==='PICKING')clearTimeout(deadline);if(line==='EXTRACTING')arm();}
+        });
+      }
+      const {stdout}=await reading;
       const raw = JSON.parse(stdout);
       if (current.cancelled || raw?.code === 'SELECTION_CANCELLED') return { error: { status: 'cancelled' } };
       if (raw?.code) return { error: errorResult(raw.code) };
@@ -109,9 +118,11 @@ function createExactCad() {
         return { error: errorResult('INVALID_RESPONSE') };
       return { raw, requestId };
     } catch (error) {
+      if(timedOut&&!current.cancelled)return {error:errorResult('TIMEOUT')};
       if (controller.signal.aborted || current.cancelled) return { error: { status: 'cancelled' } };
       return { error: errorResult(error.code === 'ENOENT' ? 'READER_MISSING' : error.killed ? 'TIMEOUT' : 'READ_FAILED') };
     } finally {
+      clearTimeout(deadline);
       current = undefined;
     }
   }

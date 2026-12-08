@@ -97,7 +97,9 @@ internal static class ExactCadReader
             else selected = ReadSelection((object)document.PickfirstSelectionSet, 2000);
             if (selected.Length > (interactive && mode != "table" ? 512 : 2000)) return Reply("SELECTION_LIMIT");
             if (mode == "table") {
-                var table = ReadTable(selected);
+                object table;
+                try { table = ReadTable(selected); }
+                catch (InvalidOperationException) { return Reply("INVALID_TABLE"); }
                 dynamic check = application.ActiveDocument;
                 if (Identity((string)check.FullName, (long)application.HWND, (long)check.HWND) != documentId
                     || Convert.ToInt32((object)check.GetVariable("SECURELOAD"), Invariant) != secureLoad)
@@ -208,6 +210,7 @@ internal static class ExactCadReader
         if (selected.Length == 0) return null;
         var lines = new List<object>();
         var texts = new List<object>();
+        var figures = new List<object>();
         foreach (object obj in selected)
         {
             dynamic e = obj;
@@ -232,7 +235,7 @@ internal static class ExactCadReader
                 }
                 return new { native = new { cells, merges } };
             }
-            if(type == "AcDbLine") lines.Add(new {a=Point((object)e.StartPoint),b=Point((object)e.EndPoint)});
+            if(type == "AcDbLine") lines.Add(new {a=Point((object)e.StartPoint),b=Point((object)e.EndPoint),handle=(string)e.Handle});
             else if(type == "AcDbPolyline") {
                 var normal=Point((object)e.Normal);
                 if(Math.Abs(normal[0])>1e-9||Math.Abs(normal[1])>1e-9||Math.Abs(normal[2]-1)>1e-9) throw new InvalidOperationException("Polyline plane");
@@ -246,15 +249,19 @@ internal static class ExactCadReader
                 }
             }
             else if(type=="AcDbText"||type=="AcDbMText"){
-                object lo,hi;e.GetBoundingBox(out lo,out hi);var a=Point(lo);var b=Point(hi);
+                object lo=null,hi=null;e.GetBoundingBox(ref lo,ref hi);var a=Point(lo);var b=Point(hi);
                 string text=(string)e.TextString;
                 if(text.Length>4000)throw new InvalidOperationException("Cell length");
-                texts.Add(new {p=new double[]{(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2},text,rotation=(double)e.Rotation});
+                texts.Add(new {p=new double[]{(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2},text,rotation=(double)e.Rotation, multiline=type=="AcDbMText"});
+            }
+            else if(type == "AcDbBlockReference")
+            {
+                figures.Add(new { p=Point((object)e.InsertionPoint), handle=(string)e.Handle, name=(string)e.Name });
             }
             else throw new InvalidOperationException("Unsupported table entity");
             if(lines.Count>4000||texts.Count>2000)throw new InvalidOperationException("Table complexity");
         }
-        return new {lines,texts};
+        return new {lines,texts,figures};
     }
 
     private static int Reply(string code) { Console.WriteLine(Json.Serialize(new { code })); return 0; }
@@ -275,12 +282,17 @@ internal static class ExactCadReader
         {
             if (IsIconic(window)) ShowWindowAsync(window, 9);
             SetForegroundWindow(window);
-            try { selection.SelectOnScreen(); }
+            try
+            {
+                Console.Error.WriteLine("PICKING");
+                selection.SelectOnScreen();
+            }
             catch (COMException error)
             {
                 if (IsDisconnectedOrBusy(error)) throw;
                 return null;
             }
+            Console.Error.WriteLine("EXTRACTING");
             return ReadSelection((object)selection, limit);
         }
         finally { selection.Delete(); }
