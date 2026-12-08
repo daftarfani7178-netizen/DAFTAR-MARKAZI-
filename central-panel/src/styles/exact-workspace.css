@@ -22,7 +22,9 @@
 #dm-exact-dialog .dm-exact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:12px;align-items:end}
 #dm-exact-dialog label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:var(--dm-fs-sm);font-weight:500;color:var(--dm-muted);margin:0}
 #dm-exact-dialog input:not([type=checkbox]):not([type=file]),#dm-exact-dialog select{width:100%;min-width:0;max-width:100%;min-height:var(--dm-control-height);padding:7px 10px;border:1px solid var(--dm-control-border);border-radius:var(--dm-radius);background:var(--dm-surface);color:var(--dm-text);font:inherit;box-shadow:none}
-#dm-exact-dialog input[type=number]{direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+#dm-exact-dialog input[type=number]{direction:ltr;text-align:right;font-variant-numeric:tabular-nums;border:1px solid var(--dm-control-border)!important;font-weight:600;font-size:var(--dm-fs-control)}
+#dm-exact-dialog .dm-exact-unit{font-size:var(--dm-fs-control);font-weight:700;color:var(--dm-text);white-space:nowrap}
+#dm-exact-dialog .dm-exact-field-title{font-weight:600;color:var(--dm-text)}
 #dm-exact-dialog .dm-exact-fields{padding:12px;background:var(--dm-bg);border:1px solid var(--dm-border);border-radius:var(--dm-radius-card)}
 #dm-exact-dialog .dm-exact-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 0}
 #dm-exact-dialog .dm-exact-header .dm-exact-actions{margin:0}

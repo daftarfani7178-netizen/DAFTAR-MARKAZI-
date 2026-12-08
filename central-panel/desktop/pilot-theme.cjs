@@ -31,6 +31,16 @@ const sharedRules=[
  ['button:not(:disabled):hover','border-color:var(--dm-accent)!important;'],
  ['thead th','font-weight:600!important;'],
 ];
+const numericRules=[
+ ['input[type=number]:not([hidden])','border:1px solid var(--dm-control-border)!important;border-radius:var(--dm-radius)!important;background:var(--dm-surface)!important;color:var(--dm-text)!important;min-height:var(--dm-control-height)!important;font-size:var(--dm-fs-control)!important;font-weight:600!important;box-sizing:border-box!important;'],
+ ['input[type=number]:focus','border-color:var(--dm-accent)!important;outline:2px solid var(--dm-accent)!important;outline-offset:1px!important;'],
+ ['input[type=number][readonly]','background:var(--dm-sidebar)!important;'],
+ ['.input-wrap:has(input[type=number])','border:1px solid var(--dm-control-border)!important;border-radius:var(--dm-radius)!important;background:var(--dm-surface)!important;'],
+ ['.input-wrap:has(input[type=number]) input[type=number]','border:0!important;background:transparent!important;'],
+ ['.input-wrap:focus-within','border-color:var(--dm-accent)!important;outline:2px solid var(--dm-accent)!important;outline-offset:1px!important;'],
+ ['.input-wrap .unit,.field .unit','color:var(--dm-text)!important;font-size:var(--dm-fs-control)!important;font-weight:700!important;white-space:nowrap!important;padding-inline:8px!important;'],
+ ['.field-label','font-weight:600!important;'],
+];
 const takeoffRules=[
  ['.dm-quick-audit-note','background:var(--dm-warning-soft)!important;color:var(--dm-warning)!important;border:1px solid var(--dm-border)!important;border-radius:var(--dm-radius)!important;padding:10px 12px!important;font-size:var(--dm-fs-sm)!important;margin:0 0 12px!important;'],
  ['.app-header,.container,.summary-inner','max-width:none!important;padding-inline:var(--dm-page-pad)!important;'],
@@ -84,7 +94,7 @@ function pilotTheme(id,theme){
  const takeoff=id==='rebar'||id==='concrete';
  const scope=':root:is(:not([data-theme]),[data-theme="light"],[data-theme="dark"])';
  const root=':root{color-scheme:'+ (theme==='dark'?'dark':'light')+';'+light+(theme==='dark'?dark:'')+'}'+(native?scope+'{'+mapping+'}'+':root[data-theme="light"]{color-scheme:light;'+light+'}'+':root[data-theme="dark"]{color-scheme:dark;'+dark+'}':':root{'+mapping+'}');
- const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[])].map(([sel,decl])=>(native?sel.split(',').map(s=>scope+' '+s).join(','):sel)+'{'+decl+'}').join('');
+ const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules].map(([sel,decl])=>(native?sel.split(',').map(s=>scope+' '+s).join(','):sel)+'{'+decl+'}').join('');
  return '@media screen{'+root+scoped+'}';
 }
 module.exports={pilotTheme};

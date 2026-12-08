@@ -19,7 +19,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  let project={version:1,name:'',rows:[]},editing=-1,loadError=false,formRevision=0;
  try{const s=localStorage.getItem(key);if(s)project=pt.parse(JSON.parse(s))}catch{loadError=true;status.textContent='داده دقیق قبلی قابل خواندن نیست. از پشتیبان بازیابی کنید؛ بازنویسی خودکار انجام نمی‌شود.'}
  const persist=()=>{if(loadError)throw Error('ابتدا پشتیبان معتبر بازیابی کنید');localStorage.setItem(key,JSON.stringify(project))};
- const labelInput=(parent,label,type='text',value='')=>{const wrap=el('label',label),x=el('input',undefined,{type});x.value=value;if(type==='number'){x.step='any';x.min='0'}wrap.append(x);parent.append(wrap);return x};
+ const labelInput=(parent,label,type='text',value='')=>{const wrap=el('label'),x=el('input',undefined,{type});const caption=el('span',undefined,{class:'dm-exact-field-title'});const parts=label.match(/^(.*)\s*\((mm|cm|m²|m³|m|kg\/m²|kg\/m|%|درجه)\)$/);if(parts){caption.append(document.createTextNode(parts[1]+' '),el('strong','('+parts[2]+')',{class:'dm-exact-unit'}))}else caption.textContent=label;wrap.append(caption);x.value=value;if(type==='number'){x.step='any';x.min='0'}wrap.append(x);parent.append(wrap);return x};
  const select=(parent,label,options)=>{const wrap=el('label',label),x=el('select');for(const [value,name] of options){const opt=el('option',name,{value});x.append(opt)}wrap.append(x);parent.append(wrap);return x};
  const top=el('div',undefined,{class:'dm-exact-grid'});const name=labelInput(top,'نام پروژه','text',project.name);name.maxLength=240;
  const form=el('div',undefined,{class:'dm-exact-grid'}),fields=el('div',undefined,{class:'dm-exact-grid'});
