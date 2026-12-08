@@ -24,13 +24,66 @@ const rules={
  'concrete':[['body','background:var(--dm-bg)!important;'],['.panel,.home-card,.type-card,.item,.kpi,.sub-panel,.modal,.table-wrap',surface],['.panel-head,.summary-strip,thead th,tfoot td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.mini,.btn:not(.warn):not(.ghost),.cad-actions select',field],['.type-card.active:not(.amber),.mode-btn.active,.kpi.primary:not(.amber)',active],['.brand-mark',primary],['tbody tr:hover td','background:var(--dm-hover)!important;']],
  'correspondence':[['.titlebar,.toolbar,.sidebar,.dock','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.fields-card,.modal,.tpl-card,.arch-row',surface],['.fl input:not([type=checkbox]):not([type=radio]),.fl textarea,.fl select,.tselect,.att-row input,.path-row input,.search-box input',field],['.nav-item.on,.nav-sub-item.on,.seg button.on,.tbtn.on',active],['.btn.primary,.brand-mark',primary],['.fl select option,.tselect option','background:var(--dm-surface)!important;color:var(--dm-text)!important;']]
 };
+const sharedRules=[
+ ['body','background:var(--dm-bg)!important;color:var(--dm-text)!important;font-family:var(--dm-font)!important;font-size:var(--dm-fs-body)!important;'],
+ ['button,input,select,textarea','font-family:var(--dm-font)!important;'],
+ ['button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible','outline:2px solid var(--dm-accent)!important;outline-offset:2px;'],
+ ['button:not(:disabled):hover','border-color:var(--dm-accent)!important;'],
+ ['thead th','font-weight:600!important;'],
+];
+const takeoffRules=[
+ ['.app-header,.container,.summary-inner','max-width:none!important;padding-inline:var(--dm-page-pad)!important;'],
+ ['.app-header','padding-block:16px!important;background:var(--dm-bg)!important;gap:var(--dm-gap)!important;'],
+ ['.brand-mark','width:42px!important;height:42px!important;border-radius:var(--dm-radius-card)!important;box-shadow:none!important;background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast)!important;'],
+ ['.brand-mark svg','width:24px!important;height:24px!important;'],
+ ['.brand-text h1','font-size:var(--dm-fs-module)!important;color:var(--dm-text)!important;font-weight:700!important;'],
+ ['.brand-text p,.panel-title p,.type-desc,.field-hint,.unit,.kpi-sub,.sum-item span,.spacer-note,.aux-note','color:var(--dm-muted)!important;font-size:var(--dm-fs-sm)!important;'],
+ ['.container','padding-block:var(--dm-gap) 24px!important;'],
+ ['.panel,.sub-panel,.home-card,.type-card,.item,.kpi,.lap-block,.spacer-calc,.help,.modal,.table-wrap','box-shadow:none!important;border-radius:var(--dm-radius-card)!important;'],
+ ['.panel','margin-bottom:var(--dm-gap)!important;'],
+ ['.panel-head','padding:12px 16px!important;background:var(--dm-surface)!important;border-color:var(--dm-border)!important;'],
+ ['.panel-body','padding:16px!important;'],
+ ['.panel-title h2,.sub-panel h3','font-size:var(--dm-fs-section)!important;color:var(--dm-text)!important;'],
+ ['.step-num,.type-ico,.hc-ico','background:var(--dm-accent-soft)!important;color:var(--dm-accent)!important;border-color:var(--dm-border)!important;box-shadow:none!important;'],
+ ['.type-ico','border-radius:var(--dm-radius)!important;'],
+ ['.type-grid,.geom-grid,.item-fields,.kpis,.results-grid,.home-grid','gap:var(--dm-gap)!important;'],
+ ['.type-card,.home-card','padding:12px!important;background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;transform:none!important;'],
+ ['.type-card.active,.type-card.active.amber,.type-card.active .type-tag,.chip-btn.on,.mode-btn.active,#subTabs[data-accent] .mode-btn.active','background:var(--dm-accent-soft)!important;color:var(--dm-accent)!important;border-color:var(--dm-accent)!important;box-shadow:none!important;'],
+ ['.type-tag,.chip,.hc-badge,.auto-badge','background:var(--dm-sidebar)!important;color:var(--dm-muted)!important;border-color:var(--dm-border)!important;'],
+ ['.type-name,.home-card h3','color:var(--dm-text)!important;font-weight:600!important;'],
+ ['.input-wrap input,.text-input,.select,.mini,.lap-cell input,.waste-box input,.cad-actions select','background:var(--dm-surface)!important;color:var(--dm-text)!important;border:1px solid var(--dm-control-border)!important;border-radius:var(--dm-radius)!important;min-height:var(--dm-control-height)!important;box-shadow:none!important;'],
+ ['.input-wrap input[readonly]','background:var(--dm-sidebar)!important;'],
+ ['.field-label,.field label','color:var(--dm-muted)!important;font-weight:500!important;'],
+ ['.btn,.icon-btn,.mini-btn,.chip-btn,.mode-btn,.back-btn,.cad-cfg,.modal-x','background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;border-radius:var(--dm-radius)!important;box-shadow:none!important;transform:none!important;'],
+ ['.btn:not(.small):not(.icon-only),.mode-btn,.back-btn','min-height:var(--dm-control-height)!important;'],
+ ['.btn.warn,.icon-btn.danger','color:var(--dm-danger)!important;background:var(--dm-danger-soft)!important;border-color:var(--dm-danger)!important;'],
+ ['.cad-run','background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast)!important;border-color:var(--dm-accent-solid)!important;box-shadow:none!important;border-radius:var(--dm-radius)!important;'],
+ ['.summary-strip','background:var(--dm-surface)!important;backdrop-filter:none!important;border-color:var(--dm-border)!important;'],
+ ['.kpi,.kpi.primary,.kpi.amber','background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
+ ['.kpi.primary','border-inline-start:3px solid var(--dm-accent)!important;'],
+ ['.kpi-value,.kpi.primary .kpi-value','font-size:var(--dm-fs-kpi)!important;color:var(--dm-text)!important;'],
+ ['.kpi::after,.home-card::before','display:none!important;'],
+ ['.mode-switch,.lap-block,.help,.spacer-calc,.cad-result,.coupler-out>div,.waste-box','background:var(--dm-sidebar)!important;border-color:var(--dm-border)!important;'],
+ ['.item,.sub-panel,.modal,.table-wrap','background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
+ ['thead th,tfoot td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
+ ['tbody td,.exec-row','color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
+ ['.bar','background:var(--dm-sidebar)!important;'],['.bar>i','background:var(--dm-accent)!important;'],
+ ['.toast','background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;box-shadow:var(--dm-shadow)!important;'],
+ ['.overlay','background:var(--dm-overlay)!important;'],
+ ['.hc-go,.hc-list span::before,.type-card:hover .type-ico,.type-card.active .type-ico,.type-card.active .type-tag','color:var(--dm-accent)!important;'],
+ ['.home-card[data-accent] .hc-go,.home-card[data-accent] .hc-ico','color:var(--dm-accent)!important;'],
+ ['.item-out b,.exec-row b.hi,.sum-item:first-child b','color:var(--dm-accent)!important;'],
+ ['.item-out b.amber,.exec-row b.amber','color:var(--dm-warning)!important;'],
+ ['.item-out b.green,.exec-row b.green','color:var(--dm-success)!important;'],
+];
 function pilotTheme(id,theme){
  if(!Object.hasOwn(maps,id))throw Error('Unknown pilot theme');
  const mapping=maps[id].split(' ').map(x=>{const [a,b]=x.split(':');return '--'+a+':var(--dm-'+b+')!important;'}).join('');
  const native=id==='checklists-asbuilt-shop'||id==='concrete';
+ const takeoff=id==='rebar'||id==='concrete';
  const scope=':root:is(:not([data-theme]),[data-theme="light"],[data-theme="dark"])';
- const root=native?scope+'{'+light+(theme==='dark'?dark:'')+mapping+'}'+':root[data-theme="light"]{'+light+'}'+':root[data-theme="dark"]{'+dark+'}':':root{'+light+(theme==='dark'?dark:'')+mapping+'}';
- const scoped=rules[id].map(([sel,decl])=>(native?sel.split(',').map(s=>scope+' '+s).join(','):sel)+'{'+decl+'}').join('');
+ const root=':root{'+light+(theme==='dark'?dark:'')+'}'+(native?scope+'{'+mapping+'}'+':root[data-theme="light"]{'+light+'}'+':root[data-theme="dark"]{'+dark+'}':':root{'+mapping+'}');
+ const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[])].map(([sel,decl])=>(native?sel.split(',').map(s=>scope+' '+s).join(','):sel)+'{'+decl+'}').join('');
  return '@media screen{'+root+scoped+'}';
 }
 module.exports={pilotTheme};

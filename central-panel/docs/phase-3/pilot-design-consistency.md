@@ -1,0 +1,2 @@
+# Phase 3 — common pilot styling
+Expanded screen-only shared rules for actual rebar/concrete selectors (header, cards, inputs, table, status, navigation and results). All five receive token and focus treatment. Existing native custom palettes remain available; default light/dark follow their existing adapter behavior. No print, legacy source or calculation change. Generated CSS checked for both themes and five pilots; actual GUI/DPI acceptance pending.
