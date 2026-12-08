@@ -9,7 +9,7 @@ const g=createGrid(),lib=createTakeoffLibrary(g);
 const {readCadTable}=require('../shared/cad-table-grid.cjs');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function exportSheets(raw){const w=lib.workbook(raw.workbook),out=[];for(const sh of w.sheets){const ev=g.evaluate(sh);let maxR=0,maxC=0;for(let r=0;r<sh.cells.length;r++)for(let c=0;c<sh.cells[r].length;c++)if(sh.cells[r][c]!==''||sh.styles[r+','+c]){maxR=Math.max(maxR,r);maxC=Math.max(maxC,c)}for(const m of sh.merges){maxR=Math.max(maxR,m[2]);maxC=Math.max(maxC,m[3])}
- const rows=sh.cells.slice(0,maxR+1).map((row,r)=>row.slice(0,maxC+1).map((v,c)=>{const st=sh.styles[r+','+c],x=ev(r,c);if(st?.format==='text')return v;if(v.startsWith('=')){if(typeof x==='number'&&Number.isFinite(x))return x;return String(x)}if(typeof v==='string'&&/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&v.length<=15)return Number(v);return v}));
+ const rows=sh.cells.slice(0,maxR+1).map((row,r)=>row.slice(0,maxC+1).map((v,c)=>{const st=sh.styles[r+','+c],x=ev(r,c);if(st?.format==='text')return v;if(v.startsWith('=')){if(typeof x==='number'&&Number.isFinite(x))return x;return String(x)}if(typeof x==='number'&&Number.isFinite(x))return x;return v}));
  const formulas={};for(let r=0;r<rows.length;r++)for(let c=0;c<rows[r].length;c++){const v=sh.cells[r][c];if(v.startsWith('=')&&typeof rows[r][c]==='number'&&sh.styles[r+','+c]?.format!=='text'&&/^[\x20-\x7e]+$/.test(v)&&!/[!\[\]@]/.test(v))formulas[r+','+c]=v.slice(1)}
  out.push({name:sh.name.replace(/[\[\]:*?\/\\]/g,'_').slice(0,31)||'Sheet',rows,grid:true,styles:sh.styles,formulas,merges:sh.merges,rtl:sh.rtl,freeze:sh.freeze,widths:sh.widths,heights:sh.heights,orientation:raw.orientation,paper:raw.paper});
  }
@@ -25,6 +25,7 @@ function gridHandlers(win){
  return new Map([
  ['grid-output-setting',setting],
  ['grid-clipboard',p=>{if(p?.read===true)return clipboard.readText().slice(0,2*1024*1024+1);if(typeof p?.write==='string'&&p.write.length<=2*1024*1024){clipboard.writeText(p.write);return true}throw Error('Clipboard limit')}],
+ ['grid-preview-xlsx',raw=>{if(!raw||Buffer.byteLength(JSON.stringify(raw))>8*1024*1024)throw Error('Preview limit');return exportSheets(raw).out}],
  ['grid-export',async raw=>{if(busy)return {status:'busy'};busy=true;let view;try{if(!raw||Buffer.byteLength(JSON.stringify(raw))>12*1024*1024||!['xlsx','pdf','json'].includes(raw.type))throw Error('Invalid export');
  const name=raw.type==='json'?'rebar-library-backup.json':'rebar-takeoff.'+raw.type;
  if(raw.type==='pdf'){const html=renderGridPdf(raw),ses=session.fromPartition('dm-grid-report');ses.setPermissionCheckHandler(()=>false);ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));ses.webRequest.onBeforeRequest((req,cb)=>cb({cancel:!req.url.startsWith('data:text/html;base64,')}));view=new WebContentsView({webPreferences:{session:ses,sandbox:true,nodeIntegration:false,javascript:false}});await view.webContents.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));const pdf=await view.webContents.printToPDF({pageSize:raw.paper==='A3'?'A3':'A4',landscape:raw.orientation!=='portrait',printBackground:true,margins:{top:.4,bottom:.4,left:.4,right:.4}});return await showPdfPreview(win,pdf,name)}
