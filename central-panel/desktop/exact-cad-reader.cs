@@ -176,7 +176,7 @@ internal static class ExactCadReader
                 || Convert.ToInt32((object)after.GetVariable("SECURELOAD"), Invariant) != secureLoad)
                 return Reply("DRAWING_CHANGED");
             Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
-                drawing = (string)document.Name, insunits, status = (mode == "attributes" ? blocks.Count : entities.Count) == 0 ? "empty" : "done", entities, polygons, areaResult, blocks }));
+                drawing = (string)document.Name, drawingKey = Identity(fullName, 0L, 0L), insunits, status = (mode == "attributes" ? blocks.Count : entities.Count) == 0 ? "empty" : "done", entities, polygons, areaResult, blocks }));
             return 0;
         }
         catch (COMException error)

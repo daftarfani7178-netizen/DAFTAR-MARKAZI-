@@ -14,6 +14,7 @@ async function showPdfPreview(parent,pdf,name){
   const url=pathToFileURL(file).href;
   win=new BrowserWindow({parent,width:1100,height:850,minWidth:640,minHeight:500,title:'پیش‌نمایش PDF | دفتر فنی',show:false,webPreferences:{partition:'dm-pdf-preview',plugins:true,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
   const wc=win.webContents;
+  wc.session.setPermissionCheckHandler(()=>false);wc.session.setPermissionRequestHandler((_wc,_permission,reply)=>reply(false));
   wc.setWindowOpenHandler(()=>({action:'deny'}));
   wc.on('will-navigate',(event,target)=>{if(target!==url)event.preventDefault()});
   wc.on('will-redirect',(event)=>event.preventDefault());

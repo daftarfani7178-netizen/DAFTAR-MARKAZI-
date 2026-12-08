@@ -15,7 +15,7 @@ function createProjectTools(engine,catalog){
   const scope=['member','mark','reference'];
   return rows.findIndex((old,i)=>{
    if(i===editing)return false;
-   if(row.origin&&old.origin)return row.origin.documentId===old.origin.documentId&&row.origin.handle===old.origin.handle;
+   if(row.origin&&old.origin)return row.origin.handle===old.origin.handle&&(row.origin.documentId===old.origin.documentId||Boolean(row.origin.drawingKey&&old.origin.drawingKey===row.origin.drawingKey));
    if(old.model!==row.model||!scope.every(k=>canonical(old[k])===canonical(row[k])))return false;
    const previous=canonical(old.label);
    if(group?.some(x=>canonical(x)===previous))return true;
@@ -27,7 +27,7 @@ function createProjectTools(engine,catalog){
   if(!row||!modelIds.has(row.model)||!Object.hasOwn(engine.fields,row.method))throw Error('Invalid model or method');
   const data={};for(const [key] of engine.fields[row.method]){const v=row.data?.[key];if((typeof v!=='string'&&typeof v!=='number')||String(v).length>(key==='bends'?240:64))throw Error('Invalid field');data[key]=v}
   const out={model:row.model,method:row.method,label:str(row.label),member:str(row.member),mark:str(row.mark),shape:str(row.shape),reference:str(row.reference),source:row.source,unit:row.unit,count:row.count,waste:row.waste,data};
-  if(row.origin!==undefined){if(!row.origin||! /^[A-F0-9]{64}$/.test(row.origin.documentId)||! /^[A-F0-9]{1,32}$/.test(row.origin.handle))throw Error('Invalid CAD origin');out.origin={documentId:row.origin.documentId,handle:row.origin.handle}}
+  if(row.origin!==undefined){if(!row.origin||! /^[A-F0-9]{64}$/.test(row.origin.documentId)||! /^[A-F0-9]{1,32}$/.test(row.origin.handle))throw Error('Invalid CAD origin');if(row.origin.drawingKey!==undefined&&!/^[A-F0-9]{64}$/.test(row.origin.drawingKey))throw Error('Invalid drawing identity');out.origin={documentId:row.origin.documentId,handle:row.origin.handle,...(row.origin.drawingKey?{drawingKey:row.origin.drawingKey}:{})}}
   if(!out.label.trim()||!out.reference.trim()||!['site','factory'].includes(out.source))throw Error('Required label, drawing reference or source');
   const r=engine.calculate(out);out.unit=r.unit;return out;
  }
@@ -47,7 +47,7 @@ function createProjectTools(engine,catalog){
   const groups=new Map();for(const row of p.rows){const r=engine.calculate(row);if(r.kgm===null||r.totalLength===null)continue;const key=JSON.stringify([Number(row.data.diameter),r.kgm,row.source]);const old=groups.get(key)||{dia:Number(row.data.diameter),mass:r.kgm,source:row.source,pieces:0,length:0,weight:0,waste:0};old.pieces+=r.pieces;old.length+=r.totalLength;old.weight+=r.quantity;old.waste+=r.withWaste;groups.set(key,old)}
   return [['قطر mm','جرم واحد kg/m','منبع','تعداد شاخه','طول کل m','وزن خالص kg','وزن با پرت kg'],...[...groups.values()].sort((a,b)=>a.dia-b.dia).map(r=>[r.dia,r.mass,r.source==='site'?'کارگاه':'کارخانه',r.pieces,r.length,r.weight,r.waste])];
  }
- function sourceTable(p){return [['پوز','شرح','مرجع','شناسه نقشه','Handle'],...p.rows.filter(r=>r.origin).map(r=>[r.mark,r.label,r.reference,r.origin.documentId,r.origin.handle])]}
+ function sourceTable(p){return [['پوز','شرح','مرجع','شناسه جلسه نقشه','شناسه پایدار مسیر','Handle'],...p.rows.filter(r=>r.origin).map(r=>[r.mark,r.label,r.reference,r.origin.documentId,r.origin.drawingKey||'',r.origin.handle])]}
  function csv(p){const safe=v=>{let s=String(v??'');if(typeof v==='string'&&(/^\s*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s)))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};return '\ufeff'+table(p).map(row=>row.map(safe).join(',')).join('\r\n')}
  function summaryTable(p){return [['قلم','منبع','واحد','قطر mm','kg/m','مقدار خالص','مقدار با پرت'],...totals(p.rows).map(r=>[r.label,r.source,r.unit,r.diameter,r.kgm,r.quantity,r.withWaste])]}
  return {normalize,parse,totals,csv,table,summaryTable,bbsTable,sourceTable,conflictingRow};
