@@ -5,7 +5,7 @@ const api={
  saveBinary:(name,b64)=>invoke('save-binary',{name,b64}),
  saveText:(name,text)=>invoke('save-text',{name,text}),
  openText:()=>invoke('open-text'),
- exactPdf:project=>invoke('exact-pdf',project),
+ exactPdf:project=>invoke('exact-pdf',project),exactPdfPreview:project=>invoke('exact-pdf-preview',project),reportPreview:()=>invoke('report-preview'),
  exactCadRead:request=>invoke('exact-cad-read',request),exactCadProbe:()=>invoke('exact-cad-probe'),exactCadCancel:()=>invoke('exact-cad-cancel'),
  info:()=>invoke('app:info'),getSettings:()=>invoke('settings:get'),saveSettings:patch=>invoke('settings:save',patch),
  archiveList:()=>invoke('archive:list'),archiveRemove:p=>invoke('archive:remove',p),archiveClear:p=>invoke('archive:clear',p),archiveOpen:p=>invoke('archive:open',p),archiveReveal:p=>invoke('archive:reveal',p),

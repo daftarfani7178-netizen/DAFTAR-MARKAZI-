@@ -16,12 +16,12 @@ function renderExactReport(raw) {
   const table = ([head, ...rows]) => '<table><thead><tr>' + head.map(v => '<th>' + escape(v) + '</th>').join('')
     + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(v => '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
   return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>متره دقیق و لیستوفر</title>'
-    + '<style>body{font:10px "Segoe UI",sans-serif;color:#171719}h1{font-size:20px}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #aaa;padding:4px;overflow-wrap:anywhere;text-align:start}th{background:#ececf4}tr{break-inside:avoid}thead{display:table-header-group}</style>'
+    + '<style>body{font:11px "Segoe UI",sans-serif;color:#171719}h1{font-size:20px}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #aaa;padding:4px;overflow-wrap:anywhere;text-align:start}th{background:#eef0ff;color:#1d1c1a}tr{break-inside:avoid}thead{display:table-header-group}</style>'
     + '<h1>متره دقیق و لیستوفر</h1><p>پروژه — ' + escape(project.name) + '</p><h2>ریز متره</h2>'
-    + table(tools.table(project).map(row => row.slice(1, -1))) + '<h2>خلاصهٔ اقلام</h2>' + table(tools.summaryTable(project));
+    + table(tools.table(project).map(row => [row[2],row[3],row[4],row[5],row[6],row[9],row[11],row[17],row[19],row[13],row[15],row[16]])) + '<h2>خلاصهٔ اقلام</h2>' + table(tools.summaryTable(project));
 }
 
-function createExactReportHandler(win) {
+function createExactReportHandler(win, preview = false) {
   const { app, dialog, session, WebContentsView } = require('electron');
   let busy = false;
   return async raw => {
@@ -31,12 +31,12 @@ function createExactReportHandler(win) {
     try {
       const html = renderExactReport(raw);
       if (Buffer.byteLength(html) > 4 * 1024 * 1024) throw Error('گزارش بیش از حد بزرگ است.');
-      const target = await dialog.showSaveDialog(win, {
+      const target = preview ? null : await dialog.showSaveDialog(win, {
         title: 'چاپ متره دقیق به PDF', defaultPath: path.join(app.getPath('documents'), 'exact-takeoff.pdf'),
         filters: [{ name: 'PDF', extensions: ['pdf'] }],
       });
-      if (target.canceled || !target.filePath) return { status: 'cancelled' };
-      if (path.extname(target.filePath).toLowerCase() !== '.pdf') throw Error('پسوند فایل PDF لازم است.');
+      if (!preview && (target.canceled || !target.filePath)) return { status: 'cancelled' };
+      if (!preview && path.extname(target.filePath).toLowerCase() !== '.pdf') throw Error('پسوند فایل PDF لازم است.');
       const isolated = session.fromPartition('dm-exact-report');
       isolated.setPermissionCheckHandler(() => false);
       isolated.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
@@ -46,6 +46,7 @@ function createExactReportHandler(win) {
       contents.setWindowOpenHandler(() => ({ action: 'deny' }));
       await contents.loadURL('data:text/html;base64,' + Buffer.from(html).toString('base64'));
       const pdf = await contents.printToPDF({ pageSize: 'A3', landscape: true, printBackground: true, margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 } });
+      if(preview)return await require('./pdf-preview.cjs').showPdfPreview(win,pdf,'exact-takeoff.pdf');
       await writeFile(target.filePath, pdf);
       return { status: 'done' };
     } finally {

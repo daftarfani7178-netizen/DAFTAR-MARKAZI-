@@ -15,6 +15,7 @@ const {rendererScript}=require('./rebar-parameter-links.cjs');
 const {quickAuditScript}=require('./rebar-quick-audit.cjs');
 const {exactRendererScript}=require('./exact-workspace.cjs');
 const {reportExportScript}=require('./report-exports.cjs');
+const {createLegacyPreview,printPreviewScript}=require('./pdf-preview.cjs');
 const {createExactReportHandler}=require('./exact-report.cjs');
 const {createExactCad}=require('./exact-cad.cjs');
 function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')}
@@ -73,14 +74,14 @@ function createPilots(win){
    for(const resource of module.verified||[])await verifyFile(path.join(repoRoot,resource.path),resource.blob);
    if(module.bridge==='concrete')item.handlers=concreteHandlers(win);
    if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
-   if(exact){item.handlers??=new Map();item.handlers.set('exact-pdf',createExactReportHandler(win));}
+   if(exact){item.handlers??=new Map();item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));}
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop')await wc.executeJavaScript(asbuiltPerformanceScript());
-   if(id==='rebar'||id==='concrete'){await wc.executeJavaScript(exactRendererScript(id));await wc.executeJavaScript(reportExportScript(id));}
+   if(id==='rebar'||id==='concrete'){await wc.executeJavaScript(exactRendererScript(id));await wc.executeJavaScript(reportExportScript(id));await wc.executeJavaScript(printPreviewScript());}
   })();
   return item;
  }

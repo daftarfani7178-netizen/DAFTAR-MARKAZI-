@@ -68,11 +68,11 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  const downloads=el('div',undefined,{class:'dm-exact-actions'});
  function download(filename,body,type){const url=URL.createObjectURL(new Blob([body],{type}));const link=el('a',undefined,{href:url,download:filename});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  downloads.append(button('خروجی Excel',()=>{try{const p=pt.parse({...project,name:name.value});download('exact-takeoff.xlsx',makeXlsx([{name:'متره دقیق',report:true,title:'ریز متره اجرایی و لیستوفر',subtitle:'پروژه: '+p.name,rows:pt.table(p)},{name:'خلاصه اقلام',report:true,title:'خلاصه مقادیر و اقلام',subtitle:'پروژه: '+p.name,rows:pt.summaryTable(p)}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}catch(e){status.textContent=e.message}}),button('خروجی CSV (Excel)',()=>{try{download('exact-takeoff.csv',pt.csv(pt.parse({...project,name:name.value})),'text/csv;charset=utf-8')}catch(e){status.textContent=e.message}}),button('پشتیبان JSON',()=>{try{download('exact-takeoff.json',JSON.stringify(pt.parse({...project,name:name.value}),null,2),'application/json')}catch(e){status.textContent=e.message}}));
- const print=button('چاپ متره دقیق / PDF',async()=>{
+ const print=button('پیش‌نمایش و چاپ متره دقیق',async()=>{
   print.disabled=true;
   try {
-   const result=await window.api.exactPdf(pt.parse({...project,name:name.value}));
-   status.textContent=result.status==='done'?'گزارش PDF ذخیره شد.':'ذخیرهٔ PDF لغو شد.';
+   const result=await window.api.exactPdfPreview(pt.parse({...project,name:name.value}));
+   status.textContent=result.status==='preview'?'پیش‌نمایش باز شد؛ ذخیره یا چاپ را در پنجره گزارش انجام دهید.':'پیش‌نمایش لغو شد.';
   } catch(e){status.textContent='چاپ متره دقیق ناموفق بود: '+e.message}
   finally{print.disabled=false}
  });

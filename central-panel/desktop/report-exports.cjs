@@ -15,7 +15,7 @@ function installReportExports(id,build){
   }catch(e){toast('خروجی Excel ناموفق: '+e.message)}});
  }else if(id==='concrete'){
   const b=document.getElementById('btnXlsx');b.removeEventListener('click',exportXlsx);
-  b.addEventListener('click',()=>{try{const sheets=buildSheets().map((s,i)=>{const raw=s.rows.map(r=>r.map(c=>typeof c==='object'&&c!==null?c.v:c));const rows=raw.slice(i===0?3:1);return report(s.name,rows,'پروژه: '+(state.project||'—'),s.widths)});download('concrete-takeoff.xlsx',sheets)}catch(e){toast('خروجی Excel ناموفق: '+e.message)}});
+  b.addEventListener('click',()=>{try{const sheets=buildSheets().map((s,i)=>{const raw=s.rows.map(r=>r.map(c=>typeof c==='object'&&c!==null?c.v:c));const rows=raw.slice(i===0?3:1);if(i>0)for(let k=1;k<rows.length-1;k++){const r=rows[k];if(s.name&&String(rows[0][7]).includes('kg')){for(const j of [7,8]){const n=Number(String(r[j]).replace(/[,٬]/g,''));if(Number.isFinite(n)&&String(r[j]).trim())r[j]=n}}}return report(s.name,rows,'پروژه: '+(state.project||'—'),s.widths)});download('concrete-takeoff.xlsx',sheets)}catch(e){toast('خروجی Excel ناموفق: '+e.message)}});
  }
 }
 function reportExportScript(id){return '('+installReportExports.toString()+')('+JSON.stringify(id)+','+buildExactXlsx.toString()+');'}
