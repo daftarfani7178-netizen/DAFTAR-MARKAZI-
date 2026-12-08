@@ -60,7 +60,7 @@ function gridHandlers(win){
  const {app,dialog,clipboard,session,WebContentsView}=require('electron');let busy=false;
  return new Map([
  ['grid-output-setting',setting],
- ['grid-clipboard',p=>{if(p?.read===true)return clipboard.readText().slice(0,2*1024*1024+1);if(typeof p?.write==='string'&&p.write.length<=2*1024*1024){clipboard.writeText(p.write);return true}throw Error('Clipboard limit')}],
+ ['grid-clipboard',p=>{if(p?.formats===true)return {text:clipboard.readText().slice(0,2*1024*1024+1),html:clipboard.readHTML().slice(0,2*1024*1024+1)};if(p?.read===true)return clipboard.readText().slice(0,2*1024*1024+1);if(typeof p?.write==='string'&&p.write.length<=2*1024*1024){clipboard.writeText(p.write);return true}throw Error('Clipboard limit')}],
  ['grid-preview-xlsx',raw=>{if(!raw||Buffer.byteLength(JSON.stringify(raw))>8*1024*1024)throw Error('Preview limit');return exportSheets(raw).out}],
  ['grid-export',async raw=>{if(busy)return {status:'busy'};busy=true;let view;try{if(!raw||Buffer.byteLength(JSON.stringify(raw))>12*1024*1024||!['xlsx','pdf','json'].includes(raw.type))throw Error('Invalid export');
  const name=raw.type==='json'?'rebar-library-backup.json':'rebar-takeoff.'+raw.type;

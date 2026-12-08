@@ -4,3 +4,8 @@ test('rectangular paste preserves blank, quoted and Persian cells',()=>{const s=
 test('formula references, cycles, IF and SUMIF',()=>{const s=g.sheet();s.cells[0]=['16','2','=A1*B1','=SUMIF(A1:A1,16,C1:C1)','=IF(B1>0,C1,1/0)','=F1'];const e=g.evaluate(s);assert.equal(e(0,2),32);assert.equal(e(0,3),32);assert.equal(e(0,4),32);assert.equal(e(0,5),'#CYCLE!')});
 test('weight aggregation validates explicit units',()=>{const s=g.sheet();s.cells=[['قطر','وزن'],['16','2'],['16','3'],['12','1']];const r=g.summary(s,{start:1,diameter:0,mode:'weight',weight:1,weightUnit:'t',waste:5});assert.equal(r.rows[1].kg,5000);assert.equal(r.rows[1].orderKg,5250);assert.equal(r.errors.length,0)});
 test('unsupported functions are rejected even in an unused IF branch',()=>{const s=g.sheet();s.cells=[['=IF(1,42,WEBSERVICE("test"))','=ROUND(1.005,2)','=ROUND(0.49999999999,0)','=#REF!']];const e=g.evaluate(s);assert.equal(e(0,0),'#NAME?');assert.equal(e(0,1),1.01);assert.equal(e(0,2),0);assert.equal(e(0,3),'#REF!')});
+test('Excel clipboard restores wholly blank edge columns and rows without using HTML cell content',()=>{
+ const format='<meta name=ProgId content=Excel.Sheet><table><col span=4><tr><td>ignored</td></tr><tr><td></td></tr><tr><td><script>invalid</script></td></tr></table>';
+ assert.deepEqual(g.clipboardMatrix('\t001\r\n\t2.5\r\n',format),[['','001','',''],['','2.5','',''],['','','','']]);
+ assert.deepEqual(g.clipboardMatrix('99',format.replace('Excel.Sheet','Other.Sheet')),[['99']]);
+});

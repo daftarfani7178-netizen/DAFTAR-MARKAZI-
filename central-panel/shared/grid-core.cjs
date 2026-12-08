@@ -10,6 +10,19 @@ function createGrid(){
  function parseTSV(s){if(typeof s!=='string'||s.length>MAX)throw Error('متن بیش از حد بزرگ');s=s.replace(/^\ufeff/,'');let rows=[],row=[],v='',q=false,closed=false;const push=()=>{row.push(text(v));v='';closed=false;if(row.length>C)throw Error('ستون زیاد')};const line=()=>{push();rows.push(row);row=[];if(rows.length>R)throw Error('سطر زیاد')};
  for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch==='"'){if(s[i+1]==='"'){v+='"';i++}else{q=false;closed=true}}else v+=ch;continue}if(ch==='\t'){push();continue}if(ch==='\n'||ch==='\r'){if(ch==='\r'&&s[i+1]==='\n')i++;line();continue}if(closed)throw Error('نقل‌قول نامعتبر');if(ch==='"'&&!v){q=true;continue}v+=ch}if(q)throw Error('نقل‌قول باز');if(!/[\r\n]$/.test(s)||row.length||v||closed||!rows.length)line();return matrix(rows)}
  const tsv=a=>a.map(r=>r.map(v=>/[\t\r\n"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v).join('\t')).join('\r\n');
+ function clipboardMatrix(plain,html=''){
+  const cells=parseTSV(plain);
+  if(typeof html!=='string'||html.length>MAX||!/<meta\s+name\s*=\s*["']?ProgId["']?\s+content\s*=\s*["']?Excel\.Sheet/i.test(html))return cells;
+  // Excel omits completely empty outer rows/columns from text/plain. Read only the size of its first HTML table.
+  const table=/<table\b[^>]*>([\s\S]*?)<\/table\s*>/i.exec(html)?.[1];if(!table)return cells;
+  const rows=[...table.matchAll(/<tr(?:\s[^>]*)?>([\s\S]*?)<\/tr\s*>/gi)];
+  const span=(tag,name)=>Number(new RegExp('\\s'+name+'\\s*=\\s*["\']?(\\d+)','i').exec(tag)?.[1]||1);
+  const cols=[...table.matchAll(/<col\b[^>]*>/gi)].reduce((total,[tag])=>total+span(tag,'span'),0);
+  const widest=rows.reduce((max,[,row])=>Math.max(max,[...row.matchAll(/<t[dh]\b[^>]*>/gi)].reduce((n,[tag])=>n+span(tag,'colspan'),0)),cols);
+  const height=Math.max(cells.length,rows.length),width=Math.max(cells[0].length,widest);
+  if(height>R||width>C)throw Error('محدودهٔ Excel از ظرفیت جدول بیشتر است.');
+  return matrix(Array.from({length:height},(_,r)=>Array.from({length:width},(_,c)=>cells[r]?.[c]??'')));
+ }
  const norm=s=>String(s).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.');
  const num=v=>{if(typeof v==='number'&&Number.isFinite(v))return v;const s=norm(v).trim();if(!s)return 0;if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s)||!Number.isFinite(Number(s)))throw Error('#VALUE!');return Number(s)};
  function sheet(name='لیستوفر'){return {name,cells:empty(),styles:{},merges:[],figures:{},widths:{},heights:{},rtl:false,freeze:false}}
@@ -101,6 +114,6 @@ function createGrid(){
   }
   b.styles=styles;b.figures=figures;b.merges=shifts;return validateSheet(b);
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,tsv,sheet,validateSheet,paste,evaluate,summary,num,shiftFormula,structure};
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,tsv,sheet,validateSheet,paste,evaluate,summary,num,shiftFormula,structure};
 }
 module.exports={createGrid};
