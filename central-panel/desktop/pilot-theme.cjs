@@ -90,11 +90,18 @@ const takeoffRules=[
 function pilotTheme(id,theme){
  if(!Object.hasOwn(maps,id))throw Error('Unknown pilot theme');
  const mapping=maps[id].split(' ').map(x=>{const [a,b]=x.split(':');return '--'+a+':var(--dm-'+b+')!important;'}).join('');
- const native=id==='checklists-asbuilt-shop'||id==='concrete';
  const takeoff=id==='rebar'||id==='concrete';
- const scope=':root:is(:not([data-theme]),[data-theme="light"],[data-theme="dark"])';
- const root=':root{color-scheme:'+ (theme==='dark'?'dark':'light')+';'+light+(theme==='dark'?dark:'')+'}'+(native?scope+'{'+mapping+'}'+':root[data-theme="light"]{color-scheme:light;'+light+'}'+':root[data-theme="dark"]{color-scheme:dark;'+dark+'}':':root{'+mapping+'}');
- const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules].map(([sel,decl])=>(native?sel.split(',').map(s=>scope+' '+s).join(','):sel)+'{'+decl+'}').join('');
+ // Central panel is the only theme authority, including legacy custom palettes.
+ const root=':root{color-scheme:'+(theme==='dark'?'dark':'light')+'!important;'+light+(theme==='dark'?dark:'')+mapping+'}';
+ const perf=id==='checklists-asbuilt-shop'?[
+  ['.item','content-visibility:auto;contain-intrinsic-size:auto 112px;transition:none!important;box-shadow:none!important;'],
+  ['.item:hover','box-shadow:none!important;'],
+  ['.sec,.st,.bar>i,.iconbtn,.tab','transition:none!important;'],
+  ['header','background:var(--dm-surface)!important;'],
+  ['header::after','background:none!important;'],
+  ['.toolbar','background:var(--dm-bg)!important;']
+ ]:[];
+ const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules,...perf].map(([sel,decl])=>sel+'{'+decl+'}').join('');
  return '@media screen{'+root+scoped+'}';
 }
 module.exports={pilotTheme};

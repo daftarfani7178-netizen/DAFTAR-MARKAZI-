@@ -9,6 +9,8 @@ const {concreteHandlers,concreteRendererScript}=require('./concrete-pilot.cjs');
 const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
 const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
+const {centralThemeScript}=require('./central-theme.cjs');
+const {asbuiltPerformanceScript}=require('./asbuilt-performance.cjs');
 const {rendererScript}=require('./rebar-parameter-links.cjs');
 const {quickAuditScript}=require('./rebar-quick-audit.cjs');
 const {exactRendererScript}=require('./exact-workspace.cjs');
@@ -31,7 +33,7 @@ function createPilots(win){
   return result;
  });
  function hideViews(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
- function hide(){cadEpoch++;exactCad.cancel();requestedId=null;active=null;hideViews()}
+ function hide(){sequence++;cadEpoch++;exactCad.cancel();requestedId=null;active=null;hideViews()}
  function signal(id,status){if(!disposed&&!win.isDestroyed())win.webContents.send('panel:pilot-status',{id,status})}
  async function init(id){
   const module=lookup(id);if(!module)throw Error('Unknown pilot');
@@ -76,6 +78,7 @@ function createPilots(win){
    await wc.loadFile(file);
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
+   if(id==='checklists-asbuilt-shop')await wc.executeJavaScript(asbuiltPerformanceScript());
    if(id==='rebar'||id==='concrete')await wc.executeJavaScript(exactRendererScript(id));
   })();
   return item;
@@ -87,6 +90,7 @@ function createPilots(win){
    const wc=item.view.webContents;
    if(wc.isDestroyed())throw Error('Pilot closed');
    const key=await wc.insertCSS(pilotTheme(item.module.id,mode),{cssOrigin:'user'});
+   try{await wc.executeJavaScript(centralThemeScript(item.module.id,mode));}catch(error){await wc.removeInsertedCSS(key);throw error;}
    if(item.themeKey)await wc.removeInsertedCSS(item.themeKey);
    item.themeKey=key;item.theme=mode;
   });
@@ -95,17 +99,19 @@ function createPilots(win){
  async function update(payload){
   const nextId=payload?.id??null;
   if(requestedId!==nextId){cadEpoch++;exactCad.cancel();requestedId=nextId;}
-  const ticket=++sequence;hideViews();active=null;
-  if(payload===null)return {status:'hidden'};
+  if(payload===null){hide();return {status:'hidden'};}
+  const ticket=++sequence;
+  if(active!==nextId){hideViews();active=null;}
   const id=payload?.id;
   if(!lookup(id))return {status:'rejected'};
   const bounds=safeBounds(payload.rect,win.getContentBounds());
-  if(!bounds)return {status:'hidden'};
+  if(!bounds){hide();return {status:'hidden'};}
   try{
    const item=await init(id);await item.ready;await syncTheme(item,payload.theme);
    if(disposed||ticket!==sequence)return {status:'stale'};
    if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};
-   item.view.setBounds(bounds);item.view.setVisible(true);active=id;
+   if(!item.bounds||Object.keys(bounds).some(k=>item.bounds[k]!==bounds[k])){item.view.setBounds(bounds);item.bounds=bounds;}
+   if(active!==id){item.view.setVisible(true);active=id;}
    return {status:'ready'};
   }catch{
    if(ticket===sequence&&!disposed)signal(id,'failed');
