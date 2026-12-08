@@ -14,6 +14,7 @@ const {asbuiltPerformanceScript}=require('./asbuilt-performance.cjs');
 const {rendererScript}=require('./rebar-parameter-links.cjs');
 const {quickAuditScript}=require('./rebar-quick-audit.cjs');
 const {exactRendererScript}=require('./exact-workspace.cjs');
+const {gridRendererScript}=require('./rebar-grid.cjs');
 const {reportExportScript}=require('./report-exports.cjs');
 const {createLegacyPreview,printPreviewScript}=require('./pdf-preview.cjs');
 const {createExactReportHandler}=require('./exact-report.cjs');
@@ -81,7 +82,7 @@ function createPilots(win){
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop')await wc.executeJavaScript(asbuiltPerformanceScript());
-   if(id==='rebar'||id==='concrete'){await wc.executeJavaScript(exactRendererScript(id));await wc.executeJavaScript(reportExportScript(id));await wc.executeJavaScript(printPreviewScript());}
+   if(id==='rebar'||id==='concrete'){await wc.executeJavaScript(id==='rebar'?gridRendererScript():exactRendererScript(id));await wc.executeJavaScript(reportExportScript(id));await wc.executeJavaScript(printPreviewScript());}
   })();
   return item;
  }
