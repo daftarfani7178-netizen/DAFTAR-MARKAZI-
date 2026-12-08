@@ -26,3 +26,17 @@ test('a single native surface with no Boolean result still yields its local area
  const raw={...base,entities:[base.entities[0]],polygons:[],areaResult:null};
  assert.equal(bridge.validateLiveResponse(raw,'req','area').value,20);
 });
+test('connection status is bound to its request and does not require a selection',()=>{
+ const raw={version:1,requestId:'req',mode:'status',status:'ready',drawing:'test.dwg',cadVersion:'24.3s',insunits:0};
+ assert.deepEqual(bridge.validateConnection(raw,'req'),{status:'ready',drawing:'test.dwg',cadVersion:'24.3s',insunits:0});
+ assert.equal(bridge.validateConnection(raw,'old').code,'INVALID_RESPONSE');
+ assert.equal(bridge.validateConnection({...raw,cadVersion:'24.3\n'},'req').code,'INVALID_RESPONSE');
+});
+test('length preview converts to meters, deduplicates and validates selection on apply',()=>{
+ const line={handle:'A',type:'LINE',length:4000};
+ const raw={...base,mode:'length',insunits:4,polygons:[],entities:[line,{...line,handle:'a'},{handle:'B',type:'LINEAR_DIMENSION',length:1500}]};
+ const result=bridge.validateLiveResponse(raw,'req','length');
+ assert.equal(result.value,5.5);
+ assert.deepEqual(result.lines,[{handle:'A',type:'LINE',length:4},{handle:'B',type:'LINEAR_DIMENSION',length:1.5}]);
+ assert.throws(()=>bridge.validateLiveResponse({...raw,entities:[line]},'req','length',[],result.selection),/selection changed/);
+});

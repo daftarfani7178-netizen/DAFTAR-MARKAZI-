@@ -10,6 +10,15 @@ const reader = path.join(__dirname, '.exact-cad-bin', 'exact-cad-reader.exe');
 const contract = createCadContract();
 const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
+const safeText = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit && !/[\x00-\x1f]/.test(value);
+const errorResult = code => ({ status: 'error', code });
+
+function validateConnection(raw, requestId) {
+  if (raw?.version !== 1 || raw.requestId !== requestId || raw.mode !== 'status' || raw.status !== 'ready'
+    || !safeText(raw.cadVersion, 64) || !Number.isInteger(raw.insunits) || raw.insunits < 0)
+    return errorResult('INVALID_RESPONSE');
+  return { status: 'ready', drawing: raw.drawing, cadVersion: raw.cadVersion, insunits: raw.insunits };
+}
 
 function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelection) {
   if (!raw || raw.requestId !== requestId || raw.mode !== mode || !Array.isArray(raw.entities)) throw Error('Wrong request');
@@ -56,7 +65,11 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
   }
   const r = contract.measure(raw, { requestId, mode, documentId: raw.documentId });
   const factor = r.metersPerUnit;
+  const lines = mode === 'length' && r.status === 'done'
+    ? [...new Map(raw.entities.map(e => [e.handle.toUpperCase(), { handle: e.handle.toUpperCase(), type: e.type, length: e.length * factor }])).values()]
+    : undefined;
   return { ...r, drawing: raw.drawing, selection,
+    ...(lines ? { lines } : {}),
     ...(mode==='area' && r.status==='done' ? { candidates: raw.entities.map(e=>({handle:e.handle.toUpperCase(),type:e.type,area:e.area*factor*factor})) } : {}),
     ...(details ? { outerArea: details.outerArea*factor*factor, openingArea:details.openingArea*factor*factor,
       openingHandles: openings.map(h=>h.toUpperCase()) } : {}) };
@@ -64,38 +77,45 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
 
 function createExactCad() {
   let current;
+  async function query(mode, openings = []) {
+    if (process.platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
+    if (current) return { error: errorResult('BUSY') };
+    const requestId = randomBytes(16).toString('hex');
+    const operation = new AbortController();
+    current = operation;
+    try {
+      const args = [requestId, mode];
+      if (openings.length) args.push(openings.map(h => h.toUpperCase()).join(','));
+      const { stdout } = await run(reader, args, {
+        shell: false, windowsHide: true, timeout: 10000, maxBuffer: 512 * 1024, signal: operation.signal,
+      });
+      const raw = JSON.parse(stdout);
+      if (raw?.code) return { error: errorResult(raw.code) };
+      if (typeof raw?.documentId !== 'string' || !/^[A-F0-9]{64}$/.test(raw.documentId) || !safeText(raw.drawing, 256))
+        return { error: errorResult('INVALID_RESPONSE') };
+      return { raw, requestId };
+    } catch (error) {
+      if (operation.signal.aborted) return { error: { status: 'cancelled' } };
+      return { error: errorResult(error.code === 'ENOENT' ? 'READER_MISSING' : error.killed ? 'TIMEOUT' : 'READ_FAILED') };
+    } finally {
+      current = undefined;
+    }
+  }
   return {
     cancel() {
       current?.abort();
       return { status: 'cancelled' };
     },
+    async probe() {
+      const { raw, requestId, error } = await query('status');
+      return error ?? validateConnection(raw, requestId);
+    },
     async read(request) {
       const { mode, unitless, openings = [], selection } = request ?? {};
       if (!['length', 'area'].includes(mode) || (unitless !== undefined && !units.includes(unitless)) || !Array.isArray(openings) || openings.length > 64 || openings.some(h => typeof h !== 'string' || !/^[a-f0-9]{1,32}$/i.test(h)) || (mode !== 'area' && openings.length) || (selection !== undefined && (typeof selection !== 'string' || !/^[a-f0-9]{64}$/.test(selection))))
         return { status: 'error', code: 'INVALID_REQUEST' };
-      if (process.platform !== 'win32') return { status: 'error', code: 'WINDOWS_ONLY' };
-      if (current) return { status: 'error', code: 'BUSY' };
-      const requestId = randomBytes(16).toString('hex');
-      const operation = new AbortController();
-      current = operation;
-      let raw;
-      try {
-        const args = [requestId, mode];
-        if (openings.length) args.push(openings.map(h=>h.toUpperCase()).join(','));
-        const { stdout } = await run(reader, args, {
-          shell: false, windowsHide: true, timeout: 10000, maxBuffer: 512 * 1024, signal: operation.signal,
-        });
-        raw = JSON.parse(stdout);
-      } catch (error) {
-        if (operation.signal.aborted) return { status: 'cancelled' };
-        return { status: 'error', code: error.code === 'ENOENT' ? 'READER_MISSING' : error.killed ? 'TIMEOUT' : 'READ_FAILED' };
-      } finally {
-        current = undefined;
-      }
-      if (raw?.code) return { status: 'error', code: raw.code };
-      if (typeof raw?.documentId !== 'string' || !/^[A-F0-9]{64}$/.test(raw.documentId)
-        || typeof raw.drawing !== 'string' || /[\x00-\x1f]/.test(raw.drawing) || raw.drawing.length > 256)
-        return { status: 'error', code: 'INVALID_RESPONSE' };
+      const { raw, requestId, error } = await query(mode, openings);
+      if (error) return error;
       if (raw.status === 'done' && raw.insunits === 0 && unitless === undefined)
         return { status: 'error', code: 'UNITLESS' };
       if (raw.insunits === 0 && unitless !== undefined) raw.confirmedMetersPerUnit = unitless;
@@ -109,4 +129,4 @@ function createExactCad() {
     },
   };
 }
-module.exports = { createExactCad, validateLiveResponse };
+module.exports = { createExactCad, validateConnection, validateLiveResponse };

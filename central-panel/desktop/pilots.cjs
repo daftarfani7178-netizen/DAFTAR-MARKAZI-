@@ -21,10 +21,11 @@ function createPilots(win){
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
   const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
   if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
-  if(name==='exact-cad-read'&&active!==item.module.id)return {status:'cancelled'};
+  const cadRequest=name==='exact-cad-read'||name==='exact-cad-probe';
+  if(cadRequest&&active!==item.module.id)return {status:'cancelled'};
   const epoch=cadEpoch;
   const result=await item.handlers.get(name)(payload);
-  if(name==='exact-cad-read'&&(active!==item.module.id||epoch!==cadEpoch))return {status:'cancelled'};
+  if(cadRequest&&(active!==item.module.id||epoch!==cadEpoch))return {status:'cancelled'};
   return result;
  });
  function hideViews(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
@@ -65,10 +66,10 @@ function createPilots(win){
   item.ready=(async()=>{
    await verifyFile(module.archive?path.join(repoRoot,module.archive):file,module.blob,!!module.archive);
    for(const resource of module.verified||[])await verifyFile(path.join(repoRoot,resource.path),resource.blob);
-   if(module.bridge==='concrete')item.handlers=concreteHandlers(win,path.dirname(file));
+   if(module.bridge==='concrete')item.handlers=concreteHandlers(win);
    if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
    if(exact){item.handlers??=new Map();item.handlers.set('exact-pdf',createExactReportHandler(win));}
-   if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
+   if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
    if(id==='rebar')await wc.executeJavaScript(rendererScript());

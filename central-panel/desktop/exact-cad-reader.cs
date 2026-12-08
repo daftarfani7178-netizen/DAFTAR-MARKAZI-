@@ -17,7 +17,7 @@ internal static class ExactCadReader
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")
-            || (args[1] != "area" && args[1] != "length")) return 2;
+            || (args[1] != "area" && args[1] != "length" && args[1] != "status")) return 2;
         var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (args.Length == 3 && args[2].Length > 0)
         {
@@ -41,6 +41,12 @@ internal static class ExactCadReader
                 return Reply("UNSAVED_DRAWING");
             var documentId = Identity(fullName, (long)application.HWND, (long)document.HWND);
             var insunits = Convert.ToInt32((object)document.GetVariable("INSUNITS"), Invariant);
+            if (args[1] == "status")
+            {
+                Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode = "status", status = "ready",
+                    documentId, drawing = (string)document.Name, cadVersion = (string)application.Version, insunits }));
+                return 0;
+            }
             dynamic selected = document.PickfirstSelectionSet;
             int selectionCount = selected.Count;
             if (selectionCount > 2000) return Reply("SELECTION_LIMIT");
