@@ -52,3 +52,5 @@
 @media(max-width:520px){.dm-rebar-cards{grid-template-columns:1fr;gap:10px}.dm-rebar-card{min-height:110px}.dm-rebar-card.dm-library-card{width:100%}#dm-rebar-landing[open]{justify-content:flex-start}#dm-grid-dialog .dm-grid-ribbon{max-height:30vh;overflow:auto}}
 }
 @media print{#dm-rebar-landing,#dm-library-dialog{display:none!important}}
+
+@media screen{#dm-grid-dialog .dm-flyout-menu{position:fixed;inset:auto;z-index:100;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}#dm-grid-dialog .dm-grid-ribbon{flex-shrink:0}#dm-library-dialog details{flex:none}}
