@@ -28,7 +28,7 @@ function limitConcreteCounts(renderer, parseCount) {
 }
 
 function installConcreteCad() {
-  const instructions = 'اشیا را ابتدا در نقشهٔ باز AutoCAD انتخاب کنید. برای اتصال مستقیم پنل به AutoCAD نیازی به بارگذاری لیسپ نیست.';
+  const instructions = 'بعد از زدن «اتومتره»، اشیا را در AutoCAD انتخاب کنید و Enter بزنید. برای لغو از Esc استفاده کنید.';
   const errors = {
     NOT_CONNECTED: 'AutoCAD باز یا در دسترس نیست.', NO_DRAWING: 'در AutoCAD نقشه‌ای باز نیست.',
     UNSAVED_DRAWING: 'نقشهٔ باز باید قبلاً ذخیره شده باشد.', UNSAFE_SECURELOAD: 'مقدار SECURELOAD باید ۱ یا ۲ باشد.',
@@ -39,6 +39,7 @@ function installConcreteCad() {
     UNSUPPORTED_LENGTH: 'طول یکی از اشیا قابل برداشت نیست.',
     SELECTION_CHANGED: 'نقشه یا انتخاب تغییر کرده است. دوباره اتومتره را بزنید.',
     DRAWING_CHANGED: 'نقشه یا تنظیمات آن تغییر کرده است. دوباره تلاش کنید.',
+    SELECTION_LIMIT: 'حداکثر ۵۱۲ شیء را در هر برداشت طول انتخاب کنید.',
   };
   let unitless;
   const errorText = result => errors[result?.code] || 'خواندن از AutoCAD ناموفق بود.';
@@ -108,10 +109,14 @@ function installConcreteCad() {
     const request = { mode: 'length', unitless };
     button.disabled = true;
     button.classList.add('busy');
+    const caption = button.querySelector('span');
+    const buttonText = caption?.textContent;
+    if (caption) caption.textContent = 'انتخاب در AutoCAD…';
     try {
-      const result = await window.api.exactCadRead(request);
-      if (result.status === 'cancelled' || !unchanged()) return;
-      if (result.status === 'empty') { toast('ابتدا اشیا را در نقشهٔ AutoCAD انتخاب کنید.'); return; }
+      const result = await window.api.exactCadRead({ ...request, pick: true });
+      if (!unchanged()) return;
+      if (result.status === 'cancelled') { toast('انتخاب از AutoCAD لغو شد.'); return; }
+      if (result.status === 'empty') { toast('انتخابی از AutoCAD ثبت نشد.'); return; }
       if (result.status !== 'done') { toast(errorText(result)); return; }
       const modes = state.settings.cadModes.filter(mode => mode === 'line' || mode === 'dim');
       const rows = result.lines.filter(entry => !modes.length || modes.includes(entry.type === 'LINEAR_DIMENSION' ? 'dim' : 'line'))
@@ -126,7 +131,8 @@ function installConcreteCad() {
         confirming = true;
         apply.disabled = true;
         try {
-          const fresh = await window.api.exactCadRead({ ...request, selection: result.selection });
+          const selected = { documentId: result.documentId, handles: result.lines.map(line => line.handle) };
+          const fresh = await window.api.exactCadRead({ ...request, selection: result.selection, selected });
           if (!apply.isConnected || $('#overlay').classList.contains('hidden')) return;
           if (fresh.status === 'cancelled') return;
           if (!unchanged()) { closeModal(); toast('قلم تغییر کرده است. دوباره برداشت کنید.'); return; }
@@ -136,7 +142,11 @@ function installConcreteCad() {
         finally { confirming = false; apply.disabled = !$('#mBody .cadrow:checked'); }
       };
     } catch { toast(errorText()); }
-    finally { button.disabled = false; button.classList.remove('busy'); }
+    finally {
+      if (caption) caption.textContent = buttonText;
+      button.disabled = false;
+      button.classList.remove('busy');
+    }
   };
 }
 

@@ -40,3 +40,11 @@ test('length preview converts to meters, deduplicates and validates selection on
  assert.deepEqual(result.lines,[{handle:'A',type:'LINE',length:4},{handle:'B',type:'LINEAR_DIMENSION',length:1.5}]);
  assert.throws(()=>bridge.validateLiveResponse({...raw,entities:[line]},'req','length',[],result.selection),/selection changed/);
 });
+test('on-screen selection revalidation accepts only a document fingerprint and distinct CAD handles',()=>{
+ const documentId='A'.repeat(64),selection='b'.repeat(64);
+ assert.equal(bridge.lengthSelectionArgument({documentId,handles:['a','10']},selection),`${documentId}:A,10`);
+ assert.equal(bridge.lengthSelectionArgument({documentId:'other',handles:['a']},selection),null);
+ assert.equal(bridge.lengthSelectionArgument({documentId,handles:['a','A']},selection),null);
+ assert.equal(bridge.lengthSelectionArgument({documentId,handles:['a,10']},selection),null);
+ assert.equal(bridge.lengthSelectionArgument({documentId,handles:['a']}),null);
+});

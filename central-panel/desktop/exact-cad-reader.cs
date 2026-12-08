@@ -12,16 +12,43 @@ internal static class ExactCadReader
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindowAsync(IntPtr window, int command);
+
     [STAThread]
     private static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
-        if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")
-            || (args[1] != "area" && args[1] != "length" && args[1] != "status")) return 2;
+        if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")) return 2;
+        var operation = args[1];
+        var interactive = operation == "length-pick";
+        var verify = operation == "length-verify";
+        if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status") return 2;
+        var mode = interactive || verify ? "length" : operation;
         var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (args.Length == 3 && args[2].Length > 0)
+        string[] previousHandles = null;
+        string previousDocument = null;
+        if (verify)
         {
-            if (args[1] != "area" || args[2].Length > 2111) return 2;
+            if (args.Length != 3 || args[2].Length > 16960) return 2;
+            var scope = args[2].Split(':');
+            if (scope.Length != 2 || !Regex.IsMatch(scope[0], "^[0-9A-F]{64}$")) return 2;
+            previousDocument = scope[0];
+            previousHandles = scope[1].Split(',');
+            if (previousHandles.Length > 512) return 2;
+            var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var handle in previousHandles)
+                if (!Regex.IsMatch(handle, "^[0-9A-Fa-f]{1,32}$") || !unique.Add(handle)) return 2;
+        }
+        else if (args.Length == 3 && args[2].Length > 0)
+        {
+            if (mode != "area" || args[2].Length > 2111) return 2;
             foreach (var handle in args[2].Split(','))
                 if (!Regex.IsMatch(handle, "^[0-9A-Fa-f]{1,32}$") || !openings.Add(handle.ToUpperInvariant())) return 2;
             if (openings.Count > 64) return 2;
@@ -41,15 +68,35 @@ internal static class ExactCadReader
                 return Reply("UNSAVED_DRAWING");
             var documentId = Identity(fullName, (long)application.HWND, (long)document.HWND);
             var insunits = Convert.ToInt32((object)document.GetVariable("INSUNITS"), Invariant);
-            if (args[1] == "status")
+            if (mode == "status")
             {
                 Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode = "status", status = "ready",
                     documentId, drawing = (string)document.Name, cadVersion = (string)application.Version, insunits }));
                 return 0;
             }
-            dynamic selected = document.PickfirstSelectionSet;
-            int selectionCount = selected.Count;
-            if (selectionCount > 2000) return Reply("SELECTION_LIMIT");
+            object[] selected;
+            if (interactive)
+            {
+                selected = SelectInAutoCAD((object)document, new IntPtr((long)application.HWND), args[0]);
+                if (selected == null) return Reply("SELECTION_CANCELLED");
+            }
+            else if (verify)
+            {
+                if (documentId != previousDocument) return Reply("DRAWING_CHANGED");
+                selected = new object[previousHandles.Length];
+                try
+                {
+                    for (int i = 0; i < previousHandles.Length; i++) selected[i] = document.HandleToObject(previousHandles[i]);
+                }
+                catch (COMException error)
+                {
+                    if (IsDisconnectedOrBusy(error)) throw;
+                    return Reply("SELECTION_CHANGED");
+                }
+            }
+            else selected = ReadSelection((object)document.PickfirstSelectionSet, 2000);
+            if (selected.Length > (interactive ? 512 : 2000)) return Reply("SELECTION_LIMIT");
+            int selectionCount = selected.Length;
             var entities = new List<object>();
             var polygons = new List<object>();
             var areaSources = new List<CadAreaSource>();
@@ -57,12 +104,12 @@ internal static class ExactCadReader
             var handles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < selectionCount; i++)
             {
-                dynamic entity = selected.Item(i);
+                dynamic entity = selected[i];
                 var handle = (string)entity.Handle;
                 var type = CanonicalType((string)entity.ObjectName);
                 if (type == null || !Regex.IsMatch(handle, "^[0-9a-fA-F]{1,32}$")) return Reply("UNSUPPORTED_ENTITY");
                 if (!handles.Add(handle)) continue;
-                if (args[1] == "area")
+                if (mode == "area")
                 {
                     if (!ClosedArea(entity, type)) return Reply("UNSUPPORTED_AREA");
                     var area = (double)entity.Area;
@@ -90,7 +137,7 @@ internal static class ExactCadReader
                 }
             }
             object areaResult = null;
-            if (args[1] == "area" && entities.Count > 1 && !allLinearPolygons)
+            if (mode == "area" && entities.Count > 1 && !allLinearPolygons)
             {
                 try
                 {
@@ -112,7 +159,7 @@ internal static class ExactCadReader
                 || Convert.ToInt32((object)after.GetVariable("INSUNITS"), Invariant) != insunits
                 || Convert.ToInt32((object)after.GetVariable("SECURELOAD"), Invariant) != secureLoad)
                 return Reply("DRAWING_CHANGED");
-            Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode = args[1], documentId,
+            Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
                 drawing = (string)document.Name, insunits, status = entities.Count == 0 ? "empty" : "done", entities, polygons, areaResult }));
             return 0;
         }
@@ -124,6 +171,33 @@ internal static class ExactCadReader
     }
 
     private static int Reply(string code) { Console.WriteLine(Json.Serialize(new { code })); return 0; }
+
+    private static object[] ReadSelection(dynamic selection, int maxCount)
+    {
+        int count = selection.Count;
+        var objects = new object[Math.Min(count, maxCount + 1)];
+        if (count <= maxCount)
+            for (int i = 0; i < count; i++) objects[i] = selection.Item(i);
+        return objects;
+    }
+
+    private static object[] SelectInAutoCAD(dynamic document, IntPtr window, string requestId)
+    {
+        dynamic selection = document.SelectionSets.Add("DaftarMarkazi_" + requestId);
+        try
+        {
+            if (IsIconic(window)) ShowWindowAsync(window, 9);
+            SetForegroundWindow(window);
+            try { selection.SelectOnScreen(); }
+            catch (COMException error)
+            {
+                if (IsDisconnectedOrBusy(error)) throw;
+                return null;
+            }
+            return ReadSelection((object)selection, 512);
+        }
+        finally { selection.Delete(); }
+    }
 
     private static bool IsBusy(COMException error)
     {

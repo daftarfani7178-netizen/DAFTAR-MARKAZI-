@@ -12,6 +12,17 @@ const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
 const safeText = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit && !/[\x00-\x1f]/.test(value);
 const errorResult = code => ({ status: 'error', code });
+const validHandle = handle => typeof handle === 'string' && /^[a-f0-9]{1,32}$/i.test(handle);
+const validDocument = id => typeof id === 'string' && /^[A-F0-9]{64}$/.test(id);
+
+function lengthSelectionArgument(selected, selection) {
+  const { documentId, handles } = selected ?? {};
+  if (!selection || !validDocument(documentId) || !Array.isArray(handles) || !handles.length
+    || handles.length > 512 || !handles.every(validHandle)) return null;
+  const normalized = handles.map(handle => handle.toUpperCase());
+  if (new Set(normalized).size !== normalized.length) return null;
+  return documentId + ':' + normalized.join(',');
+}
 
 function validateConnection(raw, requestId) {
   if (raw?.version !== 1 || raw.requestId !== requestId || raw.mode !== 'status' || raw.status !== 'ready'
@@ -77,25 +88,27 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
 
 function createExactCad() {
   let current;
-  async function query(mode, openings = []) {
+  async function query(operation, argument) {
     if (process.platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
     if (current) return { error: errorResult('BUSY') };
     const requestId = randomBytes(16).toString('hex');
-    const operation = new AbortController();
-    current = operation;
+    const interactive = operation === 'length-pick';
+    const controller = new AbortController();
+    current = { controller, interactive, cancelled: false };
     try {
-      const args = [requestId, mode];
-      if (openings.length) args.push(openings.map(h => h.toUpperCase()).join(','));
+      const args = [requestId, operation];
+      if (argument) args.push(argument);
       const { stdout } = await run(reader, args, {
-        shell: false, windowsHide: true, timeout: 10000, maxBuffer: 512 * 1024, signal: operation.signal,
+        shell: false, windowsHide: true, timeout: interactive ? 0 : 10000, maxBuffer: 512 * 1024, signal: controller.signal,
       });
       const raw = JSON.parse(stdout);
+      if (current.cancelled || raw?.code === 'SELECTION_CANCELLED') return { error: { status: 'cancelled' } };
       if (raw?.code) return { error: errorResult(raw.code) };
-      if (typeof raw?.documentId !== 'string' || !/^[A-F0-9]{64}$/.test(raw.documentId) || !safeText(raw.drawing, 256))
+      if (!validDocument(raw?.documentId) || !safeText(raw.drawing, 256))
         return { error: errorResult('INVALID_RESPONSE') };
       return { raw, requestId };
     } catch (error) {
-      if (operation.signal.aborted) return { error: { status: 'cancelled' } };
+      if (controller.signal.aborted || current.cancelled) return { error: { status: 'cancelled' } };
       return { error: errorResult(error.code === 'ENOENT' ? 'READER_MISSING' : error.killed ? 'TIMEOUT' : 'READ_FAILED') };
     } finally {
       current = undefined;
@@ -103,7 +116,11 @@ function createExactCad() {
   }
   return {
     cancel() {
-      current?.abort();
+      if (current) {
+        current.cancelled = true;
+        // AutoCAD owns the on-screen prompt. Let Enter or Escape release it and clean up the selection set.
+        if (!current.interactive) current.controller.abort();
+      }
       return { status: 'cancelled' };
     },
     async probe() {
@@ -111,10 +128,15 @@ function createExactCad() {
       return error ?? validateConnection(raw, requestId);
     },
     async read(request) {
-      const { mode, unitless, openings = [], selection } = request ?? {};
-      if (!['length', 'area'].includes(mode) || (unitless !== undefined && !units.includes(unitless)) || !Array.isArray(openings) || openings.length > 64 || openings.some(h => typeof h !== 'string' || !/^[a-f0-9]{1,32}$/i.test(h)) || (mode !== 'area' && openings.length) || (selection !== undefined && (typeof selection !== 'string' || !/^[a-f0-9]{64}$/.test(selection))))
-        return { status: 'error', code: 'INVALID_REQUEST' };
-      const { raw, requestId, error } = await query(mode, openings);
+      const { mode, unitless, openings = [], selection, pick = false, selected } = request ?? {};
+      if (!['length', 'area'].includes(mode) || (unitless !== undefined && !units.includes(unitless)) || !Array.isArray(openings) || openings.length > 64 || !openings.every(validHandle) || (mode !== 'area' && openings.length) || (selection !== undefined && (typeof selection !== 'string' || !/^[a-f0-9]{64}$/.test(selection))))
+        return errorResult('INVALID_REQUEST');
+      const verification = selected === undefined ? undefined : lengthSelectionArgument(selected, selection);
+      if (typeof pick !== 'boolean' || (pick && (mode !== 'length' || selection !== undefined || selected !== undefined))
+        || (selected !== undefined && (mode !== 'length' || !verification))) return errorResult('INVALID_REQUEST');
+      const operation = pick ? 'length-pick' : verification ? 'length-verify' : mode;
+      const argument = verification ?? openings.map(handle => handle.toUpperCase()).join(',');
+      const { raw, requestId, error } = await query(operation, argument);
       if (error) return error;
       if (raw.status === 'done' && raw.insunits === 0 && unitless === undefined)
         return { status: 'error', code: 'UNITLESS' };
@@ -129,4 +151,4 @@ function createExactCad() {
     },
   };
 }
-module.exports = { createExactCad, validateConnection, validateLiveResponse };
+module.exports = { createExactCad, validateConnection, validateLiveResponse, lengthSelectionArgument };

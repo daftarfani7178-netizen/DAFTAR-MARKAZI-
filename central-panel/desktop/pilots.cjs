@@ -26,6 +26,7 @@ function createPilots(win){
   const epoch=cadEpoch;
   const result=await item.handlers.get(name)(payload);
   if(cadRequest&&(active!==item.module.id||epoch!==cadEpoch))return {status:'cancelled'};
+  if(name==='exact-cad-read'&&payload?.pick===true&&['done','empty','cancelled'].includes(result.status)&&!win.isDestroyed())win.focus();
   return result;
  });
  function hideViews(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
