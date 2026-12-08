@@ -1,6 +1,7 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
+ outputSetting:value=>ipcRenderer.invoke('panel:output-setting',value),
  info:()=>ipcRenderer.invoke('panel:info'),
  pilot:payload=>ipcRenderer.invoke('panel:pilot',payload),
  onPilotStatus:callback=>{const handler=(_event,value)=>callback(value);ipcRenderer.on('panel:pilot-status',handler);return()=>ipcRenderer.removeListener('panel:pilot-status',handler)},

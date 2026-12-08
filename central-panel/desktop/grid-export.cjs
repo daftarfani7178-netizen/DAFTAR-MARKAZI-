@@ -6,6 +6,7 @@ const {showPdfPreview}=require('./pdf-preview.cjs');
 const {openProduced,setting}=require('./output-preferences.cjs');
 const fs=require('node:fs/promises'),path=require('node:path');
 const g=createGrid(),lib=createTakeoffLibrary(g);
+const {readCadTable}=require('../shared/cad-table-grid.cjs');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function exportSheets(raw){const w=lib.workbook(raw.workbook),out=[];for(const sh of w.sheets){const ev=g.evaluate(sh);let maxR=0,maxC=0;for(let r=0;r<sh.cells.length;r++)for(let c=0;c<sh.cells[r].length;c++)if(sh.cells[r][c]!==''||sh.styles[r+','+c]){maxR=Math.max(maxR,r);maxC=Math.max(maxC,c)}for(const m of sh.merges){maxR=Math.max(maxR,m[2]);maxC=Math.max(maxC,m[3])}
  const rows=sh.cells.slice(0,maxR+1).map((row,r)=>row.slice(0,maxC+1).map((v,c)=>{const st=sh.styles[r+','+c],x=ev(r,c);if(st?.format==='text')return v;if(v.startsWith('=')){if(typeof x==='number'&&Number.isFinite(x))return x;return String(x)}if(typeof v==='string'&&/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&v.length<=15)return Number(v);return v}));
@@ -30,7 +31,7 @@ function gridHandlers(win){
  let bytes;if(raw.type==='xlsx')bytes=buildExactXlsx(exportSheets(raw).out);else{lib.workbook(raw.workbook);bytes=Buffer.from(JSON.stringify({version:1,workbook:raw.workbook,records:raw.records,legacy:raw.legacy},null,2),'utf8')}
  const result=await dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:raw.type.toUpperCase(),extensions:[raw.type]}]});if(result.canceled||!result.filePath)return {status:'cancelled'};if(path.extname(result.filePath).toLowerCase()!=='.'+raw.type)throw Error('پسوند نامعتبر');await fs.writeFile(result.filePath,bytes);const openError=await openProduced(result.filePath);return {status:'done',openError}
  }finally{if(view&&!view.webContents.isDestroyed())view.webContents.close();busy=false}}],
- ['grid-read-json',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب فایل جدول یا پشتیبان',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});if(r.canceled||!r.filePaths.length)return null;const p=r.filePaths[0],st=await fs.stat(p);if(!st.isFile()||st.size>12*1024*1024||path.extname(p).toLowerCase()!=='.json')throw Error('فایل نامعتبر');return JSON.parse((await fs.readFile(p,'utf8')).replace(/^\ufeff/,''))}]
+ ['grid-read-json',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب فایل جدول یا پشتیبان',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});if(r.canceled||!r.filePaths.length)return null;const p=r.filePaths[0],st=await fs.stat(p);if(!st.isFile()||st.size>12*1024*1024||path.extname(p).toLowerCase()!=='.json')throw Error('فایل نامعتبر');const raw=JSON.parse((await fs.readFile(p,'utf8')).replace(/^\ufeff/,''));if(raw.native||raw.lines)return {cad:true,drawing:path.basename(p),...readCadTable(raw)};return raw}]
  ])
 }
 module.exports={gridHandlers,exportSheets,renderGridPdf};
