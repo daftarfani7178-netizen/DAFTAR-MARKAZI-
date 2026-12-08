@@ -19,5 +19,7 @@ test('actual legacy checklist: optimized list produces identical markup for both
  const box={innerHTML:''},doc={getElementById:()=>box};
  const a=new Function('document',boot+'\nstate=buildSeed();return {renderList,visible,items,sections,secMap,esc,STATUS,ui,state};')(doc);
  const fast=new Function('document','visible','items','secMap','esc','STATUS','ui','return ('+perf.fastRenderList.toString()+')')(doc,a.visible,a.items,a.secMap,a.esc,a.STATUS,a.ui);
- for(const tab of ['shop','asbuilt']){a.ui.tab=tab;for(const f of ['all','open','done','issue','note']){a.ui.f=f;for(const q of ['','بتن','ناموجودxyz']){a.ui.q=q;a.renderList();const before=box.innerHTML;fast();assert.equal(box.innerHTML,before)}}}
+ for(const tab of ['shop','asbuilt']){a.ui.tab=tab;
+ a.items()[0].st='ok';a.items()[0].note='یادداشت آزمایشی';a.items()[1].st='bad';a.items()[2].st='na';a.ui.open[a.items()[0].id]=true;
+ for(const f of ['all','open','done','issue','note']){a.ui.f=f;for(const q of ['','بتن','ناموجودxyz']){a.ui.q=q;a.renderList();const before=box.innerHTML;fast();assert.equal(box.innerHTML,before)}}}
 });

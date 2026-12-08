@@ -9,9 +9,10 @@ function installAsbuiltPerformance(groupItems,fastRenderList){
  const originalSidebar=renderSidebar;
  renderSidebar=function(){
   const box=document.getElementById('secList'),list=items(),groups=groupItems(list);
-  const expected=['all',...sections().filter(s=>groups.has(s.key)).map(s=>s.key)];
+  const secs=sections().filter(s=>groups.has(s.key));
+  const expected=['all',...secs.map(s=>s.key)];
   const buttons=[...box.querySelectorAll('[data-sec]')];
-  if(buttons.length!==expected.length||buttons.some((b,i)=>b.dataset.sec!==expected[i])){originalSidebar();return}
+  if(buttons.length!==expected.length||buttons.some((b,i)=>b.dataset.sec!==expected[i]||(i>0&&(b.title!==secs[i-1].title||b.querySelector('.sec-ico')?.textContent!==(secs[i-1].icon||'•'))))){originalSidebar();return}
   for(const b of buttons){
    const key=b.dataset.sec,c=counts(key==='all'?list:groups.get(key));
    b.classList.toggle('on',ui.sec===key);
@@ -24,8 +25,11 @@ function installAsbuiltPerformance(groupItems,fastRenderList){
  renderList=fastRenderList;
  // Cancel a pending search from the previous tab before the legacy tab handler runs.
  document.querySelector('.tabs').addEventListener('click',e=>{if(e.target.closest('[data-tab]'))clearTimeout(qT)},true);
- // Retain debounced saves; commit pending edits if the page closes before the timer.
- window.addEventListener('pagehide',()=>{if(saveT!==null){clearTimeout(saveT);saveT=null;store.set(KEY,JSON.stringify(state))}});
+ // Retain the legacy 260 ms debounce, tracking only genuinely pending saves.
+ const flush=()=>{if(saveT===null)return;clearTimeout(saveT);saveT=null;if(!store.set(KEY,JSON.stringify(state)))toast('ذخیره‌سازی ممکن نشد')};
+ if(saveT!==null)flush();
+ save=function(){clearTimeout(saveT);saveT=setTimeout(flush,260)};
+ window.addEventListener('pagehide',flush);
  renderSidebar();
 }
 function fastRenderList(){
