@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import grid from '../shared/grid-core.cjs';
+const g=grid.createGrid();
+test('rectangular paste preserves blank, quoted and Persian cells',()=>{const s=g.paste(g.sheet(),1,1,g.parseTSV('پوز\t16\t\t2.5\r\n"شرح\tمتن"\t12\t=2*3\t=SUM(C2:C3)'));assert.equal(s.cells[1][3],'');assert.equal(s.cells[2][1],'شرح\tمتن');assert.equal(g.evaluate(s)(2,3),6);assert.equal(g.evaluate(s)(2,4),28)});
+test('formula references, cycles, IF and SUMIF',()=>{const s=g.sheet();s.cells[0]=['16','2','=A1*B1','=SUMIF(A1:A1,16,C1:C1)','=IF(B1>0,C1,1/0)','=F1'];const e=g.evaluate(s);assert.equal(e(0,2),32);assert.equal(e(0,3),32);assert.equal(e(0,4),32);assert.equal(e(0,5),'#CYCLE!')});
+test('weight aggregation validates explicit units',()=>{const s=g.sheet();s.cells=[['قطر','وزن'],['16','2'],['16','3'],['12','1']];const r=g.summary(s,{start:1,diameter:0,mode:'weight',weight:1,weightUnit:'t',waste:5});assert.equal(r.rows[1].kg,5000);assert.equal(r.rows[1].orderKg,5250);assert.equal(r.errors.length,0)});
