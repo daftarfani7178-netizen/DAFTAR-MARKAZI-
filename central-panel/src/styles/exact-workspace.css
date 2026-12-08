@@ -48,3 +48,5 @@
 @media(max-width:850px){#dm-exact-dialog .dm-exact-columns{grid-template-columns:minmax(0,1fr)}#dm-exact-dialog .dm-exact-body{padding:12px}#dm-exact-dialog .dm-exact-header{padding:12px}#dm-exact-dialog .dm-exact-card{padding:12px}}
 }
 @media print{#dm-exact-dialog,#dm-exact-open{display:none!important}}
+
+@media screen{#dm-exact-dialog .dm-exact-scroll{margin-top:12px}#dm-exact-dialog .dm-exact-card:has([data-exact-control=method]){border-inline-start:3px solid var(--dm-accent)}#dm-exact-dialog .dm-exact-fields input[type=number]{font-size:var(--dm-fs-control);font-weight:600}#dm-exact-dialog .dm-exact-scroll p{padding:6px 12px;color:var(--dm-danger)}}

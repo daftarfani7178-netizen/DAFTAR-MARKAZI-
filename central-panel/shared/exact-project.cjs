@@ -43,8 +43,13 @@ function createProjectTools(engine,catalog){
   const data=p.rows.map(row=>{const r=engine.calculate(row);return [p.name,row.model,row.label,row.member,row.mark,row.shape,row.reference,row.source,row.method,r.kgm===null?null:Number(row.data.diameter),Number(row.count),r.pieces,Number(row.waste),r.unit,r.perItem,r.quantity,r.withWaste,r.cut,r.kgm,r.totalLength,JSON.stringify(row.data)]});
   return [headers,...data];
  }
+ function bbsTable(p){
+  const groups=new Map();for(const row of p.rows){const r=engine.calculate(row);if(r.kgm===null||r.totalLength===null)continue;const key=JSON.stringify([Number(row.data.diameter),r.kgm,row.source]);const old=groups.get(key)||{dia:Number(row.data.diameter),mass:r.kgm,source:row.source,pieces:0,length:0,weight:0,waste:0};old.pieces+=r.pieces;old.length+=r.totalLength;old.weight+=r.quantity;old.waste+=r.withWaste;groups.set(key,old)}
+  return [['قطر mm','جرم واحد kg/m','منبع','تعداد شاخه','طول کل m','وزن خالص kg','وزن با پرت kg'],...[...groups.values()].sort((a,b)=>a.dia-b.dia).map(r=>[r.dia,r.mass,r.source==='site'?'کارگاه':'کارخانه',r.pieces,r.length,r.weight,r.waste])];
+ }
+ function sourceTable(p){return [['پوز','شرح','مرجع','شناسه نقشه','Handle'],...p.rows.filter(r=>r.origin).map(r=>[r.mark,r.label,r.reference,r.origin.documentId,r.origin.handle])]}
  function csv(p){const safe=v=>{let s=String(v??'');if(typeof v==='string'&&(/^\s*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s)))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};return '\ufeff'+table(p).map(row=>row.map(safe).join(',')).join('\r\n')}
  function summaryTable(p){return [['قلم','منبع','واحد','قطر mm','kg/m','مقدار خالص','مقدار با پرت'],...totals(p.rows).map(r=>[r.label,r.source,r.unit,r.diameter,r.kgm,r.quantity,r.withWaste])]}
- return {normalize,parse,totals,csv,table,summaryTable,conflictingRow};
+ return {normalize,parse,totals,csv,table,summaryTable,bbsTable,sourceTable,conflictingRow};
 }
 module.exports={createProjectTools};
