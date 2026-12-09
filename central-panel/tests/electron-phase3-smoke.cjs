@@ -62,7 +62,7 @@ async function exercise(){
  const ask=async value=>{await tick();const q=document.querySelector('dialog.dm-grid-question[open]');assert(q,'Expected native-free input modal');q.querySelector('input').value=value;q.querySelector('form').requestSubmit();await tick()};
  select(0,1);action('کپی مقادیر','ویرایش');await tick();select(6,0);action('چسباندن مقادیر','ویرایش');await tick();assert(activeSheet().cells[6][0]==='32','Paste value instead of formula');
  select(6,0);action('برش','ویرایش');await tick();assert(activeSheet().cells[6][0]==='','Cut clears original');select(6,1);action('چسباندن','ویرایش');await tick();assert(activeSheet().cells[6][1]==='32','Cut/paste');
- select(6,1);action('عرض ستون','چیدمان');await ask('180');assert(activeSheet().widths[1]===180,'Column width');
+ select(6,1);action('عرض ستون','چیدمان');await ask('180');assert(activeSheet().widths[1]===180,'Column width: '+JSON.stringify(activeSheet().widths)+' | '+d.querySelector('footer').textContent);
  action('ارتفاع سطر','چیدمان');await ask('45');assert(activeSheet().heights[6]===45,'Row height');
  const pathOf=label=>icons.find(b=>b.getAttribute('aria-label')===label)?.querySelector('path')?.getAttribute('d');
  for(const [a,b] of [['کپی','کپی مقادیر'],['چسباندن','چسباندن مقادیر'],['درج سطر','+ سطر'],['حذف سطر','حذف ستون'],['ثابت کردن سربرگ','لغو ثابت کردن'],['جهت متن RTL','جهت متن LTR']])assert(pathOf(a)&&pathOf(b)&&pathOf(a)!==pathOf(b),'Icons not distinct: '+a+' '+b);
