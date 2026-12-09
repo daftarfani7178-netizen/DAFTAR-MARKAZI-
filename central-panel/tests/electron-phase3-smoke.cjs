@@ -32,7 +32,35 @@ async function exercise(){
  const sh=book().sheets[0];assert(sh.cells[4][3]==='001'&&sh.figures['4,4'][0].geometry.paths.length===1,'CAD import persisted');
  assert(cell(4,4).querySelector('svg.dm-cad-shape polyline'),'CAD geometry not rendered in cell');
  assert(window.verified===1,'CAD scope not verified exactly once');
- return {icons:icons.length,passed:['open exact grid','ribbon inventory','edit','copy/paste','undo','redo','mock CAD preview','mock CAD verified insertion','CAD shape persistence and render']};
+ // Exercise real renderer controls after the import. Fresh sheet isolates destructive actions.
+ click(d,'+ شیت');await tick();edit(0,0,'16');edit(0,1,'=A1*2');
+ const activeSheet=()=>{const b=book();return b.sheets[b.active]};
+ const action=(label,group='قالب‌بندی')=>{click(d.querySelector('nav'),group);click(d,label)};
+ select(0,0);
+ for(const [label,key] of [['ضخیم','bold'],['مورب','italic'],['زیرخط','underline'],['کادر','border'],['شکستن متن','wrap'],['جداکننده هزارگان','thousands']]){action(label);assert(activeSheet().styles['0,0'][key]===true,label)}
+ for(const [label,key,value] of [['چپ‌چین','align','left'],['وسط‌چین','align','center'],['راست‌چین','align','right'],['جهت متن RTL','direction','rtl'],['جهت متن LTR','direction','ltr']]){action(label);assert(activeSheet().styles['0,0'][key]===value,label)}
+ const extend=(r,c)=>cell(r,c).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1,shiftKey:true}));
+ select(0,0);extend(2,0);action('پرکردن پایین','ویرایش');assert(activeSheet().cells[2][0]==='16','Fill down');
+ select(2,0);extend(2,2);action('پرکردن راست','ویرایش');assert(activeSheet().cells[2][2]==='16','Fill across');
+ select(2,2);action('پاک کردن','ویرایش');assert(activeSheet().cells[2][2]==='','Clear');
+ select(0,1);assert(cell(0,1).textContent==='32','Formula result');
+ action('جهت شیت RTL/LTR','چیدمان');assert(d.querySelector('.dm-grid-viewport').dir===(activeSheet().rtl?'rtl':'ltr'),'Sheet direction');
+ action('ثابت کردن سربرگ','چیدمان');assert(activeSheet().freeze,'Freeze header');
+ select(2,2);action('ثابت کردن تا سلول فعال','چیدمان');assert(activeSheet().freezeRows===2&&activeSheet().freezeCols===2,'Freeze rows and columns');
+ action('لغو ثابت کردن','چیدمان');assert(!activeSheet().freeze,'Unfreeze');
+ const rowCount=activeSheet().cells.length,colCount=activeSheet().cells[0].length;
+ action('+ سطر','چیدمان');assert(activeSheet().cells.length===rowCount+1,'Append row');
+ action('+ ستون','چیدمان');assert(activeSheet().cells[0].length===colCount+1,'Append column');
+ select(3,3);action('درج سطر','چیدمان');assert(activeSheet().cells.length===rowCount+2,'Insert row');
+ action('حذف سطر','چیدمان');assert(activeSheet().cells.length===rowCount+1,'Delete row');
+ action('درج ستون','چیدمان');assert(activeSheet().cells[0].length===colCount+2,'Insert column');
+ action('حذف ستون','چیدمان');assert(activeSheet().cells[0].length===colCount+1,'Delete column');
+ select(5,0);extend(5,1);action('ادغام','چیدمان');assert(activeSheet().merges.some(m=>m.join(',')==='5,0,5,1'),'Merge');
+ action('جداسازی','چیدمان');assert(!activeSheet().merges.length,'Unmerge');
+ const before=document.documentElement.style.overflow;
+ assert(d.matches(':modal'),'Grid is modal');
+ return {icons:icons.length,passed:['initial CAD and clipboard workflow','font toggles','alignments','RTL/LTR','fill down/across','clear','formula','freeze/unfreeze','append/insert/delete rows and columns','merge/unmerge'],modal:d.matches(':modal'),overflow:before};
+
 }
 (async()=>{
  let win;
