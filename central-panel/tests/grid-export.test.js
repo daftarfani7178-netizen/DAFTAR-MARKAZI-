@@ -12,3 +12,31 @@ test('range export retains empty extent and shape references and rejects partial
  const {out}=exportGrid.exportSheets(raw);assert.deepEqual(out[0].rows,[['001',3,''],['title','','']]);assert.deepEqual(out[0].formulas,{});assert.deepEqual(out[0].merges,[[1,0,1,1]]);assert.deepEqual(out[1].rows[1],['Range','A1','A2','Bar C','9A','sample.dwg']);
  assert.throws(()=>exportGrid.exportSheets({...raw,range:['B2','C3']}),/ادغام/);
 });
+
+function unpackCadXlsx(bytes){
+ const b=Buffer.from(bytes),files=new Map();let p=0;
+ while(b.readUInt32LE(p)===0x04034b50){const n=b.readUInt16LE(p+26),len=b.readUInt32LE(p+18),start=p+30+n;files.set(b.subarray(p+30,start).toString(),b.subarray(start,start+len));p=start+len}
+ return files;
+}
+test('XLSX embeds actual geometry as a PNG with correct cell anchor and preserves values',()=>{
+ const g=grid.createGrid(),s=g.sheet('Bars');s.cells=[['001',''],['title','=1+2']];s.merges=[[0,0,0,1]];
+ s.figures={'0,0':[{name:'Actual <shape>',handle:'ABC',geometry:{aspect:2,paths:[[[.2,.8],[.5,.2],[.8,.8]]]}}]};
+ const {out}=exportGrid.exportSheets({workbook:{sheets:[s]}});
+ const f=unpackCadXlsx(xlsx.buildExactXlsx(out));
+ const sheet=f.get('xl/worksheets/sheet1.xml').toString(),drawing=f.get('xl/drawings/drawing1.xml').toString();
+ assert.ok(sheet.includes('<drawing r:id="rIdDrawing"/>'));assert.ok(sheet.includes('ref="A1:B1"'));assert.ok(sheet.includes('>001</t>'));assert.ok(sheet.includes('<f>1+2</f><v>3</v>'));
+ assert.ok(drawing.includes('<xdr:col>0</xdr:col>'));assert.ok(drawing.includes('<xdr:row>0</xdr:row>'));assert.ok(drawing.includes('Actual &lt;shape&gt; ABC'));
+ assert.ok(f.get('xl/drawings/_rels/drawing1.xml.rels').toString().includes('../media/cad1.png'));
+ const png=f.get('xl/media/cad1.png');assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
+ assert.equal(png.readUInt32BE(16),256);assert.equal(png.readUInt32BE(20),128);
+ assert.ok(f.get('[Content_Types].xml').toString().includes('ContentType="image/png"'));
+});
+test('XLSX range export remaps picture anchors and does not fabricate unsupported pictures',()=>{
+ const g=grid.createGrid(),s=g.sheet('Bars');s.cells=[['',''],['','001'],['','']];
+ s.figures={'1,1':[{name:'A',handle:'1',geometry:{aspect:1,paths:[[[0,0],[1,1]]]}}],'2,1':[{name:'B',handle:'2',warning:'UNSUPPORTED_GEOMETRY'}]};
+ const {out}=exportGrid.exportSheets({workbook:{sheets:[s]},sheets:['Bars'],range:['B2','B3']});
+ const f=unpackCadXlsx(xlsx.buildExactXlsx(out)),drawing=f.get('xl/drawings/drawing1.xml').toString();
+ assert.ok(drawing.includes('<xdr:col>0</xdr:col>'));assert.ok(drawing.includes('<xdr:row>0</xdr:row>'));
+ assert.equal([...f.keys()].filter(n=>n.endsWith('.png')).length,1);
+ assert.ok(f.get('xl/worksheets/sheet2.xml').toString().includes('UNSUPPORTED_GEOMETRY'));
+});
