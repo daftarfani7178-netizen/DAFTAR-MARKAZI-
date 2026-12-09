@@ -245,7 +245,7 @@ internal static class ExactCadReader
         }
         catch (COMException error)
         {
-            return Reply(IsBusy(error) ? "BUSY" : "COM_UNAVAILABLE");
+            return Reply(ComFailureCode(error));
         }
         catch (Exception) { return Reply("READ_FAILED"); }
     }
@@ -575,8 +575,20 @@ internal static class ExactCadReader
 
     private static bool IsDisconnectedOrBusy(COMException error)
     {
-        return IsBusy(error) || error.ErrorCode == unchecked((int)0x80010108)
+        return IsBusy(error) || IsDisconnected(error);
+    }
+
+    private static bool IsDisconnected(COMException error)
+    {
+        return error.ErrorCode == unchecked((int)0x80010108)
             || error.ErrorCode == unchecked((int)0x800706BA) || error.ErrorCode == unchecked((int)0x800706BE);
+    }
+
+    private static string ComFailureCode(COMException error)
+    {
+        if (IsBusy(error)) return "BUSY";
+        if (IsDisconnected(error)) return "READ_FAILED";
+        return "COM_UNAVAILABLE";
     }
 
     private static string Identity(string fullName, long application, long document)

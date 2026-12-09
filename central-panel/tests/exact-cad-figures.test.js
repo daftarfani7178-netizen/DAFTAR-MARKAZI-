@@ -18,6 +18,7 @@ if(process.platform==='win32'&&existsSync(compiler)){
 using System.Collections.Generic;
 using System.Dynamic;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 internal static class CadFigureTest
 {
@@ -65,6 +66,14 @@ internal static class CadFigureTest
             Math.Abs(midpoint[0] - 2 - Math.Sqrt(.5)) > 1e-8 ||
             Math.Abs(midpoint[1] - 3 - Math.Sqrt(.5)) > 1e-8)
             throw new InvalidOperationException("Expected ellipse axes and a rational quarter-circle midpoint.");
+        var classify = typeof(ExactCadReader).GetMethod("ComFailureCode", BindingFlags.NonPublic | BindingFlags.Static);
+        var faultCodes = new Dictionary<int,string> {
+            {unchecked((int)0x800706BA), "READ_FAILED"}, {unchecked((int)0x80010108), "READ_FAILED"},
+            {unchecked((int)0x80010001), "BUSY"}, {unchecked((int)0x80070005), "COM_UNAVAILABLE"}
+        };
+        foreach(var fault in faultCodes)
+            if ((string)classify.Invoke(null, new object[] {new COMException(null, fault.Key)}) != fault.Value)
+                throw new InvalidOperationException("COM failures must distinguish disconnects from unavailable or busy servers.");
         return 0;
     }
 }
