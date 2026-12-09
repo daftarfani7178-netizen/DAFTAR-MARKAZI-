@@ -1,8 +1,13 @@
 const {app,BrowserWindow}=require('electron');
 const fs=require('node:fs');
+const assert=require('node:assert/strict');
 const os=require('node:os');
 const path=require('node:path');
 const {gridRendererScript}=require('../desktop/rebar-grid.cjs');
+const {readExcelFile}=require('../desktop/excel-file.cjs');
+const {createGrid}=require('../shared/grid-core.cjs');
+const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
+const {excelParts}=require('../desktop/excel-file.cjs');
 const {modalLockScript}=require('../desktop/modal-scroll-lock.cjs');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'dm-phase3-ui-'));
 app.setPath('userData',path.join(root,'profile'));
@@ -93,6 +98,8 @@ async function exercise(){
   await win.loadFile(fixture);win.show();
   await win.webContents.executeJavaScript(`let clip='';window.verified=0;window.confirm=()=>true;window.api={gridOutputSetting:async()=>false,gridClipboard:async p=>{if('write' in p){clip=p.write;return true}return {text:clip,html:''}},gridCadRead:async()=>({status:'done',drawing:'fixture.dwg',cadScope:{fixture:true},cells:[['001','']],merges:[],figures:{'0,1':[{name:'Bar',handle:'A',geometry:{aspect:2,paths:[[[0.1,0.2],[0.8,0.9]]]}}]}}),gridCadVerify:async()=>{window.verified++;return {status:'ready'}}}; void 0;`);
   await win.webContents.executeJavaScript(modalLockScript('rebar')+';void 0;');
+  const fixtureXlsx=buildExactXlsx([{name:'Excel Test',grid:true,rtl:false,rows:[['POS','T12',''],['001',5.257,10.514],['GRAND TOTAL','','']],styles:{'0,0':{fill:'#123456',bold:true},'1,1':{format:'number',decimals:2}},merges:[[2,0,2,2]],formulas:{'1,2':'B2*2'}}]);const parts=excelParts(fixtureXlsx);
+  const parsed=await win.webContents.executeJavaScript('('+readExcelFile.toString()+')('+JSON.stringify(parts)+',('+createGrid.toString()+')())');assert.equal(parsed[0].sheet.cells[1][0],'001');assert.equal(parsed[0].sheet.cells[1][1],'5.257');assert.equal(parsed[0].sheet.cells[1][2],'=B2*2');assert.deepEqual(parsed[0].sheet.merges,[[2,0,2,2]]);assert.equal(parsed[0].sheet.styles['0,0'].fill,'#123456');
   await win.webContents.executeJavaScript(gridRendererScript()+';void 0;');
   const result=await win.webContents.executeJavaScript('('+exercise.toString()+')()');
   console.log('Electron UI smoke PASS '+JSON.stringify(result));

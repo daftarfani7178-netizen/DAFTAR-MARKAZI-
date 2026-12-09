@@ -4,10 +4,11 @@ const {createTakeoffLibrary}=require('../shared/takeoff-library.cjs');
 const {createRebarReports}=require('../shared/rebar-reports.cjs');
 const {bindFlyout}=require('./grouped-actions.cjs');
 const {readExcelClipboard}=require('./excel-clipboard.cjs');
+const {readExcelFile}=require('./excel-file.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const css=readFileSync(path.join(__dirname,'../src/styles/rebar-grid.css'),'utf8');
-function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel){
+function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel,readFileExcel){
  if(document.getElementById('dm-exact-open'))return;
  const g=createGrid(),lib=createLibrary(g),reports=createReports(g),key='dm-grid-rebar-v1',libraryKey='dm-takeoff-library-rebar-v1',legacy='dm-exact-v1:rebar';
  const el=(t,txt,attrs={})=>{const n=document.createElement(t);if(txt!==undefined)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};
@@ -397,7 +398,55 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  function flyout(label,icon,buttons){const wrap=el('div',undefined,{class:'dm-flyout'}),menu=el('div',undefined,{class:'dm-flyout-menu',hidden:''});const trigger=el('button',undefined,{type:'button','aria-expanded':'false',title:label});trigger.append(makeIcon(icon),el('span',label),el('span','⌄',{'aria-hidden':'true'}));menu.append(...buttons);wrap.append(trigger,menu);bind(wrap,trigger,menu);return wrap
  }
  const fileButtons=[...files.querySelectorAll('button')],pick=names=>fileButtons.filter(b=>names.includes(b.textContent));
- const pasteBtn=btn('چسباندن از Excel',()=>pasteClipboard(false));
+ const filePicker=el('input',undefined,{type:'file',accept:'.xlsx',hidden:''});
+ filePicker.style.display='none';files.append(filePicker);
+ const emptySheet=sh=>sh.cells.every(row=>row.every(v=>v===''))&&!sh.merges.length&&!Object.keys(sh.figures).length&&!Object.keys(sh.styles).length;
+ const uniqueImportName=name=>{if(!w.sheets.some(sh=>sh.name.toLowerCase()===name.toLowerCase()))return name;let i=2;while(w.sheets.some(sh=>sh.name.toLowerCase()===(name.slice(0,25)+' '+i).toLowerCase()))i++;return name.slice(0,25)+' '+i};
+ async function openExcelFile(file){
+  if(!file)return;if(!/\.xlsx$/i.test(file.name)||file.size>32*1024*1024)throw Error('فایل XLSX معتبر تا ۳۲ مگابایت انتخاب کنید.');
+  const destination=cadDestination();message('خواندن '+file.name);
+  const parts=await window.api.gridExcelParts(new Uint8Array(await file.arrayBuffer())),sheets=readFileExcel(parts,g);
+  if(!destination.current())throw Error('مقصد تغییر کرده است. فایل را دوباره انتخاب کنید.');
+  const p=el('dialog',undefined,{class:'dm-grid-export dm-report-preview'}),bar=el('header',undefined,{class:'dm-grid-actions dm-preview-header'}),body=el('div',undefined,{class:'dm-preview-body'}),picker=select(bar,'شیت',sheets.map((v,i)=>[String(i),v.sheet.name])),info=el('p'),tablePreview=el('table'),err=el('p','',{role:'status'});
+  const picked=()=>sheets[Number(picker.value)],importOne=()=>{
+   if(!destination.current())throw Error('مقصد تغییر کرده است. دوباره ورود کنید.');
+   const src=picked().sheet,[r,c]=destination.at,sh=s(),pristine=emptySheet(sh),h=src.cells.length,b=src.cells[0].length;
+   if(r+h>g.R||c+b>g.C)throw Error('ابعاد فایل از ظرفیت مقصد بیشتر است.');
+   if(!pristine&&src.rtl!==sh.rtl)throw Error('جهت شیت مقصد با Excel متفاوت است. در شیت جدید وارد کنید.');
+   const r1=r+h-1,c1=c+b-1,overlap=sh.merges.filter(m=>m[0]<=r1&&m[2]>=r&&m[1]<=c1&&m[3]>=c);
+   if(overlap.some(m=>m[0]<r||m[1]<c||m[2]>r1||m[3]>c1))throw Error('محدوده مقصد بخشی از ادغام موجود را قطع می‌کند.');
+   const occupied=sh.cells.slice(r,r+h).some((row,i)=>row.slice(c,c+b).some((v,j)=>v!==''||sh.figures[(r+i)+','+(c+j)]||sh.styles[(r+i)+','+(c+j)]));
+   if((occupied||overlap.length)&&!confirm('داده و قالب محدوده مقصد جایگزین شود؟'))return;
+   if(!destination.current())throw Error('مقصد تغییر کرده است.');
+   change(()=>{
+    const base=pristine?{...sh,cells:g.empty(r+h,c+b),rtl:src.rtl,merges:[],figures:{},styles:{},widths:{},heights:{},freeze:false,freezeRows:0,freezeCols:0}:{...sh,merges:sh.merges.filter(m=>!overlap.includes(m))};
+    const raw=src.cells.map((row,i)=>row.map((value,j)=>value.startsWith('=')&&src.styles[i+','+j]?.format!=='text'?value.replace(/"(?:[^"]|"")*"|(\$?)([A-Z]{1,2})(\$?)([1-9]\d{0,3})(?![\w(])/gi,(all,ac,col,ar,n)=>{if(!col)return all;const [y,x]=g.pos(col+n);return ac+g.col(x+c)+ar+(y+r+1)}):value));
+    const target=g.paste(base,r,c,raw);for(let i=0;i<h;i++)for(let j=0;j<b;j++){const k=(r+i)+','+(c+j);delete target.styles[k];delete target.figures[k];if(src.styles[i+','+j])target.styles[k]=src.styles[i+','+j]}
+    target.merges.push(...src.merges.map(m=>[m[0]+r,m[1]+c,m[2]+r,m[3]+c]));
+    for(const [k,v] of Object.entries(src.widths))target.widths[c+Number(k)]=v;
+    for(const [k,v] of Object.entries(src.heights))target.heights[r+Number(k)]=v;
+    w.sheets[w.active]=target;
+   });p.close();message('شیت Excel وارد شد.'+(picked().warnings?' بعضی فرمول‌ها به مقدار ذخیره‌شده تبدیل شدند یا اشیای تصویری وارد نشدند.':''));
+  };
+  const importAll=()=>{
+   if(!destination.current())throw Error('مقصد تغییر کرده است.');
+   const replace=emptySheet(s())&&destination.at[0]===0&&destination.at[1]===0;
+   if(w.sheets.length+sheets.length-(replace?1:0)>30)throw Error('حداکثر ۳۰ شیت.');
+   if(!confirm('تمام شیت‌های فایل به صورت مستقل وارد شوند؟'))return;
+   change(()=>{const index=w.active;if(replace)w.sheets.splice(index,1);const first=w.sheets.length;for(const v of sheets){const sh=clone(v.sheet);sh.name=uniqueImportName(sh.name);w.sheets.push(sh)}w.active=first;active=anchor=[0,0]});p.close();message('تمام شیت‌های Excel وارد شدند.'+(sheets.some(v=>v.warnings)?' بعضی فرمول‌ها یا تصاویر منتقل نشدند.':''));
+  };
+  const safe=fn=>()=>{try{fn()}catch(e){err.textContent=e.message}};
+  bar.prepend(el('h3','ورود Excel | '+file.name));bar.append(btn('ورود در '+g.address(...destination.at),safe(importOne)),btn('ورود همه شیت‌ها',safe(importAll)),btn('بازگشت',()=>p.close()));
+  function draw(){const {sheet:sh,warnings,hasDrawing}=picked();info.textContent=sh.cells.length+' سطر × '+sh.cells[0].length+' ستون؛ '+sh.merges.length+' ادغام'+(warnings?' — '+warnings+' مورد نیازمند توجه (فرمول یا تصویر)':'')+(hasDrawing?' — تصاویر فایل در این ورود منتقل نمی‌شوند.':'');
+   tablePreview.dir=sh.rtl?'rtl':'ltr';tablePreview.replaceChildren();const ev=g.evaluate(sh),nr=Math.min(25,sh.cells.length),nc=Math.min(16,sh.cells[0].length);
+   for(let r=0;r<nr;r++){const tr=el('tr');for(let c=0;c<nc;c++){const m=sh.merges.find(m=>r>=m[0]&&r<=m[2]&&c>=m[1]&&c<=m[3]);if(m&&(r!==m[0]||c!==m[1]))continue;const td=el('td',display(ev(r,c),sh.styles[r+','+c]));if(m){td.rowSpan=Math.min(nr-1,m[2])-r+1;td.colSpan=Math.min(nc-1,m[3])-c+1}cellStyle(td,sh.styles[r+','+c]);tr.append(td)}tablePreview.append(tr)}
+  }
+  picker.onchange=draw;body.append(info,el('small','نمایش نمونه: حداکثر ۲۵ سطر و ۱۶ ستون؛ ورود شامل کل شیت است.'),tablePreview,err);p.append(bar,body);draw();document.body.append(p);p.addEventListener('close',()=>p.remove(),{once:true});p.showModal();
+ }
+ filePicker.onchange=()=>{const file=filePicker.files?.[0];filePicker.value='';openExcelFile(file).catch(e=>message(e.message))};
+ viewport.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+ viewport.addEventListener('drop',e=>{if(!e.dataTransfer?.files.length)return;e.preventDefault();if(e.dataTransfer.files.length!==1){message('هر بار یک فایل Excel وارد کنید.');return}openExcelFile(e.dataTransfer.files[0]).catch(e=>message(e.message))});
+ const pasteBtn=btn('ورود فایل Excel',()=>filePicker.click());
  for(const b of fileButtons)if(b.textContent==='تکثیر شیت')b.remove();
  files.append(flyout('ورود داده','file',[...pick(['خواندن جدول از AutoCAD']),pasteBtn]),flyout('خروجی','export',pick(['Excel','PDF'])),flyout('مدیریت','save',pick(['ذخیره','جدول جدید','ثبت نسخه در کتابخانه'])));
   const landing=el('dialog',undefined,{id:'dm-rebar-landing','aria-label':'انتخاب بخش متره میلگرد'});const intro=el('div',undefined,{class:'dm-rebar-intro'});intro.append(el('small','دفتر فنی / متره و برآورد'),el('h2','متره میلگرد'),el('p','محیط کاری موردنظر را انتخاب کنید.'));
@@ -415,5 +464,5 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));const fallback=files.querySelectorAll('button');for(const b of fallback)if(b.textContent==='ورود فایل لیسپ JSON')b.remove();for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryDialog.insertBefore(backup,libraryStatus);
  showLanding();
 }
-function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+');'}
+function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+','+readExcelFile.toString()+');'}
 module.exports={gridRendererScript,installRebarGrid};
