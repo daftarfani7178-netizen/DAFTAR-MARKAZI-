@@ -50,6 +50,12 @@ jobs:
       - name: Real legacy pilot and shared report integration
         if: runner.os == 'Linux'
         run: xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-rebar-integration.cjs
+      - name: Windows Electron UI smoke
+        if: runner.os == 'Windows'
+        run: npx --no-install electron --disable-gpu tests/electron-phase3-smoke.cjs
+      - name: Windows real legacy pilot integration
+        if: runner.os == 'Windows'
+        run: npx --no-install electron --disable-gpu tests/electron-rebar-integration.cjs
       - name: Acceptance scope
         if: always()
         shell: bash
