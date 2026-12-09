@@ -38,7 +38,7 @@ function bindFlyout(wrap,trigger,menu){
 }
 function installGroupedActions(id,bind){
  const sets={
-  rebar:[['خروجی',[['dm-rebar-xlsx','Excel'],['btnPrint','پیش‌نمایش / چاپ PDF'],['btnCsv','CSV (پیشرفته)']]]],
+  rebar:[['خروجی',[['dm-rebar-xlsx','Excel'],['btnPrint','پیش‌نمایش / چاپ PDF']]]],
   concrete:[['خروجی',[['btnXlsx','Excel'],['btnPrint','پیش‌نمایش / چاپ PDF']]],['مدیریت فایل',[['btnSave','ذخیره'],['btnOpen','باز کردن']]]],
   'checklists-permit':[['خروجی',[['exportBtn','Excel'],['printBtn','چاپ / PDF']]],['قالب‌ها',[['presetBtn','قالب‌های آماده'],['tplBtn','بارگذاری فرمت']]]],
   'checklists-asbuilt-shop':[['خروجی',[['btnExport','Excel'],['btnPrint','چاپ / PDF']]],['پشتیبان و بازیابی',[['btnBackup','پشتیبان‌گیری'],['btnRestore','بازیابی']]]]

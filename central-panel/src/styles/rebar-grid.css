@@ -56,3 +56,5 @@
 @media screen{#dm-grid-dialog .dm-flyout-menu{position:fixed;inset:auto;z-index:100;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}#dm-grid-dialog .dm-grid-ribbon{flex-shrink:0}#dm-library-dialog details{flex:none}}
 
 .dm-cad-shape{display:block;width:100%;max-height:100px;min-height:16px;color:inherit;margin:2px auto;overflow:hidden}.dm-cad-figure{white-space:normal;overflow-wrap:anywhere}
+
+@media screen{.dm-grid-question form{display:grid;gap:12px;min-width:min(400px,80vw)}.dm-grid-question label{display:flex;justify-content:space-between;align-items:center;gap:10px}.dm-grid-question input,.dm-grid-question select{font:inherit;padding:7px;border:1px solid var(--dm-control-border,#858078);border-radius:5px;background:var(--dm-surface,#fff);color:var(--dm-text,#1d1c1a)}.dm-grid-export td{text-align:center;vertical-align:middle}}
