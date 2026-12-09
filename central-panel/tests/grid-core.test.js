@@ -26,5 +26,7 @@ test('lazy initial size and expanded logical capacity preserve four-digit refere
 });
 
 test('legacy imported padding compacts without moving cells or removing referenced blanks',()=>{
- const s=g.sheet();s.cells[0][0]='POS';s.cells[1][1]='=SUM(C2:E2)';s.cells[2][2]='12';s.merges=[[2,2,2,3]];s.styles['3,1']={bold:true};const x=g.compactImportedSheet(s);assert.equal(x.cells.length,4);assert.equal(x.cells[0].length,5);assert.equal(x.cells[0][0],'POS');assert.equal(x.cells[1][1],'=SUM(C2:E2)');assert.deepEqual(x.merges,[[2,2,2,3]]);assert.equal(g.compactImportedSheet(g.sheet()).cells[0].length,12);assert.equal(g.compactImportedSheet({...x,rtl:true}).rtl,true);
+ const s=g.sheet();s.cells[0][0]='POS';s.cells[1][1]='=SUM(C2:E2)';s.cells[2][2]='12';s.merges=[[2,2,2,3]];s.styles['3,1']={bold:true};const x=g.compactImportedSheet(s);assert.equal(x.cells.length,4);assert.equal(x.cells[0].length,5);assert.equal(x.cells[0][0],'POS');assert.equal(x.cells[1][1],'=SUM(C2:E2)');assert.deepEqual(x.merges,[[2,2,2,3]]);assert.equal(g.compactImportedSheet(g.sheet()).cells[0].length,12);assert.equal(g.compactImportedSheet({...x,rtl:true}).rtl,true);const expanded={...x,cells:x.cells.map(row=>[...row,''])};assert.equal(g.compactImportedSheet(expanded).cells[0].length,6);
 });
+
+test('known CAD rectangle keeps real empty edge cells when direction changes',()=>{const sh={...g.sheet(),importedTable:true,cells:[['POS',''],['001',''],['','']]};const mirrored=g.compactImportedSheet({...sh,rtl:true});assert.deepEqual(mirrored.cells,sh.cells);assert.equal(mirrored.rtl,true);});

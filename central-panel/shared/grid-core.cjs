@@ -174,7 +174,8 @@ function createGrid(){
  // discard explicit formatting/dimensions, or remove cells referenced by a formula.
  function compactImportedSheet(raw){
   const s=validateSheet(raw),h=s.cells.length,w=s.cells[0].length;
-  if(!s.importedTable&&!Object.keys(s.figures).length&&!s.cells.slice(0,40).some(row=>row.some(v=>/^(?:pos\.?|position|پوز)$/i.test(v.trim()))))return s;
+  if(s.importedTable)return s; // Exact imported extent, including intentionally empty border cells, is already known.
+  if(!Object.keys(s.figures).length&&!s.cells.slice(0,40).some(row=>row.some(v=>/^(?:pos\.?|position|پوز)$/i.test(v.trim()))))return s;
   let bottom=-1,right=-1;
   const include=(r,c)=>{if(r>=0&&c>=0&&r<h&&c<w){bottom=Math.max(bottom,r);right=Math.max(right,c)}};
   for(let r=0;r<h;r++)for(let c=0;c<w;c++){const v=s.cells[r][c];if(v!=='')include(r,c);
@@ -190,7 +191,7 @@ function createGrid(){
   for(const k of Object.keys(s.widths))right=Math.max(right,Number(k));
   for(const k of Object.keys(s.heights))bottom=Math.max(bottom,Number(k));
   right=Math.min(w-1,Math.max(right,s.freezeCols-1));bottom=Math.min(h-1,Math.max(bottom,s.freezeRows-1));
-  return validateSheet({...s,cells:s.cells.slice(0,bottom+1).map(row=>row.slice(0,right+1))});
+  return validateSheet({...s,importedTable:true,cells:s.cells.slice(0,bottom+1).map(row=>row.slice(0,right+1))});
  }
  return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,paste,evaluate,summary,num,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry};
 }

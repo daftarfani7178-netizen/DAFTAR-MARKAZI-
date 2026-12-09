@@ -352,7 +352,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
    const target=g.paste(base,...dest,raw.cells);
    target.merges.push(...raw.merges.map(m=>[m[0]+r0,m[1]+c0,m[2]+r0,m[3]+c0]));
    raw.cells.forEach((row,r)=>row.forEach((v,c)=>{const k=(r+r0)+','+(c+c0);delete target.figures[k];if(v.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};if(raw.figures[r+','+c])target.figures[k]=raw.figures[r+','+c].map(f=>({...f,drawing:res.drawing}));}));
-   w.sheets[w.active]=g.compactImportedSheet({...target,importedTable:true});
+   w.sheets[w.active]=g.validateSheet({...target,importedTable:true});
   });p.close()}catch(e){error.textContent=e.message}
  }),btn('معکوس ترتیب ستون‌ها',()=>{
   if(applying)return;
