@@ -20,3 +20,5 @@ test('order and statement drafts link quantities to their takeoff versions',()=>
 });
 
 test('exact table draft saves without weight mapping but cannot be used for order balance',()=>{const w={project:'P',title:'T',sheets:[g.sheet()]};const r=lib.snapshot(w,'exact',{rows:[],errors:[],pending:true},'draft-123456',1,'2026-12-08');assert.equal(lib.validateRecords([r])[0].summaryPending,true);assert.throws(()=>lib.orderBalance(r,[],[r]));assert.throws(()=>lib.snapshot(w,'quick',{rows:[],pending:true},'draft-123456',1,'2026-12-08'));});
+
+test('30-sheet capacity keeps every empty sheet at 30 by 12',()=>{const sheets=Array.from({length:30},(_,i)=>g.sheet('Sheet '+i)),w=lib.workbook({sheets});assert.equal(w.sheets.length,30);assert.ok(w.sheets.every(s=>s.cells.length===30&&s.cells[0].length===12));assert.throws(()=>lib.workbook({sheets:[...sheets,g.sheet('Extra')]}))});

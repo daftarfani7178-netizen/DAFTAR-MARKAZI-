@@ -84,3 +84,11 @@
 #dm-library-dialog .dm-library-info small{color:var(--dm-muted)}
 #dm-library-dialog .dm-library-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
 }
+
+@media screen{
+#dm-grid-dialog .dm-grid-viewport{overflow-anchor:none}
+#dm-grid-dialog .dm-virtual-table .dm-virtual-cell{overflow:hidden;max-width:100%;white-space:inherit;text-overflow:ellipsis}
+#dm-grid-dialog .dm-virtual-table td{padding:4px 7px}
+#dm-grid-dialog .dm-virtual-table .dm-virtual-spacer td{padding:0!important;border:0!important;background:transparent!important;line-height:0!important}
+#dm-grid-dialog .dm-virtual-table thead th{position:sticky;top:0;z-index:2}
+}

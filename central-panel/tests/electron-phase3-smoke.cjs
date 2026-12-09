@@ -25,8 +25,8 @@ async function exercise(){
  edit(0,0,'123');assert(book().sheets[0].cells[0][0]==='123','Edit persists');
  click(d.querySelector('nav'),'ویرایش');click(d,'کپی');await tick();
  select(0,1);click(d,'چسباندن');await tick();assert(book().sheets[0].cells[0][1]==='123','Copy/paste persists');
- click(d,'واگرد');assert(book().sheets[0].cells[0][1]==='','Undo paste');
- click(d,'بازانجام');assert(book().sheets[0].cells[0][1]==='123','Redo paste');
+ d.querySelector('nav button').focus();document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,ctrlKey:true,key:'ز',code:'KeyZ'}));assert(book().sheets[0].cells[0][1]==='','Undo paste by physical shortcut');
+ document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,ctrlKey:true,key:'y',code:'KeyY'}));assert(book().sheets[0].cells[0][1]==='123','Redo paste');
  select(4,3);click(d.querySelector('nav'),'فایل و برداشت');click(d,'خواندن جدول از AutoCAD');await tick();
  const p=document.querySelector('dialog.dm-grid-export[open]');assert(p&&p.querySelector('svg.dm-cad-shape polyline'),'CAD preview geometry missing');
  click(p,'ورود در سلول D5');await tick();
@@ -73,6 +73,7 @@ async function exercise(){
  action('جستجو','چیدمان');await ask('b');assert(cell(2,0).classList.contains('active'),'Search');
  action('جایگزینی متن','ویرایش');await ask('b');await ask('c');assert(activeSheet().cells[2][0]==='c','Replace text');
  select(1,2);extend(2,2);action('جمع محدوده','چیدمان');assert(activeSheet().cells[3][2]==='=SUM(C2:C3)'&&cell(3,2).textContent==='30','AutoSum');
+ click(d,'+ شیت');await tick();select(0,0);const matrix=Array.from({length:2500},(_,r)=>Array.from({length:200},(_,c)=>r===2499&&c===199?'LAST':r===0&&c===0?'FIRST':'').join('\t')).join('\n');const dt=new DataTransfer();dt.setData('text/plain',matrix);d.querySelector('.dm-grid-viewport').dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));await tick();assert(activeSheet().cells.length===2500&&activeSheet().cells[2499][199]==='LAST','Maximum logical capacity');assert(d.querySelectorAll('td[data-r]').length<20000,'Virtualized row count');const view=d.querySelector('.dm-grid-viewport');view.scrollTop=view.scrollHeight;await tick();assert(cell(2499,199)?.textContent==='LAST','Virtual scroll reaches end');
  const before=document.documentElement.style.overflow;assert(d.matches(':modal')&&before==='hidden','Grid modal locks background');
  const nested=document.createElement('dialog'),scroller=document.createElement('div'),content=document.createElement('div');scroller.style.cssText='height:100px;width:240px;overflow-y:scroll;overflow-x:hidden';content.style.cssText='height:600px;width:200px';scroller.append(content);nested.append(scroller);document.body.append(nested);nested.showModal();await tick();scroller.scrollTop=20;await tick();assert(scroller.clientHeight>0&&scroller.scrollHeight>scroller.clientHeight,'Scrollable fixture layout: '+scroller.clientHeight+'/'+scroller.scrollHeight);
  const outside=new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true});document.body.dispatchEvent(outside);assert(outside.defaultPrevented,'Background wheel blocked');
