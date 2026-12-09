@@ -23,6 +23,14 @@ async function exercise(){
  const cell=(r,c)=>d.querySelector('td[data-r="'+r+'"][data-c="'+c+'"]');
  const select=(r,c)=>{const td=cell(r,c);assert(td,'Missing cell');td.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1}));window.dispatchEvent(new PointerEvent('pointerup'))};
  const edit=(r,c,v)=>{select(r,c);const f=d.querySelector('[aria-label="فرمول یا محتوای سلول"]');f.value=v;f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))};
+ const dragRow=(r,delta,end='pointerup')=>{
+  const row=d.querySelector('tr[data-row="'+r+'"]'),grip=row.querySelector('.dm-grid-row-resize');
+  grip.setPointerCapture=()=>{};
+  const fire=(type,y)=>grip.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,button:0,pointerId:1,clientY:y}));
+  fire('pointerdown',100);fire('pointermove',100+delta);
+  const preview=row.getBoundingClientRect().height;
+  fire(end,100+delta);return preview;
+ };
  click(document.querySelector('#dm-rebar-landing'),'متره دقیق');await tick();
  assert(d.open,'Exact grid did not open');
  const icons=[...d.querySelectorAll('.dm-ribbon-icon')];
@@ -71,6 +79,10 @@ async function exercise(){
  select(6,0);action('برش','ویرایش');await tick();assert(activeSheet().cells[6][0]==='','Cut clears original');select(6,1);action('چسباندن','ویرایش');await tick();assert(activeSheet().cells[6][1]==='32','Cut/paste');
  select(6,1);action('عرض ستون','چیدمان');await ask('180');assert(activeSheet().widths[1]===180,'Column width: '+JSON.stringify(activeSheet().widths)+' | '+d.querySelector('footer').textContent);
  action('ارتفاع سطر','چیدمان');await ask('45');assert(activeSheet().heights[6]===45,'Row height');
+ assert(dragRow(6,24)===69&&activeSheet().heights[6]===69,'Dragging the RTL row boundary grows and saves the row');
+ assert(dragRow(6,-300)===20&&activeSheet().heights[6]===20,'Dragging the row boundary upward honors the height minimum');
+ assert(dragRow(6,40,'pointercancel')===60&&activeSheet().heights[6]===20&&cell(6,1).parentElement.getBoundingClientRect().height===20,'Cancelling restores the saved height');
+ action('واگرد','ویرایش');assert(activeSheet().heights[6]===69,'Undo restores the previous dragged height');
  const pathOf=label=>icons.find(b=>b.getAttribute('aria-label')===label)?.querySelector('path')?.getAttribute('d');
  for(const [a,b] of [['کپی','کپی مقادیر'],['چسباندن','چسباندن مقادیر'],['درج سطر','+ سطر'],['حذف سطر','حذف ستون'],['ثابت کردن سربرگ','لغو ثابت کردن'],['جهت متن RTL','جهت متن LTR']])assert(pathOf(a)&&pathOf(b)&&pathOf(a)!==pathOf(b),'Icons not distinct: '+a+' '+b);
  click(d,'+ شیت');await tick();
@@ -84,6 +96,7 @@ async function exercise(){
  select(2499,199);const bottomScroll=view.scrollTop,rightScroll=view.scrollLeft;
  const lastFormula=d.querySelector('[aria-label="فرمول یا محتوای سلول"]');lastFormula.value='=1+2';lastFormula.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
  assert(cell(2499,199)?.textContent==='3'&&view.scrollTop===bottomScroll&&view.scrollLeft===rightScroll,'Editing GR2500 keeps the cell visible at the current scroll position');
+ assert(dragRow(2499,25)===55&&activeSheet().heights[2499]===55&&cell(2499,199)?.textContent==='3','Dragging a virtualized row updates its height without losing its cell');
  click(d,'+ شیت');await tick();assert(activeSheet().cells.length===30&&activeSheet().cells[0].length===12,'New blank sheet stays compact');if(!activeSheet().rtl)action('جهت شیت RTL/LTR','چیدمان');select(0,0);window.api.gridCadRead=async()=>({status:'done',drawing:'physical-order.dwg',cadScope:{fixture:true},cells:[['POS','SHAPE','WEIGHT'],['001','','12'],['GRAND TOTAL','','']],merges:[[2,0,2,2]],figures:{}});click(d.querySelector('nav'),'فایل و برداشت');click(d,'خواندن جدول از AutoCAD');await tick();const physical=document.querySelector('dialog.dm-grid-export[open]');assert(physical?.querySelector('table').dir==='ltr','CAD preview is physically LTR');click(physical,'ثبت در جدول');await tick();assert(activeSheet().cells.length===3&&activeSheet().cells[0].length===3&&!activeSheet().rtl,'Pristine CAD sheet exact occupied dimensions');assert(cell(0,0).textContent==='POS'&&cell(0,0).getBoundingClientRect().left<cell(0,2).getBoundingClientRect().left,'POS physically left');const leftRect=cell(0,0).getBoundingClientRect(),rightRect=cell(0,2).getBoundingClientRect(),width=d.querySelector('.dm-grid-viewport table').getBoundingClientRect().width;action('جهت شیت RTL/LTR','چیدمان');await tick();assert(activeSheet().rtl&&activeSheet().cells.length===3&&activeSheet().cells[0].length===3,'Mirror preserves exact sheet size');assert(cell(0,0).getBoundingClientRect().left>cell(0,2).getBoundingClientRect().left,'POS physically right after mirror');assert(cell(0,0).getBoundingClientRect().width===leftRect.width&&cell(0,2).getBoundingClientRect().width===rightRect.width,'Column widths unchanged by mirror');assert(Math.abs(d.querySelector('.dm-grid-viewport table').getBoundingClientRect().width-width)<1,'No extra mirrored width');assert(d.querySelector('.dm-grid-viewport tbody th').getBoundingClientRect().left>cell(0,0).getBoundingClientRect().left,'Row header physically right');assert(cell(2,0).colSpan===3&&cell(2,0).getBoundingClientRect().width>=cell(0,0).getBoundingClientRect().width+cell(0,1).getBoundingClientRect().width+cell(0,2).getBoundingClientRect().width-2,'Merged cell stays physically contiguous');action('جهت شیت RTL/LTR','چیدمان');await tick();assert(!activeSheet().rtl&&cell(0,0).getBoundingClientRect().left<cell(0,2).getBoundingClientRect().left,'Round-trip mirror');
  click(d,'+ شیت');await tick();select(0,0);const drop=new DataTransfer();drop.items.add(new File([new Uint8Array([1])],'fixture.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));d.querySelector('.dm-grid-viewport').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:drop}));await tick();const imp=document.querySelector('.dm-report-preview[open]');assert(imp,'XLSX drop preview');click(imp,'ورود در A1');await tick();assert(activeSheet().cells.length===3&&activeSheet().cells[0].length===3&&activeSheet().cells[1][2]==='=B2*2'&&activeSheet().merges.some(m=>m.join(',')==='2,0,2,2'),'XLSX drop imports exact cells, formula, merge');
  click(d,'+ شیت');await tick();action('جهت شیت RTL/LTR','چیدمان');
@@ -112,7 +125,7 @@ async function exercise(){
  scroller.scrollTop=scroller.scrollHeight;const boundary=new WheelEvent('wheel',{deltaY:30,bubbles:true,cancelable:true});scroller.dispatchEvent(boundary);assert(boundary.defaultPrevented,'Modal boundary blocks scroll chaining');
  nested.close();nested.remove();assert(document.documentElement.style.overflow==='hidden','Nested close preserves underlying modal lock');
  click(d.querySelector('header'),'بازگشت');click(document.querySelector('#dm-rebar-landing'),'متره سرانگشتی');await tick();assert(document.documentElement.style.overflow==='', 'Modal close restores background scroll');
- return {icons:icons.length,passed:['initial CAD and clipboard workflow','font toggles','alignments','RTL/LTR','fill down/across','clear','formula','freeze/unfreeze','append/insert/delete rows and columns','merge/unmerge','copy and paste values','cut','column width and row height','distinct icons','sort','filter','search','replace','AutoSum','nested modal and wheel isolation','500000 logical cells with compact initial sheet','physical CAD column order and exact dimensions','XLSX drag-drop formula and merge'],scrollRestored:true};
+ return {icons:icons.length,passed:['initial CAD and clipboard workflow','font toggles','alignments','RTL/LTR','fill down/across','clear','formula','freeze/unfreeze','append/insert/delete rows and columns','merge/unmerge','copy and paste values','cut','column width and row height','row boundary resizing across RTL and virtual rows','distinct icons','sort','filter','search','replace','AutoSum','nested modal and wheel isolation','500000 logical cells with compact initial sheet','physical CAD column order and exact dimensions','XLSX drag-drop formula and merge'],scrollRestored:true};
 
 
 }

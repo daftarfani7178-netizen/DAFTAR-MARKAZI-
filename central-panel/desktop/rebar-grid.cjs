@@ -84,14 +84,58 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const large=sh.cells.length*sh.cells[0].length>20000,visible=Array.from({length:sh.cells.length},(_,r)=>r).filter(r=>!large||!r||!filter||String(ev(r,filter.column)).toLowerCase().includes(filter.value));
  const positions={},offsets=[0],rowHeight=r=>sh.heights[r]||30;
  for(const r of visible){positions[r]=offsets.at(-1);offsets.push(offsets.at(-1)+rowHeight(r))}
- const createRow=r=>{const tr=el('tr',undefined,{'data-row':r}),num=el('th',String(r+1));num.onclick=()=>{extraRanges=[];anchor=[r,0];active=[r,sh.cells[0].length-1];paint()};tr.style.height=rowHeight(r)+'px';if(!large&&r&&filter&&!String(ev(r,filter.column)).toLowerCase().includes(filter.value))tr.hidden=true;tr.append(num);
+ let resizingRow=false;
+ function sizeCell(td,resizedRow=-1,height){
+  let total=0,fixed=large;
+  const start=Number(td.dataset.r);
+  for(let r=start;r<start+td.rowSpan;r++){
+   total+=r===resizedRow?height:rowHeight(r);
+   if(r===resizedRow||sh.heights[r]!==undefined)fixed=true;
+  }
+  const content=td.firstElementChild,limit=Math.max(8,total-10)+'px';
+  content.style.maxHeight=fixed?limit:'';
+  if(large)content.style.height=limit;
+ }
+ function addRowResize(header,tr,row){
+  const grip=el('span',undefined,{class:'dm-grid-row-resize',title:'برای تغییر ارتفاع سطر بکشید'});
+  header.append(grip);
+  grip.onclick=e=>e.stopPropagation();
+  grip.onpointerdown=e=>{
+   if(e.button!==0||resizingRow||editing)return;
+   e.preventDefault();e.stopPropagation();grip.setPointerCapture(e.pointerId);
+   resizingRow=true;
+   const initial=Math.round(tr.getBoundingClientRect().height),start=e.clientY;
+   const affected=Array.from(cellsOnScreen.values()).filter(td=>{
+    const first=Number(td.dataset.r);return first<=row&&row<first+td.rowSpan;
+   });
+   const getHeight=ev=>Math.max(20,Math.min(300,Math.round(initial+ev.clientY-start)));
+   const preview=height=>{
+    tr.style.height=(height??rowHeight(row))+'px';
+    for(const td of affected)sizeCell(td,height===undefined?-1:row,height);
+   };
+   const stop=()=>{
+    grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null;
+    resizingRow=false;
+   };
+   const cancel=()=>{stop();preview();if(large)drawWindow()};
+   grip.onpointermove=ev=>preview(getHeight(ev));
+   grip.onpointercancel=grip.onlostpointercapture=cancel;
+   grip.onpointerup=ev=>{
+    const height=getHeight(ev);
+    if(s()!==sh||ev.clientY===start||height===initial){cancel();return}
+    stop();
+    try{change(()=>sh.heights[row]=height)}catch(error){preview();message(error.message)}
+   };
+  };
+ }
+ const createRow=r=>{const tr=el('tr',undefined,{'data-row':r}),num=el('th',String(r+1),{class:'dm-grid-row-header'});num.onclick=()=>{extraRanges=[];anchor=[r,0];active=[r,sh.cells[0].length-1];paint()};addRowResize(num,tr,r);tr.style.height=rowHeight(r)+'px';if(!large&&r&&filter&&!String(ev(r,filter.column)).toLowerCase().includes(filter.value))tr.hidden=true;tr.append(num);
   for(let c=0;c<sh.cells[0].length;c++){const k=r+','+c;if(covered.has(k))continue;const td=el('td',undefined,{'data-r':r,'data-c':c,role:'gridcell'}),m=starts.get(k);if(m){td.rowSpan=m[2]-r+1;td.colSpan=m[3]-c+1}cellStyle(td,sh.styles[k]);
-   const content=large?el('div',undefined,{class:'dm-virtual-cell'}):td;content.textContent=display(ev(r,c),sh.styles[k]);showFigures(content,sh.figures[k]);if(large){let h=0;for(let y=r;y<=r+(td.rowSpan||1)-1;y++)h+=rowHeight(y);content.style.height=Math.max(8,h-10)+'px';td.append(content)}cellsOnScreen.set(k,td);tr.append(td)}
+   const content=el('div',undefined,{class:'dm-grid-cell-content'});content.textContent=display(ev(r,c),sh.styles[k]);showFigures(content,sh.figures[k]);td.append(content);sizeCell(td);cellsOnScreen.set(k,td);tr.append(td)}
   body.append(tr);
  };
  let prior='',renderedWindow=null;
  function drawWindow(force=false,top=viewport.scrollTop){
-  if(s()!==sh||editing)return;
+  if(s()!==sh||editing||resizingRow)return;
   const y=Math.max(0,Math.min(top,offsets.at(-1))),view=Math.max(200,viewport.clientHeight||500),find=y=>{let lo=0,hi=visible.length;while(lo<hi){const m=(lo+hi)>>1;if(offsets[m+1]<=y)lo=m+1;else hi=m}return Math.min(visible.length-1,lo)};
   const first=find(y),last=find(y+view);
   // An overlapping viewport can keep the current rows and let the browser scroll them.
