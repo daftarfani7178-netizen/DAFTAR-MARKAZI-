@@ -35,7 +35,7 @@ async function quickWorkflow(expectedFont){
  assert(titleCell&&getComputedStyle(titleCell).backgroundColor==='rgb(75, 91, 214)','Preview title fill: '+getComputedStyle(titleCell).backgroundColor);assert(getComputedStyle(titleCell).fontFamily.includes(expectedFont),'Preview selected font');
  click(preview,'بازگشت');await tick();
  document.getElementById('dm-exact-open').click();click(landing,'کتابخانه میلگرد');
- progress('library');const library=document.querySelector('#dm-library-dialog');assert(library.open,'Library not open');click(library,'نمایش ریز متره');
+ progress('library');const library=document.querySelector('#dm-library-dialog');assert(library.open,'Library not open');click(library,'Excel');
  const saved=await wait(()=>document.querySelector('dialog.dm-grid-export[open]'),'Library report');
  assert(saved.textContent.includes('CI سرانگشتی')&&!saved.textContent.includes('خلاصه وزن میلگرد بر اساس قطر'),'Library report format');click(saved,'بازگشت');await tick();
  click(library,'بازگشت');click(landing,'متره دقیق');

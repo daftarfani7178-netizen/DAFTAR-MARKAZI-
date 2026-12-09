@@ -57,7 +57,8 @@ function unifiedReport(raw){
  const {w,out}=separateSheets({...raw,summary:[]}),selected=raw.sheets??w.sheets.map(s=>s.name);
  const detail=out.filter(s=>s.grid),sum=raw.summary??[],width=Math.max(8,...detail.map(s=>Math.max(...s.rows.map(r=>r.length))));
  if(!Array.isArray(sum)||sum.length>100||sum.some(r=>![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.diameter<=0||r.kg<0||r.orderKg<r.kg))throw Error('خلاصه نامعتبر');
- const sheet={name:'گزارش متره میلگرد',rows:[],grid:true,unified:true,rtl:true,styles:{},merges:[],figures:{},formulas:{},widths:{},heights:{},orientation:raw.orientation,paper:raw.paper};
+ if(new Set(detail.map(d=>Boolean(d.rtl))).size>1)throw Error('جهت شیت‌های انتخابی متفاوت است؛ برای حفظ ترتیب ستون‌ها، شیت‌های هم‌جهت را جداگانه خروجی بگیرید.');
+ const sheet={name:'گزارش متره میلگرد',rows:[],grid:true,unified:true,rtl:detail.length>0&&detail.every(d=>d.rtl===true),styles:{},merges:[],figures:{},formulas:{},widths:{},heights:{},orientation:raw.orientation,paper:raw.paper};
  const reportFont=validFamily(raw.font)?raw.font:'Tahoma';
  const base={font:reportFont,size:11,align:'center',vertical:'middle',wrap:true,color:'#1d1c1a',fill:'#ffffff',border:true};
  for(let c=0;c<width;c++)sheet.widths[c]=Math.max(100,Math.min(240,Math.max(...detail.map(d=>d.widths?.[c]||120))));
@@ -70,9 +71,17 @@ function unifiedReport(raw){
  function heading(label,main=false){
   const r=addRow([label],{bold:true,fill:main?'#4b5bd6':'#eef0ff',color:main?'#ffffff':'#1d1c1a'});sheet.merges.push([r,0,r,width-1]);sheet.heights[r]=main?38:30;
  }
- heading('دفتر فنی | '+(w.title||'متره میلگرد'),true);
- addRow(['پروژه',w.project,'محل',w.location,'مرجع نقشه',w.reference]);
- if([w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean))addRow(['طبقه',w.floor,'محل اجرا',w.workArea,'نوع سازه',w.structure,'ویرایش',w.drawingRevision]);
+ function metadata(title){
+  heading('دفتر فنی | '+(title||w.title||'متره میلگرد'),true);
+  const fields=[['پروژه',w.project],['عنوان',w.title],['محل',w.location],['مرجع نقشه',w.reference]];
+  const r=addRow([],{fill:'#fbfaf8'});let start=0;
+  const pairs=sheet.rtl?fields:fields.slice().reverse();
+  for(const [i,[label,value]] of pairs.entries()){
+   const end=Math.floor((i+1)*width/pairs.length)-1,tag=sheet.rtl?start:end,a=sheet.rtl?start+1:start,z=sheet.rtl?end:end-1;
+   sheet.rows[r][tag]=label;sheet.styles[r+','+tag].bold=true;sheet.rows[r][a]=value||'';if(z>a)sheet.merges.push([r,a,r,z]);start=end+1;
+  }
+  if([w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean))addRow(['طبقه',w.floor,'محل اجرا',w.workArea,'نوع سازه',w.structure,'ویرایش',w.drawingRevision]);
+ }
  const snapshot=w.quickSnapshot;
  const typed=snapshot?.reportRows;
  if(typed!==undefined){
@@ -80,7 +89,7 @@ function unifiedReport(raw){
   if(!Array.isArray(typed)||typed.length!==original.cells.length||typed.some((row,r)=>!Array.isArray(row)||row.length!==original.cells[r].length||row.some((v,c)=>!(typeof v==='string'||typeof v==='number'&&Number.isFinite(v))||String(v)!==original.cells[r][c])))throw Error('داده گزارش سرانگشتی با نسخه ذخیره‌شده سازگار نیست');
  }
  if(snapshot&&!typed&&!raw.range&&Array.isArray(snapshot.rows)&&snapshot.rows.length){
-  heading('ریز متره ثبت‌شده سرانگشتی');
+  metadata(w.title);heading('ریز متره ثبت‌شده سرانگشتی');
   addRow(['شرح','قطر mm','روش','وزن kg/m²','وزن کل kg','طول کل m'],{bold:true,fill:'#eef0ff'});
   const safe=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'?v:'';
   for(const v of snapshot.rows)addRow([v?.name,v?.size,v?.method,v?.m2,v?.total,v?.lenTotal].map(safe));
@@ -88,7 +97,7 @@ function unifiedReport(raw){
   if(Array.isArray(snapshot.spacers)&&snapshot.spacers.length){heading('اسپیسر ثبت‌شده');addRow(['شرح','نوع','ارتفاع mm','تعداد خالص','تعداد کل','قیمت تومان','هزینه تومان'],{bold:true,fill:'#eef0ff'});for(const v of snapshot.spacers)addRow([v?.name,v?.type,v?.h,v?.raw,v?.total,v?.price,v?.cost].map(safe))}
   if(snapshot.coupler&&Object.keys(snapshot.coupler).length){heading('کوپلر ثبت‌شده');addRow(['تعداد خالص','تعداد کل','قیمت تومان','هزینه تومان'],{bold:true,fill:'#eef0ff'});addRow([snapshot.coupler.base,snapshot.coupler.count,snapshot.coupler.price,snapshot.coupler.cost].map(safe))}
  }else for(const d of detail){
-  heading('ریز متره | '+d.name);
+  metadata(w.title||d.name);heading('ریز متره | '+d.name);
   const offset=sheet.rows.length,columns=Math.max(...d.rows.map(r=>r.length));
   for(const [r,row] of d.rows.entries()){
    const values=typed&&!raw.range?row.map((v,c)=>typed[r]?.[c]??v):row;
@@ -103,8 +112,7 @@ function unifiedReport(raw){
   }
   for(const m of d.merges||[])sheet.merges.push([m[0]+offset,m[1],m[2]+offset,m[3]]);
  }
- const markerSheet=out.find(s=>s.name.startsWith('نشان شکل‌های CAD')&&s.report);
- if(markerSheet){heading('مراجع شکل‌های CAD');for(const [i,row] of markerSheet.rows.entries())addRow(row,i===0?{bold:true,fill:'#eef0ff'}:{})}
+ // CAD audit stays in the saved workbook model, not the user-facing report.
  // Summary is stored in the library and displayed only on demand, never appended to a report.
  // Merged ranges have only their outside edges, while the report frame and headings are heavier.
  const last=sheet.rows.length-1,owners=new Map();
