@@ -44,6 +44,7 @@ async function exercise(){
  const activeSheet=()=>{const b=book();return b.sheets[b.active]};
  const action=(label,group='قالب‌بندی')=>{click(d.querySelector('nav'),group);click(d,label)};
  select(0,0);
+ cell(1,2).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1,ctrlKey:true}));window.dispatchEvent(new PointerEvent('pointerup'));action('ضخیم');assert(activeSheet().styles['0,0'].bold&&activeSheet().styles['1,2'].bold,'Noncontiguous format');select(0,0);action('ضخیم');select(0,0);
  for(const [label,key] of [['ضخیم','bold'],['مورب','italic'],['زیرخط','underline'],['کادر','border'],['شکستن متن','wrap'],['جداکننده هزارگان','thousands']]){action(label);assert(activeSheet().styles['0,0'][key]===true,label)}
  for(const [label,key,value] of [['چپ‌چین','align','left'],['وسط‌چین','align','center'],['راست‌چین','align','right'],['جهت متن RTL','direction','rtl'],['جهت متن LTR','direction','ltr']]){action(label);assert(activeSheet().styles['0,0'][key]===value,label)}
  const extend=(r,c)=>cell(r,c).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1,shiftKey:true}));
@@ -58,7 +59,7 @@ async function exercise(){
  const rowCount=activeSheet().cells.length,colCount=activeSheet().cells[0].length;
  action('+ سطر','چیدمان');assert(activeSheet().cells.length===rowCount+1,'Append row');
  action('+ ستون','چیدمان');assert(activeSheet().cells[0].length===colCount+1,'Append column');
- select(3,3);action('درج سطر','چیدمان');assert(activeSheet().cells.length===rowCount+2,'Insert row');
+ select(3,3);cell(3,3).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:200,clientY:200}));const cm=d.querySelector('.dm-cell-menu');assert(!cm.hidden,'Cell context menu');click(cm,'درج سلول');await tick();const insert=document.querySelector('dialog.dm-grid-question[open]');assert(insert,'Insert cell dialog');click(insert,'انصراف');await tick();select(3,3);action('درج سطر','چیدمان');assert(activeSheet().cells.length===rowCount+2,'Insert row');
  action('حذف سطر','چیدمان');assert(activeSheet().cells.length===rowCount+1,'Delete row');
  action('درج ستون','چیدمان');assert(activeSheet().cells[0].length===colCount+2,'Insert column');
  action('حذف ستون','چیدمان');assert(activeSheet().cells[0].length===colCount+1,'Delete column');
