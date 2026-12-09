@@ -8,8 +8,7 @@ const { createCadContract } = require('../shared/exact-cad-contract.cjs');
 const run = promisify(execFile);
 const reader = path.join(__dirname, '.exact-cad-bin', 'exact-cad-reader.exe');
 const contract = createCadContract();
-const {readCadTable}=require('../shared/cad-table-grid.cjs');
-const {tableScope,verifyTableScope}=require('../shared/cad-table-scope.cjs');
+const {createTableSession}=require('./cad-table-session.cjs');
 const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
 const safeText = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit && !/[\x00-\x1f]/.test(value);
@@ -103,7 +102,7 @@ function createExactCad() {
       const args = [requestId, operation];
       if (argument) args.push(argument);
       const reading = run(reader, args, {
-        shell: false, windowsHide: true, timeout: interactive ? 0 : 10000, maxBuffer: operation==='table-pick'?4*1024*1024:512*1024, signal: controller.signal,
+        shell: false, windowsHide: true, timeout: interactive ? 0 : 10000, maxBuffer: operation==='table-pick'||operation==='table-verify'?4*1024*1024:512*1024, signal: controller.signal,
       });
       if(interactive){
         arm();let message='';reading.child.stderr.setEncoding('utf8').on('data',chunk=>{
@@ -127,8 +126,10 @@ function createExactCad() {
       current = undefined;
     }
   }
+  const tableSession=createTableSession(query);
   return {
     cancel() {
+      tableSession.cancel();
       if (current) {
         current.cancelled = true;
         // AutoCAD owns the on-screen prompt. Let Enter or Escape release it and clean up the selection set.
@@ -136,19 +137,8 @@ function createExactCad() {
       }
       return { status: 'cancelled' };
     },
-    async table() {
-      const {raw,requestId,error}=await query('table-pick');if(error)return error;
-      if(raw?.version!==1||raw.requestId!==requestId||raw.mode!=='table'||!['done','empty'].includes(raw.status))return errorResult('INVALID_RESPONSE');
-      if(raw.status==='empty')return {status:'empty'};
-      const cadScope=tableScope(raw);if(!cadScope)return errorResult('INVALID_RESPONSE');
-      try{return {status:'done',drawing:raw.drawing,cadScope,...readCadTable(raw.table)}}catch(e){return errorResult(e.message)}
-    },
-    async tableVerify(expected) {
-      if(!tableScope(expected))return errorResult('INVALID_REQUEST');
-      const {raw,requestId,error}=await query('status');if(error)return error;
-      const connection=validateConnection(raw,requestId);if(connection.status!=='ready')return connection;
-      return verifyTableScope(raw,requestId,expected);
-    },
+    table:tableSession.read,
+    tableVerify:tableSession.verify,
     async attributes() {
       const {raw,requestId,error}=await query('attributes');if(error)return error;
       if(raw?.version!==1||raw.requestId!==requestId||raw.mode!=='attributes'||!['done','empty'].includes(raw.status)||!validDocument(raw.drawingKey)||!Array.isArray(raw.blocks)||raw.blocks.length>512)return errorResult('INVALID_RESPONSE');

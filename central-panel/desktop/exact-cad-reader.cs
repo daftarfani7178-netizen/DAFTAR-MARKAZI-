@@ -28,20 +28,21 @@ internal static class ExactCadReader
         if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")) return 2;
         var operation = args[1];
         var interactive = operation == "length-pick" || operation == "table-pick";
-        var verify = operation == "length-verify";
+        var tableVerify = operation == "table-verify";
+        var verify = operation == "length-verify" || tableVerify;
         if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status" && operation != "attributes") return 2;
-        var mode = operation == "table-pick" ? "table" : interactive || verify ? "length" : operation;
+        var mode = operation == "table-pick" || tableVerify ? "table" : interactive || verify ? "length" : operation;
         var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string[] previousHandles = null;
         string previousDocument = null;
         if (verify)
         {
-            if (args.Length != 3 || args[2].Length > 16960) return 2;
+            if (args.Length != 3 || args[2].Length > (tableVerify ? 27000 : 16960)) return 2;
             var scope = args[2].Split(':');
             if (scope.Length != 2 || !Regex.IsMatch(scope[0], "^[0-9A-F]{64}$")) return 2;
             previousDocument = scope[0];
             previousHandles = scope[1].Split(',');
-            if (previousHandles.Length > 512) return 2;
+            if (previousHandles.Length > (tableVerify ? 2000 : 512)) return 2;
             var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var handle in previousHandles)
                 if (!Regex.IsMatch(handle, "^[0-9A-Fa-f]{1,32}$") || !unique.Add(handle)) return 2;
@@ -98,8 +99,17 @@ internal static class ExactCadReader
             if (selected.Length > (interactive && mode != "table" ? 512 : 2000)) return Reply("SELECTION_LIMIT");
             if (mode == "table") {
                 object table;
+                var tableHandles = new List<string>();
+                var tableHandleSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (object obj in selected) {
+                    string h = (string)((dynamic)obj).Handle;
+                    if (!Regex.IsMatch(h, "^[0-9a-fA-F]{1,32}$") || !tableHandleSet.Add(h)) return Reply("INVALID_TABLE");
+                    tableHandles.Add(h.ToUpperInvariant());
+                }
+                if (tableHandles.Count > 0 && documentId.Length + 1 + String.Join(",", tableHandles).Length > 27000)
+                    return Reply("SELECTION_LIMIT");
                 try { table = ReadTable(selected, (object)document); }
-                catch (InvalidOperationException) { return Reply("INVALID_TABLE"); }
+                catch (InvalidOperationException) { return Reply(tableVerify ? "SELECTION_CHANGED" : "INVALID_TABLE"); }
                 dynamic check = application.ActiveDocument;
                 if (Identity((string)check.FullName, (long)application.HWND, (long)check.HWND) != documentId
                     || Convert.ToInt32((object)check.GetVariable("INSUNITS"), Invariant) != insunits
@@ -107,7 +117,7 @@ internal static class ExactCadReader
                     return Reply("DRAWING_CHANGED");
                 Json.MaxJsonLength = 4 * 1024 * 1024;
                 Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
-                    drawing = (string)document.Name, insunits, secureLoad, status = selected.Length == 0 ? "empty" : "done", table }));
+                    drawing = (string)document.Name, insunits, secureLoad, status = selected.Length == 0 ? "empty" : "done", tableHandles, table }));
                 return 0;
             }
             int selectionCount = selected.Length;

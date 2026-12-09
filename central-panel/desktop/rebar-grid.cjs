@@ -183,7 +183,7 @@ function installRebarGrid(createGrid,createLibrary,css,bind){
   }
   for(const f of list){const name=f.name+' · '+f.handle,label=f.geometry?name:name+' — هندسه در دسترس نیست';cell.append(el('small',label,{class:'dm-cad-figure',title:(f.drawing?f.drawing+' | ':'')+name+(f.warning?' | '+f.warning:'')}))}
  }
- const cadErrors={BUSY:'AutoCAD یا یک برداشت دیگر مشغول است.',NOT_CONNECTED:'AutoCAD باز یا در دسترس نیست.',TIMEOUT:'AutoCAD در مهلت اتصال یا خواندن جدول پاسخ نداد.',READ_FAILED:'ارتباط با AutoCAD در هنگام خواندن جدول قطع شد.',DRAWING_CHANGED:'نقشه یا تنظیمات اتصال تغییر کرده است.',UNSAFE_SECURELOAD:'SECURELOAD باید ۱ یا ۲ باشد.',INVALID_TABLE:'یک جدول کامل و اشیای متعلق به همان جدول را انتخاب کنید.',CAD_GRID_LIMIT:'جدول کامل یا در محدودهٔ مجاز انتخاب نشده است.',CAD_PARTIAL_BORDER:'یکی از مرزهای جدول ناقص است.',CAD_OPEN_BORDER:'کادر بیرونی جدول کامل نیست.',CAD_TEXT_OUTSIDE:'بخشی از انتخاب خارج از جدول است.',CAD_NONORTHOGONAL:'در انتخاب، خطی با جهت ناسازگار با جدول وجود دارد.',CAD_TEXT_ON_BORDER:'جای یک نوشته یا شکل روی مرز سلول مبهم است.'};
+ const cadErrors={BUSY:'AutoCAD یا یک برداشت دیگر مشغول است.',NOT_CONNECTED:'AutoCAD باز یا در دسترس نیست.',TIMEOUT:'AutoCAD در مهلت اتصال یا خواندن جدول پاسخ نداد.',READ_FAILED:'ارتباط با AutoCAD در هنگام خواندن جدول قطع شد.',DRAWING_CHANGED:'نقشه یا تنظیمات اتصال تغییر کرده است.',SELECTION_CHANGED:'محتوای جدول در AutoCAD تغییر کرده است. دوباره برداشت کنید.',STALE_TABLE:'پیش‌نمایش منقضی شده است. دوباره برداشت کنید.',SELECTION_LIMIT:'تعداد یا حجم اشیای انتخاب‌شده بیش از حد مجاز است.',UNSAFE_SECURELOAD:'SECURELOAD باید ۱ یا ۲ باشد.',INVALID_TABLE:'یک جدول کامل و اشیای متعلق به همان جدول را انتخاب کنید.',CAD_GRID_LIMIT:'جدول کامل یا در محدودهٔ مجاز انتخاب نشده است.',CAD_PARTIAL_BORDER:'یکی از مرزهای جدول ناقص است.',CAD_OPEN_BORDER:'کادر بیرونی جدول کامل نیست.',CAD_TEXT_OUTSIDE:'بخشی از انتخاب خارج از جدول است.',CAD_NONORTHOGONAL:'در انتخاب، خطی با جهت ناسازگار با جدول وجود دارد.',CAD_TEXT_ON_BORDER:'جای یک نوشته یا شکل روی مرز سلول مبهم است.'};
  function cadDestination(){const at=active.slice(),sheet=s(),snapshot=JSON.stringify(w);return {at,current:()=>d.open&&sheet===s()&&at.every((v,i)=>active[i]===v)&&snapshot===JSON.stringify(w)}}
  function previewCad(res,destination,live=false){
  const {at:dest,current}=destination;
@@ -194,6 +194,13 @@ function installRebarGrid(createGrid,createLibrary,css,bind){
  p.append(el('h3','پیش‌نمایش برداشت '+res.drawing),btn('ورود در سلول '+g.address(...dest),async()=>{
   if(applying||!p.open)return;
   if(!current()){error.textContent='مقصد تغییر کرده است. پیش‌نمایش را ببندید و دوباره بخوانید.';return}
+  const [r0,c0]=dest,r1=r0+raw.cells.length-1,c1=c0+raw.cells[0].length-1,sh=s();
+  if(r1>=g.R||c1>=g.C){error.textContent='ابعاد جدول از محدوده مقصد بیرون می‌زند.';return}
+  const occupied=sh.cells.slice(r0,r1+1).some((row,i)=>row.slice(c0,c1+1).some((v,j)=>v!==''||sh.figures[(r0+i)+','+(c0+j)]));
+  const overlap=sh.merges.filter(m=>m[0]<=r1&&m[2]>=r0&&m[1]<=c1&&m[3]>=c0);
+  if(overlap.some(m=>m[0]<r0||m[1]<c0||m[2]>r1||m[3]>c1)){error.textContent='ادغام موجود از محدودهٔ مقصد بیرون می‌زند. ابتدا آن را باز کنید.';return}
+  if((occupied||overlap.length)&&!confirm('اطلاعات و ادغام‌های موجود در محدودهٔ مقصد جایگزین شوند؟'))return;
+  if(!p.open||!current()){error.textContent='مقصد تغییر کرده است. پیش‌نمایش را ببندید و دوباره بخوانید.';return}
   if(live){
    applying=true;
    try{
@@ -204,11 +211,6 @@ function installRebarGrid(createGrid,createLibrary,css,bind){
    finally{applying=false}
   }
   if(!p.open||!current()){error.textContent='مقصد تغییر کرده است. پیش‌نمایش را ببندید و دوباره بخوانید.';return}
-  const [r0,c0]=dest,r1=r0+raw.cells.length-1,c1=c0+raw.cells[0].length-1,sh=s();
-  const occupied=sh.cells.slice(r0,r1+1).some((row,i)=>row.slice(c0,c1+1).some((v,j)=>v!==''||sh.figures[(r0+i)+','+(c0+j)]));
-  const overlap=sh.merges.filter(m=>m[0]<=r1&&m[2]>=r0&&m[1]<=c1&&m[3]>=c0);
-  if(overlap.some(m=>m[0]<r0||m[1]<c0||m[2]>r1||m[3]>c1)){error.textContent='ادغام موجود از محدودهٔ مقصد بیرون می‌زند. ابتدا آن را باز کنید.';return}
-  if((occupied||overlap.length)&&!confirm('اطلاعات و ادغام‌های موجود در محدودهٔ مقصد جایگزین شوند؟'))return;
   try{change(()=>{
    const target=g.paste({...sh,merges:sh.merges.filter(m=>!overlap.includes(m))},...dest,raw.cells);
    target.merges.push(...raw.merges.map(m=>[m[0]+r0,m[1]+c0,m[2]+r0,m[3]+c0]));
@@ -216,9 +218,10 @@ function installRebarGrid(createGrid,createLibrary,css,bind){
    w.sheets[w.active]=target;
   });p.close()}catch(e){error.textContent=e.message}
  }),btn('معکوس ترتیب ستون‌ها',()=>{
+  if(applying)return;
   const n=raw.cells[0].length,markers={};for(const [k,list] of Object.entries(raw.figures)){const [r,c]=k.split(',').map(Number),m=raw.merges.find(x=>x[0]===r&&x[1]===c);markers[r+','+(n-1-(m?.[3]??c))]=list}
   raw.figures=markers;for(const m of raw.merges){const v=raw.cells[m[0]][m[1]];raw.cells[m[0]][m[1]]='';raw.cells[m[0]][m[3]]=v}raw.cells.forEach(r=>r.reverse());raw.merges=raw.merges.map(m=>[m[0],n-1-m[3],m[2],n-1-m[1]]);draw()
- }),btn('انصراف',()=>p.close()),error,t);draw();document.body.append(p);p.addEventListener('close',()=>p.remove());p.showModal()
+ }),btn('انصراف',()=>p.close()),error,t);draw();document.body.append(p);p.addEventListener('close',()=>{if(live)window.api.exactCadCancel().catch(()=>{});p.remove()});p.showModal()
  }
  files.append(btn('ورود فایل لیسپ JSON',async()=>{const dest=cadDestination(),raw=await window.api.gridReadJson();if(!raw)return;if(!raw.cad)throw Error('فایل خروجی DM_TABLE_READ را انتخاب کنید');previewCad(raw,dest)}),btn('ذخیره',()=>{save();message('ذخیره شد')}),btn('تکثیر شیت',()=>change(()=>{if(w.sheets.length>=6)throw Error('حداکثر ۶ شیت');const sh=clone(s());let n=1;while(w.sheets.some(x=>x.name===('کپی '+n+' '+sh.name).slice(0,31)))n++;sh.name=('کپی '+n+' '+sh.name).slice(0,31);w.sheets.push(sh);w.active=w.sheets.length-1})),btn('جدول جدید',()=>{if(confirm('جدول جدید؟ ابتدا نسخه لازم را در کتابخانه ذخیره کنید.')){change(()=>w={version:1,sheets:[g.sheet()],active:0,project:'',title:'',location:'',reference:'',mapping:{}});sourceId=null;revision=0}}),btn('خواندن جدول از AutoCAD',async()=>{if(cadBusy)return;cadBusy=true;const dest=cadDestination();try{message('در AutoCAD جدول را انتخاب و Enter کنید');const res=await window.api.gridCadRead();if(!dest.current())throw Error('مقصد تغییر کرده؛ دوباره برداشت کنید');if(res.status==='empty'||res.status==='cancelled'){message('انتخاب جدول ثبت نشد.');return}if(res.status!=='done')throw Error(cadErrors[res.code]||'خواندن جدول ناموفق بود.');previewCad(res,dest,true)}finally{cadBusy=false}}),btn('پیش‌نمایش Excel',previewExcel),btn('پیش‌نمایش PDF',async()=>{const r=await window.api.gridExport({type:'pdf',...exportBook()});message(r.status)}),btn('ثبت نسخه در کتابخانه',()=>addRecord('exact',w,{rows:[],errors:[],pending:true})),btn('پشتیبان JSON',async()=>{message((await window.api.gridExport({type:'json',workbook:w,records,legacy:localStorage.getItem(legacy)})).status)}),btn('بازیابی پشتیبان',restoreBackup),btn('بازگشت پیش از بازیابی',rollbackBackup));
  d.append(header,meta,projectDetails,ribbon,formula,viewport,tabs,status);document.body.append(d);d.addEventListener('close',()=>{if(cadBusy)window.api.exactCadCancel().catch(()=>{})});
