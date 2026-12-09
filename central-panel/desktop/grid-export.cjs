@@ -3,6 +3,7 @@ const {createGrid}=require('../shared/grid-core.cjs');
 const {createTakeoffLibrary}=require('../shared/takeoff-library.cjs');
 const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
 const {showPdfPreview}=require('./pdf-preview.cjs');
+const {fontLibrary,validFamily}=require('./font-library.cjs');
 const setting=(...args)=>require('./output-preferences.cjs').setting(...args);
 const openProduced=(...args)=>require('./output-preferences.cjs').openProduced(...args);
 const fs=require('node:fs/promises'),path=require('node:path');
@@ -55,7 +56,8 @@ function unifiedReport(raw){
  const detail=out.filter(s=>s.grid),sum=raw.summary??[],width=Math.max(8,...detail.map(s=>Math.max(...s.rows.map(r=>r.length))));
  if(!Array.isArray(sum)||sum.length>100||sum.some(r=>![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.diameter<=0||r.kg<0||r.orderKg<r.kg))throw Error('خلاصه نامعتبر');
  const sheet={name:'گزارش متره میلگرد',rows:[],grid:true,unified:true,rtl:true,styles:{},merges:[],figures:{},formulas:{},widths:{},heights:{},orientation:raw.orientation,paper:raw.paper};
- const base={font:'Tahoma',size:11,align:'center',vertical:'middle',wrap:true,color:'#1d1c1a',fill:'#ffffff',border:true};
+ const reportFont=validFamily(raw.font)?raw.font:'Tahoma';
+ const base={font:reportFont,size:11,align:'center',vertical:'middle',wrap:true,color:'#1d1c1a',fill:'#ffffff',border:true};
  for(let c=0;c<width;c++)sheet.widths[c]=Math.max(100,Math.min(240,Math.max(...detail.map(d=>d.widths?.[c]||120))));
  function addRow(values,style={}){
   const r=sheet.rows.length;sheet.rows.push(Array.from({length:width},(_,c)=>values[c]??''));
@@ -92,7 +94,7 @@ function unifiedReport(raw){
    sheet.heights[nr]=Math.max(sheet.heights[nr],d.heights?.[r]||0);
    for(let c=0;c<row.length;c++){
     const k=r+','+c,nk=nr+','+c,st=d.styles?.[k]||{};
-    sheet.styles[nk]={...sheet.styles[nk],...st,font:'Tahoma',size:11,align:'center',vertical:'middle',wrap:true};
+    sheet.styles[nk]={...sheet.styles[nk],...st,font:st.font||reportFont,size:st.size||11,align:'center',vertical:'middle',wrap:true};
     if(d.figures?.[k])sheet.figures[nk]=d.figures[k];
     if(d.formulas?.[k]){const f=relocate(d.formulas[k],offset,d.rows.length,columns);if(f)sheet.formulas[nk]=f}
    }
@@ -136,11 +138,11 @@ function renderGridPdf(raw){
   for(const m of merges){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])covered.add(r+','+c)}
   const bands=[];for(let start=0;start<width;){let end=Math.min(start+maxCols,width);if(end<width){while(end>start&&merges.some(m=>m[1]<end&&m[3]>=end))end--;if(end===start){end=Math.min(start+maxCols,width);while(merges.some(m=>m[1]<end&&m[3]>=end))end++;}}bands.push([start,end]);start=end;}
   return bands.map(([start,end])=>{
-   const rows=s.rows.map((row,r)=>{if(repeatTitles.has(r)){const st=s.styles?.[r+',0']||{};return '<tr><td colspan="'+(end-start)+'" style="border:2px solid #474747;font-weight:bold;background:'+(st.fill||'#eef0ff')+';color:'+(st.color||'#1d1c1a')+'">'+esc(row[0])+'</td></tr>'}return '<tr>'+Array.from({length:end-start},(_,offset)=>{
+   const rows=s.rows.map((row,r)=>{if(repeatTitles.has(r)){const st=s.styles?.[r+',0']||{};return '<tr><td colspan="'+(end-start)+'" style="border:2px solid #474747;font-weight:bold;background:'+(st.fill||'#eef0ff')+';color:'+(st.color||'#1d1c1a')+';font-family:'+esc(JSON.stringify(st.font||'Tahoma'))+'">'+esc(row[0])+'</td></tr>'}return '<tr>'+Array.from({length:end-start},(_,offset)=>{
     const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
-    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':'',...Object.entries(st.borderEdges||{}).map(([side,v])=>'border-'+side+':'+(m||v==='medium'?'2px':'1px')+' solid '+(!m&&v==='none'?'transparent':'#474747'))].filter(Boolean).join(';');
+    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+JSON.stringify(st.font):'',st.border===false?'border-color:transparent':'',...Object.entries(st.borderEdges||{}).map(([side,v])=>'border-'+side+':'+(m||v==='medium'?'2px':'1px')+' solid '+(!m&&v==='none'?'transparent':'#474747'))].filter(Boolean).join(';');
     const value=formatExportValue(row[c],st);
-    return '<td'+attr+' style="'+styles+'">'+esc(value)+figureMarkup(s.figures?.[k],s.unified)+'</td>';
+    return '<td'+attr+' style="'+esc(styles)+'">'+esc(value)+figureMarkup(s.figures?.[k],s.unified)+'</td>';
    }).join('')+'</tr>'});
    const repeat=(s.report||raw.repeatHeader===true)&&!merges.some(m=>m[0]===0&&m[2]>0);
    const label=bands.length>1?' — '+g.col(start)+' تا '+g.col(end-1):'';
@@ -154,10 +156,11 @@ function gridHandlers(win){
  return new Map([
  ['grid-output-setting',setting],
  ['grid-clipboard',p=>{if(p?.formats===true)return {text:clipboard.readText().slice(0,2*1024*1024+1),html:clipboard.readHTML().slice(0,2*1024*1024+1)};if(p?.read===true)return clipboard.readText().slice(0,2*1024*1024+1);if(typeof p?.write==='string'&&p.write.length<=2*1024*1024){clipboard.writeText(p.write);return true}throw Error('Clipboard limit')}],
- ['grid-preview-xlsx',raw=>{if(!raw||Buffer.byteLength(JSON.stringify(raw))>8*1024*1024)throw Error('Preview limit');return exportSheets(raw).out}],
+ ['grid-preview-xlsx',async raw=>{if(!raw||Buffer.byteLength(JSON.stringify(raw))>8*1024*1024)throw Error('Preview limit');const c=await fontLibrary().get();return exportSheets({...raw,font:c.defaultFont}).out}],
  ['grid-export',async raw=>{if(busy)return {status:'busy'};busy=true;let view;try{if(!raw||Buffer.byteLength(JSON.stringify(raw))>12*1024*1024||!['xlsx','pdf','json'].includes(raw.type))throw Error('Invalid export');
+ const fontService=fontLibrary(),catalog=await fontService.get();raw={...raw,font:catalog.defaultFont};
  const name=raw.type==='json'?'rebar-library-backup.json':'rebar-takeoff.'+raw.type;
- if(raw.type==='pdf'){const html=renderGridPdf(raw),ses=session.fromPartition('dm-grid-report');ses.setPermissionCheckHandler(()=>false);ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));ses.webRequest.onBeforeRequest((req,cb)=>cb({cancel:!req.url.startsWith('data:text/html;base64,')}));view=new WebContentsView({webPreferences:{session:ses,sandbox:true,nodeIntegration:false,javascript:false}});await view.webContents.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));const pdf=await view.webContents.printToPDF({pageSize:raw.paper==='A3'?'A3':'A4',landscape:raw.orientation!=='portrait',printBackground:true,margins:{top:.4,bottom:.4,left:.4,right:.4}});return await showPdfPreview(win,pdf,name)}
+ if(raw.type==='pdf'){const report=exportSheets(raw),families=[raw.font,...report.out.flatMap(s=>Object.values(s.styles||{}).map(st=>st.font)).filter(Boolean)],css=await fontService.css(families),html=renderGridPdf(raw).replace('</style>',css+'</style>'),ses=session.fromPartition('dm-grid-report');ses.setPermissionCheckHandler(()=>false);ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));ses.webRequest.onBeforeRequest((req,cb)=>cb({cancel:!(req.url.startsWith('data:text/html;base64,')||/^data:font\/(ttf|otf);base64,/.test(req.url))}));view=new WebContentsView({webPreferences:{session:ses,sandbox:true,nodeIntegration:false,javascript:false}});await view.webContents.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));const pdf=await view.webContents.printToPDF({pageSize:raw.paper==='A3'?'A3':'A4',landscape:raw.orientation!=='portrait',printBackground:true,margins:{top:.4,bottom:.4,left:.4,right:.4}});return await showPdfPreview(win,pdf,name)}
  let bytes;if(raw.type==='xlsx')bytes=buildExactXlsx(exportSheets(raw).out);else{lib.workbook(raw.workbook);bytes=Buffer.from(JSON.stringify({version:1,workbook:raw.workbook,records:raw.records,legacy:raw.legacy},null,2),'utf8')}
  const result=await dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:raw.type.toUpperCase(),extensions:[raw.type]}]});if(result.canceled||!result.filePath)return {status:'cancelled'};if(path.extname(result.filePath).toLowerCase()!=='.'+raw.type)throw Error('پسوند نامعتبر');await fs.writeFile(result.filePath,bytes);const openError=await openProduced(result.filePath);return {status:'done',openError}
  }finally{if(view&&!view.webContents.isDestroyed())view.webContents.close();busy=false}}],
