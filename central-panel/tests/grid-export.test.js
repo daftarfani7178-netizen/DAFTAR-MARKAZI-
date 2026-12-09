@@ -40,3 +40,14 @@ test('XLSX range export remaps picture anchors and does not fabricate unsupporte
  assert.equal([...f.keys()].filter(n=>n.endsWith('.png')).length,1);
  assert.ok(f.get('xl/worksheets/sheet2.xml').toString().includes('UNSUPPORTED_GEOMETRY'));
 });
+
+test('unified report uses one worksheet for details, CAD references, metadata and summary, relocates formulas',()=>{
+ const g=grid.createGrid(),a=g.sheet('A'),b=g.sheet('B');a.cells=[['16','2','=A1*B1']];b.cells=[['12','4','=A1*B1']];
+ a.figures={'0,0':[{name:'Shape',handle:'ABC',geometry:{aspect:1,paths:[[[0,0],[1,1]]]}}]};
+ const raw={unified:true,workbook:{project:'P',title:'T',sheets:[a,b]},summary:[{diameter:16,kg:32,orderKg:32},{diameter:12,kg:48,orderKg:48}]};
+ const {out}=exportGrid.exportSheets(raw);assert.equal(out.length,1);const s=out[0],ar=s.rows.findIndex(r=>r[0]===16&&r[1]===2),br=s.rows.findIndex(r=>r[0]===12&&r[1]===4);
+ assert.equal(s.formulas[ar+',2'],'A'+(ar+1)+'*B'+(ar+1));assert.equal(s.formulas[br+',2'],'A'+(br+1)+'*B'+(br+1));
+ assert.equal(s.figures[ar+',0'][0].handle,'ABC');assert.ok(s.rows.some(r=>r[0]==='جمع کل'&&r[1]===80));assert.equal(s.styles[ar+',2'].align,'center');assert.equal(s.styles[ar+',2'].font,'Tahoma');
+ const f=unpackCadXlsx(xlsx.buildExactXlsx(out));assert.ok(f.has('xl/worksheets/sheet1.xml'));assert.ok(!f.has('xl/worksheets/sheet2.xml'));assert.match(f.get('xl/styles.xml').toString(),/horizontal="center" vertical="center"/);
+ const pdf=exportGrid.renderGridPdf(raw);assert.match(pdf,/خلاصه وزن میلگرد بر اساس قطر/);assert.match(pdf,/ریز متره \| B/);assert.match(pdf,/<polyline points="/);
+});

@@ -7,9 +7,10 @@ const setting=(...args)=>require('./output-preferences.cjs').setting(...args);
 const openProduced=(...args)=>require('./output-preferences.cjs').openProduced(...args);
 const fs=require('node:fs/promises'),path=require('node:path');
 const g=createGrid(),lib=createTakeoffLibrary(g);
+const reports=require('../shared/rebar-reports.cjs').createRebarReports(g);
 const {readCadTable}=require('../shared/cad-table-grid.cjs');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function exportSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];const names=raw.sheets??w.sheets.map(s=>s.name);if(!Array.isArray(names)||!names.length||new Set(names).size!==names.length||names.some(name=>!w.sheets.some(s=>s.name===name)))throw Error('شیت خروجی نامعتبر');for(const original of w.sheets.filter(s=>names.includes(s.name))){let sh=original,offsetR=0,offsetC=0;const evalOriginal=g.evaluate(original);
+function separateSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];const names=raw.sheets??w.sheets.map(s=>s.name);if(!Array.isArray(names)||!names.length||new Set(names).size!==names.length||names.some(name=>!w.sheets.some(s=>s.name===name)))throw Error('شیت خروجی نامعتبر');for(const original of w.sheets.filter(s=>names.includes(s.name))){let sh=original,offsetR=0,offsetC=0;const evalOriginal=g.evaluate(original);
  if(raw.range!==undefined){
   if(names.length!==1||!Array.isArray(raw.range)||raw.range.length!==2)throw Error('محدودهٔ خروجی به یک شیت نیاز دارد');
   const [a,z]=raw.range.map(g.pos),[r0,c0]=a,[r1,c1]=z;
@@ -36,15 +37,83 @@ function exportSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];
  if(figures.length){let name='نشان شکل‌های CAD';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شیت','سلول خروجی','سلول مبدأ','نام شکل','Handle','نقشه',...(figures.some(r=>r.length>6)?['هشدار هندسه']:[])],...figures]})}
  if([w.project,w.title,w.location,w.reference,w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean)){let name='مشخصات متره';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شرح','مقدار'],['پروژه',w.project],['عنوان',w.title],['بلوک / محل',w.location],['مرجع نقشه',w.reference],['طبقه',w.floor??''],['محل اجرا',w.workArea??''],['نوع سازه',w.structure??''],['ویرایش نقشه',w.drawingRevision??'']]})}
  if(new Set(out.map(s=>s.name.toLowerCase())).size!==out.length)throw Error('نام شیت خروجی تکراری');return {w,out}}
+
+// Print/export report: one worksheet, same sections, same values, same styles in all destinations.
+// Formula references are relocated only when their target is inside the copied block;
+// references to omitted blank cells or unsupported formulas become the evaluated value.
+function relocate(formula,offset,rows,cols){
+ let valid=true;
+ const value=formula.replace(/"(?:[^"]|"")*"|(\$?[A-Z]{1,2})(\$?)([1-9]\d{0,2})(?![\w(])/gi,(all,c,abs,r)=>{
+  if(!c)return all;let coord;try{coord=g.pos(c+abs+r)}catch{valid=false;return all}
+  if(coord[0]>=rows||coord[1]>=cols){valid=false;return all}
+  return c+abs+(Number(r)+offset);
+ });
+ return valid?value:null;
+}
+function unifiedReport(raw){
+ const {w,out}=separateSheets({...raw,summary:[]}),selected=raw.sheets??w.sheets.map(s=>s.name);
+ const detail=out.filter(s=>s.grid),sum=raw.summary??[],width=Math.max(7,...detail.map(s=>Math.max(...s.rows.map(r=>r.length))));
+ if(!Array.isArray(sum)||sum.length>100||sum.some(r=>![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.diameter<=0||r.kg<0||r.orderKg<r.kg))throw Error('خلاصه نامعتبر');
+ const sheet={name:'گزارش متره میلگرد',rows:[],grid:true,unified:true,rtl:true,styles:{},merges:[],figures:{},formulas:{},widths:{},heights:{},orientation:raw.orientation,paper:raw.paper};
+ const base={font:'Tahoma',size:11,align:'center',vertical:'middle',wrap:true};
+ for(let c=0;c<width;c++)sheet.widths[c]=Math.max(100,Math.min(240,...detail.map(d=>d.widths?.[c]||120)));
+ function addRow(values,style={}){
+  const r=sheet.rows.length;sheet.rows.push(Array.from({length:width},(_,c)=>values[c]??''));
+  for(let c=0;c<width;c++)sheet.styles[r+','+c]={...base,...(r%2?{fill:'#fbfaf8'}:{}),...style};
+  sheet.heights[r]=Math.min(180,Math.max(30,...values.map((v,c)=>Math.ceil(String(v??'').length/Math.max(8,Math.floor(sheet.widths[c]/9)))*18)));
+  return r;
+ }
+ function heading(label,main=false){
+  const r=addRow([label],{bold:true,fill:main?'#4b5bd6':'#eef0ff',color:main?'#ffffff':'#1d1c1a'});sheet.merges.push([r,0,r,width-1]);sheet.heights[r]=main?38:30;
+ }
+ heading('دفتر فنی | '+(w.title||'متره میلگرد'),true);
+ addRow(['پروژه',w.project,'محل',w.location,'مرجع نقشه',w.reference]);
+ if([w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean))addRow(['طبقه',w.floor,'محل اجرا',w.workArea,'نوع سازه',w.structure,'ویرایش',w.drawingRevision]);
+ const snapshot=w.quickSnapshot;
+ const typed=snapshot?.reportRows;
+ if(typed!==undefined){
+  const original=w.sheets[0];
+  if(!Array.isArray(typed)||typed.length!==original.cells.length||typed.some((row,r)=>!Array.isArray(row)||row.length!==original.cells[r].length||row.some((v,c)=>!(typeof v==='string'||typeof v==='number'&&Number.isFinite(v))||String(v)!==original.cells[r][c])))throw Error('داده گزارش سرانگشتی با نسخه ذخیره‌شده سازگار نیست');
+ }
+ if(snapshot&&!typed&&!raw.range&&Array.isArray(snapshot.rows)&&snapshot.rows.length){
+  heading('ریز متره ثبت‌شده سرانگشتی');
+  addRow(['شرح','قطر mm','روش','وزن kg/m²','وزن کل kg','طول کل m'],{bold:true,fill:'#eef0ff'});
+  const safe=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'?v:'';
+  for(const v of snapshot.rows)addRow([v?.name,v?.size,v?.method,v?.m2,v?.total,v?.lenTotal].map(safe));
+ }else for(const d of detail){
+  heading('ریز متره | '+d.name);
+  const offset=sheet.rows.length,columns=Math.max(...d.rows.map(r=>r.length));
+  for(const [r,row] of d.rows.entries()){
+   const values=typed&&!raw.range?row.map((v,c)=>typed[r]?.[c]??v):row;
+   const nr=addRow(values);
+   sheet.heights[nr]=Math.max(sheet.heights[nr],d.heights?.[r]||0);
+   for(let c=0;c<row.length;c++){
+    const k=r+','+c,nk=nr+','+c,st=d.styles?.[k]||{};
+    sheet.styles[nk]={...sheet.styles[nk],...st,font:'Tahoma',size:11,align:'center',vertical:'middle',wrap:true};
+    if(d.figures?.[k])sheet.figures[nk]=d.figures[k];
+    if(d.formulas?.[k]){const f=relocate(d.formulas[k],offset,d.rows.length,columns);if(f)sheet.formulas[nk]=f}
+   }
+  }
+  for(const m of d.merges||[])sheet.merges.push([m[0]+offset,m[1],m[2]+offset,m[3]]);
+ }
+ const markerSheet=out.find(s=>s.name.startsWith('نشان شکل‌های CAD')&&s.report);
+ if(markerSheet){heading('مراجع شکل‌های CAD');for(const [i,row] of markerSheet.rows.entries())addRow(row,i===0?{bold:true,fill:'#eef0ff'}:{})}
+ heading('خلاصه وزن میلگرد بر اساس قطر');
+ if(sum.length)for(const [i,row] of reports.sumRows(sum).entries())addRow(row,i===0||i===sum.length+1?{bold:true,fill:'#eef0ff'}:{});
+ else addRow(['خلاصه تعیین نشده — ستون‌ها و واحدها را بررسی کنید.']);
+ return {w,out:[sheet]};
+}
+function exportSheets(raw){return raw.unified===true?unifiedReport(raw):separateSheets(raw)}
+
 function formatExportValue(value,st={}){
  if(typeof value!=='number'||!Number.isFinite(value)||st.format==='text')return String(value??'');
  const places=Math.min(2,Math.max(0,Number.isInteger(st.decimals)?st.decimals:2)),fixed=st.format==='number'||st.format==='percent';
  return (st.format==='percent'?value*100:value).toLocaleString('en-US',{minimumFractionDigits:fixed?places:0,maximumFractionDigits:places,useGrouping:st.format==='percent'?false:st.format==='number'?st.thousands!==false:true})+(st.format==='percent'?'%':'');
 }
-function figureMarkup(list=[]){
+function figureMarkup(list=[],unified=false){
  const shapes=list.filter(f=>f.geometry),aspect=shapes[0]?.geometry.aspect;
  const svg=shapes.length?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+1000*aspect+' 1000" aria-label="CAD shape" style="display:block;width:100%;max-height:85px">'+shapes.flatMap(f=>f.geometry.paths.map(p=>'<polyline points="'+p.map(([x,y])=>(x*1000*aspect)+','+(y*1000)).join(' ')+'" fill="none" stroke="#1d1c1a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>')).join('')+'</svg>':'';
- return svg+list.map(f=>'<small style="display:block">'+esc(f.name+' · '+f.handle+(f.geometry?'':' — هندسه در دسترس نیست'))+'</small>').join('');
+ return svg+(unified?[]:list).map(f=>'<small style="display:block">'+esc(f.name+' · '+f.handle+(f.geometry?'':' — هندسه در دسترس نیست'))+'</small>').join('');
 }
 function renderGridPdf(raw){
  const {w,out}=exportSheets(raw),maxCols=raw.paper==='A3'?(raw.orientation==='portrait'?11:16):(raw.orientation==='portrait'?8:12);
@@ -55,16 +124,16 @@ function renderGridPdf(raw){
   return bands.map(([start,end])=>{
    const rows=s.rows.map((row,r)=>'<tr>'+Array.from({length:end-start},(_,offset)=>{
     const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
-    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+'px':'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':''].filter(Boolean).join(';');
+    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':''].filter(Boolean).join(';');
     const value=formatExportValue(row[c],st);
-    return '<td'+attr+' style="'+styles+'">'+esc(value)+figureMarkup(s.figures?.[k])+'</td>';
+    return '<td'+attr+' style="'+styles+'">'+esc(value)+figureMarkup(s.figures?.[k],s.unified)+'</td>';
    }).join('')+'</tr>');
    const repeat=(s.report||raw.repeatHeader===true)&&!merges.some(m=>m[0]===0&&m[2]>0);
    const label=bands.length>1?' — '+g.col(start)+' تا '+g.col(end-1):'';
-   return '<section><h2>'+esc(s.name+label)+'</h2><table dir="'+(s.rtl===false?'ltr':'rtl')+'">'+(repeat?'<thead>'+rows.shift()+'</thead>':'')+'<tbody>'+rows.join('')+'</tbody></table></section>';
+   return '<section>'+(s.unified&&!label?'':'<h2>'+esc(s.name+label)+'</h2>')+'<table dir="'+(s.rtl===false?'ltr':'rtl')+'">'+(s.unified?'<colgroup>'+Array.from({length:end-start},(_,i)=>'<col style="width:'+(s.widths[start+i]||120)+'px"/>').join('')+'</colgroup>':'')+(repeat?'<thead>'+rows.shift()+'</thead>':'')+'<tbody>'+rows.join('')+'</tbody></table></section>';
   });
  }).join('');
- return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><style>body{font:11px Tahoma,sans-serif;color:#1d1c1a}h1{font-size:21px;background:#4b5bd6;color:white;padding:12px}h2{font-size:15px}table{width:100%;table-layout:fixed;border-collapse:collapse}td{border:1px solid #d6d3cd;padding:4px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle}thead{display:table-header-group;background:#eef0ff;font-weight:bold}tr{break-inside:avoid}section+section{break-before:page}</style><h1>دفتر فنی | '+esc(w.title||'متره دقیق')+'</h1><p>'+esc(w.project)+' | '+esc(w.location)+' | '+esc(w.reference)+'</p>'+body+'</html>';
+ return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><style>body{font:11pt Tahoma,sans-serif;color:#1d1c1a}h1{font-size:21px;background:#4b5bd6;color:white;padding:12px}h2{font-size:15px}table{width:100%;table-layout:fixed;border-collapse:collapse}td{border:1px solid #d6d3cd;padding:4px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle;text-align:center}thead{display:table-header-group;background:#eef0ff;font-weight:bold}tr{break-inside:avoid}section+section{break-before:page}</style>'+(raw.unified===true?'':'<h1>دفتر فنی | '+esc(w.title||'متره دقیق')+'</h1><p>'+esc(w.project)+' | '+esc(w.location)+' | '+esc(w.reference)+'</p>')+body+'</html>';
 }
 function gridHandlers(win){
  const {app,dialog,clipboard,session,WebContentsView}=require('electron');let busy=false;
