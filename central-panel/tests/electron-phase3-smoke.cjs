@@ -74,9 +74,9 @@ async function exercise(){
  action('جایگزینی متن','ویرایش');await ask('b');await ask('c');assert(activeSheet().cells[2][0]==='c','Replace text');
  select(1,2);extend(2,2);action('جمع محدوده','چیدمان');assert(activeSheet().cells[3][2]==='=SUM(C2:C3)'&&cell(3,2).textContent==='30','AutoSum');
  const before=document.documentElement.style.overflow;assert(d.matches(':modal')&&before==='hidden','Grid modal locks background');
- const nested=document.createElement('dialog'),scroller=document.createElement('div'),content=document.createElement('div');scroller.style.cssText='height:100px;overflow:auto';content.style.height='600px';scroller.append(content);nested.append(scroller);document.body.append(nested);nested.showModal();scroller.scrollTop=20;
+ const nested=document.createElement('dialog'),scroller=document.createElement('div'),content=document.createElement('div');scroller.style.cssText='height:100px;width:240px;overflow-y:scroll;overflow-x:hidden';content.style.cssText='height:600px;width:200px';scroller.append(content);nested.append(scroller);document.body.append(nested);nested.showModal();await tick();scroller.scrollTop=20;await tick();assert(scroller.clientHeight>0&&scroller.scrollHeight>scroller.clientHeight,'Scrollable fixture layout: '+scroller.clientHeight+'/'+scroller.scrollHeight);
  const outside=new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true});document.body.dispatchEvent(outside);assert(outside.defaultPrevented,'Background wheel blocked');
- const inside=new WheelEvent('wheel',{deltaY:30,bubbles:true,cancelable:true});scroller.dispatchEvent(inside);assert(!inside.defaultPrevented,'Scrollable modal allows wheel');
+ const inside=new WheelEvent('wheel',{deltaY:30,bubbles:true,cancelable:true});scroller.dispatchEvent(inside);assert(!inside.defaultPrevented,'Scrollable modal allows wheel: '+JSON.stringify({height:scroller.clientHeight,scrollHeight:scroller.scrollHeight,top:scroller.scrollTop,overflow:getComputedStyle(scroller).overflowY,modal:nested.matches(':modal')}));
  scroller.scrollTop=scroller.scrollHeight;const boundary=new WheelEvent('wheel',{deltaY:30,bubbles:true,cancelable:true});scroller.dispatchEvent(boundary);assert(boundary.defaultPrevented,'Modal boundary blocks scroll chaining');
  nested.close();nested.remove();assert(document.documentElement.style.overflow==='hidden','Nested close preserves underlying modal lock');
  click(d.querySelector('header'),'بازگشت');click(document.querySelector('#dm-rebar-landing'),'متره سرانگشتی');await tick();assert(document.documentElement.style.overflow==='', 'Modal close restores background scroll');
@@ -89,7 +89,7 @@ async function exercise(){
  try{
   await app.whenReady();
   win=new BrowserWindow({show:false,width:1160,height:735,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
-  await win.loadFile(fixture);
+  await win.loadFile(fixture);win.show();
   await win.webContents.executeJavaScript(`let clip='';window.verified=0;window.confirm=()=>true;window.api={gridOutputSetting:async()=>false,gridClipboard:async p=>{if('write' in p){clip=p.write;return true}return {text:clip,html:''}},gridCadRead:async()=>({status:'done',drawing:'fixture.dwg',cadScope:{fixture:true},cells:[['001','']],merges:[],figures:{'0,1':[{name:'Bar',handle:'A',geometry:{aspect:2,paths:[[[0.1,0.2],[0.8,0.9]]]}}]}}),gridCadVerify:async()=>{window.verified++;return {status:'ready'}}}; void 0;`);
   await win.webContents.executeJavaScript(modalLockScript('rebar')+';void 0;');
   await win.webContents.executeJavaScript(gridRendererScript()+';void 0;');
