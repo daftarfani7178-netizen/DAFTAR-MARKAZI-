@@ -40,8 +40,8 @@ async function exercise(){
   await app.whenReady();
   win=new BrowserWindow({show:false,width:1160,height:735,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
   await win.loadFile(fixture);
-  await win.webContents.executeJavaScript(`let clip='';window.verified=0;window.confirm=()=>true;window.api={gridOutputSetting:async()=>false,gridClipboard:async p=>{if('write' in p){clip=p.write;return true}return {text:clip,html:''}},gridCadRead:async()=>({status:'done',drawing:'fixture.dwg',cadScope:{fixture:true},cells:[['001','']],merges:[],figures:{'0,1':[{name:'Bar',handle:'A',geometry:{aspect:2,paths:[[[0.1,0.2],[0.8,0.9]]]}}]}}),gridCadVerify:async()=>{window.verified++;return {status:'ready'}}};`);
-  await win.webContents.executeJavaScript(gridRendererScript());
+  await win.webContents.executeJavaScript(`let clip='';window.verified=0;window.confirm=()=>true;window.api={gridOutputSetting:async()=>false,gridClipboard:async p=>{if('write' in p){clip=p.write;return true}return {text:clip,html:''}},gridCadRead:async()=>({status:'done',drawing:'fixture.dwg',cadScope:{fixture:true},cells:[['001','']],merges:[],figures:{'0,1':[{name:'Bar',handle:'A',geometry:{aspect:2,paths:[[[0.1,0.2],[0.8,0.9]]]}}]}}),gridCadVerify:async()=>{window.verified++;return {status:'ready'}}}; void 0;`);
+  await win.webContents.executeJavaScript(gridRendererScript()+';void 0;');
   const result=await win.webContents.executeJavaScript('('+exercise.toString()+')()');
   console.log('Electron UI smoke PASS '+JSON.stringify(result));
   clearTimeout(watchdog);win.destroy();app.exit(0);
