@@ -32,7 +32,7 @@ function createPilots(win){
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
   const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
   if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
-  const cadRequest=name==='exact-cad-read'||name==='exact-cad-probe'||name==='exact-cad-attributes'||name==='grid-cad-read';
+  const cadRequest=name==='exact-cad-read'||name==='exact-cad-probe'||name==='exact-cad-attributes'||name==='grid-cad-read'||name==='grid-cad-verify'||name==='exact-cad-cancel';
   if(cadRequest&&active!==item.module.id)return {status:'cancelled'};
   const epoch=cadEpoch;
   const result=await item.handlers.get(name)(payload);
@@ -84,7 +84,7 @@ function createPilots(win){
    if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
    if(checklists||id==='correspondence'){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);}
    if(checklists)item.handlers.set('report-preview',createLegacyPreview(win,wc));
-   if(exact){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
+   if(exact){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('grid-cad-verify',exactCad.tableVerify);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);

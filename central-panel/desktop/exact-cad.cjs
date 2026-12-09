@@ -9,6 +9,7 @@ const run = promisify(execFile);
 const reader = path.join(__dirname, '.exact-cad-bin', 'exact-cad-reader.exe');
 const contract = createCadContract();
 const {readCadTable}=require('../shared/cad-table-grid.cjs');
+const {tableScope,verifyTableScope}=require('../shared/cad-table-scope.cjs');
 const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
 const safeText = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit && !/[\x00-\x1f]/.test(value);
@@ -139,7 +140,14 @@ function createExactCad() {
       const {raw,requestId,error}=await query('table-pick');if(error)return error;
       if(raw?.version!==1||raw.requestId!==requestId||raw.mode!=='table'||!['done','empty'].includes(raw.status))return errorResult('INVALID_RESPONSE');
       if(raw.status==='empty')return {status:'empty'};
-      try{return {status:'done',drawing:raw.drawing,...readCadTable(raw.table)}}catch(e){return errorResult(e.message)}
+      const cadScope=tableScope(raw);if(!cadScope)return errorResult('INVALID_RESPONSE');
+      try{return {status:'done',drawing:raw.drawing,cadScope,...readCadTable(raw.table)}}catch(e){return errorResult(e.message)}
+    },
+    async tableVerify(expected) {
+      if(!tableScope(expected))return errorResult('INVALID_REQUEST');
+      const {raw,requestId,error}=await query('status');if(error)return error;
+      const connection=validateConnection(raw,requestId);if(connection.status!=='ready')return connection;
+      return verifyTableScope(raw,requestId,expected);
     },
     async attributes() {
       const {raw,requestId,error}=await query('attributes');if(error)return error;

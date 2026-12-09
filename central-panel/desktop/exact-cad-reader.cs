@@ -71,7 +71,7 @@ internal static class ExactCadReader
             if (mode == "status")
             {
                 Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode = "status", status = "ready",
-                    documentId, drawing = (string)document.Name, cadVersion = (string)application.Version, insunits }));
+                    documentId, drawing = (string)document.Name, cadVersion = (string)application.Version, insunits, secureLoad }));
                 return 0;
             }
             object[] selected;
@@ -102,11 +102,12 @@ internal static class ExactCadReader
                 catch (InvalidOperationException) { return Reply("INVALID_TABLE"); }
                 dynamic check = application.ActiveDocument;
                 if (Identity((string)check.FullName, (long)application.HWND, (long)check.HWND) != documentId
+                    || Convert.ToInt32((object)check.GetVariable("INSUNITS"), Invariant) != insunits
                     || Convert.ToInt32((object)check.GetVariable("SECURELOAD"), Invariant) != secureLoad)
                     return Reply("DRAWING_CHANGED");
                 Json.MaxJsonLength = 4 * 1024 * 1024;
                 Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
-                    drawing = (string)document.Name, status = selected.Length == 0 ? "empty" : "done", table }));
+                    drawing = (string)document.Name, insunits, secureLoad, status = selected.Length == 0 ? "empty" : "done", table }));
                 return 0;
             }
             int selectionCount = selected.Length;
