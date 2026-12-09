@@ -94,7 +94,7 @@ async function quickWorkflow(expectedFont){
   console.log('INTEGRATION_STAGE xlsx saved');const pending=wc.executeJavaScript('window.api.gridExport('+JSON.stringify({...raw,type:'pdf'})+')');
   const preview=await wait(()=>BrowserWindow.getAllWindows().find(w=>w!==win&&w.getTitle().includes('پیش‌نمایش PDF')),'Real PDF preview');
   await pending;console.log('INTEGRATION_STAGE PDF shown');const pdfView=preview.contentView.children.find(v=>v.webContents&&v.webContents!==preview.webContents&&v.webContents.getURL().startsWith('file:'));assert.ok(pdfView,'Actual PDF preview child');const pdfURL=pdfView.webContents.getURL(),pdfFilePath=require('node:url').fileURLToPath(pdfURL);assert.equal(fs.readFileSync(pdfFilePath).subarray(0,4).toString(),'%PDF');assert.ok(await preview.webContents.executeJavaScript('!!document.getElementById("save")&&!!document.getElementById("back")'),'Fixed PDF action toolbar')
-  preview.destroy();
+  assert.equal(pdfView.getBounds().x,24,'PDF has an outside-click margin');await preview.webContents.executeJavaScript('document.body.dispatchEvent(new MouseEvent("dblclick",{bubbles:true,clientX:5,clientY:5}));true').catch(()=>{});await wait(()=>preview.isDestroyed(),'PDF backdrop double click closes preview');
   assert.equal((await pilots.update({id:'rebar',rect:{x:0,y:0,width:1400,height:860},theme:'dark'})).status,'ready');
   const dark=await wc.executeJavaScript(`(()=>{
    const grid=document.querySelector('#dm-grid-dialog');grid.querySelector('.dm-sheet-tabs [role=tab]').click();
