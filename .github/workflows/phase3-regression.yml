@@ -1,0 +1,51 @@
+name: Phase 3 regression
+
+on:
+  push:
+    branches:
+      - feature/unified-central-panel
+    paths:
+      - 'central-panel/**'
+      - '.github/workflows/phase3-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Node and build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: central-panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: central-panel/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Unit and integration regression
+        run: npm test
+      - name: Build and compile CAD bridge on Windows
+        run: npm run build
+      - name: Verify Windows CAD reader executable was compiled
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'desktop/.exact-cad-bin/exact-cad-reader.exe')) {
+            throw 'CAD bridge was not compiled'
+          }
+      - name: Acceptance scope
+        if: always()
+        shell: bash
+        run: |
+          echo 'Automated tests/build only: live AutoCAD COM, Excel rendering, Electron UI and physical input devices are not accepted by this workflow.' >> "$GITHUB_STEP_SUMMARY"
