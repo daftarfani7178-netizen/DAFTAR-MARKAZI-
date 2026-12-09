@@ -9,3 +9,10 @@ test('Excel clipboard restores wholly blank edge columns and rows without using 
  assert.deepEqual(g.clipboardMatrix('\t001\r\n\t2.5\r\n',format),[['','001','',''],['','2.5','',''],['','','','']]);
  assert.deepEqual(g.clipboardMatrix('99',format.replace('Excel.Sheet','Other.Sheet')),[['99']]);
 });
+
+test('merging cells cannot hide CAD figure references or their geometry',()=>{
+ const s=g.sheet();s.figures={'0,1':[{name:'بار',handle:'B',geometry:{aspect:2,paths:[[[0,0],[1,1]]]}}]};
+ assert.throws(()=>g.mergeRange(s,[0,0,0,1]),/شکل CAD/);
+ assert.ok(s.figures['0,1'][0].geometry);
+ const merged=g.mergeRange(s,[0,1,0,2]);assert.deepEqual(merged.merges,[[0,1,0,2]]);assert.deepEqual(merged.figures['0,1'][0].geometry,s.figures['0,1'][0].geometry);
+});

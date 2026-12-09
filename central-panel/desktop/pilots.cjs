@@ -28,6 +28,7 @@ function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\
 async function verifyFile(file,expected,archive=false){const bytes=archive?await originalFs.promises.readFile(file):await readFile(file);if(gitHash(bytes)===expected)return;if(!archive){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8'),crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');if([lf,crlf].some(b=>gitHash(b)===expected))return}throw Error('Legacy source differs from baseline')}
 const repoRoot=path.resolve(__dirname,'..','..');
 function createPilots(win){
+ async function notifyOpen(file){const error=await openProduced(file);if(error&&!win.isDestroyed())await dialog.showMessageBox(win,{type:'warning',title:'فایل ذخیره شد',message:'فایل ذخیره شد؛ باز شدن خودکار ناموفق بود.',detail:error,buttons:['تأیید']}).catch(()=>{});}
  const entries=new Map(), exactCad=createExactCad();let sequence=0,active=null,requestedId=null,cadEpoch=0,disposed=false;
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
   const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
@@ -36,8 +37,8 @@ function createPilots(win){
   if(cadRequest&&active!==item.module.id)return {status:'cancelled'};
   const epoch=cadEpoch;
   const result=await item.handlers.get(name)(payload);
-  if(name==='save-binary'||name==='save-text'){if(typeof result==='string')void openProduced(result)}
-  if(name==='export:run'&&result?.ok&&typeof result.path==='string')void openProduced(result.path);
+  if(name==='save-binary'||name==='save-text'){if(typeof result==='string')void notifyOpen(result)}
+  if(name==='export:run'&&result?.ok&&typeof result.path==='string')void notifyOpen(result.path);
   if(cadRequest&&(active!==item.module.id||epoch!==cadEpoch))return {status:'cancelled'};
   if((name==='grid-cad-read'||(name==='exact-cad-read'&&payload?.pick===true))&&['done','empty','cancelled'].includes(result.status)&&!win.isDestroyed())win.focus();
   return result;
@@ -72,7 +73,7 @@ function createPilots(win){
    const name=download.getFilename(),ext=path.extname(name).slice(1).toLowerCase();
    try{
     const target=dialog.showSaveDialogSync(win,{title:ext==='csv'?'ذخیره خروجی CSV':id==='checklists-permit'?'ذخیره خروجی اکسل':'ذخیره خروجی',defaultPath:path.join(app.getPath('downloads'),name),filters:[ext==='csv'?{name:'CSV',extensions:['csv']}:ext==='json'?{name:'پشتیبان JSON',extensions:['json']}:{name:'فایل اکسل',extensions:module.extensions.filter(x=>x!=='json')}]});
-    if(target){download.setSavePath(target);download.once('done',(_event,state)=>{if(state==='completed')void openProduced(target)})}else download.cancel();
+    if(target){download.setSavePath(target);download.once('done',(_event,state)=>{if(state==='completed')void notifyOpen(target)})}else download.cancel();
    }catch{download.cancel();signal(id,'download-error')}
   };
   ses.on('will-download',download);

@@ -48,6 +48,7 @@ function createGrid(){
  const freezeRows=Number.isInteger(s.freezeRows)?Math.max(0,Math.min(s.freezeRows,cells.length-1)):0;
  const freezeCols=Number.isInteger(s.freezeCols)?Math.max(0,Math.min(s.freezeCols,cells[0].length-1)):0;
  return {name:text(String(s.name||'لیستوفر')).slice(0,31),cells,styles,merges,figures,widths,heights,rtl:s.rtl===true,freeze:s.freeze===true,freezeRows,freezeCols}}
+ function mergeRange(s,range){const b=validateSheet(s);if(!Array.isArray(range)||range.length!==4||range.some(v=>!Number.isInteger(v)))throw Error('ادغام نامعتبر');const [r,c,r1,c1]=range;if(r===r1&&c===c1)return b;for(const key of Object.keys(b.figures)){const [y,x]=key.split(',').map(Number);if(y>=r&&y<=r1&&x>=c&&x<=c1&&(y!==r||x!==c))throw Error('ادغام، شکل CAD موجود در سلول دیگر را پنهان می‌کند. ابتدا آن را جابه‌جا یا حذف کنید.')}b.merges.push(range.slice());return validateSheet(b)}
  function paste(s,r,c,raw){const a=matrix(raw);if(!Number.isInteger(r)||!Number.isInteger(c)||r<0||c<0||r+a.length>R||c+a[0].length>C)throw Error('محدوده خارج از جدول');const b=validateSheet(s);for(const m of b.merges)if(!(m[2]<r||m[0]>=r+a.length||m[3]<c||m[1]>=c+a[0].length))throw Error('ابتدا ادغام محدوده مقصد را باز کنید');const w=Math.max(b.cells[0].length,c+a[0].length),h=Math.max(b.cells.length,r+a.length);while(b.cells.length<h)b.cells.push([]);for(const row of b.cells)while(row.length<w)row.push('');a.forEach((row,i)=>row.forEach((v,j)=>b.cells[r+i][c+j]=v));return validateSheet(b)}
  function evaluate(s){const cache=new Map(),visiting=new Set();let budget=200000;const err=m=>{throw Error(m)};
  function get(r,c){if(--budget<0)err('#LIMIT!');const k=r+','+c;if(cache.has(k))return cache.get(k);if(visiting.has(k))err('#CYCLE!');if(visiting.size>=200)err('#LIMIT!');const raw=s.cells[r]?.[c]??'';if(!raw.startsWith('=')||s.styles[k]?.format==='text'){if(s.styles[k]?.format==='text')return raw;const v=norm(raw).trim();if(/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&v.length<=15)return Number(v);return raw;}visiting.add(k);try{const v=calc(raw.slice(1));if(typeof v==='number'&&!Number.isFinite(v))err('#NUM!');cache.set(k,v);return v}finally{visiting.delete(k)}}
@@ -127,6 +128,6 @@ function createGrid(){
   }
   b.styles=styles;b.figures=figures;b.merges=shifts;return validateSheet(b);
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,tsv,sheet,validateSheet,paste,evaluate,summary,num,shiftFormula,structure,figureGeometry};
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,tsv,sheet,validateSheet,mergeRange,paste,evaluate,summary,num,shiftFormula,structure,figureGeometry};
 }
 module.exports={createGrid};

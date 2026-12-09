@@ -48,8 +48,9 @@ function createExactReportHandler(win, preview = false) {
       const pdf = await contents.printToPDF({ pageSize: 'A3', landscape: true, printBackground: true, margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 } });
       if(preview)return await require('./pdf-preview.cjs').showPdfPreview(win,pdf,'exact-takeoff.pdf');
       await writeFile(target.filePath, pdf);
-      await require('./output-preferences.cjs').openProduced(target.filePath);
-      return { status: 'done' };
+      const openError=await require('./output-preferences.cjs').openProduced(target.filePath);
+      if(openError&&!win.isDestroyed())await dialog.showMessageBox(win,{type:'warning',title:'فایل ذخیره شد',message:'PDF ذخیره شد؛ باز شدن خودکار ناموفق بود.',detail:openError,buttons:['تأیید']}).catch(()=>{});
+      return { status: 'done', openError };
     } finally {
       if (view && !view.webContents.isDestroyed()) view.webContents.close();
       busy = false;

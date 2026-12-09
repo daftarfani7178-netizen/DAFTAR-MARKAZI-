@@ -27,11 +27,13 @@ function bindFlyout(wrap,trigger,menu){
   const items=buttons(),i=items.indexOf(document.activeElement);
   const next=key==='Home'?0:key==='End'?items.length-1:key==='ArrowDown'?(i+1)%items.length:(i<0?items.length-1:(i+items.length-1)%items.length);
   items[next]?.focus({preventScroll:true});
-  items[next]?.scrollIntoView({block:'nearest'});
+  const focused=items[next];if(focused){const r=focused.getBoundingClientRect(),m=menu.getBoundingClientRect();if(r.top<m.top)menu.scrollTop-=m.top-r.top;else if(r.bottom>m.bottom)menu.scrollTop+=r.bottom-m.bottom;}
  });
  wrap.addEventListener('focusout',event=>{if(!wrap.contains(event.relatedTarget))hide()});
  document.addEventListener('pointerdown',event=>{if(!wrap.contains(event.target))hide()});
  window.addEventListener('resize',()=>{if(!menu.hidden)place()});
+ document.addEventListener('scroll',event=>{if(!menu.hidden&&!menu.contains(event.target))place()},true);
+ window.addEventListener('blur',hide);
  menu.addEventListener('click',event=>{if(event.target.closest('button'))queueMicrotask(hide)},true);
 }
 function installGroupedActions(id,bind){
