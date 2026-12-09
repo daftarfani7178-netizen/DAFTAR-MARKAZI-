@@ -117,3 +117,11 @@
 #dm-grid-dialog .dm-grid-viewport table{min-width:0}
 #dm-grid-dialog .dm-cell-menu{max-height:min(65vh,420px);overflow:auto}
 }
+
+@media screen{
+#dm-grid-dialog .dm-grid-viewport{display:block;min-width:0;max-width:100%;padding:0;scrollbar-gutter:auto}
+#dm-grid-dialog .dm-grid-viewport table{margin:0!important;min-width:0!important;max-width:none!important;table-layout:fixed!important;border-spacing:0!important}
+#dm-grid-dialog .dm-grid-viewport[dir=ltr] table{direction:ltr!important;margin-right:auto!important}
+#dm-grid-dialog .dm-grid-viewport[dir=rtl] table{direction:rtl!important;margin-left:auto!important}
+#dm-grid-dialog .dm-grid-viewport th:first-child{width:44px!important;min-width:44px!important;max-width:44px!important}
+}

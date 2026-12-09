@@ -59,7 +59,7 @@ function createGrid(){
  return result})}
  const freezeRows=Number.isInteger(s.freezeRows)?Math.max(0,Math.min(s.freezeRows,cells.length-1)):0;
  const freezeCols=Number.isInteger(s.freezeCols)?Math.max(0,Math.min(s.freezeCols,cells[0].length-1)):0;
- return {name:text(String(s.name||'لیستوفر')).slice(0,31),cells,styles,merges,figures,widths,heights,rtl:s.rtl===true,freeze:s.freeze===true,freezeRows,freezeCols}}
+ return {name:text(String(s.name||'لیستوفر')).slice(0,31),cells,styles,merges,figures,widths,heights,rtl:s.rtl===true,importedTable:s.importedTable===true,freeze:s.freeze===true,freezeRows,freezeCols}}
  function mergeRange(s,range){const b=validateSheet(s);if(!Array.isArray(range)||range.length!==4||range.some(v=>!Number.isInteger(v)))throw Error('ادغام نامعتبر');const [r,c,r1,c1]=range;if(r===r1&&c===c1)return b;for(const key of Object.keys(b.figures)){const [y,x]=key.split(',').map(Number);if(y>=r&&y<=r1&&x>=c&&x<=c1&&(y!==r||x!==c))throw Error('ادغام، شکل CAD موجود در سلول دیگر را پنهان می‌کند. ابتدا آن را جابه‌جا یا حذف کنید.')}b.merges.push(range.slice());return validateSheet(b)}
  function paste(s,r,c,raw){const a=matrix(raw);if(!Number.isInteger(r)||!Number.isInteger(c)||r<0||c<0||r+a.length>R||c+a[0].length>C)throw Error('محدوده خارج از جدول');const b=validateSheet(s);for(const m of b.merges)if(!(m[2]<r||m[0]>=r+a.length||m[3]<c||m[1]>=c+a[0].length))throw Error('ابتدا ادغام محدوده مقصد را باز کنید');const w=Math.max(b.cells[0].length,c+a[0].length),h=Math.max(b.cells.length,r+a.length);while(b.cells.length<h)b.cells.push([]);for(const row of b.cells)while(row.length<w)row.push('');a.forEach((row,i)=>row.forEach((v,j)=>b.cells[r+i][c+j]=v));return validateSheet(b)}
  function evaluate(s){const cache=new Map(),visiting=new Set();let budget=Math.max(200000,s.cells.length*s.cells[0].length*12);const err=m=>{throw Error(m)};
@@ -170,6 +170,28 @@ function createGrid(){
   }
   return validateSheet({...b,cells,styles,figures,merges});
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,paste,evaluate,summary,num,shiftFormula,structure,insertCells,figureGeometry};
+ // Remove only unused trailing padding from imported sheets. Never relocate cell addresses,
+ // discard explicit formatting/dimensions, or remove cells referenced by a formula.
+ function compactImportedSheet(raw){
+  const s=validateSheet(raw),h=s.cells.length,w=s.cells[0].length;
+  if(!s.importedTable&&!Object.keys(s.figures).length&&!s.cells.slice(0,40).some(row=>row.some(v=>/^(?:pos\.?|position|پوز)$/i.test(v.trim()))))return s;
+  let bottom=-1,right=-1;
+  const include=(r,c)=>{if(r>=0&&c>=0&&r<h&&c<w){bottom=Math.max(bottom,r);right=Math.max(right,c)}};
+  for(let r=0;r<h;r++)for(let c=0;c<w;c++){const v=s.cells[r][c];if(v!=='')include(r,c);
+   if(v.startsWith('=')&&s.styles[r+','+c]?.format!=='text'){
+    const expression=v.replace(/"(?:[^"]|"")*"/g,'');
+    if(/[!\[\]]|\b(?:INDIRECT|OFFSET)\s*\(/i.test(expression))return s;
+    for(const m of expression.matchAll(/\$?[A-Z]{1,2}\$?[1-9]\d{0,3}(?![\w(])/gi)){try{include(...pos(m[0]))}catch{return s}}
+   }
+  }
+  for(const k of [...Object.keys(s.styles),...Object.keys(s.figures)])include(...k.split(',').map(Number));
+  for(const m of s.merges)include(m[2],m[3]);
+  if(bottom<0||right<0)return s;
+  for(const k of Object.keys(s.widths))right=Math.max(right,Number(k));
+  for(const k of Object.keys(s.heights))bottom=Math.max(bottom,Number(k));
+  right=Math.min(w-1,Math.max(right,s.freezeCols-1));bottom=Math.min(h-1,Math.max(bottom,s.freezeRows-1));
+  return validateSheet({...s,cells:s.cells.slice(0,bottom+1).map(row=>row.slice(0,right+1))});
+ }
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,paste,evaluate,summary,num,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry};
 }
 module.exports={createGrid};
