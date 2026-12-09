@@ -3,7 +3,7 @@
 function createRebarReports(g){
  const normalize=v=>String(v??'').normalize('NFKC').replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[‌‍]/g,' ').trim().toLowerCase();
  const diameter=h=>/(قطر|سایز|diameter|\bsize\b|^ø$|^φ$)/i.test(h);
- const weight=h=>/(وزن|weight|mass)/i.test(h)&&!/(واحد طول|واحد وزن|وزن\\s*(?:واحد|هر|تکی)|جرم\\s*واحد|per\\s*bar|each|متر طول|کیلو.*متر|kg\s*\/\s*m|unit|per\s*m|\bunit mass\b|متر مربع|در سطح|m²|m2)/i.test(h);
+ const weight=h=>/(وزن|weight|mass)/i.test(h)&&!/(واحد طول|واحد وزن|وزن\s*(?:واحد|هر|تکی)|جرم\s*واحد|per\s*bar|each|متر طول|کیلو.*متر|kg\s*\/\s*m|unit|per\s*m|\bunit mass\b|متر مربع|در سطح|m²|m2)/i.test(h);
  const totalWeight=h=>/(کل|مجموع|total)/i.test(h);
  const unit=h=>/\bkg\b|کیلو\s*گرم|کیلوگرم|\bkilogram/i.test(h)?'kg':/\btonne?s?\b|\bt\b|\bton\b|تن/.test(h)?'t':null;
  const len=h=>/(طول\s*(برش|شاخه|میلگرد|هر)|cut\s*length|bar\s*length|^length\b|^طول\b)/i.test(h)&&!/(کل|مجموع|total)/.test(h);
