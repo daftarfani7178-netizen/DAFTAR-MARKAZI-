@@ -109,10 +109,14 @@ function unifiedReport(raw){
  const label=r=>(sheet.rows[r]||[]).map(v=>String(v??'').replace(/[‌‍]/g,' ').trim());
  const footer=r=>label(r).some(v=>/^(?:طول\s*کل|وزن\s*(?:واحد|کل)|total\s*(?:length|weight)|unit\s*weight)/i.test(v));
  const total=r=>label(r).some(v=>/^وزن\s*کل\s*(?:\(|$)|^grand\s*total/i.test(v));
+ const footerSplits=new Map();
+ for(let rr=0;rr<=last;rr++)if(footer(rr)){
+  const m=sheet.merges.find(v=>v[0]===rr&&v[2]===rr&&v[1]===0&&v[3]<width-1);if(m)footerSplits.set(rr,m[3]+1);
+ }
  const headings=new Set(sheet.merges.filter(m=>m[0]===m[2]&&m[1]===0&&m[3]===width-1&&/^(?:دفتر فنی|ریز متره|مصالح جانبی|اسپیسر|کوپلر|مراجع شکل)/.test(String(sheet.rows[m[0]][0]))).map(m=>m[0]));
  for(const m of sheet.merges)for(let rr=m[0];rr<=m[2];rr++)for(let cc=m[1];cc<=m[3];cc++)owners.set(rr+','+cc,m);
  for(let rr=0;rr<=last;rr++)for(let cc=0;cc<width;cc++){
-  const k=rr+','+cc,st=sheet.styles[k],m=owners.get(k),outer={top:rr===0||headings.has(rr)||footer(rr)&&!footer(rr-1)||total(rr),bottom:rr===last||headings.has(rr+1)||!footer(rr)&&footer(rr+1)||total(rr),left:cc===0,right:cc===width-1};
+  const k=rr+','+cc,st=sheet.styles[k],m=owners.get(k),outer={top:rr===0||headings.has(rr)||footer(rr)&&!footer(rr-1)||total(rr),bottom:rr===last||headings.has(rr+1)||!footer(rr)&&footer(rr+1)||total(rr),left:cc===0||cc===footerSplits.get(rr),right:cc===width-1||cc+1===footerSplits.get(rr)};
   st.border=true;delete st.borders;
   st.borderEdges=Object.fromEntries(Object.entries(outer).map(([side,frame])=>{
    const boundary=!m||(side==='top'?rr===m[0]:side==='bottom'?rr===m[2]:side==='left'?cc===m[1]:cc===m[3]);

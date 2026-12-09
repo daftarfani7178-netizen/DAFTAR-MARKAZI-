@@ -35,6 +35,7 @@ function createRebarReports(g){
   const weights=find(h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h));
   if(weights.length!==1)return null;
   const wr=weights[0],lr=find(h=>/طول\s*کل|total\s*length/i.test(h)).filter(r=>r<wr),mr=find(h=>/وزن\s*واحد|unit\s*weight/i.test(h)).filter(r=>r<wr);
+  const headers=s.cells[i].map(normalize),ds=headers.flatMap((v,c)=>diameter(v)?[c]:[]),qs=headers.flatMap((v,c)=>quantity(v)?[c]:[]);
   const rowLabel=s.cells[wr].map(normalize).find(h=>/وزن|weight/.test(h))||'',factor=unit(rowLabel)==='t'?1000:unit(rowLabel)==='kg'?1:null;
   if(!factor)return {rows:[],errors:[{row:wr+1,error:'واحد وزن تفکیکی مشخص نیست.'}]};
   try{
@@ -43,8 +44,24 @@ function createRebarReports(g){
     const kg=number(wr,c,true)*factor,length=lr.length===1?number(lr[0],c,true):null;
     if(length!==null&&mr.length===1){const m=number(mr[0],c,true);if(Math.abs(kg-length*m)>Math.max(.02,.0001*kg))throw Error('وزن تفکیکی با طول کل و وزن واحد سازگار نیست.')}
     if(length!==null){let detail=0;for(let y=i+1;y<lr[0];y++)detail+=number(y,c,true);if(Math.abs(detail-length)>Math.max(.02,.0001*length))throw Error('طول کل با ریز متره سازگار نیست.')}
-    return {diameter,kg,orderKg:kg,length,pieces:null};
+    let pieces=null;
+    if(lr.length===1&&ds.length===1&&qs.length===1){
+     pieces=0;
+     for(let y=i+1;y<lr[0];y++){
+      const line=number(y,c,true);if(!line)continue;
+      const size=dia(ev(y,ds[0]))??(/^d+(?:.d+)?$/.test(normalize(ev(y,ds[0])))?Number(normalize(ev(y,ds[0]))):null);
+      const count=number(y,qs[0]);
+      if(size!==diameter||!Number.isSafeInteger(count)||count<=0)throw Error('سایز یا تعداد ردیف '+(y+1)+' با ستون طول میلگرد سازگار نیست.');
+      pieces+=count;
+     }
+    }
+    return {diameter,kg,orderKg:kg,length,pieces};
    });
+   const overall=find(h=>/^وزن\s*کل\s*(?:\(|$)|^grand\s*total/i.test(h)).filter(r=>r>wr);
+   if(overall.length===1){
+    const values=s.cells[overall[0]].flatMap((v,c)=>{const x=normalize(ev(overall[0],c)).replace(/[,٬]/g,'');const m=/^(\d+(?:\.\d+)?)\s*(?:kg\.?|کیلوگرم|t|تن)?$/.exec(x);return m?[[Number(m[1]),x]]:[]});
+    if(values.length===1){const [value,x]=values[0],declared=unit(x)||unit(s.cells[overall[0]].map(normalize).join(' '));if(declared){const actual=result.reduce((a,v)=>a+v.kg,0),target=value*(declared==='t'?1000:1),tolerance=(declared==='t'?1000:1)*(x.includes('.')&&!/kg\.$/.test(x)?0.01:0.51);if(Math.abs(actual-target)>Math.max(tolerance,.02))throw Error('وزن کل با جمع وزن‌های تفکیکی سازگار نیست.')}}
+   }
    return {rows:result,errors:[]};
   }catch(e){return {rows:[],errors:[{row:wr+1,error:e.message}]}}
  }
@@ -64,7 +81,7 @@ function createRebarReports(g){
   const rows=[...groups.values()].sort((a,b)=>a.diameter-b.diameter).map(x=>({...x,equivalentBars:x.length===null?null:Math.ceil(x.length/12)}));
   return {rows:errors.length?[]:rows,errors,pending:errors.length>0||!included,mappings};
  }
- const sumRows=rows=>[['قطر mm','وزن کل kg','وزن سفارش kg','طول کل m','تعداد'],...rows.map(x=>[x.diameter,x.kg,x.orderKg,x.length??'',x.pieces??'']),['جمع کل',rows.reduce((a,x)=>a+x.kg,0),rows.reduce((a,x)=>a+x.orderKg,0),'','']];
+ const sumRows=rows=>[['قطر mm','تعداد قطعه','طول کل m','وزن کل kg'],...rows.map(x=>[x.diameter,x.pieces??'',x.length??'',x.kg]),['جمع کل',rows.every(x=>x.pieces!==null&&x.pieces!==undefined)?rows.reduce((a,x)=>a+x.pieces,0):'',rows.every(x=>x.length!==null&&x.length!==undefined)?rows.reduce((a,x)=>a+x.length,0):'',rows.reduce((a,x)=>a+x.kg,0)]];
  function quickBook(data,state,labels,project='',title=data.t.name){
   const rows=[],styles={},merges=[],heights={},widths={0:200,1:110,2:130,3:120,4:140,5:140,6:170,7:160},width=8;
   const typed=v=>typeof v==='number'?(Number.isFinite(v)?v:(()=>{throw Error('مقدار گزارش نامعتبر')})()):String(v??'');

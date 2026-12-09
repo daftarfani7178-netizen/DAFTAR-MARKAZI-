@@ -54,3 +54,12 @@ test('out-of-cell and unsupported geometry keep reference and text, no fabricate
  assert.throws(()=>g.figureGeometry({aspect:1,paths:[[[0,0],['<script>',1]]]}));
  assert.doesNotMatch(exporter.renderGridPdf({workbook:{sheets:[{...g.sheet(),...unsupported}]}}),/<script>/);
 });
+
+test('AFTER line-drawn table preserves both total-label and value merges through workbook and XLSX report',()=>{
+ const lines=[];for(let y=0;y<=6;y++)lines.push(l([0,y],[4,y]));for(const x of [0,2,4])lines.push(l([x,0],[x,6]));for(const x of [1,3])lines.push(l([x,1],[x,6])); // upper detail rows and three footer rows; last row two merged halves
+ const texts=[{p:[.5,5.5,0],text:'Pos',rotation:0},{p:[1.5,5.5,0],text:'سایز',rotation:0},{p:[2.5,5.5,0],text:'T12',rotation:0},{p:[3.5,5.5,0],text:'T16',rotation:0},{p:[1,.5,0],text:'وزن کل(کیلوگرم)',rotation:0},{p:[3,.5,0],text:'20 Kg.',rotation:0}];
+ const data=cad.readCadTable({lines,texts});assert.deepEqual(data.merges,[[5,0,5,1],[5,2,5,3]]);assert.deepEqual(data.cells[5],['وزن کل(کیلوگرم)','','20 Kg.','']);
+ const g=grid.createGrid(),s=g.validateSheet({...g.sheet(),...data}),out=exporter.exportSheets({unified:true,workbook:{sheets:[s]}}).out[0],row=out.rows.findIndex(v=>v[0]==='وزن کل(کیلوگرم)');
+ assert.ok(out.merges.some(m=>m.join(',')===[row,0,row,1].join(',')));assert.ok(out.merges.some(m=>m.join(',')===[row,2,row,3].join(',')));
+ assert.match(exporter.renderGridPdf({unified:true,workbook:{sheets:[s]}}),/colspan="2"/);
+});
