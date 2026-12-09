@@ -147,7 +147,7 @@ function formatExportValue(value,st={}){
 function figureMarkup(list=[],unified=false){
  const shapes=list.filter(f=>f.geometry),aspect=shapes[0]?.geometry.aspect;
  const svg=shapes.length?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+1000*aspect+' 1000" aria-label="CAD shape" style="display:block;width:100%;max-height:85px">'+shapes.flatMap(f=>f.geometry.paths.map(p=>'<polyline points="'+p.map(([x,y])=>(x*1000*aspect)+','+(y*1000)).join(' ')+'" fill="none" stroke="#1d1c1a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>')).join('')+'</svg>':'';
- return svg+(unified?[]:list).map(f=>'<small style="display:block">'+esc(f.name+' · '+f.handle+(f.geometry?'':' — هندسه در دسترس نیست'))+'</small>').join('');
+ return svg+(!unified&&list.some(f=>!f.geometry)?'<small style="display:block">هندسه در دسترس نیست</small>':'');
 }
 function renderGridPdf(raw){
  const {w,out}=exportSheets(raw),maxCols=raw.paper==='A3'?(raw.orientation==='portrait'?11:16):(raw.orientation==='portrait'?8:12);

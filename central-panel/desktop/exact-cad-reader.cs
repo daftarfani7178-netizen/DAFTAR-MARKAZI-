@@ -63,7 +63,10 @@ internal static class ExactCadReader
             if (application.Documents.Count == 0) return Reply("NO_DRAWING");
             dynamic document = application.ActiveDocument;
             var secureLoad = Convert.ToInt32((object)document.GetVariable("SECURELOAD"), Invariant);
-            if (secureLoad != 1 && secureLoad != 2) return Reply("UNSAFE_SECURELOAD");
+            // External COM reading does not load executable code inside AutoCAD. Do not alter SECURELOAD.
+            if (secureLoad < 0 || secureLoad > 2) return Reply("INVALID_SECURELOAD");
+            // Composite region workspace is a separate, more privileged operation.
+            if (mode == "area" && secureLoad == 0) return Reply("UNSAFE_SECURELOAD");
             var fullName = (string)document.FullName;
             if (String.IsNullOrWhiteSpace((string)document.Path) || String.IsNullOrWhiteSpace(fullName))
                 return Reply("UNSAVED_DRAWING");

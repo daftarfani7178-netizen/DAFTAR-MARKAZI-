@@ -48,3 +48,8 @@ test('cancellation during re-read invalidates in-flight verification',async()=>{
  session.cancel();release();
  assert.deepEqual(await verification,{status:'cancelled'});
 });
+
+test('read-only CAD table import works at existing security setting 0 and still verifies identity and content',async()=>{
+ const raw={...base,secureLoad:0};const session=createTableSession(async()=>({requestId:'req',raw:structuredClone(raw)}));
+ const p=await session.read();assert.equal(p.status,'done');assert.equal(p.cadScope.secureLoad,0);assert.deepEqual(await session.verify(p.cadScope),{status:'ready'});
+});

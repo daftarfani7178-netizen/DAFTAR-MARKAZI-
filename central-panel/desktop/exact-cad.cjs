@@ -30,7 +30,7 @@ function validateConnection(raw, requestId) {
   if (raw?.version !== 1 || raw.requestId !== requestId || raw.mode !== 'status' || raw.status !== 'ready'
     || !safeText(raw.cadVersion, 64) || !Number.isInteger(raw.insunits) || raw.insunits < 0)
     return errorResult('INVALID_RESPONSE');
-  return { status: 'ready', drawing: raw.drawing, cadVersion: raw.cadVersion, insunits: raw.insunits };
+  return { status: 'ready', drawing: raw.drawing, cadVersion: raw.cadVersion, insunits: raw.insunits, ...(raw.secureLoad===0?{securityWarning:'SECURELOAD_DISABLED'}:{}) };
 }
 
 function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelection) {
@@ -147,7 +147,7 @@ function createExactCad() {
       const {raw,requestId,error}=await query('shapes-pick');
       if(error)return error;
       try{
-        if(raw.version!==1||raw.requestId!==requestId||raw.mode!=='shapes'||![1,2].includes(raw.secureLoad)||
+        if(raw.version!==1||raw.requestId!==requestId||raw.mode!=='shapes'||![0,1,2].includes(raw.secureLoad)||
            !['done','empty'].includes(raw.status)||!Array.isArray(raw.rejected)||raw.rejected.length>512)throw Error('INVALID_RESPONSE');
         const annotations=raw.rejected.filter(item=>item?.reason==='ANNOTATION').length;
         return {status:raw.status,shapes:normalizeCadShapes(raw.shapes),annotations,rejected:raw.rejected.length-annotations};
