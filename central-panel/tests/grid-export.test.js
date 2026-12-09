@@ -18,6 +18,16 @@ function unpackCadXlsx(bytes){
  while(b.readUInt32LE(p)===0x04034b50){const n=b.readUInt16LE(p+26),len=b.readUInt32LE(p+18),start=p+30+n;files.set(b.subarray(p+30,start).toString(),b.subarray(start,start+len));p=start+len}
  return files;
 }
+test('compact XLSX prints consecutive AFTER totals together without shrinking tall reports',()=>{
+ const g=grid.createGrid(),sheet=g.sheet('AFTER');
+ const build=rowCount=>{
+  sheet.cells=[['Pos','T12'],...Array.from({length:rowCount},(_,i)=>[String(i+1),'9']),['TOTAL LENGTH (m)','9'],['UNIT WEIGHT (Kg)','0.89'],['WEIGHT (Kg)','8.01'],['GRAND TOTAL (Kg)','8.01']];
+  const {out}=exportGrid.exportSheets({unified:true,workbook:{sheets:[sheet]},paper:'A3',orientation:'landscape'});
+  return unpackCadXlsx(xlsx.buildExactXlsx(out)).get('xl/worksheets/sheet1.xml').toString();
+ };
+ assert.match(build(22),/fitToHeight="1"/);
+ assert.match(build(75),/fitToHeight="0"/);
+});
 test('XLSX embeds actual geometry as a PNG with correct cell anchor and preserves values',()=>{
  const g=grid.createGrid(),s=g.sheet('Bars');s.cells=[['001',''],['title','=1+2']];s.merges=[[0,0,0,1]];
  s.figures={'0,0':[{name:'Actual <shape>',handle:'ABC',geometry:{aspect:2,paths:[[[.2,.8],[.5,.2],[.8,.8]]]}}]};

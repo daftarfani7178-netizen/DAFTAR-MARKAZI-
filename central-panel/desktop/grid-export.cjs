@@ -118,6 +118,7 @@ function unifiedReport(raw){
  const last=sheet.rows.length-1,owners=new Map();
  const label=r=>(sheet.rows[r]||[]).map(v=>String(v??'').replace(/[‌‍]/g,' ').trim());
  const footer=r=>isTakeoffTotal(sheet.rows[r]);
+ sheet.keepTotalsTogether=sheet.rows.some((row,r)=>r>0&&isTakeoffTotal(row)&&footer(r-1));
  const total=r=>label(r).some(v=>/^وزن\s*کل\s*(?:\(|$)|^grand\s*total/i.test(v));
  const footerSplits=new Map();
  for(let rr=0;rr<=last;rr++)if(footer(rr)){

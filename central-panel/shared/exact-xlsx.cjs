@@ -73,6 +73,10 @@ function buildExactXlsx(sheets){
    if(have<need)rowPx[r]=Math.min(300,rowPx[r]+need-have);
    return {r,c,r1,c1,totalWidth,textPx,shapes,aspect};
   });
+  const paperHeight=s.orientation==='portrait'?(s.paper==='A3'?1191:842):(s.paper==='A3'?842:595);
+  const printableHeight=paperHeight-0.8*72;
+  // Keep compact totals on one print page without shrinking tall reports below 80% for height alone.
+  const fitHeight=grid&&s.keepTotalsTogether&&rowPx.reduce((sum,height)=>sum+height*.75,0)*.8<=printableHeight?1:0;
   const pictureCells=new Map(prepared.map(p=>[p.r+','+p.c,p]));
   const rows=data.map((r,j)=>{
    const row=j+1;
@@ -89,7 +93,7 @@ function buildExactXlsx(sheets){
   const freezeR=grid?(s.freeze?(s.freezeRows||(!s.freezeCols?1:0)):0):header,freezeC=grid&&s.freeze?s.freezeCols||0:0;
   const pane=freezeR||freezeC?'<pane'+(freezeR?' ySplit="'+freezeR+'"':'')+(freezeC?' xSplit="'+freezeC+'"':'')+' topLeftCell="'+col(freezeC+1)+(freezeR+1)+'" activePane="'+(freezeR?(freezeC?'bottomRight':'bottomLeft'):'topRight')+'" state="frozen"/>':'';
   const cols=grid?Array.from({length:width},(_,k)=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+Math.max(6,Math.min(86,(s.widths?.[k]||120)/7))+'" customWidth="1"/>').join(''):report?widths.map((v,k)=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+v+'" customWidth="1"/>').join(''):'<col min="1" max="'+width+'" width="21" customWidth="1"/>';
-  add('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ns+'"'+(prepared.length?' xmlns:r="'+rel+'"':'')+'>'+((report||grid)?'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>':'')+'<sheetViews><sheetView workbookViewId="0" rightToLeft="'+(grid&&!s.rtl?0:1)+'"'+((report||grid)?' showGridLines="0"':'')+'>'+pane+'</sheetView></sheetViews><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData>'+(grid?'':'<autoFilter ref="A'+header+':'+last+'"/>')+(grid&&s.merges?.length?'<mergeCells count="'+s.merges.length+'">'+s.merges.map(m=>'<mergeCell ref="'+col(m[1]+1)+(m[0]+1)+':'+col(m[3]+1)+(m[2]+1)+'"/>').join('')+'</mergeCells>':report&&width>1?'<mergeCells count="2"><mergeCell ref="A1:'+col(width)+'1"/><mergeCell ref="A2:'+col(width)+'2"/></mergeCells>':'') +((report||grid)?'<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="'+(grid&&s.paper==='A3'?8:9)+'" orientation="'+(grid&&s.orientation==='portrait'?'portrait':'landscape')+'" fitToWidth="1" fitToHeight="0"/>':'')+(prepared.length?'<drawing r:id="rIdDrawing"/>':'')+'</worksheet>');
+  add('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ns+'"'+(prepared.length?' xmlns:r="'+rel+'"':'')+'>'+((report||grid)?'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>':'')+'<sheetViews><sheetView workbookViewId="0" rightToLeft="'+(grid&&!s.rtl?0:1)+'"'+((report||grid)?' showGridLines="0"':'')+'>'+pane+'</sheetView></sheetViews><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData>'+(grid?'':'<autoFilter ref="A'+header+':'+last+'"/>')+(grid&&s.merges?.length?'<mergeCells count="'+s.merges.length+'">'+s.merges.map(m=>'<mergeCell ref="'+col(m[1]+1)+(m[0]+1)+':'+col(m[3]+1)+(m[2]+1)+'"/>').join('')+'</mergeCells>':report&&width>1?'<mergeCells count="2"><mergeCell ref="A1:'+col(width)+'1"/><mergeCell ref="A2:'+col(width)+'2"/></mergeCells>':'') +((report||grid)?'<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="'+(grid&&s.paper==='A3'?8:9)+'" orientation="'+(grid&&s.orientation==='portrait'?'portrait':'landscape')+'" fitToWidth="1" fitToHeight="'+fitHeight+'"/>':'')+(prepared.length?'<drawing r:id="rIdDrawing"/>':'')+'</worksheet>');
   if(prepared.length){
    const dn=i+1,anchors=[],relationships=[],emu=v=>Math.max(0,Math.round(v*9525));
    for(const p of prepared){
