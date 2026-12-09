@@ -99,7 +99,7 @@ function installWorkbookPreview(id,inspect){
   let ready=false,updating=false;
   const pane=create('dialog');pane.className='dm-workbook-preview';
   pane.style.cssText='width:min(1060px,94vw);max-height:88vh;overflow:auto;padding:18px;direction:rtl;background:var(--dm-surface,#fff);color:var(--dm-text,#222);border:1px solid var(--dm-border,#ccc);border-radius:10px;font:inherit';
-  const close=create('button','انصراف'),go=create('button','ذخیره XLSX');
+  const close=create('button','بازگشت'),go=create('button','ذخیره XLSX');
   close.type=go.type='button';close.className=go.className='btn';
   const bar=create('div');bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px';
   const status=create('p','در حال خواندن فایل Excel…');go.disabled=true;
@@ -151,7 +151,7 @@ function installWorkbookPreview(id,inspect){
    if(!a||confirmed.has(a)||!a.href.startsWith('blob:')||!a.download.toLowerCase().endsWith('.xlsx'))return;
    event.preventDefault();
    const file=a.download;
-   const blob=fetch(a.href).then(response=>response.blob());
+   const blob=fetch(a.href).then(response=>response.arrayBuffer()).then(async bytes=>new Blob([await window.api.prepareWorkbook(new Uint8Array(bytes))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
    blob.catch(()=>{});
    void preview(async()=>new Uint8Array(await (await blob).arrayBuffer()),async()=>{
     const url=URL.createObjectURL(await blob),anchor=create('a');

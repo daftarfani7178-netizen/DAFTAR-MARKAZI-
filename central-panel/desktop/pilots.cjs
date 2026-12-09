@@ -10,6 +10,7 @@ const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
 const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
 const {fontLibrary}=require('./font-library.cjs');
+const {selectedOfficeFont}=require('./office-font.cjs');
 const {centralThemeScript}=require('./central-theme.cjs');
 const {asbuiltPerformanceScript}=require('./asbuilt-performance.cjs');
 const {rendererScript}=require('./rebar-parameter-links.cjs');
@@ -88,6 +89,8 @@ function createPilots(win){
    if(checklists)item.handlers.set('report-preview',createLegacyPreview(win,wc));
    if(exact){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('font-catalog',()=>fontLibrary().get());item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('grid-cad-verify',exactCad.tableVerify);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
+   item.handlers??=new Map();item.handlers.set('font-catalog',()=>fontLibrary().get());
+   item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
@@ -106,7 +109,7 @@ function createPilots(win){
   const lib=fontLibrary(),catalog=await lib.get(),families=item.module.id==='rebar'?catalog.fonts.map(f=>f.family):[];
   const key=await wc.insertCSS(await lib.css(families,true),{cssOrigin:'user'});
   if(item.fontKey)await wc.removeInsertedCSS(item.fontKey);item.fontKey=key;
-  if(item.module.id==='rebar')await wc.executeJavaScript('window.dispatchEvent(new CustomEvent("dm-font-catalog-change",{detail:'+JSON.stringify(catalog)+'}));void 0;').catch(()=>{});
+  await wc.executeJavaScript('window.dispatchEvent(new CustomEvent("dm-font-catalog-change",{detail:'+JSON.stringify(catalog)+'}));void 0;').catch(()=>{});
  }
  async function refreshFonts(){for(const item of entries.values()){await item.ready;await applyFonts(item)}}
  function syncTheme(item,theme){
