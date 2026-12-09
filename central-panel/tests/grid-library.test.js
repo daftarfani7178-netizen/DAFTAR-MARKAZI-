@@ -22,3 +22,11 @@ test('order and statement drafts link quantities to their takeoff versions',()=>
 test('exact table draft saves without weight mapping but cannot be used for order balance',()=>{const w={project:'P',title:'T',sheets:[g.sheet()]};const r=lib.snapshot(w,'exact',{rows:[],errors:[],pending:true},'draft-123456',1,'2026-12-08');assert.equal(lib.validateRecords([r])[0].summaryPending,true);assert.throws(()=>lib.orderBalance(r,[],[r]));assert.throws(()=>lib.snapshot(w,'quick',{rows:[],pending:true},'draft-123456',1,'2026-12-08'));});
 
 test('30-sheet capacity keeps every empty sheet at 30 by 12',()=>{const sheets=Array.from({length:30},(_,i)=>g.sheet('Sheet '+i)),w=lib.workbook({sheets});assert.equal(w.sheets.length,30);assert.ok(w.sheets.every(s=>s.cells.length===30&&s.cells[0].length===12));assert.throws(()=>lib.workbook({sheets:[...sheets,g.sheet('Extra')]}))});
+
+test('insert selected cells shifts only their band, preserves references and cell styles',()=>{
+ const s=g.validateSheet({...g.sheet(),cells:[['1','A','=A1'],['2','B','=A2'],['3','C','=SUM(A1:A3)']],styles:{'1,0':{fill:'#123456'}},figures:{'1,0':[{name:'shape',handle:'A',geometry:{aspect:1,paths:[[[0,0],[1,1]]]}}]}});
+ const b=g.insertCells(s,[1,0,1,0],'down');assert.deepEqual(b.cells.map(r=>r[0]),['1','','2','3']);assert.deepEqual(b.cells.map(r=>r[1]),['A','B','C','']);assert.equal(b.cells[1][2],'=A3');assert.equal(b.cells[2][2],'=SUM(A1:A4)');assert.equal(b.styles['2,0'].fill,'#123456');assert.ok(b.figures['2,0']);
+ const c=g.insertCells({...s,cells:[['1','2','=SUM(A1:B1)'],['3','4','']]},[0,1,0,1],'right');assert.equal(c.cells[0][3],'=SUM(A1:C1)');
+ assert.throws(()=>g.insertCells({...s,cells:[['1','A','=SUM(A1:B3)'],['2','B',''],['3','C','']]},[1,0,1,0],'down'),/غیرمستطیلی/);
+ const d=g.structure(s,'row',1,false,2);assert.equal(d.cells.length,5);assert.equal(d.cells[3][2],'=A4');
+});

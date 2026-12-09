@@ -110,11 +110,11 @@ function createGrid(){
  }
 
  function shiftFormula(v,dr,dc){if(!v.startsWith('='))return v;return v.replace(/"(?:[^"]|"")*"|(\$?)([A-Z]{1,2})(\$?)([1-9]\d{0,3})(?![\w])/gi,(m,ac,c,ar,r)=>{if(!c)return m;let old;try{old=pos(m)}catch{return '#REF!'}const rr=old[0]+(ar?0:dr),cc=old[1]+(ac?0:dc);return rr<0||cc<0||rr>=R||cc>=C?'#REF!':(ac||'')+col(cc)+(ar||'')+(rr+1)})}
- function structure(s,axis,index,remove){
+ function structure(s,axis,index,remove,count=1){
   const b=validateSheet(s),isRow=axis==='row',dir=isRow?0:1,n=isRow?b.cells.length:b.cells[0].length;
-  if(!['row','col'].includes(axis)||!Number.isInteger(index)||index<0||index>=n||remove&&n<=1||!remove&&n>=(isRow?R:C))throw Error('محدوده نامعتبر');
+  if(!['row','col'].includes(axis)||!Number.isInteger(index)||index<0||index>=n||!Number.isInteger(count)||count<1||remove&&(n<=1||count!==1)||!remove&&n+count>(isRow?R:C))throw Error('محدوده نامعتبر');
   if(b.cells.some((row,r)=>row.some((v,c)=>v.startsWith('=')&&b.styles[r+','+c]?.format!=='text'&&/[!\[\]]/.test(v.replace(/"(?:[^"]|"")*"|#REF!/g,'')))))throw Error('درج یا حذف برای ارجاع خارجی یا میان‌شیتی پشتیبانی نمی‌شود.');
-  const shift=k=>remove?(k===index?null:k>index?k-1:k):k>=index?k+1:k;
+  const shift=k=>remove?(k===index?null:k>index?k-1:k):k>=index?k+count:k;
   const interval=(a,z)=>{
    if(remove&&a===index&&z===index)return null;
    return [shift(a)??index,shift(z)??(index-1)];
@@ -129,8 +129,8 @@ function createGrid(){
    if(remove&&m[dir]===index){const key=m.slice(0,2).join(','),dest=next.slice(0,2).join(',');if(b.figures[key])figures[dest]=b.figures[key];if(b.styles[key])styles[dest]=b.styles[key];const original=b.cells[m[0]][m[1]];if(original){const neighbor=m.slice(0,2);neighbor[dir]++;b.cells[neighbor[0]][neighbor[1]]=original;}}
   }
   for(const [k,v] of Object.entries(isRow?b.heights:b.widths)){const next=shift(Number(k));if(next!==null)dim[next]=v}
-  if(isRow){b.cells.splice(index,remove?1:0,...(remove?[]:[Array(b.cells[0].length).fill('')]));b.heights=dim}
-  else {for(const r of b.cells)r.splice(index,remove?1:0,...(remove?[]:['']));b.widths=dim}
+  if(isRow){b.cells.splice(index,remove?1:0,...(remove?[]:empty(count,b.cells[0].length)));b.heights=dim}
+  else {for(const r of b.cells)r.splice(index,remove?1:0,...(remove?[]:Array(count).fill('')));b.widths=dim}
   const reference=/"(?:[^"]|"")*"|(\$?[A-Z]{1,2}\$?[1-9]\d{0,3})(?![\w(])(?:\s*:\s*(\$?[A-Z]{1,2}\$?[1-9]\d{0,3})(?!\w))?/gi;
   const ref=(p,model)=>p.some((x,i)=>x===null||x<0||x>=(i===0?R:C))?'#REF!':(model.startsWith('$')?'$':'')+col(p[1])+(/\$\d/.test(model)?'$':'')+(p[0]+1);
   for(let r=0;r<b.cells.length;r++)for(let c=0;c<b.cells[r].length;c++)if(b.cells[r][c].startsWith('=')&&styles[r+','+c]?.format!=='text'){
@@ -140,6 +140,36 @@ function createGrid(){
   }
   b.styles=styles;b.figures=figures;b.merges=shifts;return validateSheet(b);
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,paste,evaluate,summary,num,shiftFormula,structure,figureGeometry};
+ function insertCells(s,range,direction){
+  const b=validateSheet(s),[r0,c0,r1,c1]=range,dir=direction==='down'?0:1;
+  if(!['down','right'].includes(direction)||range.length!==4||range.some(x=>!Number.isInteger(x)||x<0)||r1<r0||c1<c0||r1>=b.cells.length||c1>=b.cells[0].length)throw Error('محدوده درج نامعتبر');
+  const start=range[dir],lo=range[1-dir],hi=range[3-dir],count=range[dir+2]-start+1,H=b.cells.length+(dir===0?count:0),W=b.cells[0].length+(dir===1?count:0);
+  if(H>R||W>C)throw Error('ظرفیت درج سلول تکمیل است');
+  const affected=p=>p[1-dir]>=lo&&p[1-dir]<=hi&&p[dir]>=start;
+  const move=p=>{const next=p.slice();if(affected(p))next[dir]+=count;return next};
+  const merges=b.merges.map(m=>{
+   const a=m.slice(0,2),z=m.slice(2);
+   const hit=z[dir]>=start&&z[1-dir]>=lo&&a[1-dir]<=hi;
+   if(hit&&(a[1-dir]<lo||z[1-dir]>hi||a[dir]<start))throw Error('درج بخشی از محدوده ادغام‌شده را جابه‌جا می‌کند؛ ابتدا ادغام را باز کنید.');
+   return [...move(a),...move(z)];
+  });
+  const remap=entries=>Object.fromEntries(Object.entries(entries).map(([k,v])=>[move(k.split(',').map(Number)).join(','),v]));
+  const cells=empty(H,W),styles=remap(b.styles),figures=remap(b.figures);
+  const pattern=/"(?:[^"]|"")*"|(\$?[A-Z]{1,2}\$?[1-9]\d{0,3})(?![\w(])(?:\s*:\s*(\$?[A-Z]{1,2}\$?[1-9]\d{0,3})(?!\w))?/gi;
+  const ref=(p,model)=>p[0]>=R||p[1]>=C?'#REF!':(model.startsWith('$')?'$':'')+col(p[1])+(/\$\d/.test(model)?'$':'')+(p[0]+1);
+  for(let r=0;r<b.cells.length;r++)for(let c=0;c<b.cells[r].length;c++){
+   let value=b.cells[r][c];if(value.startsWith('=')&&b.styles[r+','+c]?.format!=='text'){
+    if(/[!\[\]]/.test(value.replace(/"(?:[^"]|"")*"|#REF!/g,'')))throw Error('درج سلول با ارجاع خارجی یا میان‌شیتی پشتیبانی نمی‌شود.');
+    value=value.replace(pattern,(all,x,y)=>{if(!x)return all;let a,z;try{a=pos(x);if(y)z=pos(y)}catch{return '#REF!'}if(!z)return ref(move(a),x);
+     const min=Math.min(a[1-dir],z[1-dir]),max=Math.max(a[1-dir],z[1-dir]),last=Math.max(a[dir],z[dir]);
+     if(last>=start&&max>=lo&&min<=hi&&(min<lo||max>hi))throw Error('درج، محدوده یک فرمول را غیرمستطیلی می‌کند؛ ابتدا فرمول را تنظیم کنید.');
+     return ref(move(a),x)+':'+ref(move(z),y);
+    })
+   }
+   const [rr,cc]=move([r,c]);cells[rr][cc]=value;
+  }
+  return validateSheet({...b,cells,styles,figures,merges});
+ }
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,paste,evaluate,summary,num,shiftFormula,structure,insertCells,figureGeometry};
 }
 module.exports={createGrid};
