@@ -15,8 +15,8 @@ function readExcelClipboard(xml, grid, destinationRow, destinationColumn, values
 
   const rowCount = Number(attr(table, 'ExpandedRowCount'));
   const columnCount = Number(attr(table, 'ExpandedColumnCount'));
-  if (!Number.isInteger(rowCount) || rowCount < 1 || rowCount > 500 ||
-      !Number.isInteger(columnCount) || columnCount < 1 || columnCount > 40) return null;
+  if (!Number.isInteger(rowCount) || rowCount < 1 || rowCount > grid.R ||
+      !Number.isInteger(columnCount) || columnCount < 1 || columnCount > grid.C) return null;
 
   const cells = Array.from({length: rowCount}, () => Array(columnCount).fill(''));
   const styles = {}, widths = {}, heights = {}, merges = [], occupied = new Set();
@@ -126,7 +126,7 @@ function readExcelClipboard(xml, grid, destinationRow, destinationColumn, values
       return (column && column[0] !== '[' ? '$' : '') + grid.col(x) +
         (row && row[0] !== '[' ? '$' : '') + (y + 1);
     });
-    const syntax = translated.replace(/"(?:[^"]|"")*"|\$?[A-Z]{1,2}\$?[1-9]\d{0,2}|\b(?:SUM|COUNT|AVERAGE|MIN|MAX|ROUND|IF|SUMIF)(?=\s*\()/gi, '');
+    const syntax = translated.replace(/"(?:[^"]|"")*"|\$?[A-Z]{1,2}\$?[1-9]\d{0,3}|\b(?:SUM|COUNT|AVERAGE|MIN|MAX|ROUND|IF|SUMIF)(?=\s*\()/gi, '');
     if (!supported || /[^0-9.,eE+*/^():<>=\s%-]/.test(syntax)) {
       cachedFormulas++;
       continue;

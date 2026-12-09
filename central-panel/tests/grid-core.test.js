@@ -18,3 +18,9 @@ test('merging cells cannot hide CAD figure references or their geometry',()=>{
 });
 
 test('Excel clipboard spans preserve both horizontal and vertical merges, using only TSV values',()=>{const html='<meta name=ProgId content=Excel.Sheet><table><tr><td rowspan=2 style="background-color:#e4be72">ignored</td><td colspan=2>ignored</td></tr><tr><td>x</td><td>y</td></tr></table>';const data=g.clipboardTable('A\tB\t\r\n\tC\tD',html);assert.deepEqual(data.cells,[['A','B',''],['','C','D']]);assert.deepEqual(data.merges,[[0,0,1,0],[0,1,0,2]]);assert.equal(data.styles['0,0'].fill,'#e4be72');assert.throws(()=>g.clipboardTable('A\tB\tX\r\n\tC\tD',html),/ناسازگار/)});
+
+test('lazy initial size and expanded logical capacity preserve four-digit references',()=>{
+ const initial=g.sheet();assert.equal(initial.cells.length,30);assert.equal(initial.cells[0].length,12);
+ const s=g.paste(initial,2499,199,[['=1+2']]);assert.equal(s.cells.length,2500);assert.equal(s.cells[0].length,200);assert.equal(g.address(2499,199),'GR2500');assert.equal(g.evaluate(s)(2499,199),3);assert.deepEqual(g.pos('GR2500'),[2499,199]);assert.throws(()=>g.paste(initial,2500,0,[['x']]));
+ const q=g.paste(g.sheet(),1000,0,[['8','=A1001*2']]);assert.equal(g.evaluate(q)(1000,1),16);assert.equal(g.shiftFormula('=A1001',1,0),'=A1002');
+});
