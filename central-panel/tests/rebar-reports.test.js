@@ -39,3 +39,20 @@ test('an AFTER detail row accepts an unprefixed numeric bar diameter',()=>{
  assert.equal(v.pending,false);
  assert.deepEqual(v.rows.map(row=>[row.diameter,row.pieces,row.length,row.kg]),[[12,10,12,10.656]]);
 });
+
+test('AutoRebar English CAD tables use Spec., No. and the emitted WEIGTH footer',()=>{
+ const s=make([
+  ['Pos','Spec.','Shape','L/A','No.','T12','T16'],
+  ['1','T12','','1','12','12',''],
+  ['2','T16','','2','3','','6'],
+  ['TOTAL LENGTH OR AREA (m/m2)','','','','','12','6'],
+  ['UNIT WEIGTH (Kg)','','','','','0.888','1.578'],
+  ['WEIGTH (Kg)','','','','','10.66','9.47'],
+  ['GRAND TOTAL (Kg)','','','','','20 Kg.','']
+ ]);
+ const result=r.summarize({sheets:[s]});
+ assert.equal(result.pending,false);
+ assert.deepEqual(result.rows.map(x=>[x.diameter,x.pieces,x.length,x.kg]),[[12,12,12,10.66],[16,3,6,9.47]]);
+ s.cells[5][5]='11.66';
+ assert.equal(r.summarize({sheets:[s]}).pending,true);
+});

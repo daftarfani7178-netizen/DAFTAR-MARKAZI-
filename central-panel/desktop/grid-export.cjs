@@ -12,7 +12,7 @@ const g=createGrid(),lib=createTakeoffLibrary(g);
 const reports=require('../shared/rebar-reports.cjs').createRebarReports(g);
 const {readCadTable}=require('../shared/cad-table-grid.cjs');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const isTakeoffTotal=row=>row?.some(v=>/^(?:طول\s*کل|وزن\s*(?:واحد|کل)|total\s*(?:length|weight)|unit\s*weight)/i.test(String(v??'').replace(/[‌‍]/g,' ').trim()));
+const isTakeoffTotal=row=>row?.some(v=>/^(?:طول\s*کل|وزن\s*(?:واحد|کل)|total\s*(?:length|weig(?:ht|th))|unit\s*weig(?:ht|th)|weig(?:ht|th)\s*\((?:kg|t)\)|grand\s*total)/i.test(String(v??'').replace(/[‌‍]/g,' ').trim()));
 function separateSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];const names=raw.sheets??w.sheets.map(s=>s.name);if(!Array.isArray(names)||!names.length||new Set(names).size!==names.length||names.some(name=>!w.sheets.some(s=>s.name===name)))throw Error('شیت خروجی نامعتبر');for(const original of w.sheets.filter(s=>names.includes(s.name))){let sh=original,offsetR=0,offsetC=0;const evalOriginal=g.evaluate(original);
  if(raw.range!==undefined){
   if(names.length!==1||!Array.isArray(raw.range)||raw.range.length!==2)throw Error('محدودهٔ خروجی به یک شیت نیاز دارد');

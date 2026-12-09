@@ -29,20 +29,26 @@ function createRebarReports(g){
  }
  function afterSummary(s){
   const ev=g.evaluate(s),dia=h=>{const m=/^(?:t|ø|φ|d|میلگرد)\s*(\d{1,3}(?:\.\d+)?)\s*(?:mm)?$/i.exec(normalize(h));return m&&Number(m[1])>0&&Number(m[1])<=100?Number(m[1]):null};
-  const heads=s.cells.flatMap((row,i)=>{const cols=row.flatMap((v,c)=>dia(v)!==null?[[c,dia(v)]]:[]);return cols.length&&new Set(cols.map(a=>a[1])).size===cols.length&&row.some(v=>diameter(normalize(v)))?[{i,cols}]:[]});
+  const heads=s.cells.flatMap((row,i)=>{
+   const headers=row.map(normalize),cols=headers.flatMap((v,c)=>dia(v)!==null?[[c,dia(v)]]:[]);
+   const englishLayout=headers.includes('spec.')&&headers.includes('l/a')&&headers.includes('no.');
+   return cols.length&&new Set(cols.map(a=>a[1])).size===cols.length&&(headers.some(diameter)||englishLayout)?[{i,cols,headers,englishLayout}]:[];
+  });
   if(!heads.length)return null;
   const rows=[],errors=[];
   for(let block=0;block<heads.length;block++){
    const result=afterBlock(heads[block],heads[block+1]?.i??s.cells.length);rows.push(...result.rows);errors.push(...result.errors);
   }
   return {rows:errors.length?[]:rows,errors};
-  function afterBlock({i,cols},end){
+  function afterBlock({i,cols,headers,englishLayout},end){
   const find=fn=>s.cells.flatMap((row,r)=>r>i&&r<end&&row.some(v=>fn(normalize(v)))?[r]:[]);
-  const weights=find(h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h));
+  const weights=find(h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h)||
+   englishLayout&&/^weig(?:ht|th)\s*\((?:kg|t)\)$/.test(h));
   if(weights.length!==1)return {rows:[],errors:[{row:i+1,error:'ردیف وزن تفکیکی این جدول یکتا نیست یا یافت نشد.'}]};
-  const wr=weights[0],lr=find(h=>/طول\s*کل|total\s*length/i.test(h)).filter(r=>r<wr),mr=find(h=>/وزن\s*واحد|unit\s*weight/i.test(h)).filter(r=>r<wr);
-  const headers=s.cells[i].map(normalize),ds=headers.flatMap((v,c)=>diameter(v)?[c]:[]),qs=headers.flatMap((v,c)=>quantity(v)?[c]:[]);
-  const rowLabel=s.cells[wr].map(normalize).find(h=>/وزن|weight/.test(h))||'',factor=unit(rowLabel)==='t'?1000:unit(rowLabel)==='kg'?1:null;
+  const wr=weights[0],lr=find(h=>/طول\s*کل|total\s*length/i.test(h)).filter(r=>r<wr),mr=find(h=>/وزن\s*واحد|unit\s*weig(?:ht|th)/i.test(h)).filter(r=>r<wr);
+  const ds=headers.flatMap((v,c)=>diameter(v)||englishLayout&&v==='spec.'?[c]:[]);
+  const qs=headers.flatMap((v,c)=>quantity(v)||englishLayout&&v==='no.'?[c]:[]);
+  const rowLabel=s.cells[wr].map(normalize).find(h=>/وزن|weig(?:ht|th)/.test(h))||'',factor=unit(rowLabel)==='t'?1000:unit(rowLabel)==='kg'?1:null;
   if(!factor)return {rows:[],errors:[{row:wr+1,error:'واحد وزن تفکیکی مشخص نیست.'}]};
   try{
    const number=(r,c,blank=false)=>{const v=ev(r,c);if(String(v).trim()===''&&blank)return 0;if(String(v).trim()==='')throw Error('سلول جمع خالی است');const n=g.num(normalize(v).replace(/[,٬]/g,''));if(!Number.isFinite(n)||n<0)throw Error('جمع نامعتبر');return n};

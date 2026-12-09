@@ -341,6 +341,8 @@ internal static class ExactCadReader
                 dynamic child = block.Item(i);
                 if (!(bool)child.Visible) continue;
                 string type = (string)child.ObjectName;
+                // Attribute definitions label the bar. They are not part of its drawing paths.
+                if (type == "AcDbAttributeDefinition") continue;
                 if (type == "AcDbBlockReference") {
                     WalkBlock((object)child, documentObject, transform, ancestors, depth+1, paths, ref count);
                     continue;

@@ -66,6 +66,16 @@ test('PDF keeps adjacent original AFTER totals in one page-break group',()=>{
  assert.match(pdf,/\.takeoff-totals\{break-inside:avoid\}/);
 });
 
+test('PDF keeps the original English CAD footer and its rounded grand total together',()=>{
+ const g=grid.createGrid(),s=g.sheet('AutoRebar');
+ s.cells=[['Spec.','T12'],['12','12'],['TOTAL LENGTH OR AREA (m/m2)','12'],
+  ['UNIT WEIGTH (Kg)','0.888'],['WEIGTH (Kg)','10.66'],['GRAND TOTAL (Kg)','11 Kg.']];
+ const pdf=exportGrid.renderGridPdf({unified:true,workbook:{sheets:[s]}});
+ const group=pdf.match(/<tbody class="takeoff-totals">([^]*?)<\/tbody>/)?.[1]||'';
+ assert.equal((group.match(/<tr>/g)||[]).length,4);
+ assert.match(group,/TOTAL LENGTH OR AREA.*UNIT WEIGTH.*WEIGTH.*GRAND TOTAL.*11 Kg\./s);
+});
+
 test('unified report preserves merged footer and color, with medium outlines and no internal merge borders',()=>{const g=grid.createGrid(),s=g.sheet('AFTER');s.cells=[['T12','',''],['وزن کل','12 Kg.','']];s.merges=[[1,1,1,2]];s.styles={'1,1':{fill:'#e4be72',color:'#2a2723'}};const raw={unified:true,workbook:{sheets:[s]}};const sh=exportGrid.exportSheets(raw).out[0],r=sh.rows.findIndex(v=>v[0]==='وزن کل');assert.ok(sh.merges.some(m=>m.join(',')===[r,1,r,2].join(',')));assert.equal(sh.styles[r+',1'].fill,'#e4be72');assert.equal(sh.styles[r+',2'].fill,'#e4be72');assert.equal(sh.styles[r+',1'].borderEdges.right,'none');assert.equal(sh.styles[r+',2'].borderEdges.right,'thin');assert.match(exportGrid.renderGridPdf(raw),/background:#e4be72/);const z=unpackCadXlsx(xlsx.buildExactXlsx([sh]));assert.match(z.get('xl/styles.xml').toString(),/style="medium"/)});
 
 test('AFTER border pattern has thin inner grid and heavier transitions into footer and total row',()=>{const g=grid.createGrid(),s=g.sheet('AFTER');s.cells=[['Pos','سایز میلگرد','T12','T16'],['1','T12','10',''],['طول کل (متر طول)','','10','0'],['وزن واحد(کیلوگرم)','','0.888','1.578'],['وزن کل به تفکیک سایز(کیلوگرم)','','8.88','0'],['وزن کل(کیلوگرم)','','8.88 Kg.','']];s.merges=[[2,0,2,1],[3,0,3,1],[4,0,4,1],[5,0,5,1],[5,2,5,3]];const sh=exportGrid.exportSheets({unified:true,workbook:{sheets:[s]}}).out[0],r=sh.rows.findIndex(v=>v[0]==='طول کل (متر طول)');assert.equal(sh.styles[r+',0'].borderEdges.top,'medium');assert.equal(sh.styles[(r+1)+',1'].borderEdges.right,'medium');assert.equal(sh.styles[(r+1)+',2'].borderEdges.left,'medium');assert.equal(sh.styles[(r+3)+',2'].borderEdges.right,'none');assert.equal(sh.styles[(r+3)+',3'].borderEdges.bottom,'medium');assert.equal(sh.styles[(r-1)+',1'].borderEdges.left,'thin');});
