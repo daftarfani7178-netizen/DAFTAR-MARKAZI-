@@ -327,43 +327,59 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  function previewCad(res,destination,live=false){
  const {at:dest,current}=destination;
  if(!current())throw Error('شیت، جدول یا سلول مقصد تغییر کرده است. دوباره برداشت کنید.');
- const p=el('dialog',undefined,{class:'dm-grid-export'}),t=el('table',undefined,{dir:'ltr'}),raw={cells:res.cells.map(r=>r.slice()),merges:(res.merges||[]).map(m=>m.slice()),figures:clone(res.figures||{})};
- const error=el('p','',{role:'status'});let applying=false;
+ const p=el('dialog',undefined,{class:'dm-grid-export'}),t=el('table',undefined,{dir:'ltr'});
+ let raw={cells:res.cells.map(r=>r.slice()),merges:(res.merges||[]).map(m=>m.slice()),figures:clone(res.figures||{})};
+ const status=el('p','',{role:'status'});let applying=false;
+ function mirrorColumns({cells,merges,figures}){
+  const last=cells[0].length-1,mirrored=cells.map(row=>row.slice().reverse());
+  const anchorEnds=new Map(merges.map(([r,c,,end])=>[r+','+c,end]));
+  for(const [r,c,,end] of merges){mirrored[r][last-c]='';mirrored[r][last-end]=cells[r][c]}
+  const shapes={};for(const [k,list] of Object.entries(figures)){const [r,c]=k.split(',').map(Number);shapes[r+','+(last-(anchorEnds.get(k)??c))]=list}
+  return {cells:mirrored,merges:merges.map(([r,c,endRow,end])=>[r,last-end,endRow,last-c]),figures:shapes};
+ }
  const draw=()=>{t.replaceChildren();const cov=new Set(),starts=new Map();for(const m of raw.merges){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])cov.add(r+','+c)}raw.cells.forEach((row,r)=>{const tr=el('tr');row.forEach((v,c)=>{const k=r+','+c;if(cov.has(k))return;const td=el('td',v),m=starts.get(k);if(m){td.rowSpan=m[2]-r+1;td.colSpan=m[3]-c+1}showFigures(td,raw.figures[k]);tr.append(td)});t.append(tr)})};
- p.append(el('h3','پیش‌نمایش برداشت '+res.drawing),btn('ورود در سلول '+g.address(...dest),async()=>{
+ const address=g.address(...dest),register=btn('ثبت در جدول',async()=>{
   if(applying||!p.open)return;
-  if(!current()){error.textContent='مقصد تغییر کرده است. پیش‌نمایش را ببندید و دوباره بخوانید.';return}
-  const [r0,c0]=dest,r1=r0+raw.cells.length-1,c1=c0+raw.cells[0].length-1,sh=s();
-  if(r1>=g.R||c1>=g.C){error.textContent='ابعاد جدول از محدوده مقصد بیرون می‌زند.';return}
-  const occupied=sh.cells.slice(r0,r1+1).some((row,i)=>row.slice(c0,c1+1).some((v,j)=>v!==''||sh.figures[(r0+i)+','+(c0+j)]));
-  const overlap=sh.merges.filter(m=>m[0]<=r1&&m[2]>=r0&&m[1]<=c1&&m[3]>=c0);
-  if(overlap.some(m=>m[0]<r0||m[1]<c0||m[2]>r1||m[3]>c1)){error.textContent='ادغام موجود از محدودهٔ مقصد بیرون می‌زند. ابتدا آن را باز کنید.';return}
-  if((occupied||overlap.length)&&!confirm('اطلاعات و ادغام‌های موجود در محدودهٔ مقصد جایگزین شوند؟'))return;
-  if(!p.open||!current()){error.textContent='مقصد تغییر کرده است. پیش‌نمایش را ببندید و دوباره بخوانید.';return}
-  if(live){
-   applying=true;
-   try{
+  const changed='مقصد تغییر کرده است. پیش‌نمایش را ببندید و دوباره بخوانید.';
+  if(!current()){status.textContent=changed;return}
+  applying=register.disabled=true;status.textContent='';
+  try{
+   const [r0,c0]=dest,r1=r0+raw.cells.length-1,c1=c0+raw.cells[0].length-1,sh=s();
+   if(r1>=g.R||c1>=g.C)throw Error('ابعاد جدول از محدوده مقصد بیرون می‌زند.');
+   const occupied=sh.cells.slice(r0,r1+1).some((row,i)=>row.slice(c0,c1+1).some((v,j)=>v!==''||sh.figures[(r0+i)+','+(c0+j)]));
+   const overlap=sh.merges.filter(m=>m[0]<=r1&&m[2]>=r0&&m[1]<=c1&&m[3]>=c0);
+   if(overlap.some(m=>m[0]<r0||m[1]<c0||m[2]>r1||m[3]>c1))throw Error('ادغام موجود از محدودهٔ مقصد بیرون می‌زند. ابتدا آن را باز کنید.');
+   const empty=sh.cells.every(row=>row.every(v=>v===''))&&!Object.keys(sh.figures).length&&!Object.keys(sh.styles).length;
+   const pristine=empty&&!sh.merges.length;
+   const compact=pristine||empty&&overlap.length===sh.merges.length&&sh.cells.length===30&&sh.cells[0].length===12&&!Object.keys(sh.widths).length&&!Object.keys(sh.heights).length&&!sh.freeze;
+   const rtl=!pristine&&sh.rtl;
+   // The preview is left to right. In a right-to-left sheet, map it to reversed column addresses.
+   const payload=rtl?mirrorColumns(raw):raw;
+   const merges=payload.merges.map(([r,c,endRow,end])=>[r0+r,c0+c,r0+endRow,c0+end]);
+   const mergeKeys=new Set(merges.map(m=>m.join(',')));
+   if((occupied||overlap.some(m=>!mergeKeys.has(m.join(','))))&&!(await askFields('اطلاعات و ادغام‌های موجود در محدودهٔ مقصد جایگزین شوند؟',[])))return;
+   if(!p.open||!current())throw Error(changed);
+   const base=compact?{...sh,cells:g.empty(r1+1,c1+1),merges:[],widths:{},heights:{},rtl,freeze:false,freezeRows:0,freezeCols:0}:{...sh,merges:sh.merges.filter(m=>!overlap.includes(m))};
+   const target=g.paste(base,...dest,payload.cells);
+   target.merges.push(...merges);
+   payload.cells.forEach((row,r)=>row.forEach((v,c)=>{const k=(r+r0)+','+(c+c0);delete target.figures[k];if(v.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};if(payload.figures[r+','+c])target.figures[k]=payload.figures[r+','+c].map(f=>({...f,drawing:res.drawing}));}));
+   const next=g.validateSheet({...target,importedTable:true});
+   if(live){
+    status.textContent='در حال بررسی جدول در AutoCAD…';
     const verdict=await window.api.gridCadVerify(res.cadScope);
     if(!p.open)return;
-    if(verdict?.status!=='ready'){error.textContent=(cadErrors[verdict?.code]||'اعتبار اتصال یا نقشه تأیید نشد. دوباره برداشت کنید.')+(verdict?.code?' ['+verdict.code+']':'');return}
-   }catch(e){error.textContent='اعتبار اتصال یا نقشه تأیید نشد. دوباره برداشت کنید.';return}
-   finally{applying=false}
-  }
-  if(!p.open||!current()){error.textContent='مقصد تغییر کرده است. پیش‌نمایش را ببندید و دوباره بخوانید.';return}
-  try{change(()=>{
-   const pristine=sh.cells.every(row=>row.every(v=>v===''))&&!Object.keys(sh.figures).length&&!Object.keys(sh.styles).length&&!sh.merges.length;
-   const base=pristine?{...sh,cells:g.empty(r1+1,c1+1),widths:{},heights:{},rtl:false,freeze:false,freezeRows:0,freezeCols:0}:{...sh,merges:sh.merges.filter(m=>!overlap.includes(m))};
-   if(base.rtl)throw Error('برای حفظ ترتیب فیزیکی جدول AutoCAD، جهت شیت مقصد را LTR کنید.');
-   const target=g.paste(base,...dest,raw.cells);
-   target.merges.push(...raw.merges.map(m=>[m[0]+r0,m[1]+c0,m[2]+r0,m[3]+c0]));
-   raw.cells.forEach((row,r)=>row.forEach((v,c)=>{const k=(r+r0)+','+(c+c0);delete target.figures[k];if(v.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};if(raw.figures[r+','+c])target.figures[k]=raw.figures[r+','+c].map(f=>({...f,drawing:res.drawing}));}));
-   w.sheets[w.active]=g.validateSheet({...target,importedTable:true});
-  });p.close()}catch(e){error.textContent=e.message}
- }),btn('معکوس ترتیب ستون‌ها',()=>{
-  if(applying)return;
-  const n=raw.cells[0].length,markers={};for(const [k,list] of Object.entries(raw.figures)){const [r,c]=k.split(',').map(Number),m=raw.merges.find(x=>x[0]===r&&x[1]===c);markers[r+','+(n-1-(m?.[3]??c))]=list}
-  raw.figures=markers;for(const m of raw.merges){const v=raw.cells[m[0]][m[1]];raw.cells[m[0]][m[1]]='';raw.cells[m[0]][m[3]]=v}raw.cells.forEach(r=>r.reverse());raw.merges=raw.merges.map(m=>[m[0],n-1-m[3],m[2],n-1-m[1]]);draw()
- }),btn('انصراف',()=>p.close()),error,t);draw();document.body.append(p);p.addEventListener('close',()=>{if(live)window.api.exactCadCancel().catch(()=>{});p.remove()});p.showModal()
+    if(verdict?.status!=='ready')throw Error((cadErrors[verdict?.code]||'اعتبار اتصال یا نقشه تأیید نشد. دوباره برداشت کنید.')+(verdict?.code?' ['+verdict.code+']':''));
+   }
+   if(!p.open||!current())throw Error(changed);
+   change(()=>w.sheets[w.active]=next);
+   p.close();message('جدول در '+address+' ثبت شد.');
+  }catch(e){status.textContent=e.message}
+  finally{applying=register.disabled=false}
+ });
+ const actions=el('div',undefined,{class:'dm-grid-actions'});
+ actions.append(register,btn('معکوس ترتیب ستون‌ها',()=>{if(applying)return;raw=mirrorColumns(raw);draw()}),btn('انصراف',()=>p.close()));
+ p.append(el('h3','پیش‌نمایش برداشت '+res.drawing),el('p','مقصد '+address),actions,status,t);
+ draw();document.body.append(p);p.addEventListener('close',()=>{if(live)window.api.exactCadCancel().catch(()=>{});p.remove()});p.showModal()
  }
  files.append(btn('ورود فایل لیسپ JSON',async()=>{const dest=cadDestination(),raw=await window.api.gridReadJson();if(!raw)return;if(!raw.cad)throw Error('فایل خروجی DM_TABLE_READ را انتخاب کنید');previewCad(raw,dest)}),btn('ذخیره',()=>{save();message('ذخیره شد')}),btn('تکثیر شیت',()=>change(()=>{if(w.sheets.length>=30)throw Error('حداکثر ۳۰ شیت');const sh=clone(s());let n=1;while(w.sheets.some(x=>x.name===('کپی '+n+' '+sh.name).slice(0,31)))n++;sh.name=('کپی '+n+' '+sh.name).slice(0,31);w.sheets.push(sh);w.active=w.sheets.length-1})),btn('جدول جدید',()=>{if(confirm('جدول جدید؟ ابتدا نسخه لازم را در کتابخانه ذخیره کنید.')){change(()=>w={version:1,sheets:[g.sheet()],active:0,project:'',title:'',location:'',reference:'',mapping:{}});sourceId=null;revision=0}}),btn('خواندن جدول از AutoCAD',async()=>{if(cadBusy)return;cadBusy=true;const dest=cadDestination();try{message('در AutoCAD جدول را انتخاب و Enter کنید');const res=await window.api.gridCadRead();if(!dest.current())throw Error('مقصد تغییر کرده؛ دوباره برداشت کنید');if(res.status==='empty'||res.status==='cancelled'){message('انتخاب جدول ثبت نشد.');return}if(res.status!=='done')throw Error((cadErrors[res.code]||'خواندن جدول ناموفق بود.')+(res.code?' ['+res.code+']':''));previewCad(res,dest,true)}finally{cadBusy=false}}),btn('Excel',previewExcel),btn('PDF',async()=>{const r=await window.api.gridExport({type:'pdf',...exportBook()});message(r.status)}),btn('ثبت نسخه در کتابخانه',()=>{const sum=reports.summarize(w);if(sum.pending){if(!confirm('خلاصه وزن هنوز معتبر نیست. ریز متره به‌صورت پیش‌نویس بدون خلاصه ثبت شود؟'))return;addRecord('exact',w,{rows:[],errors:[],pending:true})}else addRecord('exact',w,sum)}),btn('پشتیبان JSON',async()=>{const r=await window.api.gridExport({type:'json',workbook:w,records,legacy:localStorage.getItem(legacy)});message(r.openError?'ذخیره شد؛ باز شدن فایل ناموفق: '+r.openError:r.status)}),btn('بازیابی پشتیبان',restoreBackup),btn('بازگشت پیش از بازیابی',rollbackBackup));
  d.append(header,meta,projectDetails,ribbon,formula,viewport,summaryBox,tabs,status,sheetMenu);document.body.append(d);d.addEventListener('close',()=>{if(cadBusy)window.api.exactCadCancel().catch(()=>{})});
