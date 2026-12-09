@@ -63,3 +63,5 @@ test('AFTER line-drawn table preserves both total-label and value merges through
  assert.ok(out.merges.some(m=>m.join(',')===[row,0,row,1].join(',')));assert.ok(out.merges.some(m=>m.join(',')===[row,2,row,3].join(',')));
  assert.match(exporter.renderGridPdf({unified:true,workbook:{sheets:[s]}}),/colspan="2"/);
 });
+
+test('CAD physical order is left-to-right regardless of reversed line endpoints',()=>{const lines=[l([6,0],[0,0]),l([6,1],[0,1]),l([0,0],[0,1]),l([1,1],[1,0]),l([4,0],[4,1]),l([6,1],[6,0])],texts=[{p:[.5,.5,0],text:'POS',rotation:0},{p:[2,.5,0],text:'SHAPE',rotation:0},{p:[5,.5,0],text:'WEIGHT',rotation:0}];assert.deepEqual(cad.readCadTable({lines,texts}).cells,[['POS','SHAPE','WEIGHT']])});
