@@ -7,6 +7,7 @@ const api={
  openText:()=>invoke('open-text'),
  exactPdf:project=>invoke('exact-pdf',project),exactPdfPreview:project=>invoke('exact-pdf-preview',project),reportPreview:()=>invoke('report-preview'),
  gridPreviewXlsx:p=>invoke('grid-preview-xlsx',p),gridExport:p=>invoke('grid-export',p),gridOutputSetting:v=>invoke('grid-output-setting',v),gridClipboard:p=>invoke('grid-clipboard',p),gridReadJson:()=>invoke('grid-read-json'),
+ fontCatalog:()=>invoke('font-catalog'),
  gridCadRead:()=>invoke('grid-cad-read'),gridCadVerify:scope=>invoke('grid-cad-verify',scope),exactCadRead:request=>invoke('exact-cad-read',request),exactCadProbe:()=>invoke('exact-cad-probe'),exactCadCancel:()=>invoke('exact-cad-cancel'),
  info:()=>invoke('app:info'),getSettings:()=>invoke('settings:get'),saveSettings:patch=>invoke('settings:save',patch),
  archiveList:()=>invoke('archive:list'),archiveRemove:p=>invoke('archive:remove',p),archiveClear:p=>invoke('archive:clear',p),archiveOpen:p=>invoke('archive:open',p),archiveReveal:p=>invoke('archive:reveal',p),

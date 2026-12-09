@@ -9,6 +9,7 @@ const {concreteHandlers,concreteRendererScript}=require('./concrete-pilot.cjs');
 const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
 const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
+const {fontLibrary}=require('./font-library.cjs');
 const {centralThemeScript}=require('./central-theme.cjs');
 const {asbuiltPerformanceScript}=require('./asbuilt-performance.cjs');
 const {rendererScript}=require('./rebar-parameter-links.cjs');
@@ -85,7 +86,7 @@ function createPilots(win){
    if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
    if(checklists||id==='correspondence'){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);}
    if(checklists)item.handlers.set('report-preview',createLegacyPreview(win,wc));
-   if(exact){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('grid-cad-verify',exactCad.tableVerify);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
+   if(exact){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('font-catalog',()=>fontLibrary().get());item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('grid-cad-verify',exactCad.tableVerify);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
@@ -100,6 +101,14 @@ function createPilots(win){
   })();
   return item;
  }
+ async function applyFonts(item){
+  const wc=item.view.webContents;if(wc.isDestroyed())return;
+  const lib=fontLibrary(),catalog=await lib.get(),families=item.module.id==='rebar'?catalog.fonts.map(f=>f.family):[];
+  const key=await wc.insertCSS(await lib.css(families,true),{cssOrigin:'user'});
+  if(item.fontKey)await wc.removeInsertedCSS(item.fontKey);item.fontKey=key;
+  if(item.module.id==='rebar')await wc.executeJavaScript('window.dispatchEvent(new CustomEvent("dm-font-catalog-change",{detail:'+JSON.stringify(catalog)+'}));void 0;').catch(()=>{});
+ }
+ async function refreshFonts(){for(const item of entries.values()){await item.ready;await applyFonts(item)}}
  function syncTheme(item,theme){
   const mode=theme==='dark'?'dark':'light';
   item.themeQueue=item.themeQueue.catch(()=>{}).then(async()=>{
@@ -109,7 +118,7 @@ function createPilots(win){
    const key=await wc.insertCSS(pilotTheme(item.module.id,mode),{cssOrigin:'user'});
    try{await wc.executeJavaScript(centralThemeScript(item.module.id,mode));}catch(error){await wc.removeInsertedCSS(key);throw error;}
    if(item.themeKey)await wc.removeInsertedCSS(item.themeKey);
-   item.themeKey=key;item.theme=mode;
+   item.themeKey=key;item.theme=mode;await applyFonts(item);
   });
   return item.themeQueue;
  }
@@ -136,6 +145,6 @@ function createPilots(win){
   }
  }
  function dispose(){ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
- return {update,hide,dispose};
+ return {update,hide,dispose,refreshFonts};
 }
 module.exports={createPilots};
