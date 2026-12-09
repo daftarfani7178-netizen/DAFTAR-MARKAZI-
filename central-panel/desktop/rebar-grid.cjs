@@ -119,10 +119,10 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind){
  function clear(){const [r,c,r1,c1]=bounds();change(()=>{for(let i=r;i<=r1;i++)for(let j=c;j<=c1;j++){s().cells[i][j]='';delete s().figures[i+','+j]}})}
  function copied(values=false){const txt=g.tsv(selection(values));clipboardOrigin=values?null:{txt,values:selection(true),at:bounds().slice(0,2)};return txt}
  function paste(t,valuesOnly=false,html=''){
-  const [r,c]=active,internal=clipboardOrigin?.txt===t,raw=valuesOnly&&internal?clipboardOrigin.values:g.clipboardMatrix(t,html);
+  const [r,c]=active,internal=clipboardOrigin?.txt===t,clip=g.clipboardTable(t,valuesOnly?'':html),raw=valuesOnly&&internal?clipboardOrigin.values:clip.cells;
   if(s().cells.slice(r,r+raw.length).some((row,i)=>row.slice(c,c+raw[i].length).some((v,j)=>v!==''||s().figures[(r+i)+','+(c+j)]))&&!confirm('مقدارهای موجود در محدوده جایگزین شوند؟'))return;
   if(internal&&!valuesOnly){const [rr,cc]=clipboardOrigin.at;for(const row of raw)for(let j=0;j<row.length;j++)row[j]=g.shiftFormula(row[j],r-rr,c-cc)}
-  change(()=>{const target=g.paste(s(),r,c,raw);raw.forEach((row,i)=>row.forEach((value,j)=>{const k=(r+i)+','+(c+j);delete target.figures[k];if(valuesOnly&&value.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};}));w.sheets[w.active]=target});
+  change(()=>{const target=g.paste(s(),r,c,raw);raw.forEach((row,i)=>row.forEach((value,j)=>{const k=(r+i)+','+(c+j);delete target.figures[k];if(valuesOnly&&value.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};}));if(!valuesOnly){target.merges.push(...clip.merges.map(m=>[m[0]+r,m[1]+c,m[2]+r,m[3]+c]));for(const [key,st] of Object.entries(clip.styles)){const [y,x]=key.split(',').map(Number),k=(y+r)+','+(x+c);target.styles[k]={...target.styles[k],...st}}}w.sheets[w.active]=target});
  }
  viewport.addEventListener('paste',e=>{if(editing)return;e.preventDefault();try{paste(e.clipboardData.getData('text/plain'),false,e.clipboardData.getData('text/html'))}catch(x){message(x.message)}});
  viewport.addEventListener('copy',e=>{if(editing)return;e.preventDefault();e.clipboardData.setData('text/plain',copied())});

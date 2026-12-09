@@ -16,3 +16,5 @@ test('merging cells cannot hide CAD figure references or their geometry',()=>{
  assert.ok(s.figures['0,1'][0].geometry);
  const merged=g.mergeRange(s,[0,1,0,2]);assert.deepEqual(merged.merges,[[0,1,0,2]]);assert.deepEqual(merged.figures['0,1'][0].geometry,s.figures['0,1'][0].geometry);
 });
+
+test('Excel clipboard spans preserve both horizontal and vertical merges, using only TSV values',()=>{const html='<meta name=ProgId content=Excel.Sheet><table><tr><td rowspan=2 style="background-color:#e4be72">ignored</td><td colspan=2>ignored</td></tr><tr><td>x</td><td>y</td></tr></table>';const data=g.clipboardTable('A\tB\t\r\n\tC\tD',html);assert.deepEqual(data.cells,[['A','B',''],['','C','D']]);assert.deepEqual(data.merges,[[0,0,1,0],[0,1,0,2]]);assert.equal(data.styles['0,0'].fill,'#e4be72');assert.throws(()=>g.clipboardTable('A\tB\tX\r\n\tC\tD',html),/ناسازگار/)});
