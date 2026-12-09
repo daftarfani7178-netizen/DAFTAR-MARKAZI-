@@ -44,7 +44,7 @@ function fontSettings(){
  const note=node('p','muted','فونت‌های محلی فقط در این سیستم نگهداری می‌شوند. برای نمایش صحیح در Microsoft Office، خانواده انتخاب‌شده باید در ویندوز نیز نصب شده باشد.');section.append(note);
  const row=node('label','setting-row'),select=node('select',''),list=node('div','');row.append(node('span','','فونت پیش‌فرض کل برنامه'),select);section.append(row);
  const add=button('افزودن فونت TTF / OTF','btn',async()=>{add.disabled=true;try{const r=await window.centralPanel.fonts('import');render(r);if(r.status==='done')notify('فونت محلی اضافه شد.')}catch(e){notify(e.message)}finally{add.disabled=false}});section.append(add,list);
- function render(r){select.replaceChildren();list.replaceChildren();for(const f of r.fonts){const o=node('option','',f.family);o.value=f.family;o.selected=f.family===r.defaultFont;select.append(o);list.append(node('p','muted',f.family+' — '+(f.source==='imported'?'افزوده‌شده':f.source==='bundled'?'همراه برنامه':'پیش‌فرض / سیستم')))}}
+ function render(r){select.replaceChildren();list.replaceChildren();for(const f of r.fonts){const o=node('option','',f.family);o.value=f.family;o.selected=f.family===r.defaultFont;select.append(o);list.append(node('p','muted',f.family+' — '+(f.source==='imported'?'افزوده‌شده ('+(f.faces||1)+' سبک)':f.source==='bundled'?'همراه برنامه':'پیش‌فرض / سیستم')))}}
  select.onchange=async()=>{select.disabled=true;try{render(await window.centralPanel.fonts('default',select.value));notify('فونت پیش‌فرض ذخیره شد.')}catch(e){notify(e.message)}finally{select.disabled=false}};
  if(window.centralPanel?.fonts)window.centralPanel.fonts('list').then(render).catch(e=>notify(e.message));else{select.disabled=true;add.disabled=true}
  return section;
