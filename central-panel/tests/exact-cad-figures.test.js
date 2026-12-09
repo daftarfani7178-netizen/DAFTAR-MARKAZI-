@@ -49,6 +49,22 @@ internal static class CadFigureTest
             paths[0][0][0] != 2 || paths[0][0][1] != 3 ||
             paths[0][1][0] != 12 || paths[0][1][1] != 3)
             throw new InvalidOperationException("Expected only the actual bar line at its inserted position.");
+        var ellipse = Values("Visible", true, "ObjectName", "AcDbEllipse", "Normal", normal,
+            "Center", zero, "MajorAxis", new double[] {4, 0, 0}, "MinorAxis", new double[] {0, 2, 0},
+            "StartParameter", 0.0, "EndParameter", Math.PI / 2);
+        var spline = Values("Visible", true, "ObjectName", "AcDbSpline", "Degree", 2,
+            "ControlPoints", new double[] {1, 0, 0, 1, 1, 0, 0, 1, 0},
+            "Knots", new double[] {0, 0, 0, 1, 1, 1}, "Weights", new double[] {1, Math.Sqrt(.5), 1});
+        parts[0] = ellipse;
+        parts[1] = spline;
+        var curves = (List<double[][]>)read.Invoke(null, new object[] {rebar, drawing});
+        if (curves.Count != 2) throw new InvalidOperationException("Expected both real CAD curves.");
+        var end = curves[0][curves[0].Length-1];
+        var midpoint = curves[1][curves[1].Length/2];
+        if (Math.Abs(end[0] - 2) > 1e-8 || Math.Abs(end[1] - 5) > 1e-8 ||
+            Math.Abs(midpoint[0] - 2 - Math.Sqrt(.5)) > 1e-8 ||
+            Math.Abs(midpoint[1] - 3 - Math.Sqrt(.5)) > 1e-8)
+            throw new InvalidOperationException("Expected ellipse axes and a rational quarter-circle midpoint.");
         return 0;
     }
 }

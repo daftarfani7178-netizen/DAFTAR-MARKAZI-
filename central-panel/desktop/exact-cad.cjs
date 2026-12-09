@@ -142,7 +142,17 @@ function createExactCad() {
     },
     table:tableSession.read,
     tableVerify:tableSession.verify,
-    async shapes(){tableSession.cancel();const {raw,requestId,error}=await query('shapes-pick');if(error)return error;try{if(raw.version!==1||raw.requestId!==requestId||raw.mode!=='shapes'||![1,2].includes(raw.secureLoad)||!['done','empty'].includes(raw.status)||!Array.isArray(raw.rejected)||raw.rejected.length>512)throw Error('INVALID_RESPONSE');return {status:raw.status,shapes:normalizeCadShapes(raw.shapes),rejected:raw.rejected.length}}catch{return errorResult('INVALID_RESPONSE')}},
+    async shapes(){
+      tableSession.cancel();
+      const {raw,requestId,error}=await query('shapes-pick');
+      if(error)return error;
+      try{
+        if(raw.version!==1||raw.requestId!==requestId||raw.mode!=='shapes'||![1,2].includes(raw.secureLoad)||
+           !['done','empty'].includes(raw.status)||!Array.isArray(raw.rejected)||raw.rejected.length>512)throw Error('INVALID_RESPONSE');
+        const annotations=raw.rejected.filter(item=>item?.reason==='ANNOTATION').length;
+        return {status:raw.status,shapes:normalizeCadShapes(raw.shapes),annotations,rejected:raw.rejected.length-annotations};
+      }catch{return errorResult('INVALID_RESPONSE')}
+    },
     async attributes() {
       const {raw,requestId,error}=await query('attributes');if(error)return error;
       if(raw?.version!==1||raw.requestId!==requestId||raw.mode!=='attributes'||!['done','empty'].includes(raw.status)||!validDocument(raw.drawingKey)||!Array.isArray(raw.blocks)||raw.blocks.length>512)return errorResult('INVALID_RESPONSE');

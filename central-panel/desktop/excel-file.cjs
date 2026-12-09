@@ -6,6 +6,8 @@ function excelParts(bytes){
  if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('فایل Excel بیش از حد بزرگ یا نامعتبر است');
  const entries=readOfficeZip(bytes);
  if(!entries.some(e=>e.name==='xl/workbook.xml'))throw Error('فقط فایل XLSX معتبر');
+ if(entries.some(e=>/^xl\/(?:vbaproject[^/]*\.bin$|macrosheets\/|activex\/|embeddings\/)/i.test(e.name)))
+  throw Error('ورود فایل Excel دارای ماکرو یا شیء اجرایی پشتیبانی نمی‌شود.');
  return Object.fromEntries(entries.filter(e=>/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|styles\.xml|sharedStrings\.xml|worksheets\/[\w.-]+\.xml|theme\/theme\d+\.xml)$/.test(e.name)).map(e=>[e.name,e.data.toString('utf8')]));
 }
 function readExcelFile(parts,g){

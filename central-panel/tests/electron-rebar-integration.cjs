@@ -44,6 +44,12 @@ async function quickWorkflow(expectedFont){
  const setMeta=(i,v)=>{const input=d.querySelectorAll('.dm-grid-meta input')[i];input.value=v;input.dispatchEvent(new Event('change',{bubbles:true}))};
  setMeta(0,'CI پروژه');setMeta(1,'CI دقیق');
  edit(0,0,'پوز');fontControl.value=expectedFont;fontControl.dispatchEvent(new Event('change',{bubbles:true}));assert(getComputedStyle(cell(0,0)).fontFamily.includes(expectedFont),'Imported cell font not applied');edit(0,1,'قطر mm');edit(0,2,'وزن کل kg');edit(1,0,'001');edit(1,1,'16');edit(1,2,'12.5');edit(2,0,'002');edit(2,1,'16');edit(2,2,'7.5');
+ const viewport=d.querySelector('.dm-grid-viewport'),header=()=>[...viewport.querySelectorAll('thead th')].slice(0,4).map(th=>th.getBoundingClientRect().x);
+ const [gutter,a,b,c]=header();assert(gutter<a&&a<b&&b<c,'LTR sheet geometry');
+ click(d,'جهت شیت RTL/LTR');const [rightGutter,ra,rb,rc]=header();
+ assert(rightGutter>ra&&ra>rb&&rb>rc,'RTL sheet must mirror headers and gutter');
+ assert(cell(1,0).textContent==='001'&&cell(1,1).textContent==='16'&&cell(1,0).getBoundingClientRect().x>cell(1,1).getBoundingClientRect().x,'RTL must mirror the cells at the same addresses');
+ click(d,'جهت شیت RTL/LTR');assert(header().every((x,i)=>x===[gutter,a,b,c][i]),'LTR sheet should return to its original geometry');
  click(d,'خلاصه وزن میلگرد به تفکیک سایز');const summary=document.querySelector('.dm-weight-dialog[open]');assert(summary&&summary.textContent.includes('20'),'Live total incorrect');click(summary,'بازگشت');await tick();
  assert(!d.textContent.includes('روش پیشرفته'),'Advanced JSON not removed');
  progress('exact register');click(d,'ثبت نسخه در کتابخانه');await wait(()=>records().length===2,'Exact library record');
@@ -89,6 +95,18 @@ async function quickWorkflow(expectedFont){
   const preview=await wait(()=>BrowserWindow.getAllWindows().find(w=>w!==win&&w.getTitle().includes('پیش‌نمایش PDF')),'Real PDF preview');
   await pending;console.log('INTEGRATION_STAGE PDF shown');const pdfView=preview.contentView.children.find(v=>v.webContents&&v.webContents!==preview.webContents&&v.webContents.getURL().startsWith('file:'));assert.ok(pdfView,'Actual PDF preview child');const pdfURL=pdfView.webContents.getURL(),pdfFilePath=require('node:url').fileURLToPath(pdfURL);assert.equal(fs.readFileSync(pdfFilePath).subarray(0,4).toString(),'%PDF');assert.ok(await preview.webContents.executeJavaScript('!!document.getElementById("save")&&!!document.getElementById("back")'),'Fixed PDF action toolbar')
   preview.destroy();
+  assert.equal((await pilots.update({id:'rebar',rect:{x:0,y:0,width:1400,height:860},theme:'dark'})).status,'ready');
+  const dark=await wc.executeJavaScript(`(()=>{
+   const grid=document.querySelector('#dm-grid-dialog');grid.querySelector('.dm-sheet-tabs [role=tab]').click();
+   const td=grid.querySelector('td[data-r="1"][data-c="1"]');
+   const background=getComputedStyle(td).backgroundColor;
+   [...grid.querySelectorAll('button')].find(b=>b.textContent==='خلاصه وزن میلگرد به تفکیک سایز').click();
+   const summary=document.querySelector('.dm-weight-dialog[open]');
+   const summaryColor=getComputedStyle(summary.querySelector('td')).backgroundColor;
+   summary.close();return {background,summaryColor};
+  })()`);
+  const darkRgb=/rgb\(32, 34, 38\)|color\(srgb 0\.125/;
+  assert.match(dark.background,darkRgb);assert.match(dark.summaryColor,darkRgb);
   for(const id of ['concrete','checklists-permit','checklists-asbuilt-shop','correspondence']){
    console.log('INTEGRATION_STAGE pilot '+id);const r=await pilots.update({id,rect:{x:0,y:0,width:1400,height:860},theme:'dark'});assert.equal(r.status,'ready','Pilot startup: '+id);
   }

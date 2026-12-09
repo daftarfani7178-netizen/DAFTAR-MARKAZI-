@@ -21,11 +21,12 @@ const surface='background:var(--dm-surface)!important;border-color:var(--dm-bord
 const field='background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-control-border)!important;border-radius:var(--dm-radius)!important;';
 const active='background:var(--dm-accent-soft)!important;border-color:var(--dm-accent)!important;color:var(--dm-accent)!important;';
 const primary='background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast)!important;border-color:var(--dm-accent-solid)!important;';
+const outsideSheet=':not(:where(#dm-grid-dialog *, .dm-grid-export *))';
 const rules={
  'checklists-permit':[
  ['body','background:var(--dm-bg)!important;color:var(--dm-text)!important;'],['.sidebar,.main,.tablewrap,.pinfo,.modal-card,.empty,.preset,.preview',surface],['.sidebar','background:var(--dm-sidebar)!important;'],['.hero,.btn.primary,.logo',primary],['.hero::after','background:none!important;'],['.btn:not(.primary):not(.ghost),.field input,.search input',field],['.sec.active',active],['.chip,thead th,tr.group td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['tr.item.checked td','background:var(--dm-success-soft)!important;'],['tr.item.checked .txt','color:var(--dm-success)!important;']],
  'checklists-asbuilt-shop':[['.btn.gold,.logo',primary],['.item,.stat,.modal',surface],['.sec.on,.seg button.on',active],['.search input,.note textarea,.field input,.field select,.field textarea',field]],
- 'rebar':[['body','background:var(--dm-bg)!important;'],['.panel,.type-card,.item,.kpi,.sub-panel,.table-wrap,.spacer-calc',surface],['.summary-strip,thead th,tfoot td,.panel-head','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.mini,.btn:not(.warn):not(.ghost),.lap-cell input,.waste-box input',field],['.type-card.active,.mode-btn.active,.chip-btn.on,.kpi.primary',active],['.brand-mark',primary],['tbody tr:hover td','background:var(--dm-hover)!important;']],
+ 'rebar':[['body','background:var(--dm-bg)!important;'],['.panel,.type-card,.item,.kpi,.sub-panel,.table-wrap,.spacer-calc',surface],['.summary-strip,thead th,tfoot td,.panel-head','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.mini,.btn:not(.warn):not(.ghost),.lap-cell input,.waste-box input',field],['.type-card.active,.mode-btn.active,.chip-btn.on,.kpi.primary',active],['.brand-mark',primary],['tbody tr:hover td'+outsideSheet,'background:var(--dm-hover)!important;']],
  'concrete':[['body','background:var(--dm-bg)!important;'],['.panel,.home-card,.type-card,.item,.kpi,.sub-panel,.modal,.table-wrap',surface],['.panel-head,.summary-strip,thead th,tfoot td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.mini,.btn:not(.warn):not(.ghost),.cad-actions select',field],['.type-card.active:not(.amber),.mode-btn.active,.kpi.primary:not(.amber)',active],['.brand-mark',primary],['tbody tr:hover td','background:var(--dm-hover)!important;']],
  'correspondence':[['.titlebar,.toolbar,.sidebar,.dock','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.fields-card,.modal,.tpl-card,.arch-row',surface],['.fl input:not([type=checkbox]):not([type=radio]),.fl textarea,.fl select,.tselect,.att-row input,.path-row input,.search-box input',field],['.nav-item.on,.nav-sub-item.on,.seg button.on,.tbtn.on',active],['.btn.primary,.brand-mark',primary],['.fl select option,.tselect option','background:var(--dm-surface)!important;color:var(--dm-text)!important;']]
 };
@@ -82,7 +83,7 @@ const takeoffRules=[
  ['.mode-switch,.lap-block,.help,.spacer-calc,.cad-result,.coupler-out>div,.waste-box','background:var(--dm-sidebar)!important;border-color:var(--dm-border)!important;'],
  ['.item,.sub-panel,.modal,.table-wrap','background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
  ['thead th,tfoot td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
- ['tbody td,.exec-row','color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
+ ['tbody td'+outsideSheet+',.exec-row','color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
  ['.bar','background:var(--dm-sidebar)!important;'],['.bar>i','background:var(--dm-accent)!important;'],
  ['.toast','background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;box-shadow:var(--dm-shadow)!important;'],
  ['.overlay','background:var(--dm-overlay)!important;'],

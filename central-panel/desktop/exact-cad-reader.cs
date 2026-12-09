@@ -140,6 +140,7 @@ internal static class ExactCadReader
                     if (type != "AcDbBlockReference") { rejected.Add(new {handle,type,reason="SELECT_BLOCK"}); continue; }
                     string name = (string)entity.Name;
                     try {
+                        if (IsPositionLabel(obj)) { rejected.Add(new {handle,name,reason="ANNOTATION"}); continue; }
                         var paths = ReadBlockPaths(obj,(object)document);
                         int n = 0; foreach(var line in paths) n += line.Length;
                         if(points+n>100000) throw new InvalidOperationException("Geometry budget");
@@ -367,8 +368,8 @@ internal static class ExactCadReader
                 dynamic child = block.Item(i);
                 if (!(bool)child.Visible) continue;
                 string type = (string)child.ObjectName;
-                // Attribute definitions label the bar. They are not part of its drawing paths.
-                if (type == "AcDbAttributeDefinition") continue;
+                if (type == "AcDbAttributeDefinition" || type == "AcDbText" || type == "AcDbMText" ||
+                    type.StartsWith("AcDb", StringComparison.Ordinal) && type.EndsWith("Dimension", StringComparison.Ordinal)) continue;
                 if (type == "AcDbBlockReference") {
                     WalkBlock((object)child, documentObject, transform, ancestors, depth+1, paths, ref count);
                     continue;
@@ -384,6 +385,14 @@ internal static class ExactCadReader
                     if (sweep <= 0) sweep += 2*Math.PI;
                     if (!FigureFinite(radius) || radius <= 0 || !FigureFinite(sweep) || sweep <= 0 || sweep > 2*Math.PI+1e-8) throw new InvalidOperationException("Curve");
                     AddFigurePath(paths, FigureArcPoints(center,radius,start,sweep,transform), ref count);
+                } else if (type == "AcDbEllipse") {
+                    RequireFigureXY(Point((object)child.Normal));
+                    var curve = FigureEllipsePoints(Point((object)child.Center), Point((object)child.MajorAxis),
+                        Point((object)child.MinorAxis), (double)child.StartParameter, (double)child.EndParameter, transform);
+                    AddFigurePath(paths, curve, ref count);
+                } else if (type == "AcDbSpline") {
+                    AddFigurePath(paths, FigureSplinePoints((Array)child.ControlPoints, (Array)child.Knots,
+                        (Array)child.Weights, (int)child.Degree, transform), ref count);
                 } else if (type == "AcDbPolyline") {
                     RequireFigureXY(Point((object)child.Normal));
                     var coords = (Array)child.Coordinates;
@@ -415,6 +424,91 @@ internal static class ExactCadReader
         } finally { ancestors.Remove(name); }
     }
     private static bool FigureFinite(double n) { return !Double.IsNaN(n) && !Double.IsInfinity(n); }
+    private static bool IsPositionLabel(dynamic reference)
+    {
+        if (!(bool)reference.HasAttributes) return false;
+        bool position = false, description = false;
+        foreach (object item in (Array)reference.GetAttributes())
+        {
+            string tag = ((string)((dynamic)item).TagString).Trim().ToUpperInvariant();
+            if (Regex.IsMatch(tag, "^L[1-9][0-9]*$")) return false;
+            if (tag == "PO") position = true;
+            if (tag == "DES1") description = true;
+        }
+        return position && description;
+    }
+    private static double[][] FigureEllipsePoints(double[] center, double[] major, double[] minor,
+        double start, double end, Func<double[],double[]> transform)
+    {
+        double sweep = end - start;
+        if (sweep <= 0) sweep += 2*Math.PI;
+        if (!FigureFinite(start) || !FigureFinite(sweep) || sweep <= 0 || sweep > 2*Math.PI+1e-8)
+            throw new InvalidOperationException("Ellipse parameters");
+        int steps = Math.Max(2, (int)Math.Ceiling(sweep/(Math.PI/72)));
+        var points = new double[steps+1][];
+        for (int i=0; i<=steps; i++)
+        {
+            double angle = start+sweep*i/steps, co = Math.Cos(angle), si = Math.Sin(angle);
+            points[i] = transform(new double[]{center[0]+major[0]*co+minor[0]*si,
+                center[1]+major[1]*co+minor[1]*si,center[2]+major[2]*co+minor[2]*si});
+        }
+        return points;
+    }
+    private static double[][] FigureSplinePoints(Array controls, Array knots, Array weights, int degree,
+        Func<double[],double[]> transform)
+    {
+        int n = controls.Length/3;
+        if (controls.Length%3 != 0 || degree < 1 || degree > 25 || n <= degree || n > 512 ||
+            knots.Length != n+degree+1 || weights.Length != n)
+            throw new InvalidOperationException("Spline data");
+        var splineKnots = new double[knots.Length];
+        for (int i=0; i<splineKnots.Length; i++)
+        {
+            splineKnots[i] = Convert.ToDouble(knots.GetValue(i), Invariant);
+            if (!FigureFinite(splineKnots[i]) || i > 0 && splineKnots[i] < splineKnots[i-1])
+                throw new InvalidOperationException("Spline knots");
+        }
+        var weighted = new double[n,4];
+        for (int i=0; i<n; i++)
+        {
+            double weight = Convert.ToDouble(weights.GetValue(i), Invariant);
+            if (!FigureFinite(weight) || weight <= 0) throw new InvalidOperationException("Spline weights");
+            weighted[i,3] = weight;
+            for (int coordinate=0; coordinate<3; coordinate++)
+                weighted[i,coordinate] = weight*Convert.ToDouble(controls.GetValue(3*i+coordinate), Invariant);
+        }
+        var points = new List<double[]>();
+        // Sample every nonempty knot span with homogeneous de Boor evaluation.
+        // The control polygon is not the displayed curve.
+        for (int span=degree; span<n; span++)
+        {
+            double start = splineKnots[span], end = splineKnots[span+1];
+            if (end <= start) continue;
+            const int steps = 16;
+            if (points.Count+steps+1 > 4096) throw new InvalidOperationException("GEOMETRY_LIMIT");
+            for (int sample=0; sample<=steps; sample++)
+            {
+                if (sample == 0 && points.Count > 0) continue;
+                double t = sample == steps ? end : start+(end-start)*sample/steps;
+                var state = new double[degree+1,4];
+                for (int j=0; j<=degree; j++)
+                    for (int axis=0; axis<4; axis++) state[j,axis] = weighted[span-degree+j,axis];
+                for (int level=1; level<=degree; level++)
+                    for (int j=degree; j>=level; j--)
+                    {
+                        int i = span-degree+j;
+                        double range = splineKnots[i+degree-level+1]-splineKnots[i];
+                        double alpha = range == 0 ? 0 : (t-splineKnots[i])/range;
+                        for (int axis=0; axis<4; axis++)
+                            state[j,axis] = (1-alpha)*state[j-1,axis]+alpha*state[j,axis];
+                    }
+                double w = state[degree,3];
+                points.Add(transform(new double[]{state[degree,0]/w,state[degree,1]/w,state[degree,2]/w}));
+            }
+        }
+        if (points.Count < 2) throw new InvalidOperationException("Empty spline");
+        return points.ToArray();
+    }
     private static void RequireFigureXY(double[] n) {
         foreach (double v in n) if (!FigureFinite(v)) throw new InvalidOperationException("Normal");
         if (Math.Abs(n[0])>1e-9 || Math.Abs(n[1])>1e-9 || Math.Abs(n[2]-1)>1e-9) throw new InvalidOperationException("Non-XY plane");

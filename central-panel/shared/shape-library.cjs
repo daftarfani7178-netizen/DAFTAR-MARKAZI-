@@ -2,6 +2,13 @@
 const {createGrid}=require('./grid-core.cjs');
 function createShapeLibrary(g){
  const validName=v=>typeof v==='string'&&v.trim()&&v.length<=120&&!/[\x00-\x1f]/.test(v);
+ const near=(a,b)=>Math.abs(a-b)<=1e-7*Math.max(1,Math.abs(a),Math.abs(b));
+ function sameShape(a,b){
+  if(a.name.toLowerCase()!==b.name.toLowerCase()||!near(a.geometry.aspect,b.geometry.aspect))return false;
+  const left=a.geometry.paths,right=b.geometry.paths;
+  return left.length===right.length&&left.every((line,i)=>line.length===right[i].length&&
+   line.every(([x,y],j)=>near(x,right[i][j][0])&&near(y,right[i][j][1])));
+ }
  function validate(raw){if(!Array.isArray(raw)||raw.length>512)throw Error('حداکثر ۵۱۲ شکل خم');const ids=new Set();let points=0;
   return raw.map(v=>{if(!v||!validName(v.name)||typeof v.id!=='string'||!/^[a-f0-9]{8,64}$/i.test(v.id)||ids.has(v.id))throw Error('شناسه یا نام شکل نامعتبر');ids.add(v.id);const geometry=g.figureGeometry(v.geometry);points+=geometry.paths.reduce((n,p)=>n+p.length,0);if(points>100000)throw Error('حجم کل هندسه شکل‌ها بیش از حد است');return {id:v.id,name:v.name.trim(),geometry}});
  }
@@ -14,7 +21,7 @@ function createShapeLibrary(g){
   const geo=g.figureGeometry({aspect:width/height,paths:shape.paths.map(path=>path.map(p=>[Math.max(0,Math.min(1,.5+(p[0]-cx)/width)),Math.max(0,Math.min(1,.5-(p[1]-cy)/height))]))});
   return {name:shape.name,geometry:geo,handle:shape.handle.toUpperCase()};
  })}
- return {validate,normalize};
+ return {validate,normalize,sameShape};
 }
 const normalizeCadShapes=raw=>createShapeLibrary(createGrid()).normalize(raw);
 module.exports={createShapeLibrary,normalizeCadShapes};
