@@ -21,8 +21,9 @@ function readCadTable(raw){
  const unique=a=>a.sort((a,b)=>a-b).filter((x,i,arr)=>i===0||Math.abs(x-arr[i-1])>tol);
  const X=unique(vs.map(l=>l.at)),Y=unique(hs.map(l=>l.at)),W=X.length-1,H=Y.length-1;if(W<1||H<1||W>g.C||H>g.R)throw Error('CAD_GRID_LIMIT');
  const edge=(ls,at,lo,hi)=>{const spans=ls.filter(l=>Math.abs(l.at-at)<=tol&&l.hi>lo+tol&&l.lo<hi-tol).map(l=>[Math.max(lo,l.lo),Math.min(hi,l.hi)]).sort((a,b)=>a[0]-b[0]);if(!spans.length)return false;let end=lo;for(const [a,b] of spans){if(a>end+tol)throw Error('CAD_PARTIAL_BORDER');end=Math.max(end,b)}if(end<hi-tol)throw Error('CAD_PARTIAL_BORDER');return true};
- for(const l of hs)if(!X.some(x=>Math.abs(x-l.lo)<=tol)||!X.some(x=>Math.abs(x-l.hi)<=tol))throw Error('CAD_PARTIAL_BORDER');
- for(const l of vs)if(!Y.some(y=>Math.abs(y-l.lo)<=tol)||!Y.some(y=>Math.abs(y-l.hi)<=tol))throw Error('CAD_PARTIAL_BORDER');
+ // Individual fragments can join between intersections. The per-cell edge check
+ // validates their combined coverage and rejects gaps.
+ if(hs.some(l=>l.lo<X[0]-tol||l.hi>X[W]+tol)||vs.some(l=>l.lo<Y[0]-tol||l.hi>Y[H]+tol))throw Error('CAD_PARTIAL_BORDER');
  const parent=Array.from({length:W*H},(_,i)=>i);function root(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}const join=(a,b)=>parent[root(b)]=root(a);
  const vertical=Array.from({length:H},(_,r)=>X.map(x=>edge(vs,x,Y[r],Y[r+1]))),horizontal=Y.map(y=>Array.from({length:W},(_,c)=>edge(hs,y,X[c],X[c+1])));
  for(let r=0;r<H;r++)for(let c=0;c<W;c++){if((r===0&&!horizontal[r][c])||(r===H-1&&!horizontal[r+1][c])||(c===0&&!vertical[r][c])||(c===W-1&&!vertical[r][c+1]))throw Error('CAD_OPEN_BORDER');const id=r*W+c;if(c+1<W&&!vertical[r][c+1])join(id,id+1);if(r+1<H&&!horizontal[r+1][c])join(id,id+W)}
