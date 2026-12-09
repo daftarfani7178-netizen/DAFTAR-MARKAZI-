@@ -27,15 +27,36 @@ function createRebarReports(g){
   for(let r=c.start;r<=end;r++)if(isFooter(s.cells[r])&&(!String(s.cells[r][c.diameter]||'').trim()||isFooter([s.cells[r][c.diameter]]))){end=r-1;break}
   return end>=c.start?{...c,end}:null;
  }
+ function afterSummary(s){
+  const ev=g.evaluate(s),dia=h=>{const m=/^(?:t|ø|φ|d|میلگرد)\s*(\d{1,3}(?:\.\d+)?)\s*(?:mm)?$/i.exec(normalize(h));return m&&Number(m[1])>0&&Number(m[1])<=100?Number(m[1]):null};
+  const heads=s.cells.flatMap((row,i)=>{const cols=row.flatMap((v,c)=>dia(v)!==null?[[c,dia(v)]]:[]);return cols.length&&new Set(cols.map(a=>a[1])).size===cols.length&&row.some(v=>diameter(normalize(v)))?[{i,cols}]:[]});
+  if(heads.length!==1)return null;
+  const {i,cols}=heads[0],find=fn=>s.cells.flatMap((row,r)=>r>i&&row.some(v=>fn(normalize(v)))?[r]:[]);
+  const weights=find(h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h));
+  if(weights.length!==1)return null;
+  const wr=weights[0],lr=find(h=>/طول\s*کل|total\s*length/i.test(h)).filter(r=>r<wr),mr=find(h=>/وزن\s*واحد|unit\s*weight/i.test(h)).filter(r=>r<wr);
+  const rowLabel=s.cells[wr].map(normalize).find(h=>/وزن|weight/.test(h))||'',factor=unit(rowLabel)==='t'?1000:unit(rowLabel)==='kg'?1:null;
+  if(!factor)return {rows:[],errors:[{row:wr+1,error:'واحد وزن تفکیکی مشخص نیست.'}]};
+  try{
+   const number=(r,c,blank=false)=>{const v=ev(r,c);if(String(v).trim()===''&&blank)return 0;if(String(v).trim()==='')throw Error('سلول جمع خالی است');const n=g.num(normalize(v).replace(/[,٬]/g,''));if(!Number.isFinite(n)||n<0)throw Error('جمع نامعتبر');return n};
+   const result=cols.map(([c,diameter])=>{
+    const kg=number(wr,c,true)*factor,length=lr.length===1?number(lr[0],c,true):null;
+    if(length!==null&&mr.length===1){const m=number(mr[0],c,true);if(Math.abs(kg-length*m)>Math.max(.02,.0001*kg))throw Error('وزن تفکیکی با طول کل و وزن واحد سازگار نیست.')}
+    if(length!==null){let detail=0;for(let y=i+1;y<lr[0];y++)detail+=number(y,c,true);if(Math.abs(detail-length)>Math.max(.02,.0001*length))throw Error('طول کل با ریز متره سازگار نیست.')}
+    return {diameter,kg,orderKg:kg,length,pieces:null};
+   });
+   return {rows:result,errors:[]};
+  }catch(e){return {rows:[],errors:[{row:wr+1,error:e.message}]}}
+ }
  function summarize(w,names=w.sheets.map(s=>s.name)){
   const groups=new Map(),errors=[],mappings={};let included=0;
   for(const s of w.sheets.filter(sh=>names.includes(sh.name))){
    const manual=w.mapping?.[s.name];
    if(manual?.include===false||!nonempty(s))continue;
-   const cfg=manual?.mode?manual:detect(s);
-   if(!cfg){errors.push({sheet:s.name,error:'ستون قطر و وزن کل همراه با واحد، یا طول برش و تعداد، مشخص نیست.'});continue}
-   mappings[s.name]=cfg;
-   try{const result=g.summary(s,cfg);if(result.errors.length){errors.push(...result.errors.map(e=>({...e,sheet:s.name})));continue}if(!result.rows.length){errors.push({sheet:s.name,error:'ردیف معتبر میلگرد یافت نشد.'});continue}included++;
+   const after=afterSummary(s),cfg=detect(s);
+   if(!after&&!cfg){errors.push({sheet:s.name,error:'ستون قطر و وزن کل همراه با واحد، یا طول برش و تعداد، مشخص نیست.'});continue}
+   if(cfg)mappings[s.name]=cfg;
+   try{const result=after||g.summary(s,cfg);if(result.errors.length){errors.push(...result.errors.map(e=>({...e,sheet:s.name})));continue}if(!result.rows.length){errors.push({sheet:s.name,error:'ردیف معتبر میلگرد یافت نشد.'});continue}included++;
     for(const v of result.rows){const x=groups.get(v.diameter)||{diameter:v.diameter,kg:0,orderKg:0,length:0,pieces:0};x.kg+=v.kg;x.orderKg+=v.orderKg;for(const k of ['length','pieces'])x[k]=x[k]===null||v[k]===null?null:x[k]+v[k];groups.set(v.diameter,x)}
    }catch(e){errors.push({sheet:s.name,error:e.message})}
   }
@@ -60,6 +81,6 @@ function createRebarReports(g){
   const sh=g.validateSheet({...g.sheet('متره میلگرد'),cells:rows.map(row=>row.map(String)),styles,merges,widths,heights,rtl:true});
   return {workbook:{version:1,sheets:[sh],active:0,project,title,location:'',reference:'',mapping:{},quickSnapshot:{model:data.t.id,rows:data.rows,reportRows:rows,parameters:state.params?.[data.t.id]||{},area:data.totalArea,waste:data.waste??state.waste,totals:data.totals,auxiliary:data.auxRows||[],spacers:data.spacerRows||[],coupler:data.coupler||{}}},summary};
  }
- return {detect,summarize,sumRows,quickBook};
+ return {detect,afterSummary,summarize,sumRows,quickBook};
 }
 module.exports={createRebarReports};
