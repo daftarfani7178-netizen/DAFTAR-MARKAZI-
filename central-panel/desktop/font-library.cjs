@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),{createHash}=require('node:crypto');
 const LIMIT=8*1024*1024;
-const builtins=Object.freeze([['Vazirmatn',null],['Noto Naskh Arabic','noto-naskh-arabic.ttf'],['Noto Sans Arabic','noto-sans-arabic.ttf'],['Inter','inter.ttf'],['Tahoma',null],['Arial',null],['Calibri',null],['Segoe UI',null]]);
+const builtins=Object.freeze([['Vazirmatn','vazirmatn.ttf'],['Noto Naskh Arabic','noto-naskh-arabic.ttf'],['Noto Sans Arabic','noto-sans-arabic.ttf'],['Inter','inter.ttf'],['Tahoma',null],['Arial',null],['Calibri',null],['Segoe UI',null]]);
 const validFamily=s=>typeof s==='string'&&s.length>=1&&s.length<=80&&/^[\p{L}\p{N}][\p{L}\p{N} ._()-]*$/u.test(s);
 function fontInfo(b){
  if(!Buffer.isBuffer(b)||b.length<12||b.length>LIMIT||!(b.readUInt32BE(0)===0x00010000||b.toString('ascii',0,4)==='OTTO'))throw Error('فقط فونت TTF یا OTF معتبر');
@@ -30,7 +30,7 @@ function createFontLibrary({root,builtinRoot=path.join(__dirname,'../assets/font
   const prior=x.fonts.find(f=>f.family.toLowerCase()===info.family.toLowerCase());
   if(builtins.some(f=>f[0].toLowerCase()===info.family.toLowerCase()))throw Error('این خانواده از قبل در فهرست موجود است');
   if(prior&&prior.file!==file)throw Error('خانواده فونت تکراری است؛ فایل دیگری با همین نام ثبت نشد');
-  if(!prior){if(x.fonts.length>=20)throw Error('حداکثر ۲۰ فونت کاربر');await fs.mkdir(root,{recursive:true});await fs.writeFile(path.join(root,file),bytes,{flag:'wx'}).catch(e=>{if(e.code!=='EEXIST')throw e});x.fonts.push({family:info.family,file});await save(x)}
+  if(!prior){if(x.fonts.length>=20)throw Error('حداکثر ۲۰ فونت کاربر');let total=bytes.length;for(const entry of x.fonts){const info=await fs.stat(path.join(root,entry.file));total+=info.size}if(total>20*1024*1024)throw Error('حجم کل فونت‌های محلی بیش از ۲۰ مگابایت است');await fs.mkdir(root,{recursive:true});await fs.writeFile(path.join(root,file),bytes,{flag:'wx'}).catch(e=>{if(e.code!=='EEXIST')throw e});x.fonts.push({family:info.family,file});await save(x)}
   return {...await get(),status:'done'};
  })}
  async function setDefault(family){return serial(async()=>{const x=await load();if(!catalog(x).some(f=>f.family===family))throw Error('فونت ناشناخته');x.defaultFont=family;await save(x);return get()})}
