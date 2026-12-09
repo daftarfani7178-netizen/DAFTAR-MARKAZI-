@@ -76,7 +76,9 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  }
  function cellStyle(td,st){td.dir=st?.direction||'auto';if(!st)return;const p=td.style;if(st.bold)p.fontWeight='700';if(st.italic)p.fontStyle='italic';if(st.underline)p.textDecoration='underline';if(st.color)p.setProperty('--dm-cell-ink',st.color);if(st.fill)p.setProperty('--dm-cell-fill',st.fill);if(st.align)p.textAlign=st.align;if(st.vertical)p.verticalAlign=st.vertical;if(st.wrap)p.whiteSpace='pre-wrap';if(st.borders)for(const side of ['top','right','bottom','left'])p.setProperty('border-'+side,st.borders.includes(side)?'1px solid currentColor':'1px solid transparent','important');else if(st.border===true)p.setProperty('border','1px solid currentColor','important');else if(st.border===false)p.setProperty('border-color','transparent','important');if(st.size)p.fontSize=st.size+'px';if(st.font)p.fontFamily=st.font}
  function display(v,st){if(st?.format==='text')return String(v);if(st?.format==='percent'){try{return (g.num(v)*100).toFixed(st.decimals??2)+'%'}catch{}}if(st?.format==='number'&&v!==''){try{const n=g.num(v),decimals=st.decimals??2;return st.thousands?n.toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals}):n.toFixed(decimals)}catch{}}return String(v)}
- function render(){sourceId=w.recordId||null;const sh=s(),ev=g.evaluate(sh);active=[Math.min(active[0],sh.cells.length-1),Math.min(active[1],sh.cells[0].length-1)];anchor=active.slice();for(const [k,input] of Object.entries(metaFields))input.value=w[k]??'';const direction=sh.rtl?'rtl':'ltr',directionChanged=viewport.dir!==direction;table.dir=viewport.dir=direction;viewport.style.setProperty('direction',direction,'important');table.style.setProperty('direction',direction,'important');sheetDirection.setAttribute('aria-pressed',String(sh.rtl));table.classList.toggle('freeze',sh.freeze);table.replaceChildren();cellsOnScreen=new Map();painted=new Set();const cols=el('colgroup'),rowHeader=el('col');rowHeader.style.width='44px';cols.append(rowHeader);table.style.setProperty('width',(44+Array.from({length:sh.cells[0].length},(_,c)=>sh.widths[c]||120).reduce((a,b)=>a+b,0))+'px','important');for(let c=0;c<sh.cells[0].length;c++){const n=el('col');n.style.width=(sh.widths[c]||120)+'px';cols.append(n)}table.append(cols);const head=el('thead'),tr=el('tr');tr.append(el('th',''));for(let c=0;c<sh.cells[0].length;c++){const th=el('th',g.col(c));th.onclick=()=>{extraRanges=[];anchor=[0,c];active=[sh.cells.length-1,c];paint()};resizeHeader(th,c,()=>sh.widths[c]||120);tr.append(th)}head.append(tr);table.append(head);if(directionChanged)viewport.scrollLeft=0;
+ function render(){
+ const previousTop=viewport.scrollTop,previousLeft=viewport.scrollLeft;
+ sourceId=w.recordId||null;const sh=s(),ev=g.evaluate(sh);active=[Math.min(active[0],sh.cells.length-1),Math.min(active[1],sh.cells[0].length-1)];anchor=active.slice();for(const [k,input] of Object.entries(metaFields))input.value=w[k]??'';const direction=sh.rtl?'rtl':'ltr',directionChanged=viewport.dir!==direction;table.dir=viewport.dir=direction;viewport.style.setProperty('direction',direction,'important');table.style.setProperty('direction',direction,'important');sheetDirection.setAttribute('aria-pressed',String(sh.rtl));table.classList.toggle('freeze',sh.freeze);table.replaceChildren();cellsOnScreen=new Map();painted=new Set();const cols=el('colgroup'),rowHeader=el('col');rowHeader.style.width='44px';cols.append(rowHeader);table.style.setProperty('width',(44+Array.from({length:sh.cells[0].length},(_,c)=>sh.widths[c]||120).reduce((a,b)=>a+b,0))+'px','important');for(let c=0;c<sh.cells[0].length;c++){const n=el('col');n.style.width=(sh.widths[c]||120)+'px';cols.append(n)}table.append(cols);const head=el('thead'),tr=el('tr');tr.append(el('th',''));for(let c=0;c<sh.cells[0].length;c++){const th=el('th',g.col(c));th.onclick=()=>{extraRanges=[];anchor=[0,c];active=[sh.cells.length-1,c];paint()};resizeHeader(th,c,()=>sh.widths[c]||120);tr.append(th)}head.append(tr);table.append(head);
  const body=el('tbody'),covered=new Set(),starts=new Map(),filter=filters.get(sh.name);for(const m of sh.merges){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])covered.add(r+','+c)}
  table.append(body);
  const large=sh.cells.length*sh.cells[0].length>20000,visible=Array.from({length:sh.cells.length},(_,r)=>r).filter(r=>!large||!r||!filter||String(ev(r,filter.column)).toLowerCase().includes(filter.value));
@@ -88,9 +90,9 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
   body.append(tr);
  };
  let prior='',renderedWindow=null;
- function drawWindow(force=false){
+ function drawWindow(force=false,top=viewport.scrollTop){
   if(s()!==sh||editing)return;
-  const y=Math.max(0,viewport.scrollTop),view=Math.max(200,viewport.clientHeight||500),find=y=>{let lo=0,hi=visible.length;while(lo<hi){const m=(lo+hi)>>1;if(offsets[m+1]<=y)lo=m+1;else hi=m}return Math.min(visible.length-1,lo)};
+  const y=Math.max(0,Math.min(top,offsets.at(-1))),view=Math.max(200,viewport.clientHeight||500),find=y=>{let lo=0,hi=visible.length;while(lo<hi){const m=(lo+hi)>>1;if(offsets[m+1]<=y)lo=m+1;else hi=m}return Math.min(visible.length-1,lo)};
   const first=find(y),last=find(y+view);
   // An overlapping viewport can keep the current rows and let the browser scroll them.
   if(large&&!force&&renderedWindow&&
@@ -103,14 +105,17 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
   let changed=true;while(changed){changed=false;for(const m of sh.merges){const a=index.get(m[0]),b=index.get(m[2]);if(a===undefined||b===undefined)continue;if(a<frozen&&b>=frozen){frozen=b+1;changed=true}if(a<hi&&b>=lo){const nextLo=Math.min(lo,a),nextHi=Math.max(hi,b+1);if(nextLo!==lo||nextHi!==hi){lo=nextLo;hi=nextHi;changed=true}}}}
   if(frozen>=lo){lo=0;hi=Math.max(hi,frozen);frozen=0}
   const stamp=lo+':'+hi+':'+frozen;if(!force&&prior===stamp)return;prior=stamp;renderedWindow={lo,hi};
-  const top=viewport.scrollTop;body.replaceChildren();cellsOnScreen=new Map();painted=new Set();
+  body.replaceChildren();cellsOnScreen=new Map();painted=new Set();
   const spacer=(a,b)=>{if(a>=b)return;const tr=el('tr',undefined,{'aria-hidden':'true',class:'dm-virtual-spacer'}),td=el('td',undefined,{colspan:sh.cells[0].length+1});td.style.height=(offsets[b]-offsets[a])+'px';tr.append(td);body.append(tr)};
   for(let i=0;i<frozen;i++)createRow(visible[i]);spacer(frozen,lo);
   for(let i=lo;i<hi;i++)createRow(visible[i]);spacer(hi,visible.length);
   setFrozenCells(sh,head,body);if(large)viewport.scrollTop=top;paint();
  }
  virtual=large?{positions,draw:drawWindow}:null;
- table.classList.toggle('dm-virtual-table',large);drawWindow(true);if(directionChanged){viewport.scrollLeft=0;requestAnimationFrame(()=>{if(s()===sh&&viewport.dir===direction)viewport.scrollLeft=0})}
+ table.classList.toggle('dm-virtual-table',large);drawWindow(true,previousTop);
+ if(!large)viewport.scrollTop=previousTop;
+ viewport.scrollLeft=directionChanged?0:previousLeft;
+ if(directionChanged)requestAnimationFrame(()=>{if(s()===sh&&viewport.dir===direction)viewport.scrollLeft=0});
 
  drawTabs();drawSummary();
  const previously=new Set([...sheetChoices.selectedOptions].map(o=>o.value));sheetChoices.replaceChildren(...w.sheets.map(x=>{const o=el('option',x.name,{value:x.name});o.selected=previously.has(x.name)||!previously.size&&x===sh;return o}));paint()}
