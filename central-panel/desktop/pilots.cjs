@@ -18,6 +18,7 @@ const {quickAuditScript}=require('./rebar-quick-audit.cjs');
 const {exactRendererScript}=require('./exact-workspace.cjs');
 const {gridRendererScript}=require('./rebar-grid.cjs');
 const {gridHandlers}=require('./grid-export.cjs');
+const {createGridStorage}=require('./grid-storage.cjs');
 const {openProduced,setting:outputSetting}=require('./output-preferences.cjs');
 const {reportExportScript}=require('./report-exports.cjs');
 const {modalLockScript}=require('./modal-scroll-lock.cjs');
@@ -32,6 +33,9 @@ const repoRoot=path.resolve(__dirname,'..','..');
 function createPilots(win){
  async function notifyOpen(file){const error=await openProduced(file);if(error&&!win.isDestroyed())await dialog.showMessageBox(win,{type:'warning',title:'فایل ذخیره شد',message:'فایل ذخیره شد؛ باز شدن خودکار ناموفق بود.',detail:error,buttons:['تأیید']}).catch(()=>{});}
  const entries=new Map(), exactCad=createExactCad();let sequence=0,active=null,requestedId=null,cadEpoch=0,disposed=false;
+ const storage=createGridStorage(path.join(app.getPath('userData'),'rebar-grid-store'));
+ const gridStorageListener=(e,p)=>{try{const item=entries.get('rebar');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted grid storage');e.returnValue={ok:true,value:storage.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
+ ipcMain.on('panel:grid-storage',gridStorageListener);
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
   const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
   if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
@@ -147,7 +151,7 @@ function createPilots(win){
    return {status:'failed'};
   }
  }
- function dispose(){ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ function dispose(){ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
  return {update,hide,dispose,refreshFonts};
 }
 module.exports={createPilots};

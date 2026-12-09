@@ -46,7 +46,7 @@ function separateSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[
 // references to omitted blank cells or unsupported formulas become the evaluated value.
 function relocate(formula,offset,rows,cols){
  let valid=true;
- const value=formula.replace(/"(?:[^"]|"")*"|(\$?[A-Z]{1,2})(\$?)([1-9]\d{0,2})(?![\w(])/gi,(all,c,abs,r)=>{
+ const value=formula.replace(/"(?:[^"]|"")*"|(\$?[A-Z]{1,2})(\$?)([1-9]\d{0,3})(?![\w(])/gi,(all,c,abs,r)=>{
   if(!c)return all;let coord;try{coord=g.pos(c+abs+r)}catch{valid=false;return all}
   if(coord[0]>=rows||coord[1]>=cols){valid=false;return all}
   return c+abs+(Number(r)+offset);
@@ -183,15 +183,15 @@ function gridHandlers(win){
  return new Map([
  ['grid-output-setting',setting],
  ['grid-clipboard',p=>gridClipboard(p,clipboard)],
- ['grid-preview-xlsx',async raw=>{if(!raw||Buffer.byteLength(JSON.stringify(raw))>8*1024*1024)throw Error('Preview limit');const c=await fontLibrary().get();return exportSheets({...raw,font:c.defaultFont}).out}],
- ['grid-export',async raw=>{if(busy)return {status:'busy'};busy=true;let view;try{if(!raw||Buffer.byteLength(JSON.stringify(raw))>12*1024*1024||!['xlsx','pdf','json'].includes(raw.type))throw Error('Invalid export');
+ ['grid-preview-xlsx',async raw=>{if(!raw||Buffer.byteLength(JSON.stringify(raw))>128*1024*1024)throw Error('Preview limit');const c=await fontLibrary().get();return exportSheets({...raw,font:c.defaultFont}).out}],
+ ['grid-export',async raw=>{if(busy)return {status:'busy'};busy=true;let view;try{if(!raw||Buffer.byteLength(JSON.stringify(raw))>384*1024*1024||!['xlsx','pdf','json'].includes(raw.type))throw Error('Invalid export');
  const fontService=fontLibrary(),catalog=await fontService.get();raw={...raw,font:catalog.defaultFont};
  const name=raw.type==='json'?'rebar-library-backup.json':'rebar-takeoff.'+raw.type;
  if(raw.type==='pdf'){const report=exportSheets(raw),families=[raw.font,...report.out.flatMap(s=>Object.values(s.styles||{}).map(st=>st.font)).filter(Boolean)],css=await fontService.css(families),html=renderGridPdf(raw).replace('</style>',css+'</style>'),ses=session.fromPartition('dm-grid-report');ses.setPermissionCheckHandler(()=>false);ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));ses.webRequest.onBeforeRequest((req,cb)=>cb({cancel:!(req.url.startsWith('data:text/html;base64,')||/^data:font\/(ttf|otf);base64,/.test(req.url))}));view=new WebContentsView({webPreferences:{session:ses,sandbox:true,nodeIntegration:false,javascript:false}});await view.webContents.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));const pdf=await view.webContents.printToPDF({pageSize:raw.paper==='A3'?'A3':'A4',landscape:raw.orientation!=='portrait',printBackground:true,margins:{top:.4,bottom:.4,left:.4,right:.4}});return await showPdfPreview(win,pdf,name)}
  let bytes;if(raw.type==='xlsx')bytes=buildExactXlsx(exportSheets(raw).out);else{lib.workbook(raw.workbook);bytes=Buffer.from(JSON.stringify({version:1,workbook:raw.workbook,records:raw.records,legacy:raw.legacy},null,2),'utf8')}
  const result=await dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:raw.type.toUpperCase(),extensions:[raw.type]}]});if(result.canceled||!result.filePath)return {status:'cancelled'};if(path.extname(result.filePath).toLowerCase()!=='.'+raw.type)throw Error('پسوند نامعتبر');await fs.writeFile(result.filePath,bytes);const openError=await openProduced(result.filePath);return {status:'done',openError}
  }finally{if(view&&!view.webContents.isDestroyed())view.webContents.close();busy=false}}],
- ['grid-read-json',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب فایل جدول یا پشتیبان',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});if(r.canceled||!r.filePaths.length)return null;const p=r.filePaths[0],st=await fs.stat(p);if(!st.isFile()||st.size>12*1024*1024||path.extname(p).toLowerCase()!=='.json')throw Error('فایل نامعتبر');const raw=JSON.parse((await fs.readFile(p,'utf8')).replace(/^\ufeff/,''));if(raw.native||raw.lines)return {cad:true,drawing:path.basename(p),...readCadTable(raw)};return raw}]
+ ['grid-read-json',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب فایل جدول یا پشتیبان',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});if(r.canceled||!r.filePaths.length)return null;const p=r.filePaths[0],st=await fs.stat(p);if(!st.isFile()||st.size>384*1024*1024||path.extname(p).toLowerCase()!=='.json')throw Error('فایل نامعتبر');const raw=JSON.parse((await fs.readFile(p,'utf8')).replace(/^\ufeff/,''));if(raw.native||raw.lines)return {cad:true,drawing:path.basename(p),...readCadTable(raw)};return raw}]
  ])
 }
 module.exports={gridHandlers,exportSheets,renderGridPdf,formatExportValue};

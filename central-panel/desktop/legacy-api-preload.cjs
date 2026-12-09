@@ -6,6 +6,7 @@ const api={
  saveText:(name,text)=>invoke('save-text',{name,text}),
  openText:()=>invoke('open-text'),
  exactPdf:project=>invoke('exact-pdf',project),exactPdfPreview:project=>invoke('exact-pdf-preview',project),reportPreview:()=>invoke('report-preview'),
+ gridStorage:p=>ipcRenderer.sendSync('panel:grid-storage',p),
  gridPreviewXlsx:p=>invoke('grid-preview-xlsx',p),gridExport:p=>invoke('grid-export',p),gridOutputSetting:v=>invoke('grid-output-setting',v),gridClipboard:p=>invoke('grid-clipboard',p),gridReadJson:()=>invoke('grid-read-json'),
  fontCatalog:()=>invoke('font-catalog'),prepareWorkbook:p=>invoke('prepare-workbook',p),
  gridCadRead:()=>invoke('grid-cad-read'),gridCadVerify:scope=>invoke('grid-cad-verify',scope),exactCadRead:request=>invoke('exact-cad-read',request),exactCadProbe:()=>invoke('exact-cad-probe'),exactCadCancel:()=>invoke('exact-cad-cancel'),
