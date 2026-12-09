@@ -44,8 +44,11 @@ jobs:
           if (!(Test-Path 'desktop/.exact-cad-bin/exact-cad-reader.exe')) {
             throw 'CAD bridge was not compiled'
           }
+      - name: Electron UI smoke with synthetic CAD and clipboard
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-phase3-smoke.cjs
       - name: Acceptance scope
         if: always()
         shell: bash
         run: |
-          echo 'Automated tests/build only: live AutoCAD COM, Excel rendering, Electron UI and physical input devices are not accepted by this workflow.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Automated tests/build only: live AutoCAD COM, Excel rendering, full Electron application acceptance and physical input devices are not accepted by this workflow.' >> "$GITHUB_STEP_SUMMARY"
