@@ -5,10 +5,11 @@ const {createRebarReports}=require('../shared/rebar-reports.cjs');
 const {bindFlyout}=require('./grouped-actions.cjs');
 const {readExcelClipboard}=require('./excel-clipboard.cjs');
 const {readExcelFile}=require('./excel-file.cjs');
+const {createShapeLibrary}=require('../shared/shape-library.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const css=readFileSync(path.join(__dirname,'../src/styles/rebar-grid.css'),'utf8');
-function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel,readFileExcel){
+function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel,readFileExcel,createShapes){
  if(document.getElementById('dm-exact-open'))return;
  const g=createGrid(),lib=createLibrary(g),reports=createReports(g),key='dm-grid-rebar-v1',libraryKey='dm-takeoff-library-rebar-v1',legacy='dm-exact-v1:rebar';
  const el=(t,txt,attrs={})=>{const n=document.createElement(t);if(txt!==undefined)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};
@@ -447,8 +448,25 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  viewport.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
  viewport.addEventListener('drop',e=>{if(!e.dataTransfer?.files.length)return;e.preventDefault();if(e.dataTransfer.files.length!==1){message('هر بار یک فایل Excel وارد کنید.');return}openExcelFile(e.dataTransfer.files[0]).catch(e=>message(e.message))});
  const pasteBtn=btn('ورود فایل Excel',()=>filePicker.click());
+ const shapeKey='dm-bend-shapes-v1',shapeLib=createShapes(g);
+ let shapes=[];
+ try{const raw=storage.getItem(shapeKey);if(raw)shapes=shapeLib.validate(JSON.parse(raw))}catch(e){message('کتابخانه اشکال قابل خواندن نیست: '+e.message)}
+ const shapeId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ function openShapes(){
+  const target=cadDestination(),p=el('dialog',undefined,{class:'dm-grid-export dm-report-preview dm-shape-library'}),bar=el('header',undefined,{class:'dm-grid-actions dm-preview-header'}),body=el('div',undefined,{class:'dm-preview-body dm-shape-list'}),notice=el('p','',{role:'status'}),search=input(bar,'جستجوی شکل'),file=el('input',undefined,{type:'file',accept:'.json',hidden:''});
+  let busy=false;
+  const persist=next=>{const v=shapeLib.validate(next);storage.setItem(shapeKey,JSON.stringify(v));shapes=v;draw()};
+  const add=list=>{const next=shapes.slice();let count=0;for(const item of list){if(next.some(v=>v.name===item.name&&JSON.stringify(v.geometry)===JSON.stringify(item.geometry)))continue;next.push({id:shapeId(),name:item.name,geometry:item.geometry});count++}persist(next);return count};
+  function draw(){body.replaceChildren();for(const sh of shapes.filter(s=>s.name.toLowerCase().includes(search.value.toLowerCase()))){const card=el('div',undefined,{class:'dm-shape-card'}),image=el('div',undefined,{class:'dm-shape-art'});showFigures(image,[sh],true);card.append(image,el('strong',sh.name),btn('درج در '+g.address(...target.at),()=>{if(!target.current())throw Error('سلول مقصد تغییر کرده است. دوباره کتابخانه را باز کنید.');const [r,c]=target.at,k=r+','+c;if(s().figures[k]&&!confirm('شکل قبلی جایگزین شود؟'))return;change(()=>{s().figures[k]=[{name:sh.name,handle:sh.id.slice(0,32),geometry:clone(sh.geometry),drawing:''}];s().heights[r]=Math.max(72,s().heights[r]||30)});p.close()}),btn('حذف',()=>{if(confirm('این شکل فقط از کتابخانه حذف شود؟'))persist(shapes.filter(v=>v.id!==sh.id))}));body.append(card)}if(!body.children.length)body.append(el('p','شکل ذخیره‌شده‌ای وجود ندارد. از AutoCAD برداشت کنید یا شکل موجود در سلول را ثبت کنید.'))}
+  const fromCad=btn('برداشت اشکال از AutoCAD',async()=>{if(busy)return;busy=true;fromCad.disabled=true;try{notice.textContent='بلوک‌های شکل خم را در AutoCAD انتخاب کنید.';const res=await window.api.gridCadShapes();if(!p.open)return;if(!['done','empty'].includes(res.status))throw Error(cadErrors[res.code]||res.code||'برداشت لغو شد');const count=add(res.shapes||[]);notice.textContent=count+' شکل ثبت شد؛ '+(res.rejected||0)+' مورد پشتیبانی نشد.'}catch(e){notice.textContent=e.message}finally{busy=false;fromCad.disabled=false}});
+  const current=btn('ثبت شکل سلول فعال',async()=>{if(!target.current())throw Error('سلول مقصد تغییر کرده است.');const figures=s().figures[target.at.join(',')]||[];const valid=figures.filter(v=>v.geometry);if(!valid.length)throw Error('این سلول شکل هندسی ندارد.');const count=add(valid.map(v=>({name:v.name,geometry:v.geometry})));notice.textContent=count+' شکل جدید ثبت شد.'});
+  const importJson=btn('ورود کتابخانه JSON',()=>file.click());file.onchange=async()=>{const selected=file.files?.[0];file.value='';if(!selected)return;try{if(selected.size>16*1024*1024)throw Error('حجم کتابخانه زیاد است');const raw=JSON.parse(await selected.text()),list=shapeLib.validate(raw.shapes??raw);notice.textContent=add(list)+' شکل وارد شد.'}catch(e){notice.textContent=e.message}};
+  const exportJson=btn('خروجی کتابخانه JSON',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,shapes})],{type:'application/json'}));const a=el('a',undefined,{href:url,download:'bend-shapes.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)});
+  bar.prepend(el('h3','کتابخانه اشکال خم'));bar.append(fromCad,current,importJson,exportJson,btn('بازگشت',()=>p.close()),file);p.append(bar,notice,body);search.oninput=draw;draw();document.body.append(p);p.addEventListener('close',()=>{if(busy)window.api.exactCadCancel().catch(()=>{});p.remove()},{once:true});p.showModal()
+ }
+ const shapeButton=btn('اشکال خم',openShapes);
  for(const b of fileButtons)if(b.textContent==='تکثیر شیت')b.remove();
- files.append(flyout('ورود داده','file',[...pick(['خواندن جدول از AutoCAD']),pasteBtn]),flyout('خروجی','export',pick(['Excel','PDF'])),flyout('مدیریت','save',pick(['ذخیره','جدول جدید','ثبت نسخه در کتابخانه'])));
+ files.append(flyout('ورود داده','file',[...pick(['خواندن جدول از AutoCAD']),pasteBtn]),flyout('خروجی','export',pick(['Excel','PDF'])),flyout('مدیریت','save',pick(['ذخیره','جدول جدید','ثبت نسخه در کتابخانه'])),shapeButton);
   const landing=el('dialog',undefined,{id:'dm-rebar-landing','aria-label':'انتخاب بخش متره میلگرد'});const intro=el('div',undefined,{class:'dm-rebar-intro'});intro.append(el('small','دفتر فنی / متره و برآورد'),el('h2','متره میلگرد'),el('p','محیط کاری موردنظر را انتخاب کنید.'));
  const cards=el('div',undefined,{class:'dm-rebar-cards'});
  function card(label,desc,icon,fn){const b=btn('',fn);b.className='dm-rebar-card';b.setAttribute('aria-label',label);b.append(makeIcon(icon),el('strong',label),el('small',desc));return b}
@@ -464,5 +482,5 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));const fallback=files.querySelectorAll('button');for(const b of fallback)if(b.textContent==='ورود فایل لیسپ JSON')b.remove();for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryDialog.insertBefore(backup,libraryStatus);
  showLanding();
 }
-function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+','+readExcelFile.toString()+');'}
+function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+','+readExcelFile.toString()+','+createShapeLibrary.toString()+');'}
 module.exports={gridRendererScript,installRebarGrid};

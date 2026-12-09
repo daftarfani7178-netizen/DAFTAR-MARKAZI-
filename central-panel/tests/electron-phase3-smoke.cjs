@@ -38,6 +38,7 @@ async function exercise(){
  const sh=book().sheets[0];assert(sh.cells[4][3]==='001'&&sh.figures['4,4'][0].geometry.paths.length===1,'CAD import persisted');
  assert(cell(4,4).querySelector('svg.dm-cad-shape polyline'),'CAD geometry not rendered in cell');
  assert(window.verified===1,'CAD scope not verified exactly once');
+ select(4,4);click(d,'اشکال خم');const shapeDialog=document.querySelector('.dm-shape-library[open]');assert(shapeDialog,'Shape library');click(shapeDialog,'ثبت شکل سلول فعال');await tick();assert(shapeDialog.querySelector('.dm-shape-card svg polyline'),'Saved actual shape geometry');click(shapeDialog,'بازگشت');await tick();select(4,5);click(d,'اشکال خم');const shapeDialog2=document.querySelector('.dm-shape-library[open]');click(shapeDialog2,'درج در F5');await tick();assert(book().sheets[0].figures['4,5'][0].geometry.paths.length===1,'Shape reuse persists');
  // Exercise real renderer controls after the import. Fresh sheet isolates destructive actions.
  click(d,'+ شیت');await tick();edit(0,0,'16');edit(0,1,'=A1*2');
  const activeSheet=()=>{const b=book();return b.sheets[b.active]};

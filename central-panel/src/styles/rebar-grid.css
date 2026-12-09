@@ -92,3 +92,11 @@
 #dm-grid-dialog .dm-virtual-table .dm-virtual-spacer td{padding:0!important;border:0!important;background:transparent!important;line-height:0!important}
 #dm-grid-dialog .dm-virtual-table thead th{position:sticky;top:0;z-index:2}
 }
+
+@media screen{
+.dm-shape-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;padding:8px}
+.dm-shape-card{display:grid;gap:8px;border:1px solid var(--dm-border);border-radius:8px;padding:10px;background:var(--dm-surface)}
+.dm-shape-art{height:100px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--dm-bg);border:1px solid var(--dm-border);border-radius:6px}
+.dm-shape-art svg{max-width:100%;max-height:90px}
+.dm-shape-card strong{overflow-wrap:anywhere}
+}
