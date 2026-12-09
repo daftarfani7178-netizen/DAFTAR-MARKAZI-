@@ -1,10 +1,11 @@
 'use strict';
 const {createGrid}=require('../shared/grid-core.cjs');
 const {createTakeoffLibrary}=require('../shared/takeoff-library.cjs');
+const {bindFlyout}=require('./grouped-actions.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const css=readFileSync(path.join(__dirname,'../src/styles/rebar-grid.css'),'utf8');
-function installRebarGrid(createGrid,createLibrary,css){
+function installRebarGrid(createGrid,createLibrary,css,bind){
  if(document.getElementById('dm-exact-open'))return;
  const g=createGrid(),lib=createLibrary(g),key='dm-grid-rebar-v1',libraryKey='dm-takeoff-library-rebar-v1',legacy='dm-exact-v1:rebar';
  const el=(t,txt,attrs={})=>{const n=document.createElement(t);if(txt!==undefined)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};
@@ -104,7 +105,7 @@ function installRebarGrid(createGrid,createLibrary,css){
   const value=prompt('فیلتر ستون '+g.col(active[1])+' (خالی = پاک کردن)');if(value===null)return;
   if(value)filters.set(s().name,{column:active[1],value:value.toLowerCase()});else filters.delete(s().name);render();
  }));
- format.append(btn('Bold',()=>toggle('bold')),btn('Italic',()=>toggle('italic')),btn('Underline',()=>toggle('underline')),btn('کادر',()=>toggle('border')),btn('شکستن متن',()=>toggle('wrap')));
+ format.append(btn('ضخیم',()=>toggle('bold')),btn('مورب',()=>toggle('italic')),btn('زیرخط',()=>toggle('underline')),btn('کادر',()=>toggle('border')),btn('شکستن متن',()=>toggle('wrap')));
  const borderPreset=select(format,'کادر',[['','انتخاب'],['all','کامل'],['outside','بیرونی'],['inside','داخلی'],['top','بالا'],['right','راست'],['bottom','پایین'],['left','چپ'],['clear','حذف کادر']]);
  borderPreset.onchange=()=>{const preset=borderPreset.value;borderPreset.value='';if(!preset)return;change(()=>{const [r0,c0,r1,c1]=bounds();for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const k=r+','+c,outer={top:r===r0,right:c===c1,bottom:r===r1,left:c===c0};const borders=Object.keys(outer).filter(side=>preset==='all'||preset===side||preset==='outside'&&outer[side]||preset==='inside'&&!outer[side]);s().styles[k]={...s().styles[k],borders};}})};
  format.append(btn('جداکننده هزارگان',()=>toggle('thousands')),btn('جهت متن RTL',()=>styleRange({direction:'rtl'})),btn('جهت متن LTR',()=>styleRange({direction:'ltr'})));
@@ -173,7 +174,7 @@ function installRebarGrid(createGrid,createLibrary,css){
  }
 
  function showFigures(cell,figures){for(const figure of figures||[]){const name=figure.name+' · '+figure.handle;cell.append(el('small',name,{class:'dm-cad-figure',title:(figure.drawing?figure.drawing+' | ':'')+name}))}}
- const cadErrors={BUSY:'AutoCAD یا یک برداشت دیگر مشغول است.',NOT_CONNECTED:'AutoCAD باز یا در دسترس نیست.',DRAWING_CHANGED:'نقشه یا تنظیمات اتصال تغییر کرده است.',UNSAFE_SECURELOAD:'SECURELOAD باید ۱ یا ۲ باشد.',INVALID_TABLE:'یک جدول کامل و اشیای متعلق به همان جدول را انتخاب کنید.',CAD_GRID_LIMIT:'جدول کامل یا در محدودهٔ مجاز انتخاب نشده است.',CAD_PARTIAL_BORDER:'یکی از مرزهای جدول ناقص است.',CAD_OPEN_BORDER:'کادر بیرونی جدول کامل نیست.',CAD_TEXT_OUTSIDE:'بخشی از انتخاب خارج از جدول است.',CAD_NONORTHOGONAL:'در انتخاب، خطی با جهت ناسازگار با جدول وجود دارد.',CAD_TEXT_ON_BORDER:'جای یک نوشته یا شکل روی مرز سلول مبهم است.'};
+ const cadErrors={BUSY:'AutoCAD یا یک برداشت دیگر مشغول است.',NOT_CONNECTED:'AutoCAD باز یا در دسترس نیست.',TIMEOUT:'AutoCAD در مهلت اتصال یا خواندن جدول پاسخ نداد.',READ_FAILED:'ارتباط با AutoCAD در هنگام خواندن جدول قطع شد.',DRAWING_CHANGED:'نقشه یا تنظیمات اتصال تغییر کرده است.',UNSAFE_SECURELOAD:'SECURELOAD باید ۱ یا ۲ باشد.',INVALID_TABLE:'یک جدول کامل و اشیای متعلق به همان جدول را انتخاب کنید.',CAD_GRID_LIMIT:'جدول کامل یا در محدودهٔ مجاز انتخاب نشده است.',CAD_PARTIAL_BORDER:'یکی از مرزهای جدول ناقص است.',CAD_OPEN_BORDER:'کادر بیرونی جدول کامل نیست.',CAD_TEXT_OUTSIDE:'بخشی از انتخاب خارج از جدول است.',CAD_NONORTHOGONAL:'در انتخاب، خطی با جهت ناسازگار با جدول وجود دارد.',CAD_TEXT_ON_BORDER:'جای یک نوشته یا شکل روی مرز سلول مبهم است.'};
  function cadDestination(){const at=active.slice(),sheet=s(),snapshot=JSON.stringify(w);return {at,current:()=>d.open&&sheet===s()&&at.every((v,i)=>active[i]===v)&&snapshot===JSON.stringify(w)}}
  function previewCad(res,destination){
  const {at:dest,current}=destination;
@@ -227,12 +228,10 @@ function installRebarGrid(createGrid,createLibrary,css){
  file:'M5 3h10l4 4v14H5z M14 3v6h5',export:'M12 3v13 M7 8l5-5 5 5 M4 13v8h16v-8',save:'M4 3h13l3 3v15H4z M8 3v6h8V3 M8 21v-8h8v8',settings:'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6'
  };
  function makeIcon(name){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');p.setAttribute('d',paths[name]||paths.file);svg.append(p);return svg}
- const iconMap={'کپی':'copy','برش':'cut','چسباندن':'paste','چسباندن مقادیر':'paste','کپی مقادیر':'copy','واگرد':'undo','بازانجام':'redo','پاک کردن':'clear','پرکردن پایین':'down','پرکردن راست':'rightArrow','جایگزینی متن':'replace','مرتب‌سازی صعودی':'sort','فیلتر ستون':'filter','Bold':'bold','Italic':'italic','Underline':'underline','کادر':'border','شکستن متن':'wrap','جداکننده هزارگان':'number','جهت متن RTL':'direction','جهت متن LTR':'direction','چپ‌چین':'left','وسط‌چین':'center','راست‌چین':'right','جهت شیت RTL/LTR':'direction','ثابت کردن سربرگ':'freeze','+ سطر':'addRow','+ ستون':'addCol','عرض ستون':'width','ارتفاع سطر':'height','ادغام':'merge','جداسازی':'split','جستجو':'search','درج سطر':'addRow','درج ستون':'addCol','حذف سطر':'clear','حذف ستون':'clear','جمع محدوده':'sum','ثابت کردن تا سلول فعال':'freeze','لغو ثابت کردن':'freeze'};
+ const iconMap={'کپی':'copy','برش':'cut','چسباندن':'paste','چسباندن مقادیر':'paste','کپی مقادیر':'copy','واگرد':'undo','بازانجام':'redo','پاک کردن':'clear','پرکردن پایین':'down','پرکردن راست':'rightArrow','جایگزینی متن':'replace','مرتب‌سازی صعودی':'sort','فیلتر ستون':'filter','ضخیم':'bold','مورب':'italic','زیرخط':'underline','کادر':'border','شکستن متن':'wrap','جداکننده هزارگان':'number','جهت متن RTL':'direction','جهت متن LTR':'direction','چپ‌چین':'left','وسط‌چین':'center','راست‌چین':'right','جهت شیت RTL/LTR':'direction','ثابت کردن سربرگ':'freeze','+ سطر':'addRow','+ ستون':'addCol','عرض ستون':'width','ارتفاع سطر':'height','ادغام':'merge','جداسازی':'split','جستجو':'search','درج سطر':'addRow','درج ستون':'addCol','حذف سطر':'clear','حذف ستون':'clear','جمع محدوده':'sum','ثابت کردن تا سلول فعال':'freeze','لغو ثابت کردن':'freeze'};
  const shortcuts={'کپی':'Ctrl+C','برش':'Ctrl+X','چسباندن':'Ctrl+V','واگرد':'Ctrl+Z','بازانجام':'Ctrl+Y'};
  for(const group of [tools,format,layout])for(const b of group.querySelectorAll('button')){const label=b.textContent;if(!iconMap[label])continue;b.title=label+(shortcuts[label]?' — '+shortcuts[label]:'');b.setAttribute('aria-label',label);b.classList.add('dm-ribbon-icon');b.replaceChildren(makeIcon(iconMap[label]));}
- function flyout(label,icon,buttons){const wrap=el('div',undefined,{class:'dm-flyout'}),menu=el('div',undefined,{class:'dm-flyout-menu',hidden:''});const trigger=el('button',undefined,{type:'button','aria-expanded':'false'});trigger.append(makeIcon(icon),el('span',label),el('span','⌄',{'aria-hidden':'true'}));let timer;
-  const show=()=>{clearTimeout(timer);menu.hidden=false;trigger.setAttribute('aria-expanded','true');const r=trigger.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-menu.offsetWidth-8,r.right-menu.offsetWidth))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-menu.offsetHeight-8,r.bottom))+'px'},hide=()=>{clearTimeout(timer);menu.hidden=true;trigger.setAttribute('aria-expanded','false')};
-  wrap.addEventListener('pointerenter',show);wrap.addEventListener('pointerleave',()=>{clearTimeout(timer);timer=setTimeout(hide,220)});menu.addEventListener('pointerenter',()=>clearTimeout(timer));menu.addEventListener('pointerleave',()=>{clearTimeout(timer);timer=setTimeout(hide,220)});trigger.onclick=()=>{if(menu.hidden)show();else if(!wrap.matches(':hover'))hide()};trigger.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();show();menu.querySelector('button')?.focus()}};wrap.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();hide();trigger.focus()}};wrap.addEventListener('focusout',e=>{if(!wrap.contains(e.relatedTarget))hide()});document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target))hide()});for(const b of buttons){menu.append(b);b.addEventListener('click',hide)}wrap.append(trigger,menu);return wrap
+ function flyout(label,icon,buttons){const wrap=el('div',undefined,{class:'dm-flyout'}),menu=el('div',undefined,{class:'dm-flyout-menu',hidden:''});const trigger=el('button',undefined,{type:'button','aria-expanded':'false',title:label});trigger.append(makeIcon(icon),el('span',label),el('span','⌄',{'aria-hidden':'true'}));menu.append(...buttons);wrap.append(trigger,menu);bind(wrap,trigger,menu);return wrap
  }
  const fileButtons=[...files.querySelectorAll('button')],pick=names=>fileButtons.filter(b=>names.includes(b.textContent));
  const pasteBtn=btn('چسباندن از Excel',()=>pasteClipboard(false));
@@ -252,5 +251,5 @@ function installRebarGrid(createGrid,createLibrary,css){
  const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));const fallback=files.querySelectorAll('button');for(const b of fallback)if(b.textContent==='ورود فایل لیسپ JSON'){b.textContent='ورود جدول از فایل واسط AutoLISP';const advanced=flyout('روش پیشرفته','settings',[b]);files.append(advanced);break;}for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryDialog.insertBefore(backup,libraryStatus);
  showLanding();
 }
-function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+JSON.stringify(css)+');'}
+function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+');'}
 module.exports={gridRendererScript,installRebarGrid};

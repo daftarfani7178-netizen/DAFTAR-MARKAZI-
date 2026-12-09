@@ -12,7 +12,7 @@ function correspondenceHandlers(win,root){
  const lib=name=>require(path.join(root,'lib',name));
  const base=path.join(app.getPath('userData'),'pilot-data','correspondence'),templates=path.join(base,'templates'),output=path.join(base,'exports');
  const settingsFile=path.join(base,'settings.json'),archiveFile=path.join(base,'archive.json'),tplFile=path.join(templates,'index.json');
- let chosenFolder=null,queue=Promise.resolve();
+ let chosenFolder=null,queue=Promise.resolve(),preparedWorkbook=null;
  async function read(file,fallback){try{const v=JSON.parse(await fs.readFile(file,'utf8'));return v??fallback}catch(e){if(e.code==='ENOENT')return fallback;throw e}}
  async function write(file,value){await fs.mkdir(path.dirname(file),{recursive:true});const tmp=file+'.'+id()+'.tmp';try{await fs.writeFile(tmp,JSON.stringify(value,null,2),'utf8');await fs.rename(tmp,file)}finally{await fs.rm(tmp,{force:true}).catch(()=>{})}}
  async function list(file){const v=await read(file,[]);if(!Array.isArray(v))throw Error('Invalid pilot data');return v}
@@ -61,6 +61,17 @@ function correspondenceHandlers(win,root){
    return await wc.printToPDF({pageSize:'A4',printBackground:true,displayHeaderFooter:!bg,headerTemplate:'<div></div>',footerTemplate:footer,margins:bg?{top:0,bottom:0,left:0,right:0}:{top:.72,bottom:.78,left:.72,right:.72},preferCSSPageSize:false,generateDocumentOutline:false});
   }finally{if(!wc.isDestroyed())wc.close()}
  }
+ async function buildWorkbook(doc,template,meta){
+  return template?lib('template').applyXlsxTemplate(await fs.readFile(tplPath(template)),doc,meta):lib('xlsx').buildXlsx(doc);
+ }
+ async function previewWorkbook({doc,templateId}={}){
+  if(!docOk(doc))throw Error('نامه برای پیش‌نمایش معتبر نیست.');
+  const template=templateId?await findTemplate(templateId):null;
+  if(templateId&&template?.kind!=='xlsx')throw Error('قالب Excel معتبر نیست.');
+  const bytes=await buildWorkbook(doc,template,lib('compose').compose(doc));
+  preparedWorkbook={key:JSON.stringify([doc,templateId||null]),bytes};
+  return new Uint8Array(bytes);
+ }
  async function exportRun(payload={}){
   const {doc,format,forceDialog,templateId}=payload;if(!docOk(doc)||!has(kinds,format))return error('bad-request');
   const s=await settings(),meta=lib('compose').compose(doc),name=buildBaseName(doc,meta,s.namePatterns),t=templateId?await findTemplate(templateId):null;
@@ -73,7 +84,10 @@ function correspondenceHandlers(win,root){
   if(path.extname(target).toLowerCase()!=='.'+format)return error('پسوند فایل نامعتبر است.');
   let buf;
   if(format==='docx')buf=t?lib('template').applyDocxTemplate(await fs.readFile(tplPath(t)),doc,meta):lib('docx').buildDocx(doc);
-  else if(format==='xlsx')buf=t?lib('template').applyXlsxTemplate(await fs.readFile(tplPath(t)),doc,meta):lib('xlsx').buildXlsx(doc);
+  else if(format==='xlsx'){
+   const prepared=preparedWorkbook;preparedWorkbook=null;
+   buf=prepared?.key===JSON.stringify([doc,templateId||null])?prepared.bytes:await buildWorkbook(doc,t,meta);
+  }
   else buf=await printPdf(doc,await background(t),t?.padTop||1);
   await fs.writeFile(target,buf);
   const stat=await fs.stat(target),entry={id:id(),kind:doc.kind,subKind:doc.subKind||null,kindLabel:meta.kindLabel,title:meta.title||'بدون عنوان',subtitle:meta.subtitle||'',number:doc.fields.number||'',date:doc.fields.date||'',format,path:target,fileName:path.basename(target),size:stat.size,createdAt:new Date().toISOString(),templateId:t?.id||null,templateName:t?.name||null,doc};
@@ -95,7 +109,7 @@ function correspondenceHandlers(win,root){
  ['dialog:pickFolder',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب پوشه ذخیره خروجی‌ها',properties:['openDirectory','createDirectory'],defaultPath:await folder()});if(r.canceled||!r.filePaths.length)return null;chosenFolder=r.filePaths[0];return chosenFolder}],
  ['preview:html',async doc=>{if(!docOk(doc))throw Error('bad-request');return lib('pdf').buildHtml(doc,true)}],
  ['name:preview',async ({doc,patterns}={})=>{if(!docOk(doc))return error('bad-request');return {ok:true,name:buildBaseName(doc,lib('compose').compose(doc),patterns|| (await settings()).namePatterns)}}],
- ['export:run',exportRun],['tpl:list',async()=>({list:await list(tplFile),limit:100})],['tpl:pick',pickTemplates],['tpl:addPaths',unavailable],['tpl:remove',p=>mutateTemplate(p,'remove')],['tpl:rename',p=>mutateTemplate(p,'rename')],['tpl:setPad',p=>mutateTemplate(p,'pad')],['tpl:open',unavailable],['tpl:thumb',async ({id:key}={})=>{const dataUrl=await background(await findTemplate(key));return dataUrl?{ok:true,dataUrl}:{ok:false}}]
+ ['export:run',exportRun],['export:preview-workbook',previewWorkbook],['tpl:list',async()=>({list:await list(tplFile),limit:100})],['tpl:pick',pickTemplates],['tpl:addPaths',unavailable],['tpl:remove',p=>mutateTemplate(p,'remove')],['tpl:rename',p=>mutateTemplate(p,'rename')],['tpl:setPad',p=>mutateTemplate(p,'pad')],['tpl:open',unavailable],['tpl:thumb',async ({id:key}={})=>{const dataUrl=await background(await findTemplate(key));return dataUrl?{ok:true,dataUrl}:{ok:false}}]
  ]);
  // Serialize mutating operations; no parallel JSON writes or multiple PDF workers.
  return new Map([...handlers].map(([key,fn])=>[key,payload=>{const job=queue.then(()=>fn(payload));queue=job.catch(()=>{});return job}]));

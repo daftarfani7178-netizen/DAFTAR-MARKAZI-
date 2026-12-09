@@ -30,5 +30,5 @@ function createLegacyPreview(win,wc){
  let busy=false;
  return async()=>{if(busy)return {status:'busy'};busy=true;let key;try{key=await wc.insertCSS(printFix,{cssOrigin:'user'});const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true,pageSize:'A4'});return await showPdfPreview(win,pdf,'takeoff-report.pdf')}finally{if(key&&!wc.isDestroyed())await wc.removeInsertedCSS(key);busy=false}};
 }
-function printPreviewScript(){return "(()=>{const b=document.getElementById('btnPrint');if(b){b.textContent='پیش‌نمایش و چاپ PDF';}window.print=async()=>{try{await window.api.reportPreview()}catch(e){alert('پیش‌نمایش ناموفق: '+e.message)}};})();"}
+function printPreviewScript(rename=true){return "(()=>{const b=document.getElementById('btnPrint');if(b&&"+JSON.stringify(rename)+"){b.textContent='پیش‌نمایش و چاپ PDF';}window.print=async()=>{try{await window.api.reportPreview()}catch(e){alert('پیش‌نمایش ناموفق: '+e.message)}};})();"}
 module.exports={showPdfPreview,createLegacyPreview,printPreviewScript,printFix};

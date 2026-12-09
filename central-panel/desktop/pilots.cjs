@@ -20,6 +20,7 @@ const {openProduced,setting:outputSetting}=require('./output-preferences.cjs');
 const {reportExportScript}=require('./report-exports.cjs');
 const {modalLockScript}=require('./modal-scroll-lock.cjs');
 const {groupedActionsScript}=require('./grouped-actions.cjs');
+const {workbookPreviewScript}=require('./workbook-preview.cjs');
 const {createLegacyPreview,printPreviewScript}=require('./pdf-preview.cjs');
 const {createExactReportHandler}=require('./exact-report.cjs');
 const {createExactCad}=require('./exact-cad.cjs');
@@ -53,8 +54,8 @@ function createPilots(win){
   ses.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   ses.setPermissionCheckHandler(()=>false);
   ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,entry,resources)}));
-  const exact=id==='rebar'||id==='concrete';
-  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge||exact?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
+  const exact=id==='rebar'||id==='concrete',checklists=id==='checklists-permit'||id==='checklists-asbuilt-shop';
+  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge||exact||checklists?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
   const item={view,ready:null,module,entry,failed:false,handlers:null,theme:null,themeKey:null,themeQueue:Promise.resolve()};
   entries.set(id,item);view.setVisible(false);win.contentView.addChildView(view);
   const wc=view.webContents;
@@ -81,6 +82,8 @@ function createPilots(win){
    for(const resource of module.verified||[])await verifyFile(path.join(repoRoot,resource.path),resource.blob);
    if(module.bridge==='concrete')item.handlers=concreteHandlers(win);
    if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
+   if(checklists||id==='correspondence'){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);}
+   if(checklists)item.handlers.set('report-preview',createLegacyPreview(win,wc));
    if(exact){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
    if(disposed)throw Error('Host closed');
@@ -90,6 +93,8 @@ function createPilots(win){
    if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}
    await wc.executeJavaScript(modalLockScript(id));
    if(id==='rebar'||id==='concrete'){await wc.executeJavaScript(id==='rebar'?gridRendererScript():exactRendererScript(id));await wc.executeJavaScript(reportExportScript(id));await wc.executeJavaScript(printPreviewScript());}
+   if(checklists)await wc.executeJavaScript(printPreviewScript(false));
+   if(id==='checklists-permit'||id==='correspondence')await wc.executeJavaScript(workbookPreviewScript(id));
    await wc.executeJavaScript(groupedActionsScript(id));
   })();
   return item;
