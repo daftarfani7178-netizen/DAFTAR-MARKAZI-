@@ -55,7 +55,7 @@ function unifiedReport(raw){
  const detail=out.filter(s=>s.grid),sum=raw.summary??[],width=Math.max(8,...detail.map(s=>Math.max(...s.rows.map(r=>r.length))));
  if(!Array.isArray(sum)||sum.length>100||sum.some(r=>![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.diameter<=0||r.kg<0||r.orderKg<r.kg))throw Error('خلاصه نامعتبر');
  const sheet={name:'گزارش متره میلگرد',rows:[],grid:true,unified:true,rtl:true,styles:{},merges:[],figures:{},formulas:{},widths:{},heights:{},orientation:raw.orientation,paper:raw.paper};
- const base={font:'Tahoma',size:11,align:'center',vertical:'middle',wrap:true};
+ const base={font:'Tahoma',size:11,align:'center',vertical:'middle',wrap:true,color:'#1d1c1a',fill:'#ffffff',border:true};
  for(let c=0;c<width;c++)sheet.widths[c]=Math.max(100,Math.min(240,Math.max(...detail.map(d=>d.widths?.[c]||120))));
  function addRow(values,style={}){
   const r=sheet.rows.length;sheet.rows.push(Array.from({length:width},(_,c)=>values[c]??''));
@@ -102,6 +102,18 @@ function unifiedReport(raw){
  const markerSheet=out.find(s=>s.name.startsWith('نشان شکل‌های CAD')&&s.report);
  if(markerSheet){heading('مراجع شکل‌های CAD');for(const [i,row] of markerSheet.rows.entries())addRow(row,i===0?{bold:true,fill:'#eef0ff'}:{})}
  // Summary is stored in the library and displayed only on demand, never appended to a report.
+ // Merged ranges have only their outside edges, while the report frame and headings are heavier.
+ const last=sheet.rows.length-1,owners=new Map();
+ for(const m of sheet.merges)for(let rr=m[0];rr<=m[2];rr++)for(let cc=m[1];cc<=m[3];cc++)owners.set(rr+','+cc,m);
+ for(let rr=0;rr<=last;rr++)for(let cc=0;cc<width;cc++){
+  const k=rr+','+cc,st=sheet.styles[k],m=owners.get(k),outer={top:rr===0,bottom:rr===last,left:cc===0,right:cc===width-1};
+  st.border=true;delete st.borders;
+  st.borderEdges=Object.fromEntries(Object.entries(outer).map(([side,frame])=>{
+   const boundary=!m||(side==='top'?rr===m[0]:side==='bottom'?rr===m[2]:side==='left'?cc===m[1]:cc===m[3]);
+   return [side,!boundary?'none':frame||m?'medium':'thin'];
+  }));
+  if(m&&(rr!==m[0]||cc!==m[1])){const master=sheet.styles[m[0]+','+m[1]];st.fill=master.fill;st.color=master.color}
+ }
  return {w,out:[sheet]};
 }
 function exportSheets(raw){return raw.unified===true?unifiedReport(raw):separateSheets(raw)}
@@ -124,9 +136,9 @@ function renderGridPdf(raw){
   for(const m of merges){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])covered.add(r+','+c)}
   const bands=[];for(let start=0;start<width;){let end=Math.min(start+maxCols,width);if(end<width){while(end>start&&merges.some(m=>m[1]<end&&m[3]>=end))end--;if(end===start){end=Math.min(start+maxCols,width);while(merges.some(m=>m[1]<end&&m[3]>=end))end++;}}bands.push([start,end]);start=end;}
   return bands.map(([start,end])=>{
-   const rows=s.rows.map((row,r)=>{if(repeatTitles.has(r)){const st=s.styles?.[r+',0']||{};return '<tr><td colspan="'+(end-start)+'" style="font-weight:bold;background:'+(st.fill||'#eef0ff')+';color:'+(st.color||'#1d1c1a')+'">'+esc(row[0])+'</td></tr>'}return '<tr>'+Array.from({length:end-start},(_,offset)=>{
+   const rows=s.rows.map((row,r)=>{if(repeatTitles.has(r)){const st=s.styles?.[r+',0']||{};return '<tr><td colspan="'+(end-start)+'" style="border:2px solid #474747;font-weight:bold;background:'+(st.fill||'#eef0ff')+';color:'+(st.color||'#1d1c1a')+'">'+esc(row[0])+'</td></tr>'}return '<tr>'+Array.from({length:end-start},(_,offset)=>{
     const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
-    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':''].filter(Boolean).join(';');
+    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':'',...Object.entries(st.borderEdges||{}).map(([side,v])=>'border-'+side+':'+(m||v==='medium'?'2px':'1px')+' solid '+(!m&&v==='none'?'transparent':'#474747'))].filter(Boolean).join(';');
     const value=formatExportValue(row[c],st);
     return '<td'+attr+' style="'+styles+'">'+esc(value)+figureMarkup(s.figures?.[k],s.unified)+'</td>';
    }).join('')+'</tr>'});

@@ -10,7 +10,7 @@ function buildExactXlsx(sheets){
  const styled=sheets.some(s=>s.report===true||s.grid===true);
  const gridStyles=new Map(),extraFonts=[],extraFills=[],extraXfs=[],extraBorders=[],borderIds=new Map();
  const sideNames=['left','right','top','bottom'];
- function borderOf(st){if(!st.borders)return st.border===false?0:1;const k=sideNames.filter(side=>st.borders.includes(side)).join(',');if(!k)return 0;if(!borderIds.has(k)){borderIds.set(k,2+extraBorders.length);extraBorders.push('<border>'+sideNames.map(side=>st.borders.includes(side)?'<'+side+' style="thin"><color rgb="FF858078"/></'+side+'>':'<'+side+'/>').join('')+'<diagonal/></border>');}return borderIds.get(k);}
+ function borderOf(st){if(st.borderEdges){const k=JSON.stringify(sideNames.map(s=>st.borderEdges[s]||'thin'));if(!borderIds.has(k)){borderIds.set(k,2+extraBorders.length);extraBorders.push('<border>'+sideNames.map(s=>{const v=st.borderEdges[s];return v==='none'?'<'+s+'/>':'<'+s+' style="'+(v==='medium'?'medium':'thin')+'"><color rgb="FF474747"/></'+s+'>'}).join('')+'<diagonal/></border>')}return borderIds.get(k)}if(!st.borders)return st.border===false?0:1;const k=sideNames.filter(side=>st.borders.includes(side)).join(',');if(!k)return 0;if(!borderIds.has(k)){borderIds.set(k,2+extraBorders.length);extraBorders.push('<border>'+sideNames.map(side=>st.borders.includes(side)?'<'+side+' style="thin"><color rgb="FF858078"/></'+side+'>':'<'+side+'/>').join('')+'<diagonal/></border>');}return borderIds.get(k);}
 
  const wholeDisplay=new Intl.NumberFormat("en-US",{maximumFractionDigits:2,useGrouping:false});
  const whole=v=>typeof v==="number"&&Number.isFinite(v)&&!wholeDisplay.format(v).includes(".");
