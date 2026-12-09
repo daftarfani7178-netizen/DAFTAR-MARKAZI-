@@ -1,0 +1,64 @@
+'use strict';
+// Shared report source for the renderer, persisted library and export service.
+function createRebarReports(g){
+ const normalize=v=>String(v??'').normalize('NFKC').replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[‌‍]/g,' ').trim().toLowerCase();
+ const diameter=h=>/(قطر|سایز|diameter|\bsize\b|^ø$|^φ$)/i.test(h);
+ const weight=h=>/(وزن|weight|mass)/i.test(h)&&!/(واحد طول|واحد وزن|متر طول|کیلو.*متر|kg\s*\/\s*m|unit|per\s*m|\bunit mass\b|متر مربع|در سطح|m²|m2)/i.test(h);
+ const totalWeight=h=>/(کل|مجموع|total)/i.test(h);
+ const unit=h=>/\bkg\b|کیلو\s*گرم|کیلوگرم|\bkilogram/i.test(h)?'kg':/\btonne?s?\b|\bt\b|\bton\b|تن/.test(h)?'t':null;
+ const len=h=>/(طول\s*(برش|شاخه|میلگرد|هر)|cut\s*length|bar\s*length|^length\b|^طول\b)/i.test(h)&&!/(کل|مجموع|total)/.test(h);
+ const lengthUnit=h=>/\bmm\b|میلی\s*متر/.test(h)?'mm':/\bcm\b|سانتی\s*متر/.test(h)?'cm':/\bm\b|\(متر\)|\[متر\]|^طول.*متر$/.test(h)?'m':null;
+ const quantity=h=>/(^تعداد|^عدد$|\bqty\b|\bquantity\b|\bpieces\b|\bcount\b)/i.test(h)&&!/(شاخه|معادل)/.test(h);
+ const isFooter=row=>row.some(v=>/^(?:جمع(?:\s*کل)?|مجموع(?:\s*کل)?|خلاصه(?:\s*میلگرد)?|grand\s*total|total)\s*[:：]?$/i.test(normalize(v)));
+ const nonempty=s=>s.cells.some(row=>row.some(v=>String(v).trim()!==''))||Object.keys(s.figures||{}).length>0;
+ function detect(s){
+  const choices=[];
+  for(let r=0;r<Math.min(40,s.cells.length-1);r++){
+   const h=s.cells[r].map(normalize),find=fn=>h.flatMap((v,i)=>fn(v)?[i]:[]),ds=find(diameter);
+   if(ds.length!==1)continue;
+   let ws=find(weight);const total=ws.filter(i=>totalWeight(h[i]));if(total.length===1)ws=total;
+   const ls=find(len),qs=find(quantity),d=ds[0],du=lengthUnit(h[d])||'mm';
+   const base={start:r+1,diameter:d,diameterUnit:du,waste:0};
+   if(ws.length===1&&unit(h[ws[0]]))choices.push({...base,mode:'weight',weight:ws[0],weightUnit:unit(h[ws[0]])});
+   else if(!ws.length&&ls.length===1&&qs.length===1&&lengthUnit(h[ls[0]]))choices.push({...base,mode:'length',length:ls[0],lengthUnit:lengthUnit(h[ls[0]]),quantity:qs[0]});
+  }
+  if(choices.length!==1)return null;
+  const c=choices[0];let end=s.cells.length-1;while(end>=c.start&&s.cells[end].every(v=>!String(v).trim()))end--;
+  for(let r=c.start;r<=end;r++)if(isFooter(s.cells[r])&&!String(s.cells[r][c.diameter]||'').trim()){end=r-1;break}
+  return end>=c.start?{...c,end}:null;
+ }
+ function summarize(w,names=w.sheets.map(s=>s.name)){
+  const groups=new Map(),errors=[],mappings={};let included=0;
+  for(const s of w.sheets.filter(sh=>names.includes(sh.name))){
+   const manual=w.mapping?.[s.name];
+   if(manual?.include===false||!nonempty(s))continue;
+   const cfg=manual?.mode?manual:detect(s);
+   if(!cfg){errors.push({sheet:s.name,error:'ستون قطر و وزن کل همراه با واحد، یا طول برش و تعداد، مشخص نیست.'});continue}
+   mappings[s.name]=cfg;
+   try{const result=g.summary(s,cfg);if(result.errors.length){errors.push(...result.errors.map(e=>({...e,sheet:s.name})));continue}if(!result.rows.length){errors.push({sheet:s.name,error:'ردیف معتبر میلگرد یافت نشد.'});continue}included++;
+    for(const v of result.rows){const x=groups.get(v.diameter)||{diameter:v.diameter,kg:0,orderKg:0,length:0,pieces:0};x.kg+=v.kg;x.orderKg+=v.orderKg;for(const k of ['length','pieces'])x[k]=x[k]===null||v[k]===null?null:x[k]+v[k];groups.set(v.diameter,x)}
+   }catch(e){errors.push({sheet:s.name,error:e.message})}
+  }
+  const rows=[...groups.values()].sort((a,b)=>a.diameter-b.diameter).map(x=>({...x,equivalentBars:x.length===null?null:Math.ceil(x.length/12)}));
+  return {rows:errors.length?[]:rows,errors,pending:errors.length>0||!included,mappings};
+ }
+ const sumRows=rows=>[['قطر mm','وزن کل kg','وزن سفارش kg','طول کل m','تعداد'],...rows.map(x=>[x.diameter,x.kg,x.orderKg,x.length??'',x.pieces??'']),['جمع کل',rows.reduce((a,x)=>a+x.kg,0),rows.reduce((a,x)=>a+x.orderKg,0),'','']];
+ function quickBook(data,state,labels,project='',title=data.t.name){
+  const rows=[],styles={},merges=[],heights={},widths={0:200,1:110,2:130,3:120,4:140,5:140,6:170,7:160},width=8;
+  const typed=v=>typeof v==='number'?(Number.isFinite(v)?v:(()=>{throw Error('مقدار گزارش نامعتبر')})()):String(v??'');
+  function section(label,head,body){
+   const r=rows.length;rows.push([label,...Array(width-1).fill('')]);merges.push([r,0,r,width-1]);heights[r]=34;styles[r+',0']={bold:true,fill:'#4b5bd6',color:'#ffffff',align:'center'};
+   rows.push([...head,...Array(width-head.length).fill('')]);for(let c=0;c<width;c++)styles[(r+1)+','+c]={bold:true,fill:'#eef0ff',color:'#1d1c1a',align:'center',wrap:true};
+   for(const values of body){const i=rows.length;rows.push([...values.map(typed),...Array(width-values.length).fill('')]);for(let c=0;c<width;c++)styles[i+','+c]={align:'center',vertical:'middle',wrap:true,...(i%2===0?{fill:'#fbfaf8'}:{})};heights[i]=Math.min(160,Math.max(30,...values.map((v,c)=>Math.ceil(String(v??'').length/Math.max(10,Math.floor(widths[c]/9)))*19)))}
+  }
+  section('متره سرانگشتی — '+title,['پروژه','مدل','مساحت m²','پرت ٪','وزن کل kg','طول کل m','وزن kg/m²'],[[project,data.t.name,data.totalArea,data.waste??state.waste??0,data.totals.total,data.totals.len,data.totals.m2]]);
+  section('ریز متره میلگرد',['شرح','قطر mm','روش','وزن kg/m²','وزن کل kg','طول کل m'],data.rows.map(r=>[r.name,r.size,labels[r.method]||r.method,r.m2,r.total,r.lenTotal]));
+  if(data.auxRows?.length)section('مصالح جانبی',['شرح','واحد','مقدار در m²','مقدار کل','قیمت واحد تومان','هزینه تومان','ملاحظات'],data.auxRows.map(r=>{const price=Number(state.auxPrices?.[r.key])||0;return [r.name,r.unit,r.qty,r.total,price,r.total*price,r.note||'']}));
+  if(data.spacerRows?.length||data.coupler)section('اسپیسر و کوپلر',['شرح','نوع','ارتفاع mm','فاصله cm','تعداد خالص','تعداد کل','قیمت تومان','هزینه تومان'],[...(data.spacerRows||[]).map(r=>[r.name,r.type,r.h,r.mode==='rib'?r.rib+' × '+r.spacer:r.sx+' × '+r.sy,r.raw,r.total,r.price,r.cost]),...(data.coupler?[['کوپلر مکانیکی','کوپلر','','',data.coupler.base,data.coupler.count,data.coupler.price,data.coupler.cost]]:[])]);
+  const summary={rows:data.bySize.map(r=>({diameter:Number(r.size),kg:r.total,orderKg:r.total,length:r.lenTotal,pieces:null,equivalentBars:Math.ceil(r.lenTotal/12)})),errors:[]};
+  const sh=g.validateSheet({...g.sheet('متره میلگرد'),cells:rows.map(row=>row.map(String)),styles,merges,widths,heights,rtl:true});
+  return {workbook:{version:1,sheets:[sh],active:0,project,title,location:'',reference:'',mapping:{},quickSnapshot:{model:data.t.id,rows:data.rows,reportRows:rows,parameters:state.params?.[data.t.id]||{},area:data.totalArea,waste:data.waste??state.waste,totals:data.totals,auxiliary:data.auxRows||[],spacers:data.spacerRows||[],coupler:data.coupler||{}}},summary};
+ }
+ return {detect,summarize,sumRows,quickBook};
+}
+module.exports={createRebarReports};

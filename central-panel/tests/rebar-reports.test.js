@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';import grid from '../shared/grid-core.cjs';import reports from '../shared/rebar-reports.cjs';
+const g=grid.createGrid(),r=reports.createRebarReports(g);
+const make=(cells,name='لیستوفر')=>g.validateSheet({...g.sheet(name),cells});
+test('automatic totals for explicit Persian diameter and total kg columns, ignoring final total row',()=>{
+ const s=make([['پوز','قطر mm','وزن کل kg'],['001','Ø16','12.5'],['002','16','7.5'],['003','12','4'],['جمع کل','','24']]);
+ const x=r.summarize({sheets:[s]});assert.deepEqual(x.rows.map(a=>[a.diameter,a.kg]),[[12,4],[16,20]]);assert.equal(x.pending,false);
+});
+test('length and count compute kg, ton converts to kg, and ambiguous units are rejected',()=>{
+ const s=make([['diameter mm','cut length m','quantity'],['16','2','3']]);assert.ok(Math.abs(r.summarize({sheets:[s]}).rows[0].kg-Math.PI*.016**2/4*7850*6)<1e-9);
+ const t=make([['قطر mm','وزن کل تن'],['12','0.5']],'B');assert.equal(r.summarize({sheets:[t]}).rows[0].kg,500);
+ const bad=make([['قطر','وزن'],['16','7']],'C');const mixed=r.summarize({sheets:[t,bad]});assert.equal(mixed.pending,true);assert.equal(mixed.rows.length,0);
+ assert.equal(r.summarize({sheets:[t,bad],mapping:{C:{include:false}}}).rows[0].kg,500);
+});
+test('quick report retains actual detailed rows, auxiliary data, and full numeric precision in one workbook',()=>{
+ const data={t:{id:'test',name:'سقف'},totalArea:10,waste:0,totals:{total:7.123456789,len:3,m2:.7},rows:[{name:'شبکه',size:16,method:'bar',m2:.7,total:7.123456789,lenTotal:3}],bySize:[{size:16,total:7.123456789,lenTotal:3}],auxRows:[]};
+ const b=r.quickBook(data,{}, {bar:'میلگرد'},'P','T');assert.equal(b.workbook.sheets.length,1);assert.ok(b.workbook.sheets[0].cells.some(row=>row.includes('شبکه')));assert.equal(b.summary.rows[0].kg,7.123456789);assert.ok(b.workbook.quickSnapshot.reportRows.some(row=>row.includes(7.123456789)));
+});
