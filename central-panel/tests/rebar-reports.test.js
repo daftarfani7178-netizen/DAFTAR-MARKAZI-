@@ -26,3 +26,16 @@ test('multiple AFTER blocks in one sheet aggregate independently without double 
  const v=r.summarize({sheets:[make([...a,[],...b])]});assert.equal(v.pending,false);assert.deepEqual(v.rows.map(x=>[x.diameter,x.kg,x.pieces]),[[12,10.656,10],[16,9.468,3]]);
  const wrong=make(a.map(row=>row.slice()));wrong.cells[5][3]='12 Kg.';assert.equal(r.summarize({sheets:[wrong]}).pending,true);
 });
+
+test('an AFTER detail row accepts an unprefixed numeric bar diameter',()=>{
+ const s=make([
+  ['Pos','سایز میلگرد','تعداد','T12'],
+  ['1','12','10','12'],
+  ['طول کل (متر طول)','','','12'],
+  ['وزن واحد(کیلوگرم)','','','0.888'],
+  ['وزن کل به تفکیک سایز(کیلوگرم)','','','10.656']
+ ]);
+ const v=r.summarize({sheets:[s]});
+ assert.equal(v.pending,false);
+ assert.deepEqual(v.rows.map(row=>[row.diameter,row.pieces,row.length,row.kg]),[[12,10,12,10.656]]);
+});

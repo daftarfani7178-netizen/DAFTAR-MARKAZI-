@@ -3,6 +3,8 @@ const {app,BrowserWindow,dialog,webContents}=require('electron');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createPilots}=require('../desktop/pilots.cjs');
 const {fontLibrary,fontInfo}=require('../desktop/font-library.cjs');
+const {createGrid}=require('../shared/grid-core.cjs');
+const {readExcelClipboard}=require('../desktop/excel-clipboard.cjs');
 const {readOfficeZip}=require('../desktop/office-font.cjs');
 const {lookup}=require('../desktop/pilot-policy.cjs');
 const {pathToFileURL}=require('node:url');
@@ -59,6 +61,18 @@ async function quickWorkflow(expectedFont){
  try{
   await app.whenReady();win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
   await win.loadURL('about:blank');win.show();console.log('INTEGRATION_STAGE window ready');pilots=createPilots(win);
+  const excelXml='<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="s1"><Interior ss:Color="#113355" ss:Pattern="Solid"/><Borders><Border ss:Position="Left" ss:LineStyle="Continuous"/></Borders></Style></Styles><Worksheet><Table ss:ExpandedColumnCount="2" ss:ExpandedRowCount="2"><Column ss:Width="75"/><Row ss:Height="30"><Cell ss:StyleID="s1"><Data ss:Type="Number">0.7512345678901234</Data></Cell><Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">1.5024691357802468</Data></Cell></Row><Row><Cell ss:MergeAcross="1"><Data ss:Type="String">001</Data></Cell></Row></Table></Worksheet></Workbook>';
+  const pasted=await win.webContents.executeJavaScript('('+readExcelClipboard.toString()+')('+JSON.stringify(excelXml)+',('+createGrid.toString()+')(),4,3)');
+  assert.deepEqual(pasted.cells,[['0.7512345678901234','=D5*2'],['001','']]);
+  assert.deepEqual(pasted.merges,[[1,0,1,1]]);
+  assert.deepEqual(pasted.styles['0,0'],{fill:'#113355',borders:['left'],numeric:true});
+  assert.equal(pasted.styles['1,0'].format,'text');
+  assert.equal(pasted.widths[0],100);
+  assert.equal(pasted.heights[0],40);
+  const grid=createGrid(),sheet=grid.validateSheet({...grid.sheet(),cells:[[pasted.cells[0][0]]],styles:{'0,0':pasted.styles['0,0']}});
+  assert.equal(grid.evaluate(sheet)(0,0),0.7512345678901234);
+  const values=await win.webContents.executeJavaScript('('+readExcelClipboard.toString()+')('+JSON.stringify(excelXml)+',('+createGrid.toString()+')(),4,3,true)');
+  assert.deepEqual(values.cells,[['0.7512345678901234',String(1.5024691357802468)],['001','']]);
   const legacy=lookup('correspondence').path,folder=path.resolve(__dirname,'../..',path.dirname(legacy),'fonts'),fontPath=path.join(folder,'BNazanin.ttf'),chosen=fontInfo(fs.readFileSync(fontPath)).family;
   const oldPicker=dialog.showOpenDialog;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[fontPath]});try{assert.equal((await fontLibrary().importFont()).status,'done');await fontLibrary().setDefault(chosen)}finally{dialog.showOpenDialog=oldPicker}
   console.log('INTEGRATION_STAGE uploaded font selected '+chosen);

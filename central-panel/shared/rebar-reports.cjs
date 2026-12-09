@@ -55,7 +55,8 @@ function createRebarReports(g){
      pieces=0;
      for(let y=i+1;y<lr[0];y++){
       const line=number(y,c,true);if(!line)continue;
-      const size=dia(ev(y,ds[0]))??(/^d+(?:.d+)?$/.test(normalize(ev(y,ds[0])))?Number(normalize(ev(y,ds[0]))):null);
+      const value=normalize(ev(y,ds[0]));
+      const size=dia(value)??(/^\d+(?:\.\d+)?$/.test(value)?Number(value):null);
       const count=number(y,qs[0]);
       if(size!==diameter||!Number.isSafeInteger(count)||count<=0)throw Error('سایز یا تعداد ردیف '+(y+1)+' با ستون طول میلگرد سازگار نیست.');
       pieces+=count;

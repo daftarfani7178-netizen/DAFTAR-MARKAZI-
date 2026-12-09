@@ -2,6 +2,7 @@
 const {createGrid}=require('../shared/grid-core.cjs');
 const {createTakeoffLibrary}=require('../shared/takeoff-library.cjs');
 const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
+const {gridClipboard}=require('./grid-clipboard.cjs');
 const {showPdfPreview}=require('./pdf-preview.cjs');
 const {fontLibrary,validFamily}=require('./font-library.cjs');
 const setting=(...args)=>require('./output-preferences.cjs').setting(...args);
@@ -11,6 +12,7 @@ const g=createGrid(),lib=createTakeoffLibrary(g);
 const reports=require('../shared/rebar-reports.cjs').createRebarReports(g);
 const {readCadTable}=require('../shared/cad-table-grid.cjs');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isTakeoffTotal=row=>row?.some(v=>/^(?:طول\s*کل|وزن\s*(?:واحد|کل)|total\s*(?:length|weight)|unit\s*weight)/i.test(String(v??'').replace(/[‌‍]/g,' ').trim()));
 function separateSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];const names=raw.sheets??w.sheets.map(s=>s.name);if(!Array.isArray(names)||!names.length||new Set(names).size!==names.length||names.some(name=>!w.sheets.some(s=>s.name===name)))throw Error('شیت خروجی نامعتبر');for(const original of w.sheets.filter(s=>names.includes(s.name))){let sh=original,offsetR=0,offsetC=0;const evalOriginal=g.evaluate(original);
  if(raw.range!==undefined){
   if(names.length!==1||!Array.isArray(raw.range)||raw.range.length!==2)throw Error('محدودهٔ خروجی به یک شیت نیاز دارد');
@@ -107,7 +109,7 @@ function unifiedReport(raw){
  // Merged ranges have only their outside edges, while the report frame and headings are heavier.
  const last=sheet.rows.length-1,owners=new Map();
  const label=r=>(sheet.rows[r]||[]).map(v=>String(v??'').replace(/[‌‍]/g,' ').trim());
- const footer=r=>label(r).some(v=>/^(?:طول\s*کل|وزن\s*(?:واحد|کل)|total\s*(?:length|weight)|unit\s*weight)/i.test(v));
+ const footer=r=>isTakeoffTotal(sheet.rows[r]);
  const total=r=>label(r).some(v=>/^وزن\s*کل\s*(?:\(|$)|^grand\s*total/i.test(v));
  const footerSplits=new Map();
  for(let rr=0;rr<=last;rr++)if(footer(rr)){
@@ -150,20 +152,29 @@ function renderGridPdf(raw){
     const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
     const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+JSON.stringify(st.font):'',st.border===false?'border-color:transparent':'',...Object.entries(st.borderEdges||{}).map(([side,v])=>{const end=m?s.styles?.[(side==='bottom'?m[2]:m[0])+','+(side==='right'?m[3]:m[1])]?.borderEdges?.[side]||v:v;return 'border-'+side+':'+(end==='medium'?'2px':'1px')+' solid '+(end==='none'?'transparent':'#474747')})].filter(Boolean).join(';');
     const value=formatExportValue(row[c],st);
-    return '<td'+attr+' style="'+esc(styles)+'">'+esc(value)+figureMarkup(s.figures?.[k],s.unified)+'</td>';
+    return '<td'+attr+(st.direction?'':' dir="auto"')+' style="'+esc(styles)+'">'+esc(value)+figureMarkup(s.figures?.[k],s.unified)+'</td>';
    }).join('')+'</tr>'});
    const repeat=(s.report||raw.repeatHeader===true)&&!merges.some(m=>m[0]===0&&m[2]>0);
+   const header=repeat?'<thead>'+rows.shift()+'</thead>':'';
+   const groups=[];
+   for(let i=0;i<rows.length;i++){
+    const r=i+(repeat?1:0),footer=s.unified&&Boolean(isTakeoffTotal(s.rows[r]));
+    const previous=groups.at(-1);
+    if(!previous||previous.footer!==footer&&!merges.some(m=>m[0]<r&&m[2]>=r))groups.push({footer,rows:[]});
+    groups.at(-1).rows.push(rows[i]);
+   }
+   const tbody=groups.map(group=>'<tbody'+(group.footer?' class="takeoff-totals"':'')+'>'+group.rows.join('')+'</tbody>').join('');
    const label=bands.length>1?' — '+g.col(start)+' تا '+g.col(end-1):'';
-   return '<section>'+(s.unified&&!label?'':'<h2>'+esc(s.name+label)+'</h2>')+'<table dir="'+(s.rtl===false?'ltr':'rtl')+'">'+(s.unified?'<colgroup>'+Array.from({length:end-start},(_,i)=>'<col style="width:'+((s.widths[start+i]||120)/Array.from({length:end-start},(_,j)=>s.widths[start+j]||120).reduce((a,b)=>a+b,0)*100).toFixed(4)+'%"/>').join('')+'</colgroup>':'')+(repeat?'<thead>'+rows.shift()+'</thead>':'')+'<tbody>'+rows.join('')+'</tbody></table></section>';
+   return '<section>'+(s.unified&&!label?'':'<h2>'+esc(s.name+label)+'</h2>')+'<table dir="'+(s.rtl===false?'ltr':'rtl')+'">'+(s.unified?'<colgroup>'+Array.from({length:end-start},(_,i)=>'<col style="width:'+((s.widths[start+i]||120)/Array.from({length:end-start},(_,j)=>s.widths[start+j]||120).reduce((a,b)=>a+b,0)*100).toFixed(4)+'%"/>').join('')+'</colgroup>':'')+header+tbody+'</table></section>';
   });
  }).join('');
- return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><style>body{font:11pt Tahoma,sans-serif;color:#1d1c1a}h1{font-size:21px;background:#4b5bd6;color:white;padding:12px}h2{font-size:15px}table{width:100%;table-layout:fixed;border-collapse:collapse}td{border:1px solid #d6d3cd;padding:4px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle;text-align:center}thead{display:table-header-group;background:#eef0ff;font-weight:bold}tr{break-inside:avoid}section+section{break-before:page}</style>'+(raw.unified===true?'':'<h1>دفتر فنی | '+esc(w.title||'متره دقیق')+'</h1><p>'+esc(w.project)+' | '+esc(w.location)+' | '+esc(w.reference)+'</p>')+body+'</html>';
+ return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><style>body{font:11pt Tahoma,sans-serif;color:#1d1c1a}h1{font-size:21px;background:#4b5bd6;color:white;padding:12px}h2{font-size:15px}table{width:100%;table-layout:fixed;border-collapse:collapse}td{border:1px solid #d6d3cd;padding:4px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle;text-align:center}thead{display:table-header-group;background:#eef0ff;font-weight:bold}tr,.takeoff-totals{break-inside:avoid}section+section{break-before:page}</style>'+(raw.unified===true?'':'<h1>دفتر فنی | '+esc(w.title||'متره دقیق')+'</h1><p>'+esc(w.project)+' | '+esc(w.location)+' | '+esc(w.reference)+'</p>')+body+'</html>';
 }
 function gridHandlers(win){
  const {app,dialog,clipboard,session,WebContentsView}=require('electron');let busy=false;
  return new Map([
  ['grid-output-setting',setting],
- ['grid-clipboard',p=>{if(p?.formats===true)return {text:clipboard.readText().slice(0,2*1024*1024+1),html:clipboard.readHTML().slice(0,2*1024*1024+1)};if(p?.read===true)return clipboard.readText().slice(0,2*1024*1024+1);if(typeof p?.write==='string'&&p.write.length<=2*1024*1024){clipboard.writeText(p.write);return true}throw Error('Clipboard limit')}],
+ ['grid-clipboard',p=>gridClipboard(p,clipboard)],
  ['grid-preview-xlsx',async raw=>{if(!raw||Buffer.byteLength(JSON.stringify(raw))>8*1024*1024)throw Error('Preview limit');const c=await fontLibrary().get();return exportSheets({...raw,font:c.defaultFont}).out}],
  ['grid-export',async raw=>{if(busy)return {status:'busy'};busy=true;let view;try{if(!raw||Buffer.byteLength(JSON.stringify(raw))>12*1024*1024||!['xlsx','pdf','json'].includes(raw.type))throw Error('Invalid export');
  const fontService=fontLibrary(),catalog=await fontService.get();raw={...raw,font:catalog.defaultFont};

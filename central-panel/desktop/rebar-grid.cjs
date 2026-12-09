@@ -3,10 +3,11 @@ const {createGrid}=require('../shared/grid-core.cjs');
 const {createTakeoffLibrary}=require('../shared/takeoff-library.cjs');
 const {createRebarReports}=require('../shared/rebar-reports.cjs');
 const {bindFlyout}=require('./grouped-actions.cjs');
+const {readExcelClipboard}=require('./excel-clipboard.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const css=readFileSync(path.join(__dirname,'../src/styles/rebar-grid.css'),'utf8');
-function installRebarGrid(createGrid,createLibrary,createReports,css,bind){
+function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel){
  if(document.getElementById('dm-exact-open'))return;
  const g=createGrid(),lib=createLibrary(g),reports=createReports(g),key='dm-grid-rebar-v1',libraryKey='dm-takeoff-library-rebar-v1',legacy='dm-exact-v1:rebar';
  const el=(t,txt,attrs={})=>{const n=document.createElement(t);if(txt!==undefined)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};
@@ -69,7 +70,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind){
    grip.onpointerup=ev=>{const next=get(ev);stop();if(sheet!==s()||next===initial)return;try{change(()=>s().widths[col]=next)}catch(error){message(error.message);render()}};
   };
  }
- function cellStyle(td,st){if(!st)return;const p=td.style;if(st.bold)p.fontWeight='700';if(st.italic)p.fontStyle='italic';if(st.underline)p.textDecoration='underline';if(st.color)p.color=st.color;if(st.fill)p.backgroundColor=st.fill;if(st.align)p.textAlign=st.align;if(st.vertical)p.verticalAlign=st.vertical;if(st.direction)p.direction=st.direction;if(st.wrap)p.whiteSpace='pre-wrap';if(st.borders)for(const side of ['top','right','bottom','left'])p.setProperty('border-'+side,st.borders.includes(side)?'1px solid currentColor':'1px solid transparent');else if(st.border===true)p.border='1px solid currentColor';else if(st.border===false)p.borderColor='transparent';if(st.size)p.fontSize=st.size+'px';if(st.font)p.fontFamily=st.font}
+ function cellStyle(td,st){td.dir=st?.direction||'auto';if(!st)return;const p=td.style;if(st.bold)p.fontWeight='700';if(st.italic)p.fontStyle='italic';if(st.underline)p.textDecoration='underline';if(st.color)p.color=st.color;if(st.fill)p.backgroundColor=st.fill;if(st.align)p.textAlign=st.align;if(st.vertical)p.verticalAlign=st.vertical;if(st.wrap)p.whiteSpace='pre-wrap';if(st.borders)for(const side of ['top','right','bottom','left'])p.setProperty('border-'+side,st.borders.includes(side)?'1px solid currentColor':'1px solid transparent');else if(st.border===true)p.border='1px solid currentColor';else if(st.border===false)p.borderColor='transparent';if(st.size)p.fontSize=st.size+'px';if(st.font)p.fontFamily=st.font}
  function display(v,st){if(st?.format==='text')return String(v);if(st?.format==='percent'){try{return (g.num(v)*100).toFixed(st.decimals??2)+'%'}catch{}}if(st?.format==='number'&&v!==''){try{const n=g.num(v),decimals=st.decimals??2;return st.thousands?n.toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals}):n.toFixed(decimals)}catch{}}return String(v)}
  function render(){sourceId=w.recordId||null;const sh=s(),ev=g.evaluate(sh);active=[Math.min(active[0],sh.cells.length-1),Math.min(active[1],sh.cells[0].length-1)];anchor=active.slice();for(const [k,input] of Object.entries(metaFields))input.value=w[k]??'';table.dir=viewport.dir=sh.rtl?'rtl':'ltr';table.classList.toggle('freeze',sh.freeze);table.replaceChildren();cellsOnScreen=new Map();painted=new Set();const cols=el('colgroup');cols.append(el('col'));for(let c=0;c<sh.cells[0].length;c++){const n=el('col');n.style.width=(sh.widths[c]||120)+'px';cols.append(n)}table.append(cols);const head=el('thead'),tr=el('tr');tr.append(el('th',''));for(let c=0;c<sh.cells[0].length;c++){const th=el('th',g.col(c));th.onclick=()=>{anchor=[0,c];active=[sh.cells.length-1,c];paint()};resizeHeader(th,c,()=>sh.widths[c]||120);tr.append(th)}head.append(tr);table.append(head);
  const body=el('tbody'),covered=new Set(),starts=new Map(),filter=filters.get(sh.name);for(const m of sh.merges){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])covered.add(r+','+c)}
@@ -118,19 +119,56 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind){
  function selection(values=false){const [r,c,r1,c1]=bounds(),ev=g.evaluate(s());return s().cells.slice(r,r1+1).map((row,i)=>row.slice(c,c1+1).map((v,j)=>values?String(ev(r+i,c+j)):v))}
  function clear(){const [r,c,r1,c1]=bounds();change(()=>{for(let i=r;i<=r1;i++)for(let j=c;j<=c1;j++){s().cells[i][j]='';delete s().figures[i+','+j]}})}
  function copied(values=false){const txt=g.tsv(selection(values));clipboardOrigin=values?null:{txt,values:selection(true),at:bounds().slice(0,2)};return txt}
- function paste(t,valuesOnly=false,html=''){
-  const [r,c]=active,internal=clipboardOrigin?.txt===t,clip=g.clipboardTable(t,valuesOnly?'':html),raw=valuesOnly&&internal?clipboardOrigin.values:clip.cells;
+ function paste(t,valuesOnly=false,html='',xml=''){
+  const [r,c]=active,internal=clipboardOrigin?.txt===t&&!xml&&!html;
+  const spreadsheet=readExcel?.(xml,g,r,c,valuesOnly);
+  const clip=spreadsheet||g.clipboardTable(t,valuesOnly?'':html);
+  const raw=valuesOnly&&internal?clipboardOrigin.values:clip.cells;
   if(s().cells.slice(r,r+raw.length).some((row,i)=>row.slice(c,c+raw[i].length).some((v,j)=>v!==''||s().figures[(r+i)+','+(c+j)]))&&!confirm('مقدارهای موجود در محدوده جایگزین شوند؟'))return;
   if(internal&&!valuesOnly){const [rr,cc]=clipboardOrigin.at;for(const row of raw)for(let j=0;j<row.length;j++)row[j]=g.shiftFormula(row[j],r-rr,c-cc)}
-  change(()=>{const target=g.paste(s(),r,c,raw);raw.forEach((row,i)=>row.forEach((value,j)=>{const k=(r+i)+','+(c+j);delete target.figures[k];if(valuesOnly&&value.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};}));if(!valuesOnly){target.merges.push(...clip.merges.map(m=>[m[0]+r,m[1]+c,m[2]+r,m[3]+c]));for(const [key,st] of Object.entries(clip.styles)){const [y,x]=key.split(',').map(Number),k=(y+r)+','+(x+c);target.styles[k]={...target.styles[k],...st}}}w.sheets[w.active]=target});
+  change(()=>{
+   const target=g.paste(s(),r,c,raw);
+   raw.forEach((row,i)=>row.forEach((value,j)=>{
+    const k=(r+i)+','+(c+j);
+    delete target.figures[k];
+    if(valuesOnly){
+     const source=spreadsheet?.styles[i+','+j];
+     if(source?.numeric)target.styles[k]={...target.styles[k],numeric:true};
+     if(source?.format==='text'||value.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};
+    }
+   }));
+   if(!valuesOnly){
+    target.merges.push(...clip.merges.map(m=>[m[0]+r,m[1]+c,m[2]+r,m[3]+c]));
+    for(const [key,st] of Object.entries(clip.styles)){const [y,x]=key.split(',').map(Number),k=(y+r)+','+(x+c);target.styles[k]=spreadsheet?st:{...target.styles[k],...st};}
+    for(const [key,value] of Object.entries(clip.widths||{}))target.widths[c+Number(key)]=value;
+    for(const [key,value] of Object.entries(clip.heights||{}))target.heights[r+Number(key)]=value;
+   }
+   w.sheets[w.active]=target;
+  });
+  if(clip.cachedFormulas)message('مقدار نهایی '+clip.cachedFormulas+' فرمولِ خارج از محدوده یا پشتیبانی‌نشده چسبانده شد.');
  }
- viewport.addEventListener('paste',e=>{if(editing)return;e.preventDefault();try{paste(e.clipboardData.getData('text/plain'),false,e.clipboardData.getData('text/html'))}catch(x){message(x.message)}});
+ viewport.addEventListener('paste',e=>{
+  if(editing)return;
+  e.preventDefault();
+  const t=e.clipboardData.getData('text/plain'),html=e.clipboardData.getData('text/html');
+  if(e.isTrusted&&window.api?.gridClipboard){
+   pasteClipboard(false,{text:t,html}).catch(error=>message(error.message));
+   return;
+  }
+  try{paste(t,false,html)}catch(error){message(error.message)}
+ });
  viewport.addEventListener('copy',e=>{if(editing)return;e.preventDefault();e.clipboardData.setData('text/plain',copied())});
  viewport.addEventListener('cut',e=>{if(editing)return;e.preventDefault();e.clipboardData.setData('text/plain',g.tsv(selection()));clear()});
  viewport.onkeydown=e=>{if(editing)return;try{const [r,c]=active;if(e.ctrlKey||e.metaKey){if(e.key==='z'){e.preventDefault();undo(hist,redo)}if(e.key==='y'){e.preventDefault();undo(redo,hist)}return}const moves={ArrowDown:[1,0],ArrowUp:[-1,0],ArrowLeft:[0,s().rtl?1:-1],ArrowRight:[0,s().rtl?-1:1],Tab:[0,e.shiftKey?-1:1],Enter:[1,0]};if(moves[e.key]){e.preventDefault();focus(r+moves[e.key][0],c+moves[e.key][1],e.shiftKey&&e.key!=='Tab')}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();clear()}else if(e.key==='F2'){e.preventDefault();edit(r,c)}else if(e.key.length===1&&!e.altKey){e.preventDefault();edit(r,c,e.key)}}catch(x){message(x.message)}};
  function styleRange(p){change(()=>{const [r,c,r1,c1]=bounds();for(let i=r;i<=r1;i++)for(let j=c;j<=c1;j++)s().styles[i+','+j]={...s().styles[i+','+j],...p}})}
  const toggle=k=>styleRange({[k]:!s().styles[active.join(',')]?.[k]});
- const pasteClipboard=async valuesOnly=>{const value=await window.api.gridClipboard({formats:true});paste(value.text,valuesOnly,value.html)};
+ const pasteClipboard=async(valuesOnly,fallback)=>{
+  const destination=cadDestination();
+  let value;
+  try{value=await window.api.gridClipboard({formats:true})}catch(error){if(!fallback)throw error;value=fallback;}
+  if(!destination.current())throw Error('مقصد چسباندن تغییر کرده است.');
+  paste(value.text||fallback?.text||'',valuesOnly,value.html||fallback?.html||'',value.xml);
+ };
  tools.append(btn('کپی',async()=>window.api.gridClipboard({write:copied()})),btn('برش',async()=>{await window.api.gridClipboard({write:copied()});clear()}),btn('چسباندن',()=>pasteClipboard(false)),btn('چسباندن مقادیر',()=>pasteClipboard(true)),btn('کپی مقادیر',async()=>window.api.gridClipboard({write:copied(true)})),btn('واگرد',()=>undo(hist,redo)),btn('بازانجام',()=>undo(redo,hist)),btn('پاک کردن',clear));
  function fillCells(vertical){const [r0,c0,r1,c1]=bounds();if(s().merges.some(m=>m[0]<=r1&&m[2]>=r0&&m[1]<=c1&&m[3]>=c0))throw Error('ابتدا ادغام محدوده را باز کنید');const overwrites=Object.keys(s().figures).some(k=>{const [r,c]=k.split(',').map(Number);return r>=r0&&r<=r1&&c>=c0&&c<=c1&&(vertical?r!==r0:c!==c0)});if(overwrites&&!confirm('پر کردن محدوده، شکل‌های CAD مقصد را جایگزین می‌کند. ادامه می‌دهید؟'))return;change(()=>{for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const rr=vertical?r0:r,cc=vertical?c:c0;if(rr===r&&cc===c)continue;s().cells[r][c]=g.shiftFormula(s().cells[rr][cc],r-rr,c-cc);const source=rr+','+cc,target=r+','+c;if(s().styles[source])s().styles[target]={...s().styles[source]};else delete s().styles[target];delete s().figures[target]}})}
  tools.append(btn('پرکردن پایین',()=>fillCells(true)),btn('پرکردن راست',()=>fillCells(false)),btn('جایگزینی متن',async()=>{
@@ -327,5 +365,5 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind){
  const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));const fallback=files.querySelectorAll('button');for(const b of fallback)if(b.textContent==='ورود فایل لیسپ JSON')b.remove();for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryDialog.insertBefore(backup,libraryStatus);
  showLanding();
 }
-function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+');'}
+function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+');'}
 module.exports={gridRendererScript,installRebarGrid};
