@@ -101,7 +101,8 @@ async function quickWorkflow(expectedFont){
    const td=grid.querySelector('td[data-r="1"][data-c="1"]');
    const background=getComputedStyle(td).backgroundColor;
    [...grid.querySelectorAll('button')].find(b=>b.textContent==='خلاصه وزن میلگرد به تفکیک سایز').click();
-   const summary=document.querySelector('.dm-weight-dialog[open]');
+   const chooser=document.querySelector('.dm-summary-select[open]');if(!chooser)throw Error('Multiple sheets must prompt for summary selection');const choices=[...chooser.querySelectorAll('input[type=checkbox]')];choices.forEach((x,i)=>x.checked=i===0);[...chooser.querySelectorAll('button')].find(b=>b.textContent==='نمایش خلاصه').click();
+   const summary=document.querySelector('.dm-weight-dialog[open]');if(!summary||!summary.textContent.includes('20'))throw Error('Selected sheet summary incorrect');
    const summaryColor=getComputedStyle(summary.querySelector('td')).backgroundColor;
    summary.close();return {background,summaryColor};
   })()`);

@@ -43,8 +43,8 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const s=()=>w.sheets[w.active],clone=v=>JSON.parse(JSON.stringify(v)),primaryBounds=()=>[Math.min(anchor[0],active[0]),Math.min(anchor[1],active[1]),Math.max(anchor[0],active[0]),Math.max(anchor[1],active[1])],bounds=()=>{if(extraRanges.length)throw Error('برای این عملیات، یک محدوده پیوسته انتخاب کنید.');return primaryBounds()},ranges=()=>[primaryBounds(),...extraRanges];
  const eachSelected=fn=>{const done=new Set();for(const [r,c,r1,c1] of ranges())for(let i=r;i<=Math.min(r1,s().cells.length-1);i++)for(let j=c;j<=Math.min(c1,s().cells[0].length-1);j++){const k=i+','+j;if(!done.has(k)){done.add(k);fn(i,j,k)}}};
  const save=()=>{if(corrupt)throw Error('برای حفظ داده قبلی ذخیره مسدود است');storage.setItem(key,JSON.stringify(lib.workbook(w)))};
- function change(fn){if(corrupt)throw Error('داده قبلی باید بازیابی شود');const previous=clone(w),oldA=active.slice(),oldAnchor=anchor.slice(),oldExtra=extraRanges.map(x=>x.slice());try{fn();w=lib.workbook(w);save();hist.push(previous);const historyCost=()=>hist.reduce((n,b)=>n+b.sheets.reduce((a,sh)=>a+sh.cells.length*sh.cells[0].length,0),0);while(hist.length>25||hist.length>1&&historyCost()>1000000)hist.shift();redo.length=0;if(previous.active!==w.active){extraRanges=[];active=anchor=[0,0];viewport.scrollTop=0;viewport.scrollLeft=0}render();if(previous.active===w.active)anchor=[Math.min(oldAnchor[0],s().cells.length-1),Math.min(oldAnchor[1],s().cells[0].length-1)];paint()}catch(e){w=previous;active=oldA;anchor=oldAnchor;extraRanges=oldExtra;throw e}}
- function undo(from,to){if(!from.length)return;const old=clone(w),next=from.pop();w=next;try{save();to.push(old);extraRanges=[];render()}catch(e){w=old;from.push(next);throw e}}
+ function change(fn){if(corrupt)throw Error('داده قبلی باید بازیابی شود');const previous=clone(w),oldA=active.slice(),oldAnchor=anchor.slice(),oldExtra=extraRanges.map(x=>x.slice());try{fn();w=lib.workbook(w);save();hist.push(previous);const historyCost=()=>hist.reduce((n,b)=>n+b.sheets.reduce((a,sh)=>a+sh.cells.length*sh.cells[0].length,0),0);while(hist.length>25||hist.length>1&&historyCost()>1000000)hist.shift();redo.length=0;if(previous.active!==w.active){extraRanges=[];selectionAxis=null;active=anchor=[0,0];viewport.scrollTop=0;viewport.scrollLeft=0}render();if(previous.active===w.active)anchor=[Math.min(oldAnchor[0],s().cells.length-1),Math.min(oldAnchor[1],s().cells[0].length-1)];paint()}catch(e){w=previous;active=oldA;anchor=oldAnchor;extraRanges=oldExtra;throw e}}
+ function undo(from,to){if(!from.length)return;const old=clone(w),next=from.pop();w=next;try{save();to.push(old);extraRanges=[];selectionAxis=null;render()}catch(e){w=old;from.push(next);throw e}}
  const header=el('header'),heading=el('div');heading.append(el('small','دفتر فنی / متره میلگرد'),el('h2','متره دقیق و لیستوفر'));header.append(heading,btn('بستن',()=>d.close()));
  const meta=el('div',undefined,{class:'dm-grid-meta'}),project=input(meta,'پروژه',w.project),title=input(meta,'عنوان متره',w.title),location=input(meta,'بلوک / طبقه',w.location),reference=input(meta,'نقشه / نسخه',w.reference);
  const projectDetails=el('details');projectDetails.append(el('summary','مشخصات تکمیلی پروژه'));const detailsFields=el('div',undefined,{class:'dm-grid-actions'});projectDetails.append(detailsFields);
@@ -167,7 +167,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  drawTabs();drawSummary();
  const previously=new Set([...sheetChoices.selectedOptions].map(o=>o.value));sheetChoices.replaceChildren(...w.sheets.map(x=>{const o=el('option',x.name,{value:x.name});o.selected=previously.has(x.name)||!previously.size&&x===sh;return o}));paint()}
  viewport.addEventListener('scroll',()=>{if(!virtual||scrollFrame||editing)return;scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;virtual?.draw()})});
- function activateSheet(i){if(w.active===i)return;const old=w.active;try{w.active=i;save();extraRanges=[];active=anchor=[0,0];viewport.scrollTop=0;viewport.scrollLeft=0;render()}catch(e){w.active=old;throw e}}
+ function activateSheet(i){if(w.active===i)return;const old=w.active;try{w.active=i;save();extraRanges=[];selectionAxis=null;active=anchor=[0,0];viewport.scrollTop=0;viewport.scrollLeft=0;render()}catch(e){w.active=old;throw e}}
  function uniqueSheetName(base='شیت'){let n=1,candidate;do{candidate=base+' '+n++}while(w.sheets.some(x=>x.name.toLowerCase()===candidate.toLowerCase()));return candidate}
  function addSheet(){change(()=>{if(w.sheets.length>=30)throw Error('حداکثر ۳۰ شیت');w.sheets.push(g.sheet(uniqueSheetName()));w.active=w.sheets.length-1})}
  function hideSheetMenu(){sheetMenu.hidden=true;sheetMenu.replaceChildren()}
@@ -496,7 +496,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
    else if(key==='PageUp'||key==='PageDown')fn=()=>activateSheet(Math.max(0,Math.min(w.sheets.length-1,w.active+(key==='PageUp'?-1:1))));
    else if(key==='Digit1'||key==='Numpad1')fn=()=>{openGroup(2);family.focus()};
    else if(key==='Space')fn=()=>selectAxis('col',active[1]);
-   else if(key==='KeyA')fn=()=>{extraRanges=[];anchor=[0,0];active=[s().cells.length-1,s().cells[0].length-1];paint()};
+   else if(key==='KeyA')fn=()=>{extraRanges=[];selectionAxis=null;anchor=[0,0];active=[s().cells.length-1,s().cells[0].length-1];paint()};
    else if(key==='KeyS')fn=()=>{save();message('ذخیره شد')};
    else if(key==='KeyZ')fn=()=>undo(hist,redo);else if(key==='KeyY')fn=()=>undo(redo,hist);
    else if(['KeyC','KeyV','KeyX'].includes(key)){const native=viewport===e.target||viewport.contains(e.target);if(!native)fn=()=>click(({KeyC:'کپی',KeyV:'چسباندن',KeyX:'برش'})[key])}
