@@ -5,25 +5,35 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 // Preview the actual PDF bytes, not a second independently rendered report.
 async function showPdfPreview(parent,pdf,name){
- const {BrowserWindow,Menu,dialog,app}=require('electron');
- const dir=await fs.mkdtemp(path.join(os.tmpdir(),'dm-pdf-'));
- const file=path.join(dir,'preview.pdf');let win;
+ const {BrowserWindow,WebContentsView,dialog,app,ipcMain}=require('electron');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'dm-pdf-')),file=path.join(dir,'preview.pdf');
+ let win,view,listener,saving=false;
  const cleanup=()=>fs.rm(dir,{recursive:true,force:true}).catch(()=>{});
  try{
   await fs.writeFile(file,pdf,{flag:'wx'});
-  const url=pathToFileURL(file).href;
-  win=new BrowserWindow({parent,modal:true,width:1100,height:850,minWidth:640,minHeight:500,title:'پیش‌نمایش PDF | دفتر فنی',show:false,webPreferences:{partition:'dm-pdf-preview',plugins:true,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
-  const wc=win.webContents;
-  const preferences=require('./output-preferences.cjs');
-  const openAfter=await preferences.setting();
-  wc.session.setPermissionCheckHandler(()=>false);wc.session.setPermissionRequestHandler((_wc,_permission,reply)=>reply(false));
-  wc.setWindowOpenHandler(()=>({action:'deny'}));
+  const url=pathToFileURL(file).href,preferences=require('./output-preferences.cjs'),openAfter=await preferences.setting();
+  win=new BrowserWindow({parent,modal:true,width:1200,height:850,minWidth:680,minHeight:500,title:'پیش‌نمایش PDF | دفتر فنی',show:false,autoHideMenuBar:true,webPreferences:{partition:'dm-pdf-toolbar',sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,preload:path.join(__dirname,'pdf-preview-preload.cjs')}});
+  win.setMenu(null);
+  view=new WebContentsView({webPreferences:{partition:'dm-pdf-preview',plugins:true,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+  const toolbar=win.webContents,wc=view.webContents,barHeight=88;
+  const html='<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>*{box-sizing:border-box}body{margin:0;background:#fbfaf8;color:#1d1c1a;font:14px Tahoma,Arial,sans-serif}header{height:88px;border-bottom:1px solid #c2c5cc;display:flex;align-items:center;gap:12px;padding:14px 18px}h2{font-size:16px;margin:0 0 5px}p{margin:0;color:#6d6963;font-size:12px}.grow{flex:1}button{border:1px solid #858078;border-radius:6px;background:white;color:#1d1c1a;font:inherit;padding:9px 14px;cursor:pointer}button#save{background:#4b5bd6;color:#fff;border-color:#4b5bd6}button:disabled{opacity:.6}label{display:flex;align-items:center;gap:5px}button:focus-visible,input:focus-visible{outline:2px solid #4b5bd6;outline-offset:2px}</style><header><div class="grow"><h2>پیش‌نمایش PDF</h2><p>صفحات واقعی فایل خروجی · نوار ابزار ثابت</p></div><label><input id="open" type="checkbox" '+(openAfter?'checked':'')+'>بازکردن فایل پس از ذخیره</label><button id="save">ذخیره PDF</button><button id="back">بازگشت</button></header></html>';
+  const page='data:text/html;base64,'+Buffer.from(html).toString('base64');
+  for(const contents of [toolbar,wc]){contents.session.setPermissionCheckHandler(()=>false);contents.session.setPermissionRequestHandler((_wc,_permission,reply)=>reply(false));contents.setWindowOpenHandler(()=>({action:'deny'}));contents.on('will-redirect',event=>event.preventDefault())}
+  toolbar.on('will-navigate',event=>event.preventDefault());
   wc.on('will-navigate',(event,target)=>{if(target!==url)event.preventDefault()});
-  wc.on('will-redirect',(event)=>event.preventDefault());
-  win.on('closed',cleanup);
-  win.setMenu(Menu.buildFromTemplate([{label:'گزارش',submenu:[{label:'ذخیره PDF…',click:async()=>{try{const r=await dialog.showSaveDialog(win,{title:'ذخیره گزارش PDF',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'PDF',extensions:['pdf']}]});if(!r.canceled&&r.filePath){if(path.extname(r.filePath).toLowerCase()!=='.pdf')throw Error('پسوند PDF لازم است.');await fs.writeFile(r.filePath,pdf);const error=await preferences.openProduced(r.filePath);if(error)dialog.showErrorBox('فایل ذخیره شد',error)}}catch(e){dialog.showErrorBox('ذخیره ناموفق',e.message)}}},{label:'پس از ساخت فایل خروجی، آن را باز کن',type:'checkbox',checked:openAfter,click:async item=>{try{await preferences.setting(item.checked)}catch(e){item.checked=!item.checked;dialog.showErrorBox('تنظیم ذخیره نشد',e.message)}}},{label:'بازگشت',role:'close'}]}]));
-  await win.loadURL(url);win.show();return {status:'preview'};
- }catch(e){if(win&&!win.isDestroyed())win.destroy();await cleanup();throw e}
+  const resize=()=>{if(!win.isDestroyed()){const [width,height]=win.getContentSize();view.setBounds({x:0,y:barHeight,width,height:Math.max(1,height-barHeight)})}};
+  win.contentView.addChildView(view);resize();win.on('resize',resize);
+  listener=async(event,request)=>{
+   if(event.sender!==toolbar||event.senderFrame!==toolbar.mainFrame||toolbar.getURL()!==page||!request)return;
+   if(request.action==='back'){win.close();return}
+   if(request.action==='open'&&typeof request.value==='boolean'){try{await preferences.setting(request.value)}catch(e){if(!win.isDestroyed())dialog.showErrorBox('تنظیم ذخیره نشد',e.message)}return}
+   if(request.action!=='save'||saving)return;saving=true;toolbar.send('panel:pdf-preview-state',true);
+   try{const r=await dialog.showSaveDialog(win,{title:'ذخیره گزارش PDF',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'PDF',extensions:['pdf']}]});if(!r.canceled&&r.filePath){if(path.extname(r.filePath).toLowerCase()!=='.pdf')throw Error('پسوند PDF لازم است.');await fs.writeFile(r.filePath,pdf);const error=await preferences.openProduced(r.filePath);if(error)dialog.showErrorBox('فایل ذخیره شد',error)}}catch(e){if(!win.isDestroyed())dialog.showErrorBox('ذخیره ناموفق',e.message)}finally{saving=false;if(!toolbar.isDestroyed())toolbar.send('panel:pdf-preview-state',false)}
+  };
+  ipcMain.on('panel:pdf-preview-action',listener);
+  win.on('closed',()=>{ipcMain.removeListener('panel:pdf-preview-action',listener);if(!wc.isDestroyed())wc.close();void cleanup()});
+  await toolbar.loadURL(page);await wc.loadURL(url);win.show();return {status:'preview'};
+ }catch(e){if(listener)ipcMain.removeListener('panel:pdf-preview-action',listener);if(view&&!view.webContents.isDestroyed())view.webContents.close();if(win&&!win.isDestroyed())win.destroy();await cleanup();throw e}
 }
 const printFix='@media print{#auxPanel,#spacerPanel{break-inside:auto!important;min-width:0!important;max-width:100%!important;overflow:visible!important}#auxPanel .table-wrap,#spacerPanel .table-wrap{width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}#auxTable,#spacerTable{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important}#auxTable th,#auxTable td,#spacerTable th,#spacerTable td{white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;padding:3px 2px!important;font-size:7.5pt!important}#auxTable td small,#spacerTable td small{white-space:normal!important;overflow-wrap:anywhere!important}#auxTable td input,#spacerTable td input{width:100%!important;max-width:100%!important;min-width:0!important;padding:0!important;box-sizing:border-box!important}#auxTable thead,#spacerTable thead{display:table-header-group}#auxTable tr,#spacerTable tr{break-inside:avoid}#auxTable th:first-child{width:29%!important}#spacerTable th:first-child{width:22%!important}}';
 function createLegacyPreview(win,wc){
