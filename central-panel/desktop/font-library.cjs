@@ -1,0 +1,49 @@
+'use strict';
+const fs=require('node:fs/promises'),path=require('node:path'),{createHash}=require('node:crypto');
+const LIMIT=8*1024*1024;
+const builtins=Object.freeze([['Vazirmatn',null],['Noto Naskh Arabic','noto-naskh-arabic.ttf'],['Noto Sans Arabic','noto-sans-arabic.ttf'],['Inter','inter.ttf'],['Tahoma',null],['Arial',null],['Calibri',null],['Segoe UI',null]]);
+const validFamily=s=>typeof s==='string'&&s.length>=1&&s.length<=80&&/^[\p{L}\p{N}][\p{L}\p{N} ._()-]*$/u.test(s);
+function fontInfo(b){
+ if(!Buffer.isBuffer(b)||b.length<12||b.length>LIMIT||!(b.readUInt32BE(0)===0x00010000||b.toString('ascii',0,4)==='OTTO'))throw Error('فقط فونت TTF یا OTF معتبر');
+ const count=b.readUInt16BE(4);if(!count||count>128||12+16*count>b.length)throw Error('جدول فونت نامعتبر');
+ let name;
+ for(let i=0;i<count;i++){const at=12+i*16,offset=b.readUInt32BE(at+8),len=b.readUInt32BE(at+12);if(offset>b.length||len>b.length-offset)throw Error('ساختار فونت نامعتبر');if(b.toString('ascii',at,at+4)==='name')name={offset,len}}
+ if(!name||name.len<6)throw Error('نام فونت موجود نیست');
+ const p=name.offset,n=b.readUInt16BE(p+2),base=b.readUInt16BE(p+4);if(n>4096||6+n*12>name.len||base>name.len)throw Error('جدول نام فونت نامعتبر');
+ const choices=[];
+ for(let i=0;i<n;i++){const q=p+6+i*12,platform=b.readUInt16BE(q),language=b.readUInt16BE(q+4),id=b.readUInt16BE(q+6),size=b.readUInt16BE(q+8),offset=b.readUInt16BE(q+10);if(![1,16].includes(id)||base+offset+size>name.len||size>512)continue;let s;
+  const bytes=b.subarray(p+base+offset,p+base+offset+size);
+  if(platform===0||platform===3){if(size%2)continue;s=Buffer.from(bytes).swap16().toString('utf16le')}else if(platform===1)s=bytes.toString('ascii');else continue;
+  s=s.trim();if(validFamily(s))choices.push({s,score:(id===16?8:0)+(platform===3||platform===0?4:0)+(language===0x409?2:0)});
+ }
+ choices.sort((a,b)=>b.score-a.score);if(!choices.length)throw Error('نام خانوادگی فونت قابل خواندن نیست');
+ return {family:choices[0].s,format:b.toString('ascii',0,4)==='OTTO'?'otf':'ttf'};
+}
+function createFontLibrary({root,builtinRoot=path.join(__dirname,'../assets/fonts'),picker}){
+ const manifest=path.join(root,'fonts.json');let queue=Promise.resolve();
+ async function load(){try{const x=JSON.parse(await fs.readFile(manifest,'utf8'));const fonts=Array.isArray(x.fonts)?x.fonts.filter(f=>validFamily(f.family)&&/^[a-f0-9]{64}\.(ttf|otf)$/.test(f.file)).slice(0,20):[];return {fonts,defaultFont:validFamily(x.defaultFont)?x.defaultFont:'Vazirmatn'}}catch(e){if(e.code==='ENOENT')return {fonts:[],defaultFont:'Vazirmatn'};throw e}}
+ const catalog=x=>[...builtins.map(([family,file])=>({family,builtin:true,source:file?'bundled':'system'})),...x.fonts.map(f=>({family:f.family,builtin:false,source:'imported'}))];
+ async function save(x){await fs.mkdir(root,{recursive:true});const tmp=manifest+'.tmp';await fs.writeFile(tmp,JSON.stringify(x,null,2));await fs.rename(tmp,manifest)}
+ function serial(fn){const p=queue.then(fn,fn);queue=p.catch(()=>{});return p}
+ async function get(){const x=await load(),fonts=catalog(x);return {fonts,defaultFont:fonts.some(f=>f.family===x.defaultFont)?x.defaultFont:'Vazirmatn'}}
+ async function importFont(){return serial(async()=>{const chosen=await picker();if(!chosen)return {...await get(),status:'cancelled'};const stat=await fs.stat(chosen);if(!stat.isFile()||stat.size>LIMIT||!/\.(ttf|otf)$/i.test(chosen))throw Error('فایل فونت نامعتبر');const bytes=await fs.readFile(chosen),info=fontInfo(bytes),x=await load(),file=createHash('sha256').update(bytes).digest('hex')+'.'+info.format;
+  const prior=x.fonts.find(f=>f.family.toLowerCase()===info.family.toLowerCase());
+  if(builtins.some(f=>f[0].toLowerCase()===info.family.toLowerCase()))throw Error('این خانواده از قبل در فهرست موجود است');
+  if(prior&&prior.file!==file)throw Error('خانواده فونت تکراری است؛ فایل دیگری با همین نام ثبت نشد');
+  if(!prior){if(x.fonts.length>=20)throw Error('حداکثر ۲۰ فونت کاربر');await fs.mkdir(root,{recursive:true});await fs.writeFile(path.join(root,file),bytes,{flag:'wx'}).catch(e=>{if(e.code!=='EEXIST')throw e});x.fonts.push({family:info.family,file});await save(x)}
+  return {...await get(),status:'done'};
+ })}
+ async function setDefault(family){return serial(async()=>{const x=await load();if(!catalog(x).some(f=>f.family===family))throw Error('فونت ناشناخته');x.defaultFont=family;await save(x);return get()})}
+ async function css(families=[],global=false){
+  const x=await load(),chosen=new Set(families.filter(validFamily));if(global)chosen.add(x.defaultFont);
+  // Only verified, bounded local font bytes; no external URLs or executable CSS input.
+  const entries=[...builtins.filter(([,file])=>file).map(([family,file])=>({family,file:path.join(builtinRoot,file)})),...x.fonts.map(f=>({family:f.family,file:path.join(root,f.file)}))];
+  const blocks=[];for(const f of entries){if(!chosen.has(f.family))continue;try{const st=await fs.stat(f.file);if(!st.isFile()||st.size>LIMIT)continue;const b=await fs.readFile(f.file);const info=fontInfo(b);blocks.push('@font-face{font-family:'+JSON.stringify(f.family)+';src:url(data:font/'+info.format+';base64,'+b.toString('base64')+') format("'+(info.format==='otf'?'opentype':'truetype')+'");font-weight:100 900;font-display:swap;}')}catch{}}
+  if(global)blocks.push(':root{--dm-font:'+JSON.stringify(x.defaultFont)+',Vazirmatn,Tahoma,Arial,sans-serif!important;}');
+  return blocks.join('\n')
+ }
+ return {get,importFont,setDefault,css};
+}
+let instance;
+function fontLibrary(){if(!instance){const {app,dialog,BrowserWindow}=require('electron');instance=createFontLibrary({root:path.join(app.getPath('userData'),'font-library'),picker:async()=>{const options={title:'افزودن فونت محلی',properties:['openFile'],filters:[{name:'TrueType / OpenType',extensions:['ttf','otf']}]};const win=BrowserWindow.getFocusedWindow(),r=win?await dialog.showOpenDialog(win,options):await dialog.showOpenDialog(options);return r.canceled?null:r.filePaths[0]}})}return instance}
+module.exports={createFontLibrary,fontLibrary,fontInfo,validFamily,builtins};
