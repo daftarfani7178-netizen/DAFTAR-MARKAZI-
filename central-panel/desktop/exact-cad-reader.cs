@@ -27,11 +27,11 @@ internal static class ExactCadReader
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")) return 2;
         var operation = args[1];
-        var interactive = operation == "length-pick" || operation == "table-pick";
+        var interactive = operation == "length-pick" || operation == "table-pick" || operation == "shapes-pick";
         var tableVerify = operation == "table-verify";
         var verify = operation == "length-verify" || tableVerify;
         if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status" && operation != "attributes") return 2;
-        var mode = operation == "table-pick" || tableVerify ? "table" : interactive || verify ? "length" : operation;
+        var mode = operation == "shapes-pick" ? "shapes" : operation == "table-pick" || tableVerify ? "table" : interactive || verify ? "length" : operation;
         var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string[] previousHandles = null;
         string previousDocument = null;
@@ -80,8 +80,8 @@ internal static class ExactCadReader
             {
                 // Prefer an existing explicit pickfirst selection for table import; otherwise prompt in CAD.
                 selected = null;
-                if (mode == "table") {
-                    try { selected = ReadSelection((object)document.PickfirstSelectionSet, 2000); }
+                if (mode == "table" || mode == "shapes") {
+                    try { selected = ReadSelection((object)document.PickfirstSelectionSet, mode == "shapes" ? 512 : 2000); }
                     catch (COMException error) { if (IsDisconnectedOrBusy(error)) throw; }
                     if (selected != null && selected.Length > 0) Console.Error.WriteLine("EXTRACTING");
                 }
@@ -128,6 +128,32 @@ internal static class ExactCadReader
                 Json.MaxJsonLength = 4 * 1024 * 1024;
                 Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
                     drawing = (string)document.Name, insunits, secureLoad, status = selected.Length == 0 ? "empty" : "done", tableHandles, table }));
+                return 0;
+            }
+            if (mode == "shapes") {
+                var shapes = new List<object>();
+                var rejected = new List<object>();
+                int points = 0;
+                foreach (object obj in selected) {
+                    dynamic entity = obj;
+                    string handle = (string)entity.Handle, type = (string)entity.ObjectName;
+                    if (type != "AcDbBlockReference") { rejected.Add(new {handle,type,reason="SELECT_BLOCK"}); continue; }
+                    string name = (string)entity.Name;
+                    try {
+                        var paths = ReadBlockPaths(obj,(object)document);
+                        int n = 0; foreach(var line in paths) n += line.Length;
+                        if(points+n>100000) throw new InvalidOperationException("Geometry budget");
+                        points += n; shapes.Add(new {handle,name,paths});
+                    } catch(COMException error) { if(IsDisconnectedOrBusy(error))throw; rejected.Add(new {handle,name,reason="UNSUPPORTED_GEOMETRY"}); }
+                      catch(InvalidOperationException) { rejected.Add(new {handle,name,reason="UNSUPPORTED_GEOMETRY"}); }
+                      catch(Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { rejected.Add(new {handle,name,reason="UNSUPPORTED_GEOMETRY"}); }
+                }
+                dynamic check=application.ActiveDocument;
+                if(Identity((string)check.FullName,(long)application.HWND,(long)check.HWND)!=documentId ||
+                   Convert.ToInt32((object)check.GetVariable("SECURELOAD"),Invariant)!=secureLoad ||
+                   Convert.ToInt32((object)check.GetVariable("INSUNITS"),Invariant)!=insunits) return Reply("DRAWING_CHANGED");
+                Json.MaxJsonLength=4*1024*1024;
+                Console.WriteLine(Json.Serialize(new {version=1,requestId=args[0],mode,documentId,drawing=(string)document.Name,insunits,secureLoad,status=shapes.Count==0?"empty":"done",shapes,rejected}));
                 return 0;
             }
             int selectionCount = selected.Length;

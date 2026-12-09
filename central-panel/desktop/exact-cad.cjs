@@ -9,6 +9,7 @@ const run = promisify(execFile);
 const reader = path.join(__dirname, '.exact-cad-bin', 'exact-cad-reader.exe');
 const contract = createCadContract();
 const {createTableSession}=require('./cad-table-session.cjs');
+const {normalizeCadShapes}=require('../shared/shape-library.cjs');
 const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
 const safeText = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit && !/[\x00-\x1f]/.test(value);
@@ -93,18 +94,18 @@ function createExactCad() {
     if (process.platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
     if (current) return { error: errorResult('BUSY') };
     const requestId = randomBytes(16).toString('hex');
-    const interactive = operation === 'length-pick'||operation==='table-pick';
+    const interactive = operation === 'length-pick'||operation==='table-pick'||operation==='shapes-pick';
     const controller = new AbortController();
     current = { controller, interactive, cancelled: false };
     let deadline, timedOut=false;
-    const tableOperation=operation==='table-pick'||operation==='table-verify';
+    const tableOperation=operation==='table-pick'||operation==='table-verify'||operation==='shapes-pick';
     const extractionLimit=tableOperation?30000:10000;
     const arm=(ms=10000)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},ms);deadline.unref()};
     try {
       const args = [requestId, operation];
       if (argument) args.push(argument);
       const reading = run(reader, args, {
-        shell: false, windowsHide: true, timeout: interactive ? 0 : extractionLimit, maxBuffer: operation==='table-pick'||operation==='table-verify'?4*1024*1024:512*1024, signal: controller.signal,
+        shell: false, windowsHide: true, timeout: interactive ? 0 : extractionLimit, maxBuffer: tableOperation?4*1024*1024:512*1024, signal: controller.signal,
       });
       if(interactive){
         arm();let message='';reading.child.stderr.setEncoding('utf8').on('data',chunk=>{
@@ -141,6 +142,7 @@ function createExactCad() {
     },
     table:tableSession.read,
     tableVerify:tableSession.verify,
+    async shapes(){tableSession.cancel();const {raw,requestId,error}=await query('shapes-pick');if(error)return error;try{if(raw.version!==1||raw.requestId!==requestId||raw.mode!=='shapes'||![1,2].includes(raw.secureLoad)||!['done','empty'].includes(raw.status)||!Array.isArray(raw.rejected)||raw.rejected.length>512)throw Error('INVALID_RESPONSE');return {status:raw.status,shapes:normalizeCadShapes(raw.shapes),rejected:raw.rejected.length}}catch{return errorResult('INVALID_RESPONSE')}},
     async attributes() {
       const {raw,requestId,error}=await query('attributes');if(error)return error;
       if(raw?.version!==1||raw.requestId!==requestId||raw.mode!=='attributes'||!['done','empty'].includes(raw.status)||!validDocument(raw.drawingKey)||!Array.isArray(raw.blocks)||raw.blocks.length>512)return errorResult('INVALID_RESPONSE');

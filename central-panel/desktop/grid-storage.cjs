@@ -1,7 +1,7 @@
 'use strict';
 // Dedicated, bounded, atomic local data files. Never accept a renderer path.
 const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
-const limits=new Map([['dm-grid-rebar-v1',128],['dm-takeoff-library-rebar-v1',256],['dm-grid-rebar-v1:before-restore',384]]);
+const limits=new Map([['dm-grid-rebar-v1',128],['dm-takeoff-library-rebar-v1',256],['dm-grid-rebar-v1:before-restore',384],['dm-bend-shapes-v1',16]]);
 function createGridStorage(root){
  function file(key){if(!limits.has(key))throw Error('Unknown grid storage key');return path.join(root,key.replace(':','-')+'.json')}
  function get(key){const name=file(key);try{const st=fs.statSync(name);if(!st.isFile()||st.size>limits.get(key)*1024*1024*3)throw Error('Grid storage invalid');return fs.readFileSync(name,'utf8')}catch(e){if(e.code==='ENOENT')return null;throw e}}
