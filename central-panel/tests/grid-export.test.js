@@ -51,3 +51,5 @@ test('unified report uses one worksheet for details, CAD references, metadata an
  const f=unpackCadXlsx(xlsx.buildExactXlsx(out));assert.ok(f.has('xl/worksheets/sheet1.xml'));assert.ok(!f.has('xl/worksheets/sheet2.xml'));assert.match(f.get('xl/styles.xml').toString(),/horizontal="center" vertical="center"/);
  const pdf=exportGrid.renderGridPdf(raw);assert.match(pdf,/خلاصه وزن میلگرد بر اساس قطر/);assert.match(pdf,/ریز متره \| B/);assert.match(pdf,/<polyline points="/);
 });
+
+test('wide consolidated PDF splits columns without stretching outside the page, Excel stays single-sheet',()=>{const g=grid.createGrid(),s=g.sheet('Wide');s.cells=[Array.from({length:20},(_,i)=>'ستون '+(i+1))];const raw={unified:true,workbook:{sheets:[s]},summary:[]};const pdf=exportGrid.renderGridPdf(raw);assert.equal((pdf.match(/<section>/g)||[]).length,2);assert.match(pdf,/<col style="width:[0-9.]+%"/);assert.match(pdf,/ستون 20/);assert.equal(exportGrid.exportSheets(raw).out.length,1)});

@@ -3,7 +3,7 @@
 function createRebarReports(g){
  const normalize=v=>String(v??'').normalize('NFKC').replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[‌‍]/g,' ').trim().toLowerCase();
  const diameter=h=>/(قطر|سایز|diameter|\bsize\b|^ø$|^φ$)/i.test(h);
- const weight=h=>/(وزن|weight|mass)/i.test(h)&&!/(واحد طول|واحد وزن|متر طول|کیلو.*متر|kg\s*\/\s*m|unit|per\s*m|\bunit mass\b|متر مربع|در سطح|m²|m2)/i.test(h);
+ const weight=h=>/(وزن|weight|mass)/i.test(h)&&!/(واحد طول|واحد وزن|وزن\\s*(?:واحد|هر|تکی)|جرم\\s*واحد|per\\s*bar|each|متر طول|کیلو.*متر|kg\s*\/\s*m|unit|per\s*m|\bunit mass\b|متر مربع|در سطح|m²|m2)/i.test(h);
  const totalWeight=h=>/(کل|مجموع|total)/i.test(h);
  const unit=h=>/\bkg\b|کیلو\s*گرم|کیلوگرم|\bkilogram/i.test(h)?'kg':/\btonne?s?\b|\bt\b|\bton\b|تن/.test(h)?'t':null;
  const len=h=>/(طول\s*(برش|شاخه|میلگرد|هر)|cut\s*length|bar\s*length|^length\b|^طول\b)/i.test(h)&&!/(کل|مجموع|total)/.test(h);
@@ -24,7 +24,7 @@ function createRebarReports(g){
   }
   if(choices.length!==1)return null;
   const c=choices[0];let end=s.cells.length-1;while(end>=c.start&&s.cells[end].every(v=>!String(v).trim()))end--;
-  for(let r=c.start;r<=end;r++)if(isFooter(s.cells[r])&&!String(s.cells[r][c.diameter]||'').trim()){end=r-1;break}
+  for(let r=c.start;r<=end;r++)if(isFooter(s.cells[r])&&(!String(s.cells[r][c.diameter]||'').trim()||isFooter([s.cells[r][c.diameter]]))){end=r-1;break}
   return end>=c.start?{...c,end}:null;
  }
  function summarize(w,names=w.sheets.map(s=>s.name)){
@@ -39,6 +39,7 @@ function createRebarReports(g){
     for(const v of result.rows){const x=groups.get(v.diameter)||{diameter:v.diameter,kg:0,orderKg:0,length:0,pieces:0};x.kg+=v.kg;x.orderKg+=v.orderKg;for(const k of ['length','pieces'])x[k]=x[k]===null||v[k]===null?null:x[k]+v[k];groups.set(v.diameter,x)}
    }catch(e){errors.push({sheet:s.name,error:e.message})}
   }
+  if([...groups.values()].some(x=>![x.kg,x.orderKg].every(Number.isFinite)||[x.length,x.pieces].some(v=>v!==null&&!Number.isFinite(v))))errors.push({sheet:'جمع کل',error:'مجموع خارج از محدوده عددی است.'});
   const rows=[...groups.values()].sort((a,b)=>a.diameter-b.diameter).map(x=>({...x,equivalentBars:x.length===null?null:Math.ceil(x.length/12)}));
   return {rows:errors.length?[]:rows,errors,pending:errors.length>0||!included,mappings};
  }

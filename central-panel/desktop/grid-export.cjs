@@ -52,11 +52,11 @@ function relocate(formula,offset,rows,cols){
 }
 function unifiedReport(raw){
  const {w,out}=separateSheets({...raw,summary:[]}),selected=raw.sheets??w.sheets.map(s=>s.name);
- const detail=out.filter(s=>s.grid),sum=raw.summary??[],width=Math.max(7,...detail.map(s=>Math.max(...s.rows.map(r=>r.length))));
+ const detail=out.filter(s=>s.grid),sum=raw.summary??[],width=Math.max(8,...detail.map(s=>Math.max(...s.rows.map(r=>r.length))));
  if(!Array.isArray(sum)||sum.length>100||sum.some(r=>![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.diameter<=0||r.kg<0||r.orderKg<r.kg))throw Error('خلاصه نامعتبر');
  const sheet={name:'گزارش متره میلگرد',rows:[],grid:true,unified:true,rtl:true,styles:{},merges:[],figures:{},formulas:{},widths:{},heights:{},orientation:raw.orientation,paper:raw.paper};
  const base={font:'Tahoma',size:11,align:'center',vertical:'middle',wrap:true};
- for(let c=0;c<width;c++)sheet.widths[c]=Math.max(100,Math.min(240,...detail.map(d=>d.widths?.[c]||120)));
+ for(let c=0;c<width;c++)sheet.widths[c]=Math.max(100,Math.min(240,Math.max(...detail.map(d=>d.widths?.[c]||120))));
  function addRow(values,style={}){
   const r=sheet.rows.length;sheet.rows.push(Array.from({length:width},(_,c)=>values[c]??''));
   for(let c=0;c<width;c++)sheet.styles[r+','+c]={...base,...(r%2?{fill:'#fbfaf8'}:{}),...style};
@@ -80,6 +80,9 @@ function unifiedReport(raw){
   addRow(['شرح','قطر mm','روش','وزن kg/m²','وزن کل kg','طول کل m'],{bold:true,fill:'#eef0ff'});
   const safe=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'?v:'';
   for(const v of snapshot.rows)addRow([v?.name,v?.size,v?.method,v?.m2,v?.total,v?.lenTotal].map(safe));
+  if(Array.isArray(snapshot.auxiliary)&&snapshot.auxiliary.length){heading('مصالح جانبی ثبت‌شده');addRow(['شرح','واحد','مقدار در m²','مقدار کل','ملاحظات'],{bold:true,fill:'#eef0ff'});for(const v of snapshot.auxiliary)addRow([v?.name,v?.unit,v?.qty,v?.total,v?.note].map(safe))}
+  if(Array.isArray(snapshot.spacers)&&snapshot.spacers.length){heading('اسپیسر ثبت‌شده');addRow(['شرح','نوع','ارتفاع mm','تعداد خالص','تعداد کل','قیمت تومان','هزینه تومان'],{bold:true,fill:'#eef0ff'});for(const v of snapshot.spacers)addRow([v?.name,v?.type,v?.h,v?.raw,v?.total,v?.price,v?.cost].map(safe))}
+  if(snapshot.coupler&&Object.keys(snapshot.coupler).length){heading('کوپلر ثبت‌شده');addRow(['تعداد خالص','تعداد کل','قیمت تومان','هزینه تومان'],{bold:true,fill:'#eef0ff'});addRow([snapshot.coupler.base,snapshot.coupler.count,snapshot.coupler.price,snapshot.coupler.cost].map(safe))}
  }else for(const d of detail){
   heading('ریز متره | '+d.name);
   const offset=sheet.rows.length,columns=Math.max(...d.rows.map(r=>r.length));
@@ -118,19 +121,20 @@ function figureMarkup(list=[],unified=false){
 function renderGridPdf(raw){
  const {w,out}=exportSheets(raw),maxCols=raw.paper==='A3'?(raw.orientation==='portrait'?11:16):(raw.orientation==='portrait'?8:12);
  const body=out.flatMap(s=>{
-  const merges=s.merges||[],covered=new Set(),starts=new Map(),width=Math.max(...s.rows.map(row=>row.length));
+  const width=Math.max(...s.rows.map(row=>row.length)),allMerges=s.merges||[],repeatTitles=new Map(),covered=new Set(),starts=new Map();
+  const merges=allMerges.filter(m=>{if(s.unified&&m[0]===m[2]&&m[1]===0&&m[3]===width-1&&!s.figures?.[m[0]+',0']){repeatTitles.set(m[0],m);return false}return true});
   for(const m of merges){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])covered.add(r+','+c)}
   const bands=[];for(let start=0;start<width;){let end=Math.min(start+maxCols,width);if(end<width){while(end>start&&merges.some(m=>m[1]<end&&m[3]>=end))end--;if(end===start){end=Math.min(start+maxCols,width);while(merges.some(m=>m[1]<end&&m[3]>=end))end++;}}bands.push([start,end]);start=end;}
   return bands.map(([start,end])=>{
-   const rows=s.rows.map((row,r)=>'<tr>'+Array.from({length:end-start},(_,offset)=>{
+   const rows=s.rows.map((row,r)=>{if(repeatTitles.has(r)){const st=s.styles?.[r+',0']||{};return '<tr><td colspan="'+(end-start)+'" style="font-weight:bold;background:'+(st.fill||'#eef0ff')+';color:'+(st.color||'#1d1c1a')+'">'+esc(row[0])+'</td></tr>'}return '<tr>'+Array.from({length:end-start},(_,offset)=>{
     const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
     const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':''].filter(Boolean).join(';');
     const value=formatExportValue(row[c],st);
     return '<td'+attr+' style="'+styles+'">'+esc(value)+figureMarkup(s.figures?.[k],s.unified)+'</td>';
-   }).join('')+'</tr>');
+   }).join('')+'</tr>'});
    const repeat=(s.report||raw.repeatHeader===true)&&!merges.some(m=>m[0]===0&&m[2]>0);
    const label=bands.length>1?' — '+g.col(start)+' تا '+g.col(end-1):'';
-   return '<section>'+(s.unified&&!label?'':'<h2>'+esc(s.name+label)+'</h2>')+'<table dir="'+(s.rtl===false?'ltr':'rtl')+'">'+(s.unified?'<colgroup>'+Array.from({length:end-start},(_,i)=>'<col style="width:'+(s.widths[start+i]||120)+'px"/>').join('')+'</colgroup>':'')+(repeat?'<thead>'+rows.shift()+'</thead>':'')+'<tbody>'+rows.join('')+'</tbody></table></section>';
+   return '<section>'+(s.unified&&!label?'':'<h2>'+esc(s.name+label)+'</h2>')+'<table dir="'+(s.rtl===false?'ltr':'rtl')+'">'+(s.unified?'<colgroup>'+Array.from({length:end-start},(_,i)=>'<col style="width:'+((s.widths[start+i]||120)/Array.from({length:end-start},(_,j)=>s.widths[start+j]||120).reduce((a,b)=>a+b,0)*100).toFixed(4)+'%"/>').join('')+'</colgroup>':'')+(repeat?'<thead>'+rows.shift()+'</thead>':'')+'<tbody>'+rows.join('')+'</tbody></table></section>';
   });
  }).join('');
  return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><style>body{font:11pt Tahoma,sans-serif;color:#1d1c1a}h1{font-size:21px;background:#4b5bd6;color:white;padding:12px}h2{font-size:15px}table{width:100%;table-layout:fixed;border-collapse:collapse}td{border:1px solid #d6d3cd;padding:4px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle;text-align:center}thead{display:table-header-group;background:#eef0ff;font-weight:bold}tr{break-inside:avoid}section+section{break-before:page}</style>'+(raw.unified===true?'':'<h1>دفتر فنی | '+esc(w.title||'متره دقیق')+'</h1><p>'+esc(w.project)+' | '+esc(w.location)+' | '+esc(w.reference)+'</p>')+body+'</html>';

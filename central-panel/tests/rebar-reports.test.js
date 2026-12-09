@@ -15,3 +15,5 @@ test('quick report retains actual detailed rows, auxiliary data, and full numeri
  const data={t:{id:'test',name:'سقف'},totalArea:10,waste:0,totals:{total:7.123456789,len:3,m2:.7},rows:[{name:'شبکه',size:16,method:'bar',m2:.7,total:7.123456789,lenTotal:3}],bySize:[{size:16,total:7.123456789,lenTotal:3}],auxRows:[]};
  const b=r.quickBook(data,{}, {bar:'میلگرد'},'P','T');assert.equal(b.workbook.sheets.length,1);assert.ok(b.workbook.sheets[0].cells.some(row=>row.includes('شبکه')));assert.equal(b.summary.rows[0].kg,7.123456789);assert.ok(b.workbook.quickSnapshot.reportRows.some(row=>row.includes(7.123456789)));
 });
+
+test('unit mass must not be mistaken for total weight and a total label in the diameter column is excluded',()=>{const a=make([['قطر mm','وزن واحد kg'],['16','5']]);assert.equal(r.summarize({sheets:[a]}).pending,true);const b=make([['قطر mm','وزن کل kg'],['16','5'],['جمع کل','5']]);assert.equal(r.summarize({sheets:[b]}).rows[0].kg,5)});
