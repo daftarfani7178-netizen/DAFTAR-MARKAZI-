@@ -47,6 +47,9 @@ jobs:
       - name: Electron UI smoke with synthetic CAD and clipboard
         if: runner.os == 'Linux'
         run: xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-phase3-smoke.cjs
+      - name: Real legacy pilot and shared report integration
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-rebar-integration.cjs
       - name: Acceptance scope
         if: always()
         shell: bash

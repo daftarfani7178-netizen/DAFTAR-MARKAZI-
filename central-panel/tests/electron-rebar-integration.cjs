@@ -1,0 +1,73 @@
+'use strict';
+const {app,BrowserWindow,dialog,webContents}=require('electron');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {createPilots}=require('../desktop/pilots.cjs');
+const {pathToFileURL}=require('node:url');
+const assert=require('node:assert/strict');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'dm-rebar-integration-'));
+app.setPath('userData',path.join(root,'profile'));
+const watchdog=setTimeout(()=>{console.error('Integration timeout');app.exit(1)},100000);
+const tick=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=async(fn,label)=>{for(let i=0;i<120;i++){const v=await fn();if(v)return v;await tick(100)}throw Error('Timeout: '+label)};
+async function quickWorkflow(){
+ const assert=(v,m)=>{if(!v)throw Error(m)};
+ const tick=ms=>new Promise(r=>setTimeout(r,ms||50));
+ const wait=async(fn,label)=>{for(let i=0;i<150;i++){const v=fn();if(v)return v;await tick(60)}throw Error('Timeout: '+label)};
+ const click=(root,label)=>{const b=[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===label||b.getAttribute('aria-label')===label);assert(b,'Button not found: '+label);b.click()};
+ const records=()=>JSON.parse(localStorage.getItem('dm-takeoff-library-rebar-v1')||'[]');
+ const landing=document.querySelector('#dm-rebar-landing');assert(landing?.open,'Landing unavailable');
+ click(landing,'متره سرانگشتی');
+ assert(getComputedStyle(document.getElementById('btnCsv')).display==='none','CSV must remain hidden');
+ const quick=document.getElementById('dm-quick-library');assert(quick&&quick.getClientRects().length>0,'Quick save missing');
+ quick.click();const modal=await wait(()=>document.querySelector('dialog.dm-grid-question[open]'),'Quick registration');
+ const fields=modal.querySelectorAll('input');fields[0].value='CI پروژه';fields[1].value='CI سرانگشتی';modal.querySelector('form').requestSubmit();
+ await wait(()=>records().length===1,'Quick library record');
+ const q=records()[0];assert(q.kind==='quick'&&q.summary.length&&q.workbook.quickSnapshot.reportRows.length,'Quick snapshot');
+ document.getElementById('dm-rebar-xlsx').click();const preview=await wait(()=>document.querySelector('dialog.dm-grid-export[open]'),'Quick XLSX preview');
+ assert(preview.textContent.includes('خلاصه وزن میلگرد بر اساس قطر'),'Quick summary preview missing');
+ click(preview,'بازگشت');await tick();
+ document.getElementById('dm-exact-open').click();click(landing,'کتابخانه میلگرد');
+ const library=document.querySelector('#dm-library-dialog');assert(library.open,'Library not open');click(library,'نمایش ریز متره و خلاصه');
+ const saved=await wait(()=>document.querySelector('dialog.dm-grid-export[open]'),'Library report');
+ assert(saved.textContent.includes('CI سرانگشتی')&&saved.textContent.includes('خلاصه وزن میلگرد بر اساس قطر'),'Library report format');click(saved,'بازگشت');await tick();
+ click(library,'بازگشت');click(landing,'متره دقیق');
+ const d=document.querySelector('#dm-grid-dialog'),cell=(r,c)=>d.querySelector('td[data-r="'+r+'"][data-c="'+c+'"]');
+ const edit=(r,c,v)=>{cell(r,c).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1}));window.dispatchEvent(new PointerEvent('pointerup'));const f=d.querySelector('[aria-label="فرمول یا محتوای سلول"]');f.value=v;f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))};
+ const setMeta=(i,v)=>{const input=d.querySelectorAll('.dm-grid-meta input')[i];input.value=v;input.dispatchEvent(new Event('change',{bubbles:true}))};
+ setMeta(0,'CI پروژه');setMeta(1,'CI دقیق');
+ edit(0,0,'پوز');edit(0,1,'قطر mm');edit(0,2,'وزن کل kg');edit(1,0,'001');edit(1,1,'16');edit(1,2,'12.5');edit(2,0,'002');edit(2,1,'16');edit(2,2,'7.5');
+ assert(d.querySelector('.dm-weight-summary').textContent.includes('20 kg'),'Live total incorrect');
+ assert(!d.textContent.includes('روش پیشرفته'),'Advanced JSON not removed');
+ click(d,'ثبت نسخه در کتابخانه');await wait(()=>records().length===2,'Exact library record');
+ const ex=records()[1];assert(ex.kind==='exact'&&ex.summary[0].diameter===16&&ex.summary[0].kg===20,'Exact summary not saved');
+ click(d,'+ شیت');const tabs=d.querySelector('.dm-sheet-tabs');assert(tabs.querySelectorAll('[role=tab]').length===2,'Sheet tabs');
+ const tab=tabs.querySelector('[aria-selected=true]');tab.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:300,clientY:500}));
+ const menu=d.querySelector('.dm-sheet-menu');assert(!menu.hidden,'Context menu unavailable');click(menu,'تغییر نام');
+ const rename=await wait(()=>document.querySelector('dialog.dm-grid-question[open]'),'Rename');rename.querySelector('input').value='CI شیت';rename.querySelector('form').requestSubmit();
+ await wait(()=>tabs.textContent.includes('CI شیت'),'Rename persisted');
+ assert(!tabs.textContent.includes('شیت قبلی')&&!tabs.textContent.includes('شیت بعدی'),'Legacy navigation visible');
+ return {quick:q,exact:ex,verified:['real quick registration','hidden CSV','quick preview back','library shared report','manual exact grid','live summary','exact registration','sheet right click rename']};
+}
+(async()=>{
+ let win,pilots;
+ try{
+  await app.whenReady();win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
+  await win.loadURL('about:blank');pilots=createPilots(win);
+  const result=await pilots.update({id:'rebar',rect:{x:0,y:0,width:1400,height:860},theme:'light'});assert.equal(result.status,'ready','Real rebar pilot failed to load');
+  const wc=webContents.getAllWebContents().find(c=>c!==win.webContents&&c.getURL().includes('app.asar')&&c.getURL().endsWith('index.html'));assert.ok(wc,'Missing rebar webContents');
+  const report=await wc.executeJavaScript('('+quickWorkflow.toString()+')()');
+  const raw={unified:true,workbook:report.exact.workbook,summary:report.exact.summary,paper:'A4',orientation:'landscape'};
+  const target=path.join(root,'actual-report.xlsx');dialog.showSaveDialog=async()=>({canceled:false,filePath:target});
+  const saved=await wc.executeJavaScript('window.api.gridExport('+JSON.stringify({...raw,type:'xlsx'})+')');
+  assert.equal(saved.status,'done');const xlsx=fs.readFileSync(target);assert.equal(xlsx.readUInt32LE(0),0x04034b50);assert.ok(xlsx.includes(Buffer.from('خلاصه وزن میلگرد بر اساس قطر')));
+  const pending=wc.executeJavaScript('window.api.gridExport('+JSON.stringify({...raw,type:'pdf'})+')');
+  const preview=await wait(()=>BrowserWindow.getAllWindows().find(w=>w!==win&&w.getTitle().includes('پیش‌نمایش PDF')),'Real PDF preview');
+  await pending;const pdfURL=preview.webContents.getURL();if(pdfURL.startsWith('file:')){const file=require('node:url').fileURLToPath(pdfURL);assert.equal(fs.readFileSync(file).subarray(0,4).toString(),'%PDF')}
+  preview.destroy();
+  for(const id of ['concrete','checklists-permit','checklists-asbuilt-shop','correspondence']){
+   const r=await pilots.update({id,rect:{x:0,y:0,width:1400,height:860},theme:'dark'});assert.equal(r.status,'ready','Pilot startup: '+id);
+  }
+  console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));
+  clearTimeout(watchdog);pilots.dispose();win.destroy();app.exit(0);
+ }catch(e){console.error(e);clearTimeout(watchdog);try{pilots?.dispose()}catch{}if(win&&!win.isDestroyed())win.destroy();app.exit(1)}
+})();
