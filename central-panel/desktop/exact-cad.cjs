@@ -97,17 +97,19 @@ function createExactCad() {
     const controller = new AbortController();
     current = { controller, interactive, cancelled: false };
     let deadline, timedOut=false;
-    const arm=()=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);deadline.unref()};
+    const tableOperation=operation==='table-pick'||operation==='table-verify';
+    const extractionLimit=tableOperation?30000:10000;
+    const arm=(ms=10000)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},ms);deadline.unref()};
     try {
       const args = [requestId, operation];
       if (argument) args.push(argument);
       const reading = run(reader, args, {
-        shell: false, windowsHide: true, timeout: interactive ? 0 : 10000, maxBuffer: operation==='table-pick'||operation==='table-verify'?4*1024*1024:512*1024, signal: controller.signal,
+        shell: false, windowsHide: true, timeout: interactive ? 0 : extractionLimit, maxBuffer: operation==='table-pick'||operation==='table-verify'?4*1024*1024:512*1024, signal: controller.signal,
       });
       if(interactive){
         arm();let message='';reading.child.stderr.setEncoding('utf8').on('data',chunk=>{
           message+=chunk;const lines=message.split(/\r?\n/);message=lines.pop();
-          for(const line of lines){if(line==='PICKING')clearTimeout(deadline);if(line==='EXTRACTING')arm();}
+          for(const line of lines){if(line==='PICKING')clearTimeout(deadline);if(line==='EXTRACTING')arm(extractionLimit);}
         });
       }
       const {stdout}=await reading;

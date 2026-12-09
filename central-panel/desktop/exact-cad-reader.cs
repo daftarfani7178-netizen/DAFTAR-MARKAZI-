@@ -78,7 +78,15 @@ internal static class ExactCadReader
             object[] selected;
             if (interactive)
             {
-                selected = SelectInAutoCAD((object)document, new IntPtr((long)application.HWND), args[0], mode == "table" ? 2000 : 512);
+                // Prefer an existing explicit pickfirst selection for table import; otherwise prompt in CAD.
+                selected = null;
+                if (mode == "table") {
+                    try { selected = ReadSelection((object)document.PickfirstSelectionSet, 2000); }
+                    catch (COMException error) { if (IsDisconnectedOrBusy(error)) throw; }
+                    if (selected != null && selected.Length > 0) Console.Error.WriteLine("EXTRACTING");
+                }
+                if (selected == null || selected.Length == 0)
+                    selected = SelectInAutoCAD((object)document, new IntPtr((long)application.HWND), args[0], mode == "table" ? 2000 : 512);
                 if (selected == null) return Reply("SELECTION_CANCELLED");
             }
             else if (verify)
@@ -110,6 +118,8 @@ internal static class ExactCadReader
                     return Reply("SELECTION_LIMIT");
                 try { table = ReadTable(selected, (object)document); }
                 catch (InvalidOperationException) { return Reply(tableVerify ? "SELECTION_CHANGED" : "INVALID_TABLE"); }
+                catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return Reply("CAD_TABLE_API"); }
+                catch (COMException error) { if (IsDisconnectedOrBusy(error)) throw; return Reply("CAD_TABLE_API"); }
                 dynamic check = application.ActiveDocument;
                 if (Identity((string)check.FullName, (long)application.HWND, (long)check.HWND) != documentId
                     || Convert.ToInt32((object)check.GetVariable("INSUNITS"), Invariant) != insunits
@@ -269,6 +279,8 @@ internal static class ExactCadReader
             else if(type == "AcDbBlockReference")
             {
                 var p = Point((object)e.InsertionPoint);
+                // A block insertion point need not lie inside its visible figure or table cell.
+                try { object lo=null,hi=null;e.GetBoundingBox(ref lo,ref hi);var a=Point(lo);var b=Point(hi);p=new double[]{(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2}; } catch (COMException error) { if(IsDisconnectedOrBusy(error))throw; }
                 string handle = (string)e.Handle, name = (string)e.Name;
                 try {
                     var paths = ReadBlockPaths((object)e, documentObject);
