@@ -54,3 +54,5 @@
 @media print{#dm-rebar-landing,#dm-library-dialog{display:none!important}}
 
 @media screen{#dm-grid-dialog .dm-flyout-menu{position:fixed;inset:auto;z-index:100;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}#dm-grid-dialog .dm-grid-ribbon{flex-shrink:0}#dm-library-dialog details{flex:none}}
+
+.dm-cad-shape{display:block;width:100%;max-height:100px;min-height:16px;color:inherit;margin:2px auto;overflow:hidden}.dm-cad-figure{white-space:normal;overflow-wrap:anywhere}

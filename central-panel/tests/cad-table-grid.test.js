@@ -1,4 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import cad from '../shared/cad-table-grid.cjs';
+import grid from '../shared/grid-core.cjs';
+import takeoff from '../shared/takeoff-library.cjs';
+import exporter from '../desktop/grid-export.cjs';
 const l=(a,b)=>({a:[...a,0],b:[...b,0]}),raw={lines:[l([0,0],[4,0]),l([0,1],[4,1]),l([0,2],[4,2]),l([0,0],[0,2]),l([2,0],[2,1]),l([4,0],[4,2])],texts:[{p:[2,1.5,0],text:'عنوان',rotation:0},{p:[1,.5,0],text:'16',rotation:0}]},expected={cells:[['عنوان',''],['16','']],merges:[[0,0,0,1]],kind:'geometry'};
 test('line grid preserves merge, text and empty cell',()=>assert.deepEqual(cad.readCadTable(raw),expected));
 test('rotated line grid preserves exact position',()=>{const a=.37,rot=p=>[p[0]*Math.cos(a)-p[1]*Math.sin(a)+10,p[0]*Math.sin(a)+p[1]*Math.cos(a)+20,p[2]];assert.deepEqual(cad.readCadTable({lines:raw.lines.map(l=>({a:rot(l.a),b:rot(l.b)})),texts:raw.texts.map(t=>({...t,p:rot(t.p),rotation:a}))}),expected)});
@@ -15,4 +18,39 @@ test('bar blocks and disconnected diagonals keep their cell without becoming tab
  assert.deepEqual(result.cells,[['عنوان',''],['16\nA\nB','']]);assert.deepEqual(result.merges,expected.merges);
  assert.deepEqual(result.figures,{'1,1':[{name:'Shape C',handle:'A10'},{name:'LINE',handle:'C3'}]});
  assert.throws(()=>cad.readCadTable({...input,figures:[{p:[5,.4,0],name:'Off-grid',handle:'a10'}]}),/OUTSIDE/);
+});
+
+test('CAD figure paths remain in their cell and survive workbook validation',()=>{
+ const figure={p:[3,.5,0],name:'actual shape',handle:'F1',paths:[[[2.5,.25,0],[3.5,.75,0]]]};
+ const result=cad.readCadTable({...raw,figures:[figure]});
+ assert.deepEqual(result.cells,expected.cells);
+ assert.deepEqual(result.merges,expected.merges);
+ assert.deepEqual(result.figures['1,1'][0].geometry,{aspect:2,paths:[[[.25,.75],[.75,.25]]]});
+ const g=grid.createGrid(),sheet=g.validateSheet({...g.sheet(),...result});
+ assert.deepEqual(sheet.figures['1,1'][0].geometry,result.figures['1,1'][0].geometry);
+ const library=takeoff.createTakeoffLibrary(g),w={sheets:[sheet],project:'P',title:'T'};
+ const saved=library.snapshot(w,'exact',{rows:[],pending:true},'test-cad-001',1,'2026-12-09');
+ assert.deepEqual(library.validateRecords([saved])[0].workbook.sheets[0].figures,sheet.figures);
+ assert.match(exporter.renderGridPdf({workbook:w}),/<polyline points="/);
+});
+test('CAD figure geometry is rotation invariant, including translation',()=>{
+ const a=.37,rot=p=>[p[0]*Math.cos(a)-p[1]*Math.sin(a)+10,p[0]*Math.sin(a)+p[1]*Math.cos(a)+20,p[2]];
+ const figure={p:[3,.5,0],name:'shape',handle:'F1',paths:[[[2.5,.25,0],[3.5,.75,0]]]};
+ const input={lines:raw.lines.map(l=>({a:rot(l.a),b:rot(l.b)})),texts:raw.texts.map(t=>({...t,p:rot(t.p),rotation:a})),figures:[{...figure,p:rot(figure.p),paths:figure.paths.map(line=>line.map(rot))}]};
+ const geom=cad.readCadTable(input).figures['1,1'][0].geometry;
+ assert.ok(Math.abs(geom.aspect-2)<1e-6);
+ assert.deepEqual(geom.paths,[[[.25,.75],[.75,.25]]]);
+});
+test('out-of-cell and unsupported geometry keep reference and text, no fabricated path',()=>{
+ const f={p:[3,.5,0],name:'<script>',handle:'F1',paths:[[[2.5,.25,0],[4.5,.75,0]]]};
+ const result=cad.readCadTable({...raw,figures:[f]});
+ assert.equal(result.figures['1,1'][0].warning,'OUTSIDE_CELL');
+ assert.equal(result.figures['1,1'][0].geometry,undefined);
+ assert.deepEqual(result.cells,expected.cells);
+ const unsupported=cad.readCadTable({...raw,figures:[{p:f.p,name:f.name,handle:f.handle,warning:'UNSUPPORTED_GEOMETRY'}]});
+ assert.equal(unsupported.figures['1,1'][0].warning,'UNSUPPORTED_GEOMETRY');
+ const g=grid.createGrid();
+ assert.throws(()=>g.figureGeometry({aspect:1,paths:[[[0,0],[2,1]]]}));
+ assert.throws(()=>g.figureGeometry({aspect:1,paths:[[[0,0],['<script>',1]]]}));
+ assert.doesNotMatch(exporter.renderGridPdf({workbook:{sheets:[{...g.sheet(),...unsupported}]}}),/<script>/);
 });

@@ -26,12 +26,25 @@ function createGrid(){
  const norm=s=>String(s).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.');
  const num=v=>{if(typeof v==='number'&&Number.isFinite(v))return v;const s=norm(v).trim();if(!s)return 0;if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s)||!Number.isFinite(Number(s)))throw Error('#VALUE!');return Number(s)};
  function sheet(name='لیستوفر'){return {name,cells:empty(),styles:{},merges:[],figures:{},widths:{},heights:{},rtl:false,freeze:false}}
+ // Only bounded numeric paths are persisted; never accept markup or CAD commands.
+ function figureGeometry(raw){
+  if(!raw||!Number.isFinite(raw.aspect)||raw.aspect<=0||raw.aspect>1000||raw.aspect<.001||!Array.isArray(raw.paths)||!raw.paths.length||raw.paths.length>128)throw Error('هندسه شکل CAD نامعتبر');
+  let count=0;
+  const paths=raw.paths.map(line=>{
+   if(!Array.isArray(line)||line.length<2||(count+=line.length)>4096)throw Error('هندسه شکل CAD نامعتبر');
+   return line.map(p=>{if(!Array.isArray(p)||p.length!==2||!p.every(v=>Number.isFinite(v)&&v>=0&&v<=1))throw Error('هندسه شکل CAD نامعتبر');return p.slice()});
+  });
+  return {aspect:raw.aspect,paths};
+ }
  function validateSheet(s){const cells=matrix(s.cells),styles={},merges=[],figures={},widths={},heights={};const valid=(r,c)=>Number.isInteger(r)&&Number.isInteger(c)&&r>=0&&c>=0&&r<cells.length&&c<cells[0].length;
  for(const [k,v] of Object.entries(s.styles||{})){const [r,c]=k.split(',').map(Number);if(!valid(r,c)||!v||typeof v!=='object')throw Error('قالب سلول نامعتبر');const o={};for(const a of ['bold','italic','underline','wrap','border','thousands'])if(typeof v[a]==='boolean')o[a]=v[a];for(const a of ['color','fill'])if(/^#[0-9a-f]{6}$/i.test(v[a]||''))o[a]=v[a];if(['left','center','right'].includes(v.align))o.align=v.align;if(['top','middle','bottom'].includes(v.vertical))o.vertical=v.vertical;if(['ltr','rtl'].includes(v.direction))o.direction=v.direction;if(['general','text','number','percent'].includes(v.format))o.format=v.format;if(Number.isInteger(v.size)&&v.size>=8&&v.size<=28)o.size=v.size;if(['Tahoma','Vazirmatn','Arial','Calibri','Segoe UI'].includes(v.font))o.font=v.font;if(Array.isArray(v.borders))o.borders=['top','right','bottom','left'].filter(side=>v.borders.includes(side));if(Number.isInteger(v.decimals)&&v.decimals>=0&&v.decimals<=8)o.decimals=v.decimals;styles[k]=o}
  const occupied=new Set();for(const m of s.merges||[]){if(!Array.isArray(m)||m.length!==4||!valid(m[0],m[1])||!valid(m[2],m[3])||m[0]>m[2]||m[1]>m[3])throw Error('ادغام نامعتبر');for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++){const k=r+','+c;if(occupied.has(k))throw Error('همپوشانی ادغام');occupied.add(k);if((r!==m[0]||c!==m[1])&&cells[r][c]!=='')throw Error('ادغام دارای داده پنهان')}merges.push(m.slice())}
  for(const [k,v] of Object.entries(s.widths||{}))if(/^\d+$/.test(k)&&Number(k)<cells[0].length&&Number.isFinite(v)&&v>=40&&v<=600)widths[k]=v;
  for(const [k,v] of Object.entries(s.heights||{}))if(/^\d+$/.test(k)&&Number(k)<cells.length&&Number.isFinite(v)&&v>=20&&v<=300)heights[k]=v;
- let figureCount=0;for(const [k,list] of Object.entries(s.figures||{})){const [r,c]=k.split(',').map(Number);if(!valid(r,c)||k!==r+','+c||!Array.isArray(list)||!list.length||(figureCount+=list.length)>2000)throw Error('نشانی شکل CAD نامعتبر');figures[k]=list.map(f=>{if(!f||!/^[0-9A-F]{1,32}$/i.test(f.handle||'')||typeof f.name!=='string'||!f.name.trim()||f.name.length>256||/[\x00-\x1f]/.test(f.name)||typeof (f.drawing??'')!=='string'||(f.drawing??'').length>256||/[\x00-\x1f]/.test(f.drawing??''))throw Error('شناسه شکل CAD نامعتبر');return {name:f.name,handle:f.handle.toUpperCase(),drawing:f.drawing??''}})}
+ let figureCount=0,figurePoints=0;for(const [k,list] of Object.entries(s.figures||{})){const [r,c]=k.split(',').map(Number);if(!valid(r,c)||k!==r+','+c||!Array.isArray(list)||!list.length||(figureCount+=list.length)>2000)throw Error('نشانی شکل CAD نامعتبر');figures[k]=list.map(f=>{if(!f||!/^[0-9A-F]{1,32}$/i.test(f.handle||'')||typeof f.name!=='string'||!f.name.trim()||f.name.length>256||/[\x00-\x1f]/.test(f.name)||typeof (f.drawing??'')!=='string'||(f.drawing??'').length>256||/[\x00-\x1f]/.test(f.drawing??''))throw Error('شناسه شکل CAD نامعتبر');const result={name:f.name,handle:f.handle.toUpperCase(),drawing:f.drawing??''};
+ if(f.geometry!==undefined){result.geometry=figureGeometry(f.geometry);figurePoints+=result.geometry.paths.reduce((n,p)=>n+p.length,0);if(figurePoints>40000)throw Error('حجم هندسه CAD بیش از حد مجاز است')}
+ if(f.warning!==undefined){if(!['UNSUPPORTED_GEOMETRY','OUTSIDE_CELL','GEOMETRY_LIMIT','INVALID_GEOMETRY'].includes(f.warning))throw Error('هشدار شکل CAD نامعتبر');result.warning=f.warning}
+ return result})}
  const freezeRows=Number.isInteger(s.freezeRows)?Math.max(0,Math.min(s.freezeRows,cells.length-1)):0;
  const freezeCols=Number.isInteger(s.freezeCols)?Math.max(0,Math.min(s.freezeCols,cells[0].length-1)):0;
  return {name:text(String(s.name||'لیستوفر')).slice(0,31),cells,styles,merges,figures,widths,heights,rtl:s.rtl===true,freeze:s.freeze===true,freezeRows,freezeCols}}
@@ -114,6 +127,6 @@ function createGrid(){
   }
   b.styles=styles;b.figures=figures;b.merges=shifts;return validateSheet(b);
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,tsv,sheet,validateSheet,paste,evaluate,summary,num,shiftFormula,structure};
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,tsv,sheet,validateSheet,paste,evaluate,summary,num,shiftFormula,structure,figureGeometry};
 }
 module.exports={createGrid};

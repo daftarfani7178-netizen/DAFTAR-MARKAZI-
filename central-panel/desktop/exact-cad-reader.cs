@@ -98,7 +98,7 @@ internal static class ExactCadReader
             if (selected.Length > (interactive && mode != "table" ? 512 : 2000)) return Reply("SELECTION_LIMIT");
             if (mode == "table") {
                 object table;
-                try { table = ReadTable(selected); }
+                try { table = ReadTable(selected, (object)document); }
                 catch (InvalidOperationException) { return Reply("INVALID_TABLE"); }
                 dynamic check = application.ActiveDocument;
                 if (Identity((string)check.FullName, (long)application.HWND, (long)check.HWND) != documentId
@@ -206,12 +206,13 @@ internal static class ExactCadReader
         if (a.Length != 3) throw new InvalidOperationException();
         return new double[] { Convert.ToDouble(a.GetValue(0), Invariant), Convert.ToDouble(a.GetValue(1), Invariant), Convert.ToDouble(a.GetValue(2), Invariant) };
     }
-    private static object ReadTable(object[] selected)
+    private static object ReadTable(object[] selected, object documentObject)
     {
         if (selected.Length == 0) return null;
         var lines = new List<object>();
         var texts = new List<object>();
         var figures = new List<object>();
+        int figurePoints = 0;
         foreach (object obj in selected)
         {
             dynamic e = obj;
@@ -257,12 +258,133 @@ internal static class ExactCadReader
             }
             else if(type == "AcDbBlockReference")
             {
-                figures.Add(new { p=Point((object)e.InsertionPoint), handle=(string)e.Handle, name=(string)e.Name });
+                var p = Point((object)e.InsertionPoint);
+                string handle = (string)e.Handle, name = (string)e.Name;
+                try {
+                    var paths = ReadBlockPaths((object)e, documentObject);
+                    int points = 0;
+                    foreach (var segment in paths) points += segment.Length;
+                    if (figurePoints + points > 40000) throw new InvalidOperationException("GEOMETRY_LIMIT");
+                    figurePoints += points;
+                    figures.Add(new { p, handle, name, paths });
+                } catch (COMException error) {
+                    if (IsDisconnectedOrBusy(error)) throw;
+                    figures.Add(new { p, handle, name, warning = "UNSUPPORTED_GEOMETRY" });
+                } catch (InvalidOperationException error) {
+                    figures.Add(new { p, handle, name, warning = error.Message == "GEOMETRY_LIMIT" ? "GEOMETRY_LIMIT" : "UNSUPPORTED_GEOMETRY" });
+                } catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) {
+                    figures.Add(new { p, handle, name, warning = "UNSUPPORTED_GEOMETRY" });
+                }
             }
             else throw new InvalidOperationException("Unsupported table entity");
             if(lines.Count>4000||texts.Count>2000)throw new InvalidOperationException("Table complexity");
         }
         return new {lines,texts,figures};
+    }
+
+    // Read-only traversal. Never Explode, Copy or execute an AutoCAD command.
+    private static List<double[][]> ReadBlockPaths(object root, object documentObject)
+    {
+        var paths = new List<double[][]>();
+        int count = 0;
+        WalkBlock(root, documentObject, p => p, new HashSet<string>(StringComparer.OrdinalIgnoreCase), 0, paths, ref count);
+        if (paths.Count == 0) throw new InvalidOperationException("Empty block");
+        return paths;
+    }
+    private static void WalkBlock(object reference, object documentObject, Func<double[],double[]> parent,
+        HashSet<string> ancestors, int depth, List<double[][]> paths, ref int count)
+    {
+        if (depth >= 8) throw new InvalidOperationException("GEOMETRY_LIMIT");
+        dynamic e = reference, document = documentObject;
+        RequireFigureXY(Point((object)e.Normal));
+        string name = (string)e.Name; // actual definition, not EffectiveName
+        if (!ancestors.Add(name)) throw new InvalidOperationException("Recursive block");
+        try {
+            dynamic block = document.Blocks.Item(name);
+            if ((bool)block.IsXRef || (bool)block.IsLayout) throw new InvalidOperationException("External block");
+            var origin = Point((object)block.Origin);
+            var insert = Point((object)e.InsertionPoint);
+            double sx = (double)e.XScaleFactor, sy = (double)e.YScaleFactor, sz = (double)e.ZScaleFactor, angle = (double)e.Rotation;
+            if (!FigureFinite(sx) || !FigureFinite(sy) || !FigureFinite(sz) || sx == 0 || sy == 0 || sz == 0 || !FigureFinite(angle)) throw new InvalidOperationException("Transform");
+            double co = Math.Cos(angle), si = Math.Sin(angle);
+            Func<double[],double[]> transform = p => {
+                double x = (p[0]-origin[0])*sx, y = (p[1]-origin[1])*sy;
+                var q = parent(new double[]{insert[0]+x*co-y*si,insert[1]+x*si+y*co,insert[2]+(p[2]-origin[2])*sz});
+                foreach (double v in q) if (!FigureFinite(v)) throw new InvalidOperationException("Transform");
+                return q;
+            };
+            int entities = Convert.ToInt32((object)block.Count, Invariant);
+            if (entities > 512) throw new InvalidOperationException("GEOMETRY_LIMIT");
+            for (int i=0;i<entities;i++) {
+                dynamic child = block.Item(i);
+                if (!(bool)child.Visible) continue;
+                string type = (string)child.ObjectName;
+                if (type == "AcDbBlockReference") {
+                    WalkBlock((object)child, documentObject, transform, ancestors, depth+1, paths, ref count);
+                    continue;
+                }
+                if (type == "AcDbLine") {
+                    AddFigurePath(paths, new double[][]{transform(Point((object)child.StartPoint)),transform(Point((object)child.EndPoint))}, ref count);
+                } else if (type == "AcDbArc" || type == "AcDbCircle") {
+                    RequireFigureXY(Point((object)child.Normal));
+                    var center = Point((object)child.Center);
+                    double radius = (double)child.Radius;
+                    double start = type == "AcDbCircle" ? 0 : (double)child.StartAngle;
+                    double sweep = type == "AcDbCircle" ? 2*Math.PI : (double)child.EndAngle-start;
+                    if (sweep <= 0) sweep += 2*Math.PI;
+                    if (!FigureFinite(radius) || radius <= 0 || !FigureFinite(sweep) || sweep <= 0 || sweep > 2*Math.PI+1e-8) throw new InvalidOperationException("Curve");
+                    AddFigurePath(paths, FigureArcPoints(center,radius,start,sweep,transform), ref count);
+                } else if (type == "AcDbPolyline") {
+                    RequireFigureXY(Point((object)child.Normal));
+                    var coords = (Array)child.Coordinates;
+                    int n = coords.Length/2;
+                    if (coords.Length%2 != 0 || n<2 || n>512) throw new InvalidOperationException("GEOMETRY_LIMIT");
+                    int edges = (bool)child.Closed ? n : n-1;
+                    double z = (double)child.Elevation;
+                    for (int j=0;j<edges;j++) {
+                        int k=(j+1)%n;
+                        var a=new double[]{Convert.ToDouble(coords.GetValue(2*j),Invariant),Convert.ToDouble(coords.GetValue(2*j+1),Invariant),z};
+                        var b=new double[]{Convert.ToDouble(coords.GetValue(2*k),Invariant),Convert.ToDouble(coords.GetValue(2*k+1),Invariant),z};
+                        double bulge=(double)child.GetBulge(j);
+                        if (!FigureFinite(bulge)) throw new InvalidOperationException("Curve");
+                        if (Math.Abs(bulge)<1e-10) AddFigurePath(paths,new double[][]{transform(a),transform(b)},ref count);
+                        else {
+                            double dx=b[0]-a[0],dy=b[1]-a[1],chord=Math.Sqrt(dx*dx+dy*dy);
+                            if (chord<=0) throw new InvalidOperationException("Curve");
+                            double offset=chord*(1-bulge*bulge)/(4*bulge);
+                            var center=new double[]{(a[0]+b[0])/2-dy/chord*offset,(a[1]+b[1])/2+dx/chord*offset,z};
+                            double radius=chord*(1+bulge*bulge)/(4*Math.Abs(bulge));
+                            double start=Math.Atan2(a[1]-center[1],a[0]-center[0]);
+                            var curve=FigureArcPoints(center,radius,start,4*Math.Atan(bulge),transform);
+                            curve[0]=transform(a);curve[curve.Length-1]=transform(b);
+                            AddFigurePath(paths,curve,ref count);
+                        }
+                    }
+                } else throw new InvalidOperationException("Unsupported block entity");
+            }
+        } finally { ancestors.Remove(name); }
+    }
+    private static bool FigureFinite(double n) { return !Double.IsNaN(n) && !Double.IsInfinity(n); }
+    private static void RequireFigureXY(double[] n) {
+        foreach (double v in n) if (!FigureFinite(v)) throw new InvalidOperationException("Normal");
+        if (Math.Abs(n[0])>1e-9 || Math.Abs(n[1])>1e-9 || Math.Abs(n[2]-1)>1e-9) throw new InvalidOperationException("Non-XY plane");
+    }
+    private static double[][] FigureArcPoints(double[] center,double radius,double start,double sweep,Func<double[],double[]> transform) {
+        if (!FigureFinite(radius)||radius<=0||!FigureFinite(start)||!FigureFinite(sweep)) throw new InvalidOperationException("Curve");
+        // Sample actual curves at at most 2.5-degree intervals for display, not measurement.
+        int steps=Math.Max(2,(int)Math.Ceiling(Math.Abs(sweep)/(Math.PI/72)));
+        if (steps>145) throw new InvalidOperationException("GEOMETRY_LIMIT");
+        var points=new double[steps+1][];
+        for(int i=0;i<=steps;i++){
+            double a=start+sweep*i/steps;
+            points[i]=transform(new double[]{center[0]+radius*Math.Cos(a),center[1]+radius*Math.Sin(a),center[2]});
+        }
+        return points;
+    }
+    private static void AddFigurePath(List<double[][]> paths,double[][] points,ref int count) {
+        count+=points.Length;
+        if (count>4096 || paths.Count>=128) throw new InvalidOperationException("GEOMETRY_LIMIT");
+        paths.Add(points);
     }
 
     private static int Reply(string code) { Console.WriteLine(Json.Serialize(new { code })); return 0; }

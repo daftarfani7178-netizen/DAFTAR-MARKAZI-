@@ -28,18 +28,23 @@ function exportSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];
   if(input.startsWith('=')&&sh.styles[r+','+c]?.format!=='text'&&!String(value).startsWith('#')&&/^[\x20-\x7e]+$/.test(input)&&!/[!\[\]@]/.test(input))formulas[r+','+c]=input.slice(1);
  }
  const name=sh.name.replace(/[\[\]:*?\/\\]/g,'_').slice(0,31)||'Sheet';
- for(const [key,list] of Object.entries(sh.figures)){const [r,c]=key.split(',').map(Number);for(const f of list)figures.push([name,g.address(r,c),g.address(r+offsetR,c+offsetC),f.name,f.handle,f.drawing]);}
+ for(const [key,list] of Object.entries(sh.figures)){const [r,c]=key.split(',').map(Number);for(const f of list)figures.push([name,g.address(r,c),g.address(r+offsetR,c+offsetC),f.name,f.handle,f.drawing,...(f.warning?[f.warning]:[])]);}
  out.push({name,rows,grid:true,styles:sh.styles,formulas,figures:sh.figures,merges:sh.merges,rtl:sh.rtl,freeze:sh.freeze&&!raw.range,freezeRows:sh.freezeRows,freezeCols:sh.freezeCols,widths:sh.widths,heights:sh.heights,orientation:raw.orientation,paper:raw.paper});
  }
  const sum=raw.summary||[];if(!Array.isArray(sum)||sum.length>100||sum.some(r=>![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.kg<0||r.orderKg<r.kg))throw Error('خلاصه نامعتبر');
  if(sum.length){let name='خلاصه سفارش';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:'خلاصه سفارش میلگرد',subtitle:'پروژه: '+w.project,rows:[['قطر mm','خالص kg','سفارش kg','طول m','قطعه','معادل شاخه'],...sum.map(r=>[r.diameter,r.kg,r.orderKg,r.length??'',r.pieces??'',r.equivalentBars??''])]})}
- if(figures.length){let name='نشان شکل‌های CAD';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شیت','سلول خروجی','سلول مبدأ','نام شکل','Handle','نقشه'],...figures]})}
+ if(figures.length){let name='نشان شکل‌های CAD';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شیت','سلول خروجی','سلول مبدأ','نام شکل','Handle','نقشه',...(figures.some(r=>r.length>6)?['هشدار هندسه']:[])],...figures]})}
  if([w.project,w.title,w.location,w.reference,w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean)){let name='مشخصات متره';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شرح','مقدار'],['پروژه',w.project],['عنوان',w.title],['بلوک / محل',w.location],['مرجع نقشه',w.reference],['طبقه',w.floor??''],['محل اجرا',w.workArea??''],['نوع سازه',w.structure??''],['ویرایش نقشه',w.drawingRevision??'']]})}
  if(new Set(out.map(s=>s.name.toLowerCase())).size!==out.length)throw Error('نام شیت خروجی تکراری');return {w,out}}
 function formatExportValue(value,st={}){
  if(typeof value!=='number'||!Number.isFinite(value)||st.format==='text')return String(value??'');
  const places=Math.min(2,Math.max(0,Number.isInteger(st.decimals)?st.decimals:2)),fixed=st.format==='number'||st.format==='percent';
  return (st.format==='percent'?value*100:value).toLocaleString('en-US',{minimumFractionDigits:fixed?places:0,maximumFractionDigits:places,useGrouping:st.format==='percent'?false:st.format==='number'?st.thousands!==false:true})+(st.format==='percent'?'%':'');
+}
+function figureMarkup(list=[]){
+ const shapes=list.filter(f=>f.geometry),aspect=shapes[0]?.geometry.aspect;
+ const svg=shapes.length?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+1000*aspect+' 1000" aria-label="CAD shape" style="display:block;width:100%;max-height:85px">'+shapes.flatMap(f=>f.geometry.paths.map(p=>'<polyline points="'+p.map(([x,y])=>(x*1000*aspect)+','+(y*1000)).join(' ')+'" fill="none" stroke="#1d1c1a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>')).join('')+'</svg>':'';
+ return svg+list.map(f=>'<small style="display:block">'+esc(f.name+' · '+f.handle+(f.geometry?'':' — هندسه در دسترس نیست'))+'</small>').join('');
 }
 function renderGridPdf(raw){
  const {w,out}=exportSheets(raw),maxCols=raw.paper==='A3'?(raw.orientation==='portrait'?11:16):(raw.orientation==='portrait'?8:12);
@@ -52,7 +57,7 @@ function renderGridPdf(raw){
     const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
     const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+'px':'',st.font?'font-family:'+st.font:'',st.border===false?'border-color:transparent':''].filter(Boolean).join(';');
     const value=formatExportValue(row[c],st);
-    return '<td'+attr+' style="'+styles+'">'+esc(value)+'</td>';
+    return '<td'+attr+' style="'+styles+'">'+esc(value)+figureMarkup(s.figures?.[k])+'</td>';
    }).join('')+'</tr>');
    const repeat=(s.report||raw.repeatHeader===true)&&!merges.some(m=>m[0]===0&&m[2]>0);
    const label=bands.length>1?' — '+g.col(start)+' تا '+g.col(end-1):'';

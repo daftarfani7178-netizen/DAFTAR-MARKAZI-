@@ -33,7 +33,30 @@ function readCadTable(raw){
  function owner(x,y){const rs=locate(Y,y),cs=locate(X,x),ids=new Set(rs.flatMap(r=>cs.map(c=>root(r*W+c))));if(ids.size!==1)throw Error('CAD_TEXT_ON_BORDER');return [...ids][0]}
  const content=new Map();for(const t of texts){const [x,y]=project(t.p),k=owner(x,y);if(!content.has(k))content.set(k,[]);const parts=content.get(k);if(parts.some(p=>Math.hypot(x-p.x,y-p.y)<=tol))throw Error('CAD_OVERLAPPING_TEXT');parts.push({x,y,text:t.multiline===true?cadText(t.text):t.text})}
  for(const [k,parts] of content){const [r,c]=owners.get(k);parts.sort((a,b)=>a.y-b.y||a.x-b.x);const sorted=[];for(const part of parts){const band=sorted.at(-1);if(band&&part.y-band[0].y<=tol)band.push(part);else sorted.push([part]);}cells[r][c]=sorted.map(band=>band.sort((a,b)=>a.x-b.x).map(part=>part.text).join(' ')).join('\n');if(cells[r][c].length>4000)throw Error('CAD_GRID_LIMIT');}
- const markers={};for(const figure of figures){const key=owners.get(owner(...project(figure.p))).join(',');(markers[key]??=[]).push({name:figure.name,handle:figure.handle.toUpperCase()});}
+ const markers={};let pointBudget=40000;
+ function attachGeometry(marker,paths,id){
+  if(!Array.isArray(paths)||!paths.length||paths.length>128){marker.warning='UNSUPPORTED_GEOMETRY';return}
+  const [r,c]=owners.get(id),m=merges.find(x=>x[0]===r&&x[1]===c),x0=X[c],x1=X[(m?.[3]??c)+1],y0=Y[r],y1=Y[(m?.[2]??r)+1];
+  let count=0;
+  try{
+   const normalized=paths.map(line=>{
+    if(!Array.isArray(line)||line.length<2||(count+=line.length)>4096||count>pointBudget)throw Error('GEOMETRY_LIMIT');
+    return line.map(p=>{
+     if(!point(p)||Math.abs(p[2]-origin[2])>tol)throw Error('INVALID_GEOMETRY');
+     const [x,y]=project(p);
+     if(x<x0-tol||x>x1+tol||y<y0-tol||y>y1+tol)throw Error('OUTSIDE_CELL');
+     return [Math.max(0,Math.min(1,(x-x0)/(x1-x0))),Math.max(0,Math.min(1,(y-y0)/(y1-y0)))].map(v=>Math.round(v*1e7)/1e7);
+    });
+   });
+   marker.geometry=g.figureGeometry({aspect:(x1-x0)/(y1-y0),paths:normalized});pointBudget-=count;
+  }catch(e){marker.warning=['GEOMETRY_LIMIT','INVALID_GEOMETRY','OUTSIDE_CELL'].includes(e.message)?e.message:'INVALID_GEOMETRY'}
+ }
+ for(const figure of figures){
+  const id=owner(...project(figure.p)),key=owners.get(id).join(','),marker={name:figure.name,handle:figure.handle.toUpperCase()};
+  if(figure.paths!==undefined)attachGeometry(marker,figure.paths,id);
+  else if(figure.warning!==undefined)marker.warning=['UNSUPPORTED_GEOMETRY','GEOMETRY_LIMIT','INVALID_GEOMETRY'].includes(figure.warning)?figure.warning:'INVALID_GEOMETRY';
+  (markers[key]??=[]).push(marker);
+ }
  for(const figure of interior){
   if(typeof figure.handle!=='string'||!/^[a-f0-9]{1,32}$/i.test(figure.handle))throw Error('CAD_NONORTHOGONAL');
   const a=owner(...figure.a),b=owner(...figure.b);if(a!==b)throw Error('CAD_NONORTHOGONAL');
