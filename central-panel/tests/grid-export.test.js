@@ -47,9 +47,9 @@ test('unified report uses one worksheet for details, CAD references, metadata an
  const raw={unified:true,workbook:{project:'P',title:'T',sheets:[a,b]},summary:[{diameter:16,kg:32,orderKg:32},{diameter:12,kg:48,orderKg:48}]};
  const {out}=exportGrid.exportSheets(raw);assert.equal(out.length,1);const s=out[0],ar=s.rows.findIndex(r=>r[0]===16&&r[1]===2),br=s.rows.findIndex(r=>r[0]===12&&r[1]===4);
  assert.equal(s.formulas[ar+',2'],'A'+(ar+1)+'*B'+(ar+1));assert.equal(s.formulas[br+',2'],'A'+(br+1)+'*B'+(br+1));
- assert.equal(s.figures[ar+',0'][0].handle,'ABC');assert.ok(s.rows.some(r=>r[0]==='جمع کل'&&r[1]===80));assert.equal(s.styles[ar+',2'].align,'center');assert.equal(s.styles[ar+',2'].font,'Tahoma');
+ assert.equal(s.figures[ar+',0'][0].handle,'ABC');assert.ok(!s.rows.some(r=>r[0]==='خلاصه وزن میلگرد بر اساس قطر'));assert.equal(s.styles[ar+',2'].align,'center');assert.equal(s.styles[ar+',2'].font,'Tahoma');
  const f=unpackCadXlsx(xlsx.buildExactXlsx(out));assert.ok(f.has('xl/worksheets/sheet1.xml'));assert.ok(!f.has('xl/worksheets/sheet2.xml'));assert.match(f.get('xl/styles.xml').toString(),/horizontal="center" vertical="center"/);
- const pdf=exportGrid.renderGridPdf(raw);assert.match(pdf,/خلاصه وزن میلگرد بر اساس قطر/);assert.match(pdf,/ریز متره \| B/);assert.match(pdf,/<polyline points="/);
+ const pdf=exportGrid.renderGridPdf(raw);assert.doesNotMatch(pdf,/خلاصه وزن میلگرد بر اساس قطر/);assert.match(pdf,/ریز متره \| B/);assert.match(pdf,/<polyline points="/);
 });
 
 test('wide consolidated PDF splits columns without stretching outside the page, Excel stays single-sheet',()=>{const g=grid.createGrid(),s=g.sheet('Wide');s.cells=[Array.from({length:20},(_,i)=>'ستون '+(i+1))];const raw={unified:true,workbook:{sheets:[s]},summary:[]};const pdf=exportGrid.renderGridPdf(raw);assert.equal((pdf.match(/<section>/g)||[]).length,2);assert.match(pdf,/<col style="width:[0-9.]+%"/);assert.match(pdf,/ستون 20/);assert.equal(exportGrid.exportSheets(raw).out.length,1)});

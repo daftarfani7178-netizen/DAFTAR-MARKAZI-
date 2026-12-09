@@ -101,9 +101,7 @@ function unifiedReport(raw){
  }
  const markerSheet=out.find(s=>s.name.startsWith('نشان شکل‌های CAD')&&s.report);
  if(markerSheet){heading('مراجع شکل‌های CAD');for(const [i,row] of markerSheet.rows.entries())addRow(row,i===0?{bold:true,fill:'#eef0ff'}:{})}
- heading('خلاصه وزن میلگرد بر اساس قطر');
- if(sum.length)for(const [i,row] of reports.sumRows(sum).entries())addRow(row,i===0||i===sum.length+1?{bold:true,fill:'#eef0ff'}:{});
- else addRow(['خلاصه تعیین نشده — ستون‌ها و واحدها را بررسی کنید.']);
+ // Summary is stored in the library and displayed only on demand, never appended to a report.
  return {w,out:[sheet]};
 }
 function exportSheets(raw){return raw.unified===true?unifiedReport(raw):separateSheets(raw)}
