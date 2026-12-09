@@ -106,13 +106,17 @@ function unifiedReport(raw){
  // Summary is stored in the library and displayed only on demand, never appended to a report.
  // Merged ranges have only their outside edges, while the report frame and headings are heavier.
  const last=sheet.rows.length-1,owners=new Map();
+ const label=r=>(sheet.rows[r]||[]).map(v=>String(v??'').replace(/[‌‍]/g,' ').trim());
+ const footer=r=>label(r).some(v=>/^(?:طول\s*کل|وزن\s*(?:واحد|کل)|total\s*(?:length|weight)|unit\s*weight)/i.test(v));
+ const total=r=>label(r).some(v=>/^وزن\s*کل\s*(?:\(|$)|^grand\s*total/i.test(v));
+ const headings=new Set(sheet.merges.filter(m=>m[0]===m[2]&&m[1]===0&&m[3]===width-1&&/^(?:دفتر فنی|ریز متره|مصالح جانبی|اسپیسر|کوپلر|مراجع شکل)/.test(String(sheet.rows[m[0]][0]))).map(m=>m[0]));
  for(const m of sheet.merges)for(let rr=m[0];rr<=m[2];rr++)for(let cc=m[1];cc<=m[3];cc++)owners.set(rr+','+cc,m);
  for(let rr=0;rr<=last;rr++)for(let cc=0;cc<width;cc++){
-  const k=rr+','+cc,st=sheet.styles[k],m=owners.get(k),outer={top:rr===0,bottom:rr===last,left:cc===0,right:cc===width-1};
+  const k=rr+','+cc,st=sheet.styles[k],m=owners.get(k),outer={top:rr===0||headings.has(rr)||footer(rr)&&!footer(rr-1)||total(rr),bottom:rr===last||headings.has(rr+1)||!footer(rr)&&footer(rr+1)||total(rr),left:cc===0,right:cc===width-1};
   st.border=true;delete st.borders;
   st.borderEdges=Object.fromEntries(Object.entries(outer).map(([side,frame])=>{
    const boundary=!m||(side==='top'?rr===m[0]:side==='bottom'?rr===m[2]:side==='left'?cc===m[1]:cc===m[3]);
-   return [side,!boundary?'none':frame||m?'medium':'thin'];
+   return [side,!boundary?'none':frame?'medium':'thin'];
   }));
   if(m&&(rr!==m[0]||cc!==m[1])){const master=sheet.styles[m[0]+','+m[1]];st.fill=master.fill;st.color=master.color}
  }
@@ -140,7 +144,7 @@ function renderGridPdf(raw){
   return bands.map(([start,end])=>{
    const rows=s.rows.map((row,r)=>{if(repeatTitles.has(r)){const st=s.styles?.[r+',0']||{};return '<tr><td colspan="'+(end-start)+'" style="border:2px solid #474747;font-weight:bold;background:'+(st.fill||'#eef0ff')+';color:'+(st.color||'#1d1c1a')+';font-family:'+esc(JSON.stringify(st.font||'Tahoma'))+'">'+esc(row[0])+'</td></tr>'}return '<tr>'+Array.from({length:end-start},(_,offset)=>{
     const c=start+offset,k=r+','+c;if(covered.has(k))return '';const m=starts.get(k),st=s.styles?.[k]||{},attr=m?' rowspan="'+(m[2]-r+1)+'" colspan="'+(m[3]-c+1)+'"':'';
-    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+JSON.stringify(st.font):'',st.border===false?'border-color:transparent':'',...Object.entries(st.borderEdges||{}).map(([side,v])=>'border-'+side+':'+(m||v==='medium'?'2px':'1px')+' solid '+(!m&&v==='none'?'transparent':'#474747'))].filter(Boolean).join(';');
+    const styles=[st.bold?'font-weight:bold':'',st.italic?'font-style:italic':'',st.underline?'text-decoration:underline':'',st.color?'color:'+st.color:'',st.fill?'background:'+st.fill:'',st.align?'text-align:'+st.align:'',st.direction?'direction:'+st.direction:'',st.vertical?'vertical-align:'+st.vertical:'',st.size?'font-size:'+st.size+(s.unified?'pt':'px'):'',st.font?'font-family:'+JSON.stringify(st.font):'',st.border===false?'border-color:transparent':'',...Object.entries(st.borderEdges||{}).map(([side,v])=>{const end=m?s.styles?.[(side==='bottom'?m[2]:m[0])+','+(side==='right'?m[3]:m[1])]?.borderEdges?.[side]||v:v;return 'border-'+side+':'+(end==='medium'?'2px':'1px')+' solid '+(end==='none'?'transparent':'#474747')})].filter(Boolean).join(';');
     const value=formatExportValue(row[c],st);
     return '<td'+attr+' style="'+esc(styles)+'">'+esc(value)+figureMarkup(s.figures?.[k],s.unified)+'</td>';
    }).join('')+'</tr>'});
