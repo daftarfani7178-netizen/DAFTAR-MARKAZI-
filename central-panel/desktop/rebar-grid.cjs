@@ -103,14 +103,14 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  document.addEventListener('pointerdown',e=>{if(!sheetMenu.hidden&&!sheetMenu.contains(e.target))hideSheetMenu()});
  sheetMenu.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hideSheetMenu();tabs.querySelector('[aria-selected="true"]')?.focus()}});
  function openSummary(result,title='خلاصه وزن میلگرد به تفکیک سایز'){
-  const p=el('dialog',undefined,{class:'dm-grid-export dm-weight-dialog'});p.append(el('h3',title),btn('بازگشت',()=>p.close()));
+  const p=el('dialog',undefined,{class:'dm-grid-export dm-weight-dialog'}),bar=el('header',undefined,{class:'dm-grid-actions dm-preview-header'});bar.append(el('h3',title),btn('بازگشت',()=>p.close()));p.append(bar);
   if(result.pending||!result.rows.length){p.append(el('p','خلاصه معتبر از جدول تشخیص داده نشد. عنوان ستون‌ها و جمع‌های خود جدول را بررسی کنید.'));for(const e of (result.errors||[]).slice(0,8))p.append(el('p',(e.sheet||'')+' '+(e.row||'')+' — '+e.error))}
-  else{const table=el('table');for(const row of reports.sumRows(result.rows)){const tr=el('tr');for(const v of row)tr.append(el('td',formatExportValue(v)));table.append(tr)}p.append(table)}
+  else{const body=el('div',undefined,{class:'dm-preview-body'}),total=result.rows.reduce((a,x)=>a+x.kg,0),hero=el('div',undefined,{class:'dm-summary-hero'});hero.append(el('small','وزن کل میلگرد (کیلوگرم)'),el('strong',Math.ceil(total).toLocaleString('en-US')));body.append(hero);const table=el('table');for(const [i,row] of reports.sumRows(result.rows).entries()){const tr=el('tr');for(const v of row)tr.append(el(i===0?'th':'td',typeof v==='number'?Math.ceil(v).toLocaleString('en-US'):String(v??'')));table.append(tr)}body.append(table,el('small','مقادیر فقط برای نمایش به بالا گرد شده‌اند؛ جمع کل از مقادیر دقیق محاسبه می‌شود.'));p.append(body)}
   document.body.append(p);p.addEventListener('close',()=>p.remove(),{once:true});p.showModal();
  }
  function drawSummary(){summaryBox.replaceChildren(btn('خلاصه وزن میلگرد به تفکیک سایز',()=>openSummary(reports.summarize(w))))}
  function setFrozenCells(sh,head,body){if(!sh.freeze)return;const corner=head.rows[0].cells[0],headerHeight=corner.offsetHeight||28;let left=44;const xs=[];for(let c=0;c<sh.freezeCols;c++){xs.push(left);left+=sh.widths[c]||120;}for(let c=0;c<xs.length;c++)Object.assign(head.rows[0].cells[c+1].style,{insetInlineStart:xs[c]+'px',zIndex:'5'});Object.assign(corner.style,{insetInlineStart:'0',zIndex:'6'});let y=headerHeight;const ys=[];for(let r=0;r<sh.freezeRows;r++){ys.push(y);y+=sh.heights[r]||30;}for(const tr of body.rows){const row=tr.rowIndex-1;if(row<ys.length)Object.assign(tr.cells[0].style,{top:ys[row]+'px',zIndex:'4'});for(const td of tr.cells){if(td.tagName!=='TD')continue;const col=+td.dataset.c,top=ys[row],x=xs[col];if(top===undefined&&x===undefined)continue;td.style.position='sticky';if(top!==undefined)td.style.top=top+'px';if(x!==undefined)td.style.insetInlineStart=x+'px';td.style.zIndex=top!==undefined&&x!==undefined?'3':'1';if(!sh.styles[row+','+col]?.fill)td.style.backgroundColor='var(--dm-surface)';}}}
- function edit(r,c,initial){if(editing)return;const td=table.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');if(!td)return;editing=true;const x=el('textarea');x.value=initial??s().cells[r][c];td.replaceChildren(x);x.focus();x.select();let done=false;function finish(commit){if(done)return;done=true;editing=false;if(commit){try{change(()=>s().cells[r][c]=x.value)}catch(e){message(e.message);render()}}else render();viewport.focus()}x.onblur=()=>finish(true);x.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finish(false)}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finish(true);focus(r+1,c)}else if(e.key==='Tab'){e.preventDefault();finish(true);focus(r,c+(e.shiftKey?-1:1))}}}
+ function edit(r,c,initial){if(editing)return;const td=table.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');if(!td)return;editing=true;td.classList.add('dm-editing');const x=el('textarea',undefined,{'aria-label':'ویرایش سلول'});x.value=initial??s().cells[r][c];td.replaceChildren(x);x.focus({preventScroll:true});if(initial===undefined)x.select();else x.setSelectionRange(x.value.length,x.value.length);let done=false;function finish(commit){if(done)return;done=true;editing=false;if(commit){try{change(()=>s().cells[r][c]=x.value)}catch(e){message(e.message);render()}}else render();viewport.focus()}x.onblur=()=>finish(true);x.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finish(false)}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finish(true);focus(r+1,c)}else if(e.key==='Tab'){e.preventDefault();finish(true);focus(r,c+(e.shiftKey?-1:1))}}}
  fx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();try{change(()=>s().cells[active[0]][active[1]]=fx.value);viewport.focus()}catch(e){message(e.message)}}};
  const tdOf=e=>e.target.closest('td[data-r]');
  table.onpointerdown=e=>{if(editing)return;const td=tdOf(e);if(!td)return;e.preventDefault();drag=true;viewport.focus({preventScroll:true});focus(+td.dataset.r,+td.dataset.c,e.shiftKey)};
@@ -159,7 +159,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  });
  viewport.addEventListener('copy',e=>{if(editing)return;e.preventDefault();e.clipboardData.setData('text/plain',copied())});
  viewport.addEventListener('cut',e=>{if(editing)return;e.preventDefault();e.clipboardData.setData('text/plain',g.tsv(selection()));clear()});
- viewport.onkeydown=e=>{if(editing)return;try{const [r,c]=active;if(e.ctrlKey||e.metaKey){if(e.key==='z'){e.preventDefault();undo(hist,redo)}if(e.key==='y'){e.preventDefault();undo(redo,hist)}return}const moves={ArrowDown:[1,0],ArrowUp:[-1,0],ArrowLeft:[0,s().rtl?1:-1],ArrowRight:[0,s().rtl?-1:1],Tab:[0,e.shiftKey?-1:1],Enter:[1,0]};if(moves[e.key]){e.preventDefault();focus(r+moves[e.key][0],c+moves[e.key][1],e.shiftKey&&e.key!=='Tab')}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();clear()}else if(e.key==='F2'){e.preventDefault();edit(r,c)}else if(e.key.length===1&&!e.altKey){e.preventDefault();edit(r,c,e.key)}}catch(x){message(x.message)}};
+ viewport.onkeydown=e=>{if(editing)return;try{const [r,c]=active;if(e.ctrlKey||e.metaKey)return;const moves={ArrowDown:[1,0],ArrowUp:[-1,0],ArrowLeft:[0,s().rtl?1:-1],ArrowRight:[0,s().rtl?-1:1],Tab:[0,e.shiftKey?-1:1],Enter:[1,0]};if(moves[e.key]){e.preventDefault();focus(r+moves[e.key][0],c+moves[e.key][1],e.shiftKey&&e.key!=='Tab')}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();clear()}else if(e.key==='F2'){e.preventDefault();edit(r,c)}else if(e.key.length===1&&!e.altKey){e.preventDefault();edit(r,c,e.key)}}catch(x){message(x.message)}};
  function styleRange(p){change(()=>{const [r,c,r1,c1]=bounds();for(let i=r;i<=r1;i++)for(let j=c;j<=c1;j++)s().styles[i+','+j]={...s().styles[i+','+j],...p}})}
  const toggle=k=>styleRange({[k]:!s().styles[active.join(',')]?.[k]});
  const pasteClipboard=async(valuesOnly,fallback)=>{
@@ -271,7 +271,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  function previewCad(res,destination,live=false){
  const {at:dest,current}=destination;
  if(!current())throw Error('شیت، جدول یا سلول مقصد تغییر کرده است. دوباره برداشت کنید.');
- const p=el('dialog',undefined,{class:'dm-grid-export'}),t=el('table'),raw={cells:res.cells.map(r=>r.slice()),merges:(res.merges||[]).map(m=>m.slice()),figures:clone(res.figures||{})};
+ const p=el('dialog',undefined,{class:'dm-grid-export'}),t=el('table',undefined,{dir:'ltr'}),raw={cells:res.cells.map(r=>r.slice()),merges:(res.merges||[]).map(m=>m.slice()),figures:clone(res.figures||{})};
  const error=el('p','',{role:'status'});let applying=false;
  const draw=()=>{t.replaceChildren();const cov=new Set(),starts=new Map();for(const m of raw.merges){starts.set(m[0]+','+m[1],m);for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])cov.add(r+','+c)}raw.cells.forEach((row,r)=>{const tr=el('tr');row.forEach((v,c)=>{const k=r+','+c;if(cov.has(k))return;const td=el('td',v),m=starts.get(k);if(m){td.rowSpan=m[2]-r+1;td.colSpan=m[3]-c+1}showFigures(td,raw.figures[k]);tr.append(td)});t.append(tr)})};
  p.append(el('h3','پیش‌نمایش برداشت '+res.drawing),btn('ورود در سلول '+g.address(...dest),async()=>{
@@ -295,7 +295,10 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
   }
   if(!p.open||!current()){error.textContent='مقصد تغییر کرده است. پیش‌نمایش را ببندید و دوباره بخوانید.';return}
   try{change(()=>{
-   const target=g.paste({...sh,merges:sh.merges.filter(m=>!overlap.includes(m))},...dest,raw.cells);
+   const pristine=sh.cells.every(row=>row.every(v=>v===''))&&!Object.keys(sh.figures).length&&!Object.keys(sh.styles).length&&!sh.merges.length;
+   const base=pristine?{...sh,cells:g.empty(r1+1,c1+1),widths:{},heights:{},rtl:false,freeze:false,freezeRows:0,freezeCols:0}:{...sh,merges:sh.merges.filter(m=>!overlap.includes(m))};
+   if(base.rtl)throw Error('برای حفظ ترتیب فیزیکی جدول AutoCAD، جهت شیت مقصد را LTR کنید.');
+   const target=g.paste(base,...dest,raw.cells);
    target.merges.push(...raw.merges.map(m=>[m[0]+r0,m[1]+c0,m[2]+r0,m[3]+c0]));
    raw.cells.forEach((row,r)=>row.forEach((v,c)=>{const k=(r+r0)+','+(c+c0);delete target.figures[k];if(v.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};if(raw.figures[r+','+c])target.figures[k]=raw.figures[r+','+c].map(f=>({...f,drawing:res.drawing}));}));
    w.sheets[w.active]=target;
@@ -342,8 +345,25 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  function makeIcon(name){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');p.setAttribute('d',paths[name]||paths.file);svg.append(p);return svg}
  Object.assign(paths,{copyValues:'M5 3h11v4 M5 3v13h3 M9 8h11v13H9z M12 12v5 M15 12h2v2h-2v3h3',pasteValues:'M7 4H4v17h16V4h-3 M8 2h8v5H8z M8 11v6 M12 11h4v3h-4v3h4',rtl:'M3 7h18 M21 17H3 M8 12l-5 5 5 5',ltr:'M3 7h18 M3 17h18 M16 12l5 5-5 5',sheetDir:'M3 4h18v16H3z M3 10h18 M7 4v16 M10 15h8 M13 12l-3 3 3 3',freezeHeader:'M3 4h18v16H3z M3 10h18 M7 7h10 M8 15h8',freezeBoth:'M3 4h18v16H3z M9 4v16 M3 10h18 M12 13l6 6 M18 13l-6 6',unfreeze:'M3 4h18v16H3z M9 4v16 M3 10h18 M4 20L20 4',insertRow:'M3 3h18v7H3z M3 15h18v6H3z M12 10v5 M9 12.5h6',insertCol:'M3 3h7v18H3z M15 3h6v18h-6z M10 12h5 M12.5 9v6',deleteRow:'M3 4h18v16H3z M3 10h18 M3 15h18 M8 12h8',deleteCol:'M3 4h18v16H3z M9 4v16 M15 4v16 M10 12h4'});
  const iconMap={'کپی':'copy','برش':'cut','چسباندن':'paste','چسباندن مقادیر':'pasteValues','کپی مقادیر':'copyValues','واگرد':'undo','بازانجام':'redo','پاک کردن':'clear','پرکردن پایین':'down','پرکردن راست':'rightArrow','جایگزینی متن':'replace','مرتب‌سازی صعودی':'sort','فیلتر ستون':'filter','ضخیم':'bold','مورب':'italic','زیرخط':'underline','کادر':'border','شکستن متن':'wrap','جداکننده هزارگان':'number','جهت متن RTL':'rtl','جهت متن LTR':'ltr','چپ‌چین':'left','وسط‌چین':'center','راست‌چین':'right','جهت شیت RTL/LTR':'sheetDir','ثابت کردن سربرگ':'freezeHeader','+ سطر':'addRow','+ ستون':'addCol','عرض ستون':'width','ارتفاع سطر':'height','ادغام':'merge','جداسازی':'split','جستجو':'search','درج سطر':'insertRow','درج ستون':'insertCol','حذف سطر':'deleteRow','حذف ستون':'deleteCol','جمع محدوده':'sum','ثابت کردن تا سلول فعال':'freezeBoth','لغو ثابت کردن':'unfreeze'};
- const shortcuts={'کپی':'Ctrl+C','برش':'Ctrl+X','چسباندن':'Ctrl+V','واگرد':'Ctrl+Z','بازانجام':'Ctrl+Y'};
+ const shortcuts={'کپی':'Ctrl+C','برش':'Ctrl+X','چسباندن':'Ctrl+V','چسباندن مقادیر':'Ctrl+Alt+V','کپی مقادیر':'Ctrl+Alt+C','واگرد':'Ctrl+Z','بازانجام':'Ctrl+Y','ضخیم':'Ctrl+B','مورب':'Ctrl+I','زیرخط':'Ctrl+U','جستجو':'Ctrl+F','جایگزینی متن':'Ctrl+H','پرکردن پایین':'Ctrl+D','پرکردن راست':'Ctrl+R','جمع محدوده':'Alt+=','درج سطر':'Ctrl+Shift+Plus','حذف سطر':'Ctrl+Minus'};
  for(const group of [tools,format,layout])for(const b of group.querySelectorAll('button')){const label=b.textContent;if(!iconMap[label])continue;b.title=label+(shortcuts[label]?' — '+shortcuts[label]:'');b.setAttribute('aria-label',label);b.classList.add('dm-ribbon-icon');b.replaceChildren(makeIcon(iconMap[label]));}
+ d.addEventListener('keydown',e=>{
+  if(!d.open||editing||e.isComposing||e.defaultPrevented||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+  const control=e.ctrlKey||e.metaKey,key=e.code||('Key'+e.key.toUpperCase()),click=label=>[...d.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent.trim()===label)?.click();
+  let fn;
+  if(control){if(e.altKey){fn=({KeyV:()=>click('چسباندن مقادیر'),KeyC:()=>click('کپی مقادیر')})[key]}
+   else if(e.shiftKey&&key==='KeyZ')fn=()=>undo(redo,hist);
+   else if(key==='PageUp'||key==='PageDown')fn=()=>activateSheet(Math.max(0,Math.min(w.sheets.length-1,w.active+(key==='PageUp'?-1:1))));
+   else if(key==='Space')fn=()=>{anchor=[0,active[1]];active=[s().cells.length-1,active[1]];paint()};
+   else if(key==='KeyA')fn=()=>{anchor=[0,0];active=[s().cells.length-1,s().cells[0].length-1];paint()};
+   else if(key==='KeyS')fn=()=>{save();message('ذخیره شد')};
+   else if(key==='KeyZ')fn=()=>undo(hist,redo);else if(key==='KeyY')fn=()=>undo(redo,hist);
+   else if(['KeyC','KeyV','KeyX'].includes(key)){const native=viewport===e.target||viewport.contains(e.target);if(!native)fn=()=>click(({KeyC:'کپی',KeyV:'چسباندن',KeyX:'برش'})[key])}
+   else{const label=({KeyB:'ضخیم',KeyI:'مورب',KeyU:'زیرخط',KeyF:'جستجو',KeyH:'جایگزینی متن',KeyD:'پرکردن پایین',KeyR:'پرکردن راست',Minus:'حذف سطر',Equal:'درج سطر',NumpadAdd:'درج سطر',NumpadSubtract:'حذف سطر'})[key];if(label)fn=()=>click(label)}
+  }else if(e.shiftKey&&key==='Space')fn=()=>{anchor=[active[0],0];active=[active[0],s().cells[0].length-1];paint()};
+  else if(e.altKey&&key==='Equal')fn=()=>click('جمع محدوده');
+  if(fn){e.preventDefault();e.stopPropagation();try{fn()}catch(error){message(error.message)}}
+ },true);
  function flyout(label,icon,buttons){const wrap=el('div',undefined,{class:'dm-flyout'}),menu=el('div',undefined,{class:'dm-flyout-menu',hidden:''});const trigger=el('button',undefined,{type:'button','aria-expanded':'false',title:label});trigger.append(makeIcon(icon),el('span',label),el('span','⌄',{'aria-hidden':'true'}));menu.append(...buttons);wrap.append(trigger,menu);bind(wrap,trigger,menu);return wrap
  }
  const fileButtons=[...files.querySelectorAll('button')],pick=names=>fileButtons.filter(b=>names.includes(b.textContent));

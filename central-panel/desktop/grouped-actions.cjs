@@ -12,8 +12,9 @@ function bindFlyout(wrap,trigger,menu){
   menu.style.left=Math.max(margin,Math.min(innerWidth-width-margin,r.right-width))+'px';
   menu.style.top=(up?r.top-menu.offsetHeight:r.bottom)+'px';
  }
- function show(){clearTimeout(timer);menu.hidden=false;trigger.setAttribute('aria-expanded','true');place()}
+ function show(){document.dispatchEvent(new CustomEvent('dm-flyout-open',{detail:wrap}));clearTimeout(timer);menu.hidden=false;trigger.setAttribute('aria-expanded','true');place()}
  function hide(){clearTimeout(timer);clicked=false;menu.hidden=true;trigger.setAttribute('aria-expanded','false')}
+ document.addEventListener('dm-flyout-open',e=>{if(e.detail!==wrap)hide()});
  wrap.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')show()});
  wrap.addEventListener('pointerleave',()=>{clearTimeout(timer);timer=setTimeout(hide,220)});
  menu.addEventListener('pointerenter',()=>clearTimeout(timer));
