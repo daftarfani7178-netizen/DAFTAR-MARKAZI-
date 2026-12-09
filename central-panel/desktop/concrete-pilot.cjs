@@ -12,7 +12,7 @@ function concreteHandlers(win){
   await fs.writeFile(result.filePath,bytes);return result.filePath;
  }
  return new Map([
- ['save-binary',async ({name,b64}={})=>{if(typeof b64!=='string'||b64.length>LIMIT*1.4||!/^[A-Za-z0-9+/]*={0,2}$/.test(b64))throw Error('داده فایل نامعتبر است.');return save(name,'xlsx',Buffer.from(b64,'base64'),'ذخیره فایل اکسل','Excel Workbook')}],
+ ['save-binary',async ({name,b64}={})=>{if(typeof b64!=='string'||b64.length>LIMIT*1.4||!/^[A-Za-z0-9+/]*={0,2}$/.test(b64))throw Error('داده فایل نامعتبر است.');return save(name,'xlsx',await require('./office-font.cjs').selectedOfficeFont(Buffer.from(b64,'base64'),'xlsx'),'ذخیره فایل اکسل','Excel Workbook')}],
  ['save-text',async ({name,text}={})=>{if(typeof text!=='string'||text.length>LIMIT)throw Error('داده پروژه نامعتبر است.');return save(name,'json',Buffer.from('\ufeff'+text,'utf8'),'ذخیره پروژه','Project JSON')}],
  ['open-text',async()=>{const r=await dialog.showOpenDialog(win,{title:'بازکردن پروژه',properties:['openFile'],filters:[{name:'Project JSON',extensions:['json']}]});if(r.canceled||!r.filePaths.length)return null;const p=r.filePaths[0],stat=await fs.stat(p);if(!stat.isFile()||stat.size>LIMIT||path.extname(p).toLowerCase()!=='.json')throw Error('فایل پروژه نامعتبر است.');return {path:p,data:(await fs.readFile(p,'utf8')).replace(/^\ufeff/,'')}}]
  ]);

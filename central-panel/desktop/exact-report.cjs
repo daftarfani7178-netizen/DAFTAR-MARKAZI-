@@ -29,7 +29,8 @@ function createExactReportHandler(win, preview = false) {
     busy = true;
     let view;
     try {
-      const html = renderExactReport(raw);
+      const {styledHtml,currentFamily}=require('./office-font.cjs');
+      const html = await styledHtml(renderExactReport(raw),await currentFamily());
       if (Buffer.byteLength(html) > 4 * 1024 * 1024) throw Error('گزارش بیش از حد بزرگ است.');
       const target = preview ? null : await dialog.showSaveDialog(win, {
         title: 'چاپ متره دقیق به PDF', defaultPath: path.join(app.getPath('documents'), 'exact-takeoff.pdf'),
@@ -40,7 +41,7 @@ function createExactReportHandler(win, preview = false) {
       const isolated = session.fromPartition('dm-exact-report');
       isolated.setPermissionCheckHandler(() => false);
       isolated.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
-      isolated.webRequest.onBeforeRequest((request, reply) => reply({ cancel: !request.url.startsWith('data:text/html;base64,') }));
+      isolated.webRequest.onBeforeRequest((request, reply) => reply({ cancel: !(request.url.startsWith('data:text/html;base64,')||/^data:font\/(ttf|otf);base64,/.test(request.url)) }));
       view = new WebContentsView({ webPreferences: { session: isolated, sandbox: true, javascript: false, nodeIntegration: false, backgroundThrottling: false } });
       const contents = view.webContents;
       contents.setWindowOpenHandler(() => ({ action: 'deny' }));
