@@ -48,32 +48,103 @@ function installCorrespondenceUI(){
 .dm-template-detail.warn{color:var(--dm-warning)}
 .dm-template-note{font-size:12px;color:var(--dm-muted);padding:8px 0;line-height:1.8}
 .dm-preview-error{color:var(--dm-danger);font-size:12px}
+.tpl-drop{min-height:156px!important;border:2px dashed var(--dm-control-border)!important;display:flex!important;justify-content:center!important;align-items:center!important;flex-direction:column!important;text-align:center!important;gap:10px!important}
+.tpl-drop.over{border-color:var(--dm-accent)!important}
+.tpl-drop-txt strong{font-size:16px!important;font-weight:700!important}
+#letterSub{display:grid!important;grid-template-rows:0fr;opacity:0;overflow:hidden;transition:grid-template-rows .18s ease,opacity .18s ease;pointer-events:none}
+#letterSub.open{grid-template-rows:1fr;opacity:1;pointer-events:auto}
+#letterSub>div{min-height:0;overflow:hidden}
+.dm-template-editor{background:var(--dm-surface);color:var(--dm-text);border:1px solid var(--dm-border);border-radius:12px;padding:18px;width:min(1120px,94vw);max-height:90vh;overflow:auto;font:inherit;direction:rtl;margin:auto}
+.dm-template-editor::backdrop{background:#0008}
+.dm-template-editor button,.dm-template-editor input,.dm-template-editor select{font:inherit;border:1px solid var(--dm-control-border);background:var(--dm-surface);color:var(--dm-text);border-radius:6px;padding:7px;max-width:100%}
+.dm-template-editor .primary{background:var(--dm-accent-solid);color:var(--dm-accent-contrast)}
+.dm-template-editor .dm-design-layout{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:14px}
+.dm-template-editor .dm-design-source{border:1px solid var(--dm-border);border-radius:8px;padding:8px;overflow:auto;max-height:52vh}
+.dm-template-editor .dm-design-row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.dm-template-editor .dm-design-source button{display:block;width:100%;text-align:start;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dm-template-editor .dm-design-source table{border-collapse:collapse;direction:ltr;width:100%}
+.dm-template-editor .dm-design-source td,.dm-template-editor .dm-design-source th{border:1px solid var(--dm-border);padding:5px;min-width:75px}
+.dm-template-editor .dm-design-source td button{min-height:32px}
+.dm-template-editor .dm-design-page{position:relative;width:min(100%,420px);aspect-ratio:210/297;margin:auto;background:white}
+.dm-template-editor .dm-design-page img{width:100%;height:100%;object-fit:fill}
+.dm-template-editor .dm-design-region{position:absolute;border:2px dashed #4b5bd6;background:#4b5bd622;color:#1d2e94;display:grid;place-items:center;pointer-events:none}
+@media(max-width:760px){.dm-template-editor .dm-design-layout{grid-template-columns:1fr}}
 @media(max-width:940px){.dock-inner{align-items:flex-start}.dock-left{width:100%}.dock-tpl{padding:0;border:0}.dock-right{width:100%;justify-content:space-between}.scroll,.arch-scroll,.tpl-scroll{padding:12px}}
 @media(prefers-reduced-motion:reduce){.tpl-card,.nav-item,.tpl-actions button{transition:none!important}}
 }
 `;document.head.append(style);
  for(const b of document.querySelectorAll('button[title]'))if(!b.getAttribute('aria-label')&&b.title)b.setAttribute('aria-label',b.title);
- picker.lastChild.textContent=' افزودن قالب';
+ picker.lastChild.textContent=' آپلود فرمت';
  // One primary file-picker action and a distinct drag-and-drop target.
  drop.removeEventListener('click',pickTemplates);drop.style.cursor='default';
- const dropTitle=drop.querySelector('strong');if(dropTitle)dropTitle.textContent='فایل قالب را اینجا رها کنید';
+ const dropTitle=drop.querySelector('strong');if(dropTitle)dropTitle.textContent='فرمت خودت را در اینجا بنداز';
  const docHint=hint;if(docHint)docHint.textContent='فونت از تنظیمات مرکزی دفتر فنی';
  preview.setAttribute('sandbox','allow-same-origin');
  const templateNav=document.querySelector('.nav-item[data-view=templates] .nav-txt');if(templateNav)templateNav.textContent='قالب‌ها';
  const templateTitle=get('viewTemplates')?.querySelector('h1');if(templateTitle)templateTitle.textContent='کتابخانه قالب‌های خروجی';
- const add=make('button','افزودن قالب','dm-add-template');add.type='button';add.addEventListener('click',()=>{tplState.kind=state.format;activate('templates')});get('selTemplate').after(add);
+ const add=make('button','آپلود فرمت','dm-add-template');add.type='button';add.addEventListener('click',()=>{tplState.kind=state.format;activate('templates')});get('selTemplate').after(add);
  const note=make('p','','dm-template-note');drop.after(note);
+ const browse=make('button','انتخاب فایل از ویندوز','btn ghost');browse.type='button';browse.onclick=()=>picker.click();drop.append(browse);
+ const parent=document.querySelector('.nav-parent[data-view=letter]'),sub=get('letterSub');
+ if(parent&&sub){const inner=make('div');inner.append(...sub.childNodes);sub.append(inner);let expanded=state.view==='letter';
+  const sync=()=>{sub.classList.toggle('open',expanded);parent.classList.toggle('open',expanded);parent.setAttribute('aria-expanded',String(expanded));sub.inert=!expanded};
+  const navOriginal=updateNav;updateNav=function(){navOriginal();sync()};
+  parent.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();expanded=!expanded;sync()},true);
+  sub.addEventListener('click',e=>{if(e.target.closest('.nav-sub-item')){expanded=true;sync()}},true);sync();
+ }
  const originalTemplates=renderTemplates;
  let capabilities={nativePdf:false,fileDrop:true};
- const updateNotes=()=>{const kind=tplState.kind;if(kind==='docx')note.textContent='Word: نشانه‌های جایگذاری را در فایل DOCX قرار دهید. بدون نشانه متن، متن سند به انتهای فایل افزوده می‌شود.';else if(kind==='xlsx')note.textContent='Excel: قالب باید نشانه‌ای مانند {{متن}} یا {{موضوع}} داشته باشد. متن کامل فقط در محل {{متن}} درج می‌شود.';else note.textContent=capabilities.nativePdf?'PDF یا PNG/JPG: صفحه اول PDF هنگام ثبت به تصویر سربرگ تبدیل می‌شود. حاشیه بالا را برای محل متن تنظیم کنید.':'PDF: در این سیستم از تصویر PNG یا JPG سربرگ استفاده کنید؛ صدور PDF همچنان فعال است.';};
+ const updateNotes=()=>{const kind=tplState.kind;if(kind==='docx')note.textContent='Word: نشانه‌های جایگذاری را در فایل DOCX قرار دهید. بدون نشانه متن، متن سند به انتهای فایل افزوده می‌شود.';else if(kind==='xlsx')note.textContent='Excel: فایل XLSX را وارد کنید؛ نشانه‌ها یا محل فیلدها را در تنظیم قالب مشخص کنید. متن کامل فقط در محل متن درج می‌شود.';else note.textContent=capabilities.nativePdf?'PDF یا PNG/JPG: صفحه اول PDF هنگام ثبت به تصویر سربرگ تبدیل می‌شود. حاشیه بالا را برای محل متن تنظیم کنید.':'PDF: در این سیستم از تصویر PNG یا JPG سربرگ استفاده کنید؛ صدور PDF همچنان فعال است.';};
  const cardOriginal=tplCard;
  tplCard=function(t){const card=cardOriginal(t),body=card.querySelector('.tpl-body');
   if(t.kind==='docx'||t.kind==='xlsx'){const detail=make('small',t.hasBody===true?'جای متن کامل مشخص است':t.kind==='docx'?'متن در صورت نبود نشانه به انتهای سند افزوده می‌شود':t.hasTokens?'فقط جایگذاری نشانه‌های موجود؛ بدون متن کامل':'قالب قدیمی؛ نشانه‌های جایگذاری را کنترل کنید','dm-template-detail'+(t.kind==='xlsx'&&!t.hasBody?' warn':''));body?.append(detail)}
+  const configure=make('button','تنظیم و پیش‌نمایش قالب');configure.type='button';configure.onclick=()=>openTemplateEditor(t);card.querySelector('.tpl-actions')?.prepend(configure);
   if(t.kind==='pdf'&&t.ext==='pdf'&&!capabilities.nativePdf){card.querySelector('.tpl-actions .use').disabled=true;body?.append(make('small','تبدیل PDF مستقیم در این سیستم فعال نیست','dm-template-detail warn'))}
   return card;
  };
  renderTemplates=function(){originalTemplates();updateNotes()};
  const baseTplOfKind=tplOfKind;
+
+ async function openTemplateEditor(t){
+  let result;try{result=await window.api.tplInspect({id:t.id});if(!result?.ok)throw Error(result?.error||'قالب قابل خواندن نیست.')}catch(e){toast('پیش‌نمایش قالب ناموفق بود',e.message,'err');return}
+  t=result.template;const source=result.source,config=JSON.parse(JSON.stringify(t.design||{preserveFont:false,mappings:[]}));config.mappings??=[];
+  const p=make('dialog',undefined,'dm-template-editor'),title=make('h2','تنظیم قالب | '+t.name),layout=make('div',undefined,'dm-design-layout'),controls=make('div'),view=make('div',undefined,'dm-design-source'),status=make('p',''),actions=make('div',undefined,'dm-design-row');
+  const action=(label,fn,primary=false)=>{const b=make('button',label,primary?'primary':'');b.type='button';b.onclick=async()=>{try{await fn()}catch(e){status.textContent=e.message}};return b};
+  const row=(label,input)=>{const r=make('label',undefined,'dm-design-row');r.append(make('span',label),input);controls.append(r);return input};
+  p.append(title,layout,status,actions);layout.append(controls,view);document.body.append(p);p.addEventListener('close',()=>p.remove(),{once:true});
+  const font=make('input');font.type='checkbox';font.checked=!!config.preserveFont;
+  if(t.kind!=='pdf')row('حفظ فونت اصلی قالب',font);
+  let render=()=>{},field,loc,choose;
+  if(t.kind==='pdf'){
+   config.margins??={top:t.padTop||1,right:.72,bottom:.78,left:.72};
+   const page=make('div',undefined,'dm-design-page'),img=make('img'),region=make('div','ناحیه متن', 'dm-design-region');img.src=source.dataUrl;page.append(img,region);view.append(page);
+   controls.append(make('p','ناحیه متن روی صفحه اول PDF؛ حاشیه‌ها برحسب اینچ هستند.'));
+   render=()=>{const m=config.margins;for(const [k,total] of Object.entries({top:11.6929,bottom:11.6929,left:8.2677,right:8.2677}))region.style[k]=(100*m[k]/total)+'%'};
+   for(const [key,label] of Object.entries({top:'بالا',right:'راست',bottom:'پایین',left:'چپ'})){const n=make('input');n.type='number';n.min='.1';n.max='5';n.step='.05';n.value=String(config.margins[key]);n.oninput=()=>{config.margins[key]=Number(n.value);render()};row(label,n)}
+  }else{
+   controls.append(make('p',t.kind==='docx'?'پیش‌نمایش محتوای واقعی بندهای Word (نه صفحه‌بندی کامل Word). با انتخاب بند، محتوای همان بند با فیلد جایگزین می‌شود.':'پیش‌نمایش سلول‌های واقعی Excel؛ سلول آغازین ادغام را انتخاب کنید. سلول فرمول‌دار قابل جایگزینی نیست.'));
+   field=make('select');for(const f of result.fields){const o=make('option',f);o.value=f;field.append(o)}row('فیلد نامه',field);
+   loc=make('p','محل موردنظر را انتخاب کنید.');controls.append(loc);let selected=null;
+   const mappings=make('div');controls.append(mappings);
+   const updateMappings=()=>{mappings.replaceChildren();for(const m of config.mappings){const r=make('div',undefined,'dm-design-row');r.append(make('span',m.field+' ← '+(t.kind==='docx'?'بند '+(m.paragraph+1):source.sheets.find(s=>s.part===m.part)?.name+'!'+m.cell)),action('حذف',()=>{config.mappings=config.mappings.filter(x=>x!==m);updateMappings()}));mappings.append(r)}};
+   const assign=()=>{if(!selected)throw Error('ابتدا محل را انتخاب کنید.');const f=field.value;config.mappings=config.mappings.filter(m=>m.field!==f);if(config.mappings.some(m=>t.kind==='docx'?m.paragraph===selected.paragraph:m.part===selected.part&&m.cell===selected.cell))throw Error('این محل قبلاً به فیلد دیگری اختصاص یافته است.');config.mappings.push({field:f,...selected});updateMappings()};
+   controls.append(action('اختصاص فیلد به محل انتخاب‌شده',assign,true));
+   if(t.kind==='docx'){for(const a of source.paragraphs){const b=action((a.index+1)+' | '+(a.text||'بند خالی'),()=>{selected={paragraph:a.index};loc.textContent='بند '+(a.index+1)+' انتخاب شد.'});b.disabled=!a.selectable;view.append(b)}if(source.truncated)view.append(make('p','نمایش و نگاشت به ۶۰۰ بند نخست محدود است.'))}
+   else{const sheet=make('select');for(const a of source.sheets){const o=make('option',a.name);o.value=a.part;sheet.append(o)}row('شیت قالب',sheet);const address=make('input');address.placeholder='A1';row('نشانی سلول',address);
+    const selectCell=()=>{const cell=address.value.trim().toUpperCase();if(!/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(cell))throw Error('نشانی معتبر مانند B3 وارد کنید.');selected={part:sheet.value,cell};loc.textContent=sheet.selectedOptions[0]?.textContent+'!'+cell};
+    controls.append(action('انتخاب نشانی',selectCell));
+    const col=n=>{let s='';for(;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
+    render=()=>{view.replaceChildren();selected=null;loc.textContent='محل موردنظر را انتخاب کنید.';const sh=source.sheets.find(x=>x.part===sheet.value);if(!sh)return;const cells=new Map(sh.cells.map(c=>[c.address,c]));const table=make('table'),head=make('tr');head.append(make('th',''));for(let c=1;c<=12;c++)head.append(make('th',col(c)));table.append(head);
+     for(let r=1;r<=30;r++){const tr=make('tr');tr.append(make('th',String(r)));for(let c=1;c<=12;c++){const key=col(c)+r,td=make('td'),a=cells.get(key),b=action(a?.text||'—',()=>{address.value=key;selectCell()});b.title=key;b.disabled=!!a?.formula;td.append(b);tr.append(td)}table.append(tr)}view.append(make('p','۳۰ سطر و ۱۲ ستون اول؛ برای سایر سلول‌ها نشانی را وارد کنید.'),table);
+     if(sh.merges.length)view.append(make('p','ادغام‌ها: '+sh.merges.slice(0,30).join('، ')))};
+    sheet.onchange=render;
+   }updateMappings();
+  }
+  const save=async()=>{config.preserveFont=font.checked;const r=await window.api.tplSetDesign({id:t.id,design:config});if(!r?.ok)throw Error(r?.error||'ذخیره تنظیمات ناموفق بود.');tplState.list=r.list;renderTemplates();refreshTemplateSelect();status.textContent='تنظیمات ذخیره شد.'};
+  actions.append(action('ذخیره تنظیمات',save,true),action('خروجی آزمایشی',async()=>{await save();const r=await window.api.tplTrial({id:t.id});if(r?.ok)status.textContent='فایل آزمایشی ذخیره شد: '+r.path;else if(!r?.canceled)throw Error(r?.error||'خروجی آزمایشی ناموفق بود.')}),action('بازگشت',()=>p.close()));
+  render();p.showModal();
+ }
+
  const originalSelect=refreshTemplateSelect;
  refreshTemplateSelect=function(){originalSelect();if(state.format==='pdf'&&!capabilities.nativePdf){const sel=get('selTemplate');for(const op of [...sel.options])if(baseTplOfKind('pdf').some(t=>t.id===op.value&&t.ext==='pdf'))op.remove();if(!sel.value&&state.tplByFormat?.pdf){state.tplByFormat.pdf='';tplPrefsSave()}}};
  const rawLoad=loadTemplates;

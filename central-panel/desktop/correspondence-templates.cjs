@@ -28,8 +28,8 @@ function validateTemplate(bytes,kind,ext,nativeImage){
   if(entries.some(e=>/\.(?:xml|rels)$/i.test(e.name)&&/<!DOCTYPE|<!ENTITY/i.test(e.data.toString('utf8'))))throw Error('ساختار XML قالب معتبر نیست.');
   const sources=entries.filter(e=>kind==='docx'?/^word\/(?:document|header\d*|footer\d*)\.xml$/.test(e.name):e.name==='xl/sharedStrings.xml'||/^xl\/worksheets\/sheet\d+\.xml$/.test(e.name));
   const text=sources.map(e=>e.data.toString('utf8').replace(/<[^>]+>/g,'')).join('\n');
-  const hasBody=text.includes('{{متن}}'),hasTokens=/\{\{(?:شماره|تاریخ|موضوع|گیرنده|نوع|پروژه|رشته|محل|شرکت|واحد|امضا|سمت|اولویت|پیوست|رونوشت|متن)\}\}/.test(text);
-  if(kind==='xlsx'&&!hasTokens)throw Error('قالب Excel حداقل یک نشانه جایگذاری مانند {{متن}} یا {{موضوع}} لازم دارد.');
+  const hasBody=text.includes('{{متن}}'),hasTokens=/\{\{(?:شماره|تاریخ|موضوع|گیرنده|گیرنده‌عطف|ساعت|نوع|پروژه|رشته|محل|شرکت|واحد|امضا|سمت|اولویت|پیوست|رونوشت|متن)\}\}/.test(text);
+  // Static XLSX templates may be uploaded; export requires a token or saved mapping.
   return {hasBody,hasTokens};
  }
  if(ext==='pdf'){

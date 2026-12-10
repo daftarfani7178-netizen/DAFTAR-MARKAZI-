@@ -560,6 +560,13 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  viewport.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'){e.preventDefault();const r=cellsOnScreen.get(active.join(','))?.getBoundingClientRect();if(r)openCellMenu(r.left,r.bottom)}});
  function flyout(label,icon,buttons){const wrap=el('div',undefined,{class:'dm-flyout'}),menu=el('div',undefined,{class:'dm-flyout-menu',hidden:''});const trigger=el('button',undefined,{type:'button','aria-expanded':'false',title:label});trigger.append(makeIcon(icon),el('span',label),el('span','⌄',{'aria-hidden':'true'}));menu.append(...buttons);wrap.append(trigger,menu);bind(wrap,trigger,menu);return wrap
  }
+ files.append(btn('پاک‌سازی شیت',async()=>{
+  const old=s(),index=w.active;
+  if(!(await askFields('همه اطلاعات، فرمول‌ها، شکل‌ها، ادغام‌ها و چیدمان شیت فعال پاک شوند؟',[])))return;
+  if(!d.open||s()!==old||w.active!==index)return;
+  change(()=>{w.sheets[index]=g.sheet(old.name);delete w.mapping[old.name];filters.delete(old.name);active=anchor=[0,0];extraRanges=[];selectionAxis=null;viewport.scrollTop=viewport.scrollLeft=0});
+  message('شیت پاک‌سازی شد؛ واگرد در دسترس است.');
+ }));
  const fileButtons=[...files.querySelectorAll('button')],pick=names=>fileButtons.filter(b=>names.includes(b.textContent));
  const filePicker=el('input',undefined,{type:'file',accept:'.xlsx',hidden:''});
  filePicker.style.display='none';files.append(filePicker);
