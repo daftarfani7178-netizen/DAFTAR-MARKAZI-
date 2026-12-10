@@ -208,6 +208,13 @@ async function exercise(){
  select(1,1);extend(3,1);action('ادغام','چیدمان');assert(activeSheet().merges.map(m=>m.join(',')).join(';')==='1,1,3,3','Merge multiple existing merged rows');
  select(1,1);action('ادغام','چیدمان');assert(!activeSheet().merges.length&&activeSheet().cells[1][1]==='first','Toggle single merged region back to cells');
  assert(![...d.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='جداسازی'),'One merge button');
+ // Clear only the active sheet, including all presentation metadata, with undo.
+ edit(1,1,'first');edit(4,4,'=2+3');action('ضخیم','قالب‌بندی');select(1,1);extend(1,3);action('ادغام','چیدمان');
+ const clearBefore=JSON.stringify(activeSheet()),otherSheets=JSON.stringify(book().sheets.filter((_,i)=>i!==book().active));
+ click(d.querySelector('nav'),'فایل و برداشت');click(d,'پاک‌سازی شیت');await tick();let clearPrompt=document.querySelector('.dm-grid-question[open]');assert(clearPrompt,'Clear confirmation');click(clearPrompt,'بازگشت');await tick();assert(JSON.stringify(activeSheet())===clearBefore,'Cancelled clear is unchanged');
+ click(d,'پاک‌سازی شیت');await tick();click(document.querySelector('.dm-grid-question[open]'),'تأیید');await tick();
+ const reset=activeSheet();assert(reset.name===JSON.parse(clearBefore).name&&reset.cells.length===30&&reset.cells[0].length===12&&reset.cells.every(row=>row.every(v=>v===''))&&!reset.merges.length&&!Object.keys(reset.styles).length&&!Object.keys(reset.figures).length&&!Object.keys(reset.widths).length&&!Object.keys(reset.heights).length&&!reset.rtl&&!reset.freeze,'Clear resets all active sheet content and layout');
+ assert(JSON.stringify(book().sheets.filter((_,i)=>i!==book().active))===otherSheets,'Other sheets untouched');action('واگرد','ویرایش');assert(JSON.stringify(activeSheet())===clearBefore,'Undo restores cleared sheet');
  const before=document.documentElement.style.overflow;assert(d.matches(':modal')&&before==='hidden','Grid modal locks background');
  const nested=document.createElement('dialog'),scroller=document.createElement('div'),content=document.createElement('div');scroller.style.cssText='height:100px;width:240px;overflow-y:scroll;overflow-x:hidden';content.style.cssText='height:600px;width:200px';scroller.append(content);nested.append(scroller);document.body.append(nested);nested.showModal();await tick();scroller.scrollTop=20;await tick();assert(scroller.clientHeight>0&&scroller.scrollHeight>scroller.clientHeight,'Scrollable fixture layout: '+scroller.clientHeight+'/'+scroller.scrollHeight);
  const outside=new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true});document.body.dispatchEvent(outside);assert(outside.defaultPrevented,'Background wheel blocked');

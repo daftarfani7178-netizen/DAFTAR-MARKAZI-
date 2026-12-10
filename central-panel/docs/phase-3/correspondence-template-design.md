@@ -1,0 +1,7 @@
+# Phase 3: correspondence template configuration and sheet reset
+- Reset active exact sheet only, with confirmation and undo; defaults 30x12, clears data, formula, CAD figures, formatting, sizes, merges, direction, freeze and report mapping. Other sheets and saved library records unchanged.
+- Word/Excel/PDF template tabs share a large dashed drop target and explicit native Windows picker; file type validated and copied into existing template storage. Word and Excel without existing tokens are accepted; XLSX cannot export until a recognized token/mapping exists.
+- Word structural preview displays original paragraphs (max 600), selectable safe paragraphs. Mapping replaces entire paragraph content in an output copy; rich document body inserted at text marker. Embedded drawings and complex fields are not selectable. This is not a native Word layout renderer.
+- Excel structural preview first 30x12 cells, sheet selector and direct cell address in existing rows; existing merge anchor only, no formula overwrite. Original styles preserved, optional original font instead of central font. No native Excel renderer; original sheet design may require opening the trial file in Office.
+- PDF first page image only, four margins with on-page visual region; settings applied to both preview and export. Not a multipage PDF editor. No phase 4 activation.
+- Trial uses sample document and native save dialog, not added to official archive. Real Office page rendering and visual layout of arbitrary customer templates are not guaranteed by package-level tests.

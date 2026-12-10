@@ -194,13 +194,31 @@ async function verifyTakeoffShell(win,host){
   const wordId=addedWord.added[0].id;
   const addBytes=(kind,name,bytes)=>correspondent.executeJavaScript('window.api.tplAddBytes({kind:'+JSON.stringify(kind)+',files:[{name:'+JSON.stringify(name)+',bytes:new Uint8Array('+JSON.stringify([...bytes])+')}]})');
   const bad=await addBytes('xlsx','wrong.xlsx',Buffer.from('not an Excel file'));assert.equal(bad.added.length,0);assert.equal(bad.errors.length,1);
-  const noTokens=await addBytes('xlsx','without-tokens.xlsx',previewXlsx);assert.equal(noTokens.added.length,0,'Static workbook cannot silently be issued as filled template');
+  const noTokens=await addBytes('xlsx','without-tokens.xlsx',previewXlsx);assert.equal(noTokens.added.length,1,'Static workbook can be configured');const staticId=noTokens.added[0].id;
+  await assert.rejects(()=>call('previewWorkbook',{doc,templateId:staticId}),/محل حداقل یک فیلد/);
+  const inspected=await call('tplInspect',{id:staticId});assert.equal(inspected.ok,true);assert.ok(inspected.source.sheets.length);
+  const part=inspected.source.sheets[0].part,cell=inspected.source.sheets[0].cells.find(c=>c.text.includes('آزمایش متن فارسی')&&!c.formula)?.address||inspected.source.sheets[0].cells.find(c=>c.text&&!c.formula)?.address;assert.ok(cell);
+  assert.ok((await call('tplSetDesign',{id:staticId,design:{preserveFont:true,mappings:[{field:'متن',part,cell}]}})).ok);
+  const staticPreview=Buffer.from(await call('previewWorkbook',{doc,templateId:staticId}));
+  assert.ok(readOfficeZip(staticPreview).some(e=>e.name===part&&e.data.toString('utf8').includes('آزمایش متن فارسی')));
+  const staticSource=await call('tplInspect',{id:staticId});assert.deepEqual(staticSource.source,inspected.source,'Saved mapping never mutates original template');
+  const staticWord=await addBytes('docx','without-tokens.docx',fs.readFileSync(wordFile));assert.equal(staticWord.added.length,1);
+  const sourceWord=await call('tplInspect',{id:staticWord.added[0].id}),paragraph=sourceWord.source.paragraphs.find(p=>p.selectable&&p.text.includes('آزمایش متن فارسی'));assert.ok(paragraph,'Selectable original paragraph');
+  assert.ok((await call('tplSetDesign',{id:staticWord.added[0].id,design:{preserveFont:true,mappings:[{field:'متن',paragraph:paragraph.index}]}})).ok);
+  const trialWord=path.join(root,'trial.docx'),archiveBefore=(await call('archiveList')).length;dialog.showSaveDialog=async()=>({canceled:false,filePath:trialWord});
+  assert.ok((await call('tplTrial',{id:staticWord.added[0].id})).trial);
+  assert.equal((await call('archiveList')).length,archiveBefore,'Trial is never archived as correspondence');
+  assert.ok(readOfficeZip(fs.readFileSync(trialWord)).find(e=>e.name==='word/document.xml').data.toString('utf8').includes('این متن آزمایشی'));
+  assert.deepEqual((await call('tplInspect',{id:staticWord.added[0].id})).source,sourceWord.source);
+  assert.ok(await correspondent.executeJavaScript("(()=>{const b=document.querySelector('.nav-parent[data-view=letter]');const before=b.getAttribute('aria-expanded');b.click();const changed=b.getAttribute('aria-expanded')!==before;b.click();return changed&&b.getAttribute('aria-expanded')===before})()"),'Letter expands and collapses');
+  
   // Exercise the renderer drop path instead of passing OS paths to IPC.
   await correspondent.executeJavaScript("document.querySelector('[data-view=templates]').click();void 0");
   await correspondent.executeJavaScript("document.querySelector('#tplTabs [data-kind=xlsx]').click();void 0");
   await correspondent.executeJavaScript("(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array("+JSON.stringify([...excelTemplate])+ ")],'ci-template.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));document.getElementById('tplDrop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));return true})()");
   const uploadedExcel=await wait(async()=>{const result=await call('tplList');return result.list.find(t=>t.fileName==='ci-template.xlsx')},'Actual Excel template drag and drop');
   assert.equal(uploadedExcel.hasBody,true);
+  assert.ok(await correspondent.executeJavaScript("(()=>{const el=document.getElementById('tplDrop');return el.textContent.includes('فرمت خودت را در اینجا بنداز')&&getComputedStyle(el).borderTopStyle==='dashed'&&el.getBoundingClientRect().height>=150})()"),'Upload drop area');
   const templateWordOutput=path.join(root,'filled.docx');dialog.showSaveDialog=async()=>({canceled:false,filePath:templateWordOutput});
   assert.ok((await call('exportRun',{doc,format:'docx',templateId:wordId,forceDialog:true})).ok);
   const filledWord=readOfficeZip(fs.readFileSync(templateWordOutput)).find(e=>e.name==='word/document.xml').data.toString('utf8');
@@ -220,8 +238,10 @@ async function verifyTakeoffShell(win,host){
   }else{
    const unsupported=await addBytes('pdf','letterhead.pdf',fs.readFileSync(pdfFile));assert.equal(unsupported.added.length,0,'Direct PDF is explicitly unsupported outside Windows');
   }
+  assert.ok((await call('tplSetDesign',{id:pdfTemplate.id,design:{margins:{top:1.4,right:.6,bottom:1.2,left:.7}}})).ok);
+  const pdfDesign=await call('tplInspect',{id:pdfTemplate.id});assert.equal(pdfDesign.template.design.margins.top,1.4);
   const thumb=await call('tplThumb',{id:pdfTemplate.id});assert.ok(thumb.ok&&thumb.dataUrl.startsWith('data:image/png;base64,'));
-  const templatedHtml=await call('previewHtml',{...doc,previewTemplateId:pdfTemplate.id});assert.ok(templatedHtml.includes(thumb.dataUrl)&&templatedHtml.includes('tpl-content'),'Preview uses same selected letterhead');
+  const templatedHtml=await call('previewHtml',{...doc,previewTemplateId:pdfTemplate.id});assert.ok(templatedHtml.includes(thumb.dataUrl)&&templatedHtml.includes('tpl-content')&&templatedHtml.includes('padding:1.4in 0.6in 1.2in 0.7in!important'),'Preview uses same selected letterhead and margins');
   const templatePdfOutput=path.join(root,'filled.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:templatePdfOutput});
   assert.ok((await call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true})).ok);
   assert.equal(fs.readFileSync(templatePdfOutput).subarray(0,4).toString(),'%PDF');

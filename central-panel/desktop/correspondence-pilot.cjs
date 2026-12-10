@@ -105,7 +105,7 @@ function correspondenceHandlers(win,root){
   if(templateId&&(!t||t.kind!==format))return error('قالب معتبر نیست');
   // Validate and render the selected template before presenting a save dialog.
   let templateSource,bg;if(t){if(format==='pdf')bg=await background(t);else templateSource=await mappedSource(t)}
-  let target=path.join(await folder(),name+'.'+format);
+  let target=path.join(await folder(),(payload.trial===true?'TEST - ': '')+name+'.'+format);
   if(payload.trial===true||forceDialog||s.askEveryTime!==false||chosenFolder){
    const res=await dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:target,filters:[{name:format.toUpperCase(),extensions:[format]}]});if(res.canceled||!res.filePath)return {ok:false,canceled:true};target=res.filePath;if(!path.extname(target))target+='.'+format;
   }else{let n=1;while(await fs.stat(target).then(()=>true).catch(e=>{if(e.code==='ENOENT')return false;throw e})){n++;target=path.join(output,name+' ('+n+').'+format)}}
