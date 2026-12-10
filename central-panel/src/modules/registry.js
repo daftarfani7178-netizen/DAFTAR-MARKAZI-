@@ -25,7 +25,7 @@ export const MODULES=Object.freeze([
   },
   {
     "id": "rebar",
-    "group": "rebar",
+    "group": "takeoff",
     "label": "متره میلگرد",
     "description": "متره سقف، فونداسیون و میلگرد",
     "icon": "ruler",
@@ -33,7 +33,7 @@ export const MODULES=Object.freeze([
   },
   {
     "id": "concrete",
-    "group": "concrete",
+    "group": "takeoff",
     "label": "حجم بتن و سطح نمایان",
     "description": "حجم، سطح و قالب بتن",
     "icon": "cube",
@@ -72,12 +72,18 @@ export const MODULES=Object.freeze([
     "phase": 3
   }
 ].map(Object.freeze));
-export const ROUTES=Object.freeze(['dashboard',...MODULES.map(m=>m.id),'design-system','settings']);
-export const findModule=id=>MODULES.find(m=>m.id===id);
+// Group and library are shell routes, not extra legacy tools or data stores.
+export const TAKEOFF_GROUP=Object.freeze({id:'takeoff',group:'takeoff',label:'متره و برآورد',description:'میلگرد، بتن، قالب‌بندی، سطوح و کتابخانه متره‌ها',icon:'calculator',phase:3,kind:'group'});
+export const TAKEOFF_LIBRARY=Object.freeze({id:'takeoff-library',group:'takeoff',label:'کتابخانه متره و برآورد',description:'دسترسی به متره‌های ثبت‌شده؛ فعلاً کتابخانه میلگرد فعال است',icon:'folder',phase:3,kind:'library'});
+export const TAKEOFF_SECTIONS=Object.freeze(MODULES.filter(m=>m.group==='takeoff'));
+export const isTakeoff=id=>id===TAKEOFF_GROUP.id||id===TAKEOFF_LIBRARY.id||TAKEOFF_SECTIONS.some(m=>m.id===id);
+export const SEARCH_MODULES=Object.freeze([...MODULES,TAKEOFF_GROUP,TAKEOFF_LIBRARY]);
+export const ROUTES=Object.freeze(['dashboard',...SEARCH_MODULES.map(m=>m.id),'design-system','settings']);
+export const findModule=id=>SEARCH_MODULES.find(m=>m.id===id);
 
 export const CHECKLIST_SECTIONS=Object.freeze([
  Object.freeze({id:'checklists-permit',label:'چک‌لیست‌های اجرایی و پرمیت'}),
  Object.freeze({id:'checklists-asbuilt-shop',label:'دفتر فنی · ازبیلت و شاپ'})
 ]);
 export const isChecklist=id=>CHECKLIST_SECTIONS.some(m=>m.id===id);
-export const TOP_LEVEL_MODULES=Object.freeze(MODULES.filter(m=>m.id!=='checklists-asbuilt-shop'));
+export const TOP_LEVEL_MODULES=Object.freeze(MODULES.flatMap(m=>m.id==='rebar'?[TAKEOFF_GROUP]:m.group==='takeoff'||m.id==='checklists-asbuilt-shop'?[]:[m]));

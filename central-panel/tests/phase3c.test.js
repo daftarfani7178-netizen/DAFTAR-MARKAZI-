@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {MODULES,TOP_LEVEL_MODULES,CHECKLIST_SECTIONS,ROUTES,isChecklist} from '../src/modules/registry.js';
 import theme from '../desktop/pilot-theme.cjs';
 test('one checklist entry, both existing routes retained',()=>{
- assert.equal(TOP_LEVEL_MODULES.length,8);
+ assert.equal(TOP_LEVEL_MODULES.length,7);
  assert.deepEqual(CHECKLIST_SECTIONS.map(x=>x.id),['checklists-permit','checklists-asbuilt-shop']);
  assert.ok(CHECKLIST_SECTIONS.every(x=>ROUTES.includes(x.id)&&isChecklist(x.id)));
  assert.equal(MODULES.length,9);

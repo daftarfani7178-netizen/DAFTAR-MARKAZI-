@@ -7,3 +7,14 @@
 /* Central shell consumes the shared semantic tokens. */
 .btn.primary{background:var(--dm-accent-solid);color:var(--dm-accent-contrast);border-color:var(--dm-accent-solid)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
+
+/* Group navigation reuses shell tokens and preserves child route identity. */
+.nav-item.active-parent{color:var(--accent);font-weight:600}
+.nav-item.active-parent svg{color:var(--accent)}
+.nav-subgroup{margin-inline-start:14px;padding-inline-start:6px;border-inline-start:1px solid var(--line);margin-block:3px 8px}
+.nav-subgroup .nav-item{min-height:34px;font-size:12px;gap:8px;padding-inline:8px}
+.nav-subgroup svg{width:15px;height:15px}
+.takeoff-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.takeoff-page .module-card,.takeoff-library-page .module-card{padding:18px;gap:14px}
+.collapsed .nav-subgroup{display:none}
+@media(max-width:760px){.nav-subgroup{display:none}.takeoff-grid{grid-template-columns:1fr}}
