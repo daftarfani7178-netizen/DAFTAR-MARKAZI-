@@ -37,3 +37,18 @@ test('legacy imported padding compacts without moving cells or removing referenc
 });
 
 test('known CAD rectangle keeps real empty edge cells when direction changes',()=>{const sh={...g.sheet(),importedTable:true,cells:[['POS',''],['001',''],['','']]};const mirrored=g.compactImportedSheet({...sh,rtl:true});assert.deepEqual(mirrored.cells,sh.cells);assert.equal(mirrored.rtl,true);});
+
+test('one merge action expands multiple previously merged rows, toggles off and preserves outside cells',()=>{
+ let s=g.sheet();s.cells[1][1]='first';s.cells[1][4]='outside';
+ for(let r=1;r<=3;r++)s=g.mergeRange(s,[r,1,r,3]);
+ assert.deepEqual(g.mergePlan(s,[1,1,3,1]),{mode:'merge',range:[1,1,3,3],discardCount:0});
+ s=g.toggleMerge(s,[1,1,3,1]);assert.deepEqual(s.merges,[[1,1,3,3]]);assert.equal(s.cells[1][1],'first');assert.equal(s.cells[1][4],'outside');
+ s=g.toggleMerge(s,[2,2,2,2]);assert.deepEqual(s.merges,[]);assert.equal(s.cells[1][1],'first');
+});
+test('merge toggle expands chained overlaps and requires confirmation before losing non-anchor data',()=>{
+ let s=g.sheet();s.cells[0][0]='first';s.cells[1][0]='second';s=g.mergeRange(s,[0,0,0,2]);s=g.mergeRange(s,[1,0,1,3]);
+ assert.equal(g.mergePlan(s,[0,0,1,0]).discardCount,1);
+ assert.throws(()=>g.toggleMerge(s,[0,0,1,0]),/تأیید/);
+ const merged=g.toggleMerge(s,[0,0,1,0],{discard:true});assert.deepEqual(merged.merges,[[0,0,1,3]]);assert.equal(merged.cells[0][0],'first');assert.equal(merged.cells[1][0],'');assert.equal(s.cells[1][0],'second');
+ s.figures['2,0']=[{name:'Bar',handle:'A'}];assert.throws(()=>g.mergePlan(s,[0,0,2,0]),/شکل CAD/);
+});

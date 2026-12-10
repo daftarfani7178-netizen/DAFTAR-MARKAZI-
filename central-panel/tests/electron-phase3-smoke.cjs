@@ -72,7 +72,7 @@ async function exercise(){
  action('درج ستون','چیدمان');assert(activeSheet().cells[0].length===colCount+2,'Insert column');
  action('حذف ستون','چیدمان');assert(activeSheet().cells[0].length===colCount+1,'Delete column');
  select(5,0);extend(5,1);action('ادغام','چیدمان');assert(activeSheet().merges.some(m=>m.join(',')==='5,0,5,1'),'Merge');
- action('جداسازی','چیدمان');assert(!activeSheet().merges.length,'Unmerge');
+ action('ادغام','چیدمان');assert(!activeSheet().merges.length,'Same button unmerges');
 
  const ask=async value=>{await tick();const q=document.querySelector('dialog.dm-grid-question[open]');assert(q,'Expected native-free input modal');q.querySelector('input').value=value;q.querySelector('form').requestSubmit();await tick()};
  select(0,1);action('کپی مقادیر','ویرایش');await tick();select(6,0);action('چسباندن مقادیر','ویرایش');await tick();assert(activeSheet().cells[6][0]==='32','Paste value instead of formula');
@@ -178,7 +178,7 @@ async function exercise(){
  select(1,1);click(d.querySelector('nav'),'فایل و برداشت');click(d,'خواندن جدول از AutoCAD');await tick();
  const crossingPreview=document.querySelector('dialog.dm-grid-export[open]'),beforeCrossing=window.verified;
  click(crossingPreview,'ثبت در جدول');await tick();
- const crossingPrompt=document.querySelector('.dm-grid-question[open]');assert(crossingPrompt?.textContent.includes('از مرز مقصد'),'Crossing merges prompt for replacement');
+ const crossingPrompt=document.querySelector('.dm-grid-question[open]');assert(crossingPrompt?.textContent.includes('اطلاعات از قبل در این شیت'),'Only existing data triggers replacement prompt');
  click(crossingPrompt,'بازگشت');await tick();
  assert(crossingPreview.open&&JSON.stringify(activeSheet())===priorSheet&&window.verified===beforeCrossing,'Declining preserves all merges and values');
  click(crossingPreview,'ثبت در جدول');await tick();click(document.querySelector('.dm-grid-question[open]'),'تأیید');await tick();
@@ -187,6 +187,19 @@ async function exercise(){
  assert(activeSheet().cells[2][0]==='شناسه بیرون مقصد'&&activeSheet().cells[5][5]==='=2+3'&&cell(5,5).colSpan===2,'Outside values, formulas and unrelated merges are preserved');
  assert(activeSheet().merges.map(m=>m.join(',')).sort().join(';')==='3,1,3,2;5,5,5,6','Conflicting merges open and the incoming merge is kept');
  action('واگرد','ویرایش');assert(JSON.stringify(activeSheet())===priorSheet,'One undo restores the original sheet and merges');
+ // Existing blank merges must never cause a confirmation or block a CAD import.
+ click(d,'+ شیت');await tick();select(1,0);extend(1,2);action('ادغام','چیدمان');select(2,1);extend(2,3);action('ادغام','چیدمان');select(3,2);extend(5,2);action('ادغام','چیدمان');
+ select(1,1);click(d.querySelector('nav'),'فایل و برداشت');click(d,'خواندن جدول از AutoCAD');await tick();
+ const blankMergePreview=document.querySelector('dialog.dm-grid-export[open]'),blankBefore=window.verified;
+ click(blankMergePreview,'ثبت در جدول');await tick();
+ assert(!blankMergePreview.open&&!document.querySelector('.dm-grid-question[open]')&&window.verified===blankBefore+1,'Blank existing merges import without prompt');
+ assert(activeSheet().cells[1][1]==='POS','Source order retained');
+ // Three horizontally merged rows selected by their anchors become one rectangle.
+ click(d,'+ شیت');await tick();edit(1,1,'first');
+ for(let r=1;r<=3;r++){select(r,1);extend(r,3);action('ادغام','چیدمان')}
+ select(1,1);extend(3,1);action('ادغام','چیدمان');assert(activeSheet().merges.map(m=>m.join(',')).join(';')==='1,1,3,3','Merge multiple existing merged rows');
+ select(1,1);action('ادغام','چیدمان');assert(!activeSheet().merges.length&&activeSheet().cells[1][1]==='first','Toggle single merged region back to cells');
+ assert(![...d.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='جداسازی'),'One merge button');
  const before=document.documentElement.style.overflow;assert(d.matches(':modal')&&before==='hidden','Grid modal locks background');
  const nested=document.createElement('dialog'),scroller=document.createElement('div'),content=document.createElement('div');scroller.style.cssText='height:100px;width:240px;overflow-y:scroll;overflow-x:hidden';content.style.cssText='height:600px;width:200px';scroller.append(content);nested.append(scroller);document.body.append(nested);nested.showModal();await tick();scroller.scrollTop=20;await tick();assert(scroller.clientHeight>0&&scroller.scrollHeight>scroller.clientHeight,'Scrollable fixture layout: '+scroller.clientHeight+'/'+scroller.scrollHeight);
  const outside=new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true});document.body.dispatchEvent(outside);assert(outside.defaultPrevented,'Background wheel blocked');

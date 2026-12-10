@@ -61,6 +61,33 @@ function createGrid(){
  const freezeCols=Number.isInteger(s.freezeCols)?Math.max(0,Math.min(s.freezeCols,cells[0].length-1)):0;
  return {name:text(String(s.name||'لیستوفر')).slice(0,31),cells,styles,merges,figures,widths,heights,rtl:s.rtl===true,importedTable:s.importedTable===true,freeze:s.freeze===true,freezeRows,freezeCols}}
  function mergeRange(s,range){const b=validateSheet(s);if(!Array.isArray(range)||range.length!==4||range.some(v=>!Number.isInteger(v)))throw Error('ادغام نامعتبر');const [r,c,r1,c1]=range;if(r===r1&&c===c1)return b;for(const key of Object.keys(b.figures)){const [y,x]=key.split(',').map(Number);if(y>=r&&y<=r1&&x>=c&&x<=c1&&(y!==r||x!==c))throw Error('ادغام، شکل CAD موجود در سلول دیگر را پنهان می‌کند. ابتدا آن را جابه‌جا یا حذف کنید.')}b.merges.push(range.slice());return validateSheet(b)}
+ // Expand a selection to encompass every intersecting merged rectangle, including
+ // chained overlaps. A single existing merged cell toggles off; multiple cells
+ // (including multiple merged rectangles) become one rectangle.
+ function mergePlan(s,range){
+  const b=validateSheet(s);
+  if(!Array.isArray(range)||range.length!==4||range.some(v=>!Number.isInteger(v))||range[0]<0||range[1]<0||range[2]<range[0]||range[3]<range[1]||range[2]>=b.cells.length||range[3]>=b.cells[0].length)throw Error('ادغام نامعتبر');
+  let [r,c,r1,c1]=range,changed=true;
+  const hit=m=>m[0]<=r1&&m[2]>=r&&m[1]<=c1&&m[3]>=c;
+  while(changed){changed=false;for(const m of b.merges)if(hit(m)){const next=[Math.min(r,m[0]),Math.min(c,m[1]),Math.max(r1,m[2]),Math.max(c1,m[3])];if(next.some((v,i)=>v!==[r,c,r1,c1][i])){[r,c,r1,c1]=next;changed=true}}}
+  const box=[r,c,r1,c1],overlaps=b.merges.filter(hit);
+  if(overlaps.length===1&&overlaps[0].every((v,i)=>v===box[i]))return {mode:'unmerge',range:box,discardCount:0};
+  if(r===r1&&c===c1)return {mode:'none',range:box,discardCount:0};
+  let discardCount=0;
+  for(let y=r;y<=r1;y++)for(let x=c;x<=c1;x++)if(y!==r||x!==c){if(b.figures[y+','+x]?.length)throw Error('ادغام، شکل CAD موجود در سلول دیگر را پنهان می‌کند. ابتدا آن را جابه‌جا کنید.');if(b.cells[y][x]!=='')discardCount++}
+  return {mode:'merge',range:box,discardCount};
+ }
+ function toggleMerge(s,range,{discard=false}={}){
+  const plan=mergePlan(s,range),b=validateSheet(s),[r,c,r1,c1]=plan.range;
+  if(plan.mode==='none')return b;
+  if(plan.discardCount&&!discard)throw Error('برای ادغام داده‌های سلول‌های دیگر تأیید لازم است.');
+  b.merges=b.merges.filter(m=>m[2]<r||m[0]>r1||m[3]<c||m[1]>c1);
+  if(plan.mode==='merge'){
+   for(let y=r;y<=r1;y++)for(let x=c;x<=c1;x++)if(y!==r||x!==c)b.cells[y][x]='';
+   b.merges.push(plan.range);
+  }
+  return validateSheet(b);
+ }
  function paste(s,r,c,raw){const a=matrix(raw);if(!Number.isInteger(r)||!Number.isInteger(c)||r<0||c<0||r+a.length>R||c+a[0].length>C)throw Error('محدوده خارج از جدول');const b=validateSheet(s);for(const m of b.merges)if(!(m[2]<r||m[0]>=r+a.length||m[3]<c||m[1]>=c+a[0].length))throw Error('ابتدا ادغام محدوده مقصد را باز کنید');const w=Math.max(b.cells[0].length,c+a[0].length),h=Math.max(b.cells.length,r+a.length);while(b.cells.length<h)b.cells.push([]);for(const row of b.cells)while(row.length<w)row.push('');a.forEach((row,i)=>row.forEach((v,j)=>b.cells[r+i][c+j]=v));return validateSheet(b)}
  function evaluate(s){const cache=new Map(),visiting=new Set();let budget=Math.max(200000,s.cells.length*s.cells[0].length*12);const err=m=>{throw Error(m)};
  function get(r,c){if(--budget<0)err('#LIMIT!');const k=r+','+c;if(cache.has(k))return cache.get(k);if(visiting.has(k))err('#CYCLE!');if(visiting.size>=200)err('#LIMIT!');const raw=s.cells[r]?.[c]??'',style=s.styles[k];if(!raw.startsWith('=')||style?.format==='text'){if(style?.format==='text')return raw;const v=norm(raw).trim();if(style?.numeric&&v){try{return num(v)}catch{}}if(/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&v.length<=15)return Number(v);return raw;}visiting.add(k);try{const v=calc(raw.slice(1));if(typeof v==='number'&&!Number.isFinite(v))err('#NUM!');cache.set(k,v);return v}finally{visiting.delete(k)}}
@@ -195,6 +222,6 @@ function createGrid(){
   right=Math.min(w-1,Math.max(right,s.freezeCols-1));bottom=Math.min(h-1,Math.max(bottom,s.freezeRows-1));
   return validateSheet({...s,importedTable:true,cells:s.cells.slice(0,bottom+1).map(row=>row.slice(0,right+1))});
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,paste,evaluate,summary,num,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry};
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,mergePlan,toggleMerge,paste,evaluate,summary,num,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry};
 }
 module.exports={createGrid};
