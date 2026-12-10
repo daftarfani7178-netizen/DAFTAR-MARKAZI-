@@ -105,3 +105,13 @@ test('matching independent summary and detail cannot silently double count',()=>
  assert.equal(r.summarize(book,['Detail']).pending,false);
  b.cells[1][1]='30';assert.equal(r.summarize(book).pending,false);
 });
+
+test('reported real CAD weights reconcile with rounded grand total in reconstructed independent AFTER summary',()=>{
+ const s=make([['Description','T12','T16','T18','T22','T28'],['WEIGTH (Kg)','7,217.47','192.20','7,289.10','5,936.97','7,966.43'],['GRAND TOTAL (Kg)','28602 Kg.','','','','']],'Standalone fixture');
+ s.merges=[[2,1,2,5]];
+ const result=r.summarize({sheets:[s]});
+ assert.equal(result.pending,false);assert.equal(result.declared,true);assert.equal(result.totalKg,28602);
+ assert.deepEqual(result.rows.map(x=>[x.diameter,x.kg]),[[12,7217.47],[16,192.20],[18,7289.10],[22,5936.97],[28,7966.43]]);
+ assert.ok(Math.abs(result.rows.reduce((sum,x)=>sum+x.kg,0)-28602.17)<1e-8);
+ s.cells[2][1]='28603 Kg.';assert.equal(r.summarize({sheets:[s]}).pending,true);
+});
