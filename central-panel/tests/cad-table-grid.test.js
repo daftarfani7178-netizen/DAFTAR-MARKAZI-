@@ -79,3 +79,27 @@ test('native grid can retain a 1000 row by 20 column table',()=>{
  const data=cad.readCadTable({native:{cells,merges:[]}});
  assert.equal(data.cells.length,1000);assert.equal(data.cells[999][19],'۰۱۲');
 });
+
+test('independent rotated AFTER geometry reaches verified preview and weight summary with merged cells',async()=>{
+ const {createTableSession}=await import('../desktop/cad-table-session.cjs');
+ const {createRebarReports}=await import('../shared/rebar-reports.cjs');
+ const g=grid.createGrid(),report=createRebarReports(g);
+ // Two merged label columns, two diameter columns; final value spans both.
+ const lines=[];
+ for(let y=0;y<=5;y++)lines.push(l([0,y],[4,y]));
+ for(const x of [0,2,4])lines.push(l([x,0],[x,5]));
+ lines.push(l([3,1],[3,5]));
+ const rows=[['شرح','T۱۲','T۱۶'],['طول کل (متر طول)','۱۲','۶'],['وزن واحد(کیلوگرم)','۰.۸۸۸','۱.۵۷۸'],['وزن کل به تفکیک سایز(کیلوگرم)','۱۰.۶۵۶','۹.۴۶۸'],['وزن کل(کیلوگرم)','۲۰.۱۲۴ Kg.','']];
+ const a=.37,rot=p=>[p[0]*Math.cos(a)-p[1]*Math.sin(a)+10,p[0]*Math.sin(a)+p[1]*Math.cos(a)+20,p[2]];
+ const table={lines:lines.map(e=>({a:rot(e.a),b:rot(e.b)})),texts:rows.flatMap((row,r)=>row.flatMap((text,c)=>text?[{p:rot([c===0?1:c===1?r===4?3:2.5:3.5,4.5-r,0]),text,rotation:a}]:[]))};
+ const raw={version:1,mode:'table',status:'done',requestId:'req',documentId:'A'.repeat(64),drawing:'synthetic-summary.dwg',insunits:4,secureLoad:2,tableHandles:['A'],table};
+ const session=createTableSession(async()=>({raw:structuredClone(raw),requestId:'req'}));
+ const p=await session.read();assert.equal(p.status,'done');assert.deepEqual(p.merges,[[4,1,4,2]]);
+ assert.deepEqual(await session.verify(p.cadScope),{status:'ready'});
+ const sheet=g.validateSheet({...g.sheet('AFTER'),cells:p.cells,merges:p.merges});
+ const result=report.summarize({sheets:[sheet]});
+ assert.equal(result.pending,false);assert.equal(result.totalKg,20.124);
+ assert.deepEqual(result.rows.map(x=>[x.diameter,x.kg,x.pieces]),[[12,10.656,null],[16,9.468,null]]);
+ const changed=await session.read();raw.table.texts.find(x=>x.text==='۱۰.۶۵۶').text='۹۹';
+ assert.equal((await session.verify(changed.cadScope)).code,'SELECTION_CHANGED');
+});

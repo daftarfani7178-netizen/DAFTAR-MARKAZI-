@@ -1,5 +1,8 @@
 # فاز ۳ — مرحله ۳A: پایلوت چک‌لیست‌ها
 
+> **Current acceptance authority:** [Phase 3 final acceptance register](phase-3-final-acceptance.md). The older gates and manual LISP instructions below are historical records, not current requirements. Independent LISP execution, APPLOAD, and standalone JSON import are explicitly out of scope.
+
+
 مبنای توسعه: 0ad11e37c35ce25418fe4e05b96e88ea09efec65. این کامیت انتقال کامل فاز سه یا تأیید تطابق عملی نیست. دو ماژول چک‌لیست به‌صورت آزمایشی در WebContentsView داخلی میزبان می‌شوند؛ HTML اصلی و کد محاسبه و خروجی بدون بازنویسی بارگذاری می‌شوند. اجرای آزمایشی نیازمند کلیک آگاهانه کاربر است. برنامه‌های مستقل و main گیت تغییر نمی‌کنند.
 
 ## خط مبنا

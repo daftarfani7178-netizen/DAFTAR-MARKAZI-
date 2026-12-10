@@ -1,5 +1,8 @@
 # Phase 3G — rebar grid acceptance
 
+> **Current acceptance authority:** [Phase 3 final acceptance register](phase-3-final-acceptance.md). The older gates and manual LISP instructions below are historical records, not current requirements. Independent LISP execution, APPLOAD, and standalone JSON import are explicitly out of scope.
+
+
 ## Initial acceptance notes before the Windows run
 
 Approved scope: replace embedded rebar exact form with a multi-sheet cell workspace, retain old exact storage and copy to backup key, preserve quick estimator and standalone files. Concrete stays on existing exact workspace. Formula parser is bounded and supports arithmetic, comparisons, references, SUM, COUNT, AVERAGE, MIN, MAX, ROUND, IF and SUMIF; no VBA, cross-sheet formulas or general Excel compatibility. Internal copy adjusts relative and absolute references. Structural insertion/deletion rejects tables with formulas/merges instead of guessing references. Advanced Excel Home features (full sorting/filtering, formula fill, true Excel calculation parity, complete border presets and arbitrary format/print-range behavior) remain incomplete. Library snapshots share quick/exact data, stable ID/revision, validated diameter summary and placeholders for future order/statement links; no actual order/approval/inventory status or financial effects. Local storage limit enforced, JSON backup/restore available.

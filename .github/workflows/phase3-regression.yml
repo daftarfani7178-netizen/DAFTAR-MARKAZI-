@@ -47,6 +47,9 @@ jobs:
           if (!(Test-Path 'desktop/.exact-cad-bin/exact-cad-reader.exe')) {
             throw 'CAD bridge was not compiled'
           }
+      - name: Run compiled Windows CAD bridge without AutoCAD
+        if: runner.os == 'Windows'
+        run: node tests/windows-cad-process-smoke.cjs
       - name: Electron UI smoke with synthetic CAD and clipboard
         if: runner.os == 'Linux'
         run: xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-phase3-smoke.cjs

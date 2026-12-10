@@ -69,3 +69,20 @@ test('stale response ID and process failure are rejected; the next request works
  assert.equal((await cad.probe()).code,'NOT_CONNECTED');
  assert.equal((await cad.probe()).status,'ready');
 });
+
+test('real child process watchdog terminates stalled reader and next request succeeds',async()=>{
+ const {execFile}=await import('node:child_process');
+ const {promisify}=await import('node:util');
+ const invoke=promisify(execFile);
+ let calls=0,closed;
+ const cad=createExactCad({platform:'win32',connectionMs:5000,pickMs:100,runReader:(_file,args,opts)=>{
+   const first=++calls===1;
+   const script=first?"process.stderr.write('PICKING\\n');setInterval(()=>{},1000)":"process.stdout.write(JSON.stringify("+JSON.stringify(status(args[0]))+"))";
+   const reading=invoke(process.execPath,['-e',script],opts);
+   if(first)closed=new Promise(resolve=>reading.child.once('close',resolve));
+   return reading;
+ }});
+ assert.equal((await cad.table()).code,'TIMEOUT');
+ await closed;
+ assert.equal((await cad.probe()).status,'ready');
+});
