@@ -84,6 +84,10 @@ function installCorrespondenceUI(){
  const templateTitle=get('viewTemplates')?.querySelector('h1');if(templateTitle)templateTitle.textContent='کتابخانه قالب‌های خروجی';
  const add=make('button','آپلود فرمت','dm-add-template');add.type='button';add.addEventListener('click',()=>{tplState.kind=state.format;activate('templates')});get('selTemplate').after(add);
  const note=make('p','','dm-template-note');drop.after(note);
+ const external=make('button','ادامه در برنامه اصلی','dm-add-template'),resume=make('button','بازگشت از برنامه اصلی / ثبت نهایی','dm-add-template'),fill=make('button','نوشتن روی قالب','dm-add-template');
+ for(const b of [external,resume,fill])b.type='button';add.after(fill,external,resume);
+ external.onclick=()=>externalEditor();resume.onclick=()=>manageDrafts();fill.onclick=()=>fillTemplate();
+
  const browse=make('button','انتخاب فایل از ویندوز','btn ghost');browse.type='button';browse.onclick=()=>picker.click();drop.append(browse);
  const parent=document.querySelector('.nav-parent[data-view=letter]'),sub=get('letterSub');
  if(parent&&sub){const inner=make('div');inner.append(...sub.childNodes);sub.append(inner);let expanded=state.view==='letter';
@@ -105,6 +109,43 @@ function installCorrespondenceUI(){
  renderTemplates=function(){originalTemplates();updateNotes()};
  const baseTplOfKind=tplOfKind;
 
+ const nativeName=()=>({docx:'Word',xlsx:'Excel',pdf:'PDF'})[state.format];
+ function currentTemplate(){return tplState.list.find(t=>t.id===state.tplByFormat?.[state.format]&&t.kind===state.format)}
+ function simpleDialog(title){const p=make('dialog',undefined,'dm-template-editor');p.append(make('h2',title));document.body.append(p);p.addEventListener('close',()=>p.remove(),{once:true});return p}
+ function dialogAction(p,label,fn,primary=false){const b=make('button',label,primary?'primary':'');b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){const status=p.querySelector('[role=status]');if(status)status.textContent=e.message;else toast('عملیات ناموفق',e.message,'err')}finally{b.disabled=false}};return b}
+ async function externalEditor(){
+  if(!['letter','minutes','tq'].includes(state.view))return;
+  const doc=buildDoc(),format=state.format,t=currentTemplate(),p=simpleDialog('ادامه در '+nativeName()),status=make('p','');status.setAttribute('role','status');
+  p.append(make('p','یک کپی کاری جداگانه در برنامه اصلی باز می‌شود. پس از ویرایش، همان فایل را ذخیره و برنامه را ببندید؛ سپس از گزینه بازگشت و ثبت نهایی استفاده کنید. فایل قالب اصلی تغییر نمی‌کند.'));
+  if(format==='pdf')p.append(make('p','ویرایش PDF وابسته به برنامه نصب‌شده است؛ PDF Reader ممکن است فقط نمایش دهد.'));
+  const start=async original=>{persistCurrent();const r=await window.api.draftStart({doc,format,templateId:t?.id||null,original});if(!r?.ok){status.textContent=r?.error||'بازکردن ناموفق بود.';if(r?.draft)status.textContent+=' کپی کاری ذخیره شد؛ از بازگشت استفاده کنید.';return}p.close();toast('کپی کاری آماده شد','پس از ذخیره و بستن برنامه اصلی، بازگشت و ثبت نهایی را بزنید.','ok')};
+  const actions=make('div',undefined,'dm-design-row');actions.append(dialogAction(p,'بازکردن نسخه تکمیل‌شده',()=>start(false),true));if(t?.ext===format)actions.append(dialogAction(p,'بازکردن کپی قالب اصلی',()=>start(true)));actions.append(dialogAction(p,'انصراف',()=>p.close()));p.append(actions,status);p.showModal();
+ }
+ async function manageDrafts(){
+  const p=simpleDialog('پیش‌نویس‌های برنامه اصلی'),status=make('p',''),list=make('div');status.setAttribute('role','status');p.append(make('p','بعد از ذخیره و بستن فایل در برنامه اصلی، ثبت نهایی را بزنید. نام فایل طبق تنظیمات نام‌گذاری دفتر مرکزی پیشنهاد می‌شود؛ محتوای ویرایش‌شده دوباره تولید نمی‌شود.'),list,status,dialogAction(p,'بازگشت',()=>p.close()));
+  const refresh=async()=>{const ds=await window.api.draftList();list.replaceChildren();if(!ds.length)list.append(make('p','پیش‌نویس خارجی وجود ندارد.'));for(const d of ds){const row=make('div',undefined,'dm-design-row');row.append(make('strong',(d.subject||d.templateName||'پیش‌نویس')+' | '+d.format.toUpperCase()));
+   row.append(dialogAction(p,'ادامه ویرایش',async()=>{const r=await window.api.draftOpen({id:d.id});if(!r?.ok)throw Error(r?.error||'بازکردن ناموفق بود.')}));
+   row.append(dialogAction(p,'ثبت نهایی',async()=>{let r=await window.api.draftFinish({id:d.id});if(r?.unchanged){if(!confirm('فایل نسبت به نسخه اولیه تغییر نکرده است. همین نسخه ثبت شود؟'))return;r=await window.api.draftFinish({id:d.id,allowUnchanged:true})}if(r?.canceled)return;if(!r?.ok)throw Error(r?.error||'ثبت ناموفق بود.');renderArchiveList(r.list||[]);status.textContent='فایل ویرایش‌شده ثبت شد: '+r.path;await refresh()},true));
+   row.append(dialogAction(p,'حذف پیش‌نویس',async()=>{if(!confirm('کپی کاری حذف شود؟ ابتدا برنامه اصلی را ببندید.'))return;const r=await window.api.draftDiscard({id:d.id});if(!r?.ok)throw Error(r?.error||'حذف ناموفق بود.');await refresh()}));list.append(row)}};
+  p.showModal();try{await refresh()}catch(e){status.textContent=e.message}
+ }
+ async function fillTemplate(){
+  const t=currentTemplate();if(!t){toast('ابتدا قالب را انتخاب کنید','','info');return}
+  const r=await window.api.tplInspect({id:t.id});if(!r?.ok){toast('قالب قابل خواندن نیست',r?.error||'','err');return}
+  const p=simpleDialog('نوشتن روی قالب | '+t.name),layout=make('div',undefined,'dm-design-layout'),fields=make('div'),source=make('div',undefined,'dm-design-source'),status=make('p','');status.setAttribute('role','status');p.append(layout,status);layout.append(fields,source);
+  const keyMap={'شماره':'number','تاریخ':'date','موضوع':'subject','گیرنده':'recipient','گیرنده‌عطف':'recipientAttn','پروژه':'project','رشته':'discipline','محل':'place','شرکت':'org','واحد':'orgSub','امضا':'sender','سمت':'senderTitle','اولویت':'priority','پیوست':'attachment','رونوشت':'cc'};
+  const vals=new Map(),doc=buildDoc(),bodyText=editor.innerText||'';
+  const addField=f=>{if(vals.has(f))return vals.get(f);const k=keyMap[f],n=make(f==='متن'?'textarea':'input');if(!k&&f!=='متن')return null;n.value=f==='متن'?bodyText:state.fields[k]||'';n.setAttribute('aria-label',f);const label=make('label',undefined,'dm-design-row');label.append(make('span',f),n);fields.append(label);vals.set(f,n);return n};
+  const focusField=f=>{const n=addField(f);n?.focus()};
+  const mappings=r.template.design?.mappings||[],tokenFields=text=>[...String(text||'').matchAll(/\{\{([^{}]+)\}\}/g)].map(m=>m[1]).filter(f=>r.fields.includes(f));
+  fields.append(make('p','مقادیر را وارد کنید؛ محل‌های مشخص‌شده در قالب هنگام ساخت خروجی پر می‌شوند. برای تایپ آزاد در هر نقطه از فایل، از برنامه اصلی استفاده کنید.'));
+  if(t.kind==='docx'){for(const a of r.source.paragraphs){const f=mappings.find(m=>m.paragraph===a.index)?.field||tokenFields(a.text)[0];const b=make('button',(a.index+1)+' | '+(a.text||'بند خالی')+(f?' ← '+f:''));b.type='button';b.disabled=!f;b.onclick=()=>focusField(f);source.append(b);if(f)addField(f)}}
+  else if(t.kind==='xlsx'){for(const sh of r.source.sheets){source.append(make('h3',sh.name));const map=new Map(mappings.filter(m=>m.part===sh.part).map(m=>[m.cell,m.field]));for(const c of sh.cells){const f=map.get(c.address)||tokenFields(c.text)[0];if(!f)continue;const b=make('button',c.address+' | '+(c.text||'—')+' ← '+f);b.type='button';b.onclick=()=>focusField(f);source.append(b);addField(f);map.delete(c.address)}for(const [cell,f] of map){const b=make('button',cell+' ← '+f);b.onclick=()=>focusField(f);source.append(b);addField(f)}}}
+  else{const page=make('div',undefined,'dm-design-page'),img=make('img'),region=make('div','ناحیه متن','dm-design-region'),m=r.template.design?.margins||{top:t.padTop||1,right:.72,bottom:.78,left:.72};img.src=r.source.dataUrl;for(const [k,total] of Object.entries({top:11.6929,bottom:11.6929,left:8.2677,right:8.2677}))region.style[k]=(100*m[k]/total)+'%';page.append(img,region);source.append(page);for(const f of ['شماره','تاریخ','موضوع','گیرنده'])addField(f)}
+  addField('متن');
+  const initial=JSON.stringify(doc),apply=()=>{if(JSON.stringify(buildDoc())!==initial)throw Error('سند جاری تغییر کرده است. دوباره باز کنید.');for(const [f,n] of vals){if(f==='متن'){if(n.value!==bodyText){editor.replaceChildren();for(const line of n.value.split('\n')){const para=make('p',line);editor.append(para)}}}else state.fields[keyMap[f]]=n.value}renderFields();updateDockMeta();persistCurrent();p.close()};
+  const actions=make('div',undefined,'dm-design-row');actions.append(dialogAction(p,'ثبت متن در سند',apply,true),dialogAction(p,'بازگشت',()=>p.close()));p.append(actions);p.showModal();
+ }
  async function openTemplateEditor(t){
   let result;try{result=await window.api.tplInspect({id:t.id});if(!result?.ok)throw Error(result?.error||'قالب قابل خواندن نیست.')}catch(e){toast('پیش‌نمایش قالب ناموفق بود',e.message,'err');return}
   t=result.template;const source=result.source,config=JSON.parse(JSON.stringify(t.design||{preserveFont:false,mappings:[]}));config.mappings??=[];
@@ -187,7 +228,7 @@ function installCorrespondenceUI(){
  const baseDock=updateDockMeta;let nameTimer,nameSerial=0;
  updateDockMeta=function(){baseDock();if(get('viewEditor').hidden)return;const serial=++nameSerial,format=state.format;clearTimeout(nameTimer);nameTimer=setTimeout(async()=>{try{const result=await window.api.previewName({doc:buildDoc()});if(serial===nameSerial&&result?.ok&&state.format===format){dockMeta.textContent='فایل: '+result.name+'.'+format;dockMeta.title=result.name+'.'+format}}catch{}},200)};
  const baseReopen=reopenFromArchive;
- reopenFromArchive=async function(it){if(!it?.doc){baseReopen(it);return}const key=it.doc.kind==='letter'?'letter:'+it.doc.subKind:it.doc.kind;const current=store[key];if(current?.html&&current.html!==it.doc.html){const yes=await confirmDialog({title:'بازکردن سند بایگانی',text:'پیش‌نویس فعلی این نوع سند جایگزین می‌شود. ادامه می‌دهید؟',actions:[{label:'انصراف',value:false,kind:'ghost'},{label:'بازکردن',value:true,kind:'primary'}]});if(!yes)return}baseReopen(it);if(['docx','xlsx','pdf'].includes(it.format)){state.format=it.format;for(const b of get('formatSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.fmt===state.format);if(it.templateId&&tplState.list.some(t=>t.id===it.templateId&&t.kind===it.format))state.tplByFormat[it.format]=it.templateId;else state.tplByFormat[it.format]='';tplPrefsSave();refreshTemplateSelect()}setMode('edit');persistCurrent();updateDockMeta()};
+ reopenFromArchive=async function(it){if(it?.externalEdited){const yes=await confirmDialog({title:'سند ویرایش‌شده در برنامه اصلی',text:'محتوای نهایی داخل فایل ثبت‌شده است، نه پیش‌نویس متنی. فایل اصلی باز شود؟',actions:[{label:'انصراف',value:false,kind:'ghost'},{label:'بازکردن فایل',value:true,kind:'primary'}]});if(yes){const r=await window.api.archiveOpen({id:it.id});if(!r?.ok)toast('بازکردن ناموفق بود',r?.error||'','err')}return}if(!it?.doc){baseReopen(it);return}const key=it.doc.kind==='letter'?'letter:'+it.doc.subKind:it.doc.kind;const current=store[key];if(current?.html&&current.html!==it.doc.html){const yes=await confirmDialog({title:'بازکردن سند بایگانی',text:'پیش‌نویس فعلی این نوع سند جایگزین می‌شود. ادامه می‌دهید؟',actions:[{label:'انصراف',value:false,kind:'ghost'},{label:'بازکردن',value:true,kind:'primary'}]});if(!yes)return}baseReopen(it);if(['docx','xlsx','pdf'].includes(it.format)){state.format=it.format;for(const b of get('formatSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.fmt===state.format);if(it.templateId&&tplState.list.some(t=>t.id===it.templateId&&t.kind===it.format))state.tplByFormat[it.format]=it.templateId;else state.tplByFormat[it.format]='';tplPrefsSave();refreshTemplateSelect()}setMode('edit');persistCurrent();updateDockMeta()};
  const baseArchiveRow=archiveRow;
  archiveRow=function(it){const row=baseArchiveRow(it);for(const b of row.querySelectorAll('button[title]'))b.setAttribute('aria-label',b.title);return row};
  // Escape or backdrop cancellation must not trigger an export. Suppress global

@@ -240,6 +240,19 @@ async function verifyTakeoffShell(win,host){
   }
   assert.ok((await call('tplSetDesign',{id:pdfTemplate.id,design:{margins:{top:1.4,right:.6,bottom:1.2,left:.7}}})).ok);
   const pdfDesign=await call('tplInspect',{id:pdfTemplate.id});assert.equal(pdfDesign.template.design.margins.top,1.4);
+  // External editing: actual file bytes, simulated shell launch (no installed Office).
+  const openedDrafts=[],oldDraftOpen=shell.openPath;shell.openPath=async p=>{openedDrafts.push(p);return ''};
+  try{
+   const beforeExternal=(await call('archiveList')).length,created=await call('draftStart',{doc,format:'xlsx',templateId:staticId,original:true});
+   assert.ok(created.ok&&created.draft.id);assert.equal((await call('archiveList')).length,beforeExternal);
+   const draftFile=openedDrafts.at(-1);assert.deepEqual(fs.readFileSync(draftFile),previewXlsx,'External original starts as exact source copy');
+   assert.equal((await call('draftFinish',{id:created.draft.id})).unchanged,true);
+   const changedBytes=Buffer.from(legacyLib('xlsx').buildXlsx({...doc,blocks:[{t:'p',runs:[{text:'edited externally'}]}]}));fs.writeFileSync(draftFile,changedBytes);
+   const finalFile=path.join(root,'external-final.xlsx');dialog.showSaveDialog=async()=>({canceled:false,filePath:finalFile});
+   const final=await call('draftFinish',{id:created.draft.id});assert.ok(final.ok&&final.entry.externalEdited);assert.deepEqual(fs.readFileSync(finalFile),changedBytes,'Final preserves external edit bytes exactly');
+   assert.equal((await call('draftList')).length,0);assert.equal((await call('archiveList')).length,beforeExternal+1);assert.ok(!fs.existsSync(draftFile));
+   assert.deepEqual((await call('tplInspect',{id:staticId})).source,inspected.source);
+  }finally{shell.openPath=oldDraftOpen}
   const thumb=await call('tplThumb',{id:pdfTemplate.id});assert.ok(thumb.ok&&thumb.dataUrl.startsWith('data:image/png;base64,'));
   const templatedHtml=await call('previewHtml',{...doc,previewTemplateId:pdfTemplate.id});assert.ok(templatedHtml.includes(thumb.dataUrl)&&templatedHtml.includes('tpl-content')&&templatedHtml.includes('padding:1.4in 0.6in 1.2in 0.7in!important'),'Preview uses same selected letterhead and margins');
   const templatePdfOutput=path.join(root,'filled.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:templatePdfOutput});
