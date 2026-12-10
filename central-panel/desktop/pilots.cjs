@@ -24,6 +24,7 @@ const {reportExportScript}=require('./report-exports.cjs');
 const {modalLockScript}=require('./modal-scroll-lock.cjs');
 const {groupedActionsScript}=require('./grouped-actions.cjs');
 const {workbookPreviewScript}=require('./workbook-preview.cjs');
+const {correspondenceRendererScript}=require('./correspondence-ui.cjs');
 const {createLegacyPreview,printPreviewScript}=require('./pdf-preview.cjs');
 const {createExactReportHandler}=require('./exact-report.cjs');
 const {createExactCad}=require('./exact-cad.cjs');
@@ -105,6 +106,7 @@ function createPilots(win){
    if(checklists)await wc.executeJavaScript(printPreviewScript(false));
    if(id==='checklists-permit'||id==='correspondence')await wc.executeJavaScript(workbookPreviewScript(id));
    await wc.executeJavaScript(groupedActionsScript(id));
+   if(id==='correspondence')await wc.executeJavaScript(correspondenceRendererScript());
   })();
   return item;
  }
