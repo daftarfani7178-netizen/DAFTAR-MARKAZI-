@@ -27,8 +27,13 @@
   p
 )
 
-(defun mc:file () (strcat (mc:tmp) "\\metre-cad.txt"))
-(defun mc:status-file () (strcat (mc:tmp) "\\metre-status.txt"))
+(defun mc:file () (if (and (boundp '*mc-request-data*) *mc-request-data*) *mc-request-data* (strcat (mc:tmp) "\\metre-cad.txt")))
+(defun mc:status-file () (if (and (boundp '*mc-request-status*) *mc-request-status*) *mc-request-status* (strcat (mc:tmp) "\\metre-status.txt")))
+(defun mc:encoding (/ v cp)
+  (setq v (vl-catch-all-apply 'getvar (list "LISPSYS")))
+  (if (and (not (vl-catch-all-error-p v)) (member v '(1 2))) "UTF8"
+    (progn (setq cp (vl-catch-all-apply 'getvar (list "SYSCODEPAGE")))
+      (if (and (= (type cp) 'STR) (member (strcase cp) '("ANSI_1250" "ANSI_1251" "ANSI_1252" "ANSI_1253" "ANSI_1254" "ANSI_1255" "ANSI_1256" "ANSI_1257" "ANSI_1258"))) (strcase cp) "ASCII"))))
 
 ;; ---------- reading modes ----------
 (if (not *mc-modes*) (setq *mc-modes* "line,dim,att"))
@@ -52,7 +57,7 @@
 )
 
 ;; ---------- block attributes ----------
-(defun mc:att (e / o a out)
+(defun mc:att (e / o a out at tag txt)
   (setq out "")
   (if (setq o (vl-catch-all-apply 'vlax-ename->vla-object (list e)))
     (if (not (vl-catch-all-error-p o))
@@ -61,12 +66,8 @@
           (setq a (vl-catch-all-apply 'vlax-invoke (list o 'GetAttributes)))
           (if (not (vl-catch-all-error-p a))
             (foreach at a
-              (setq out
-                (strcat out
-                  (vl-catch-all-apply 'vla-get-TagString (list at)) "="
-                  (vl-catch-all-apply 'vla-get-TextString (list at)) " ; "
-                )
-              )
+              (setq tag (vl-catch-all-apply 'vla-get-TagString (list at)) txt (vl-catch-all-apply 'vla-get-TextString (list at)))
+              (if (and (= (type tag) 'STR) (= (type txt) 'STR)) (setq out (strcat out tag "=" txt " ; ")))
             )
           )
         )
@@ -163,7 +164,7 @@
 (defun mc:status (n / f)
   (if (setq f (open (mc:status-file) "w"))
     (progn
-      (write-line (strcat "DONE|" (itoa n) "|" (mc:num (getvar "TDUSRTIMER"))) f)
+      (write-line (strcat "DONE|" (itoa n) "|" (mc:num (getvar "TDUSRTIMER")) "|" (mc:encoding)) f)
       (close f)
     )
   )
@@ -205,7 +206,8 @@
 (defun mc:export (ss / f i e r n)
   (if (and ss (> (sslength ss) 0))
     (progn
-      (setq f (open (mc:file) "w"))
+      (setq f (if (= (mc:encoding) "UTF8") (open (mc:file) "w" "utf8") (open (mc:file) "w")))
+      (setq *mc-output-handle* f)
       (write-line "TYPE|LAYER|LENGTH|AREA|NAME|ATTR" f)
       (setq i 0)
       (setq n (sslength ss))
@@ -222,6 +224,7 @@
       (write-line "LAYER|COUNT|TOTAL_LENGTH" f)
       (mc:summary ss f)
       (close f)
+      (setq *mc-output-handle* nil)
       (mc:status n)
       (princ (strcat "\n[MetreCAD] " (itoa n) " objects exported."))
       (princ "\n[MetreCAD] Return to the application - data is ready.")
@@ -301,6 +304,15 @@
   (princ)
 )
 
-(setq *mc-bridge-version* 2)
+;; Built-in caller supplies unique data and status files. Dynamic bindings prevent
+;; a delayed response from being consumed by a later operation.
+(defun mc:run (data status modes selection / *error* *mc-request-data* *mc-request-status* *mc-modes* *mc-output-handle*)
+  (setq *mc-request-data* data *mc-request-status* status *mc-modes* modes)
+  (defun *error* (msg / fh)
+    (if *mc-output-handle* (progn (close *mc-output-handle*) (setq *mc-output-handle* nil)))
+    (if (setq fh (open status "w")) (progn (write-line "FAIL|CANCELLED" fh) (close fh)))
+    (if msg (prompt (strcat "\n[MetreCAD] " msg))) (princ))
+  (if (= selection "current") (c:METRESEL) (c:METRE)) (princ))
+(setq *mc-bridge-version* 3)
 (princ (strcat "\n[MetreCAD] loaded. Modes: " *mc-modes*))
 (princ)

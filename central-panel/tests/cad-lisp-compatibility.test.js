@@ -33,3 +33,14 @@ test('tracked CAD sources do not write protected CAD variables',()=>{
  const files=['../../3-att maker/source/Ac/Acad.cs','../../6-کوپلر/FUD-CuplerThread-src/acad.py','../../5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/main.js','../../5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/cad/MetreCAD.lsp','../cad/DM_TABLE_READ.lsp','../desktop/exact-cad-reader.cs','../desktop/exact-cad-regions.cs'];
  for(const file of files){const source=fs.readFileSync(new URL(file,import.meta.url),'utf8');assert.doesNotMatch(source,/(?:setvar|SetVariable)\s*\(?\s*\\?["'](?:SECURELOAD|TRUSTEDPATHS|LISPSYS)/i,file)}
 });
+
+test('legacy concrete request files are unique and only completed runs can be read',()=>{
+ const main=fs.readFileSync(new URL('../../5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/main.js',import.meta.url),'utf8');
+ const lisp=fs.readFileSync(new URL('../../5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/cad/MetreCAD.lsp',import.meta.url),'utf8');
+ assert.match(main,/mkdtempSync\(path\.join\(os\.tmpdir\(\),'dm-cad-'\)\)/);
+ assert.match(main,/readCadStatus\(run\)/);
+ assert.match(main,/DRAWING_CHANGED/);
+ assert.doesNotMatch(main,/metre-status\.txt|metre-cad\.txt|metre-sent\.txt/);
+ assert.match(lisp,/\(defun mc:run \(data status modes selection/);
+ assert.match(lisp,/\(setq \*mc-bridge-version\* 3\)/);
+});

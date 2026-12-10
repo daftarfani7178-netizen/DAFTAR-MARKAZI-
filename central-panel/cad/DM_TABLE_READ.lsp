@@ -1,4 +1,4 @@
-; DM_TABLE_READ - read only. Load from an approved trusted location via APPLOAD.
+; DM_TABLE_READ - retained developer source; not a standalone user workflow in the central panel.
 ; Exports UTF-8 JSON or explicitly tagged legacy Windows ANSI JSON. No drawing edits.
 (vl-load-com)
 (defun dmtr-str (s / out c)
@@ -180,7 +180,7 @@
         ((setq fn (getfiled "Save table data" "dm-table.json" "json" 1))
          (if cp (setq data (strcat "{\"legacyEncoding\":" (dmtr-str cp) "," (substr data 2))))
          (setq fh (if unicode (open fn "w" "utf8") (open fn "w")))
-         (if fh (progn (write-line data fh) (close fh) (setq fh nil) (prompt "\nTable exported. Import JSON in Daftar Markazi."))
+         (if fh (progn (write-line data fh) (close fh) (setq fh nil) (prompt "\nTable exported."))
            (prompt "\nCould not open output file.")))))
     (prompt "\nNo selection or selection limit."))
   (princ))

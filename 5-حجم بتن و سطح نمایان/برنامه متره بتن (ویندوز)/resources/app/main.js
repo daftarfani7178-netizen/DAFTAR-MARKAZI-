@@ -5,6 +5,10 @@ const os = require('os');
 const { execFile, spawn } = require('child_process');
 
 let win = null;
+let cadRun = null;
+const CAD_REQUEST_MS = 180000;
+function dropCadRun(run) { if (cadRun === run) cadRun = null; if (run?.dir) try { fs.rmSync(run.dir, {recursive:true,force:true}); } catch {} }
+function readCadStatus(run) { try { return fs.readFileSync(run.statusPath,'utf8').replace(/^\uFEFF/,'').trim(); } catch { return null; } }
 
 function createWindow() {
   win = new BrowserWindow({
@@ -81,13 +85,21 @@ ipcMain.handle('open-text', async () => {
 
 /* ---------- read the AutoCAD export file ---------- */
 ipcMain.handle('read-cad', async () => {
-  const p = path.join(os.tmpdir(), 'metre-cad.txt');
-  if (!fs.existsSync(p)) return null;
-  const buf = fs.readFileSync(p);
-  let text = buf.toString('utf8');
-  // fallback: if the file is not valid UTF-8 (old AutoCAD ANSI output)
-  if (text.includes('\uFFFD')) text = buf.toString('latin1');
-  return { path: p, text };
+  const run = cadRun;
+  if (!run || Date.now() >= run.expires || !/^DONE\|/.test(readCadStatus(run)||'')) return null;
+  try {
+    const stat=fs.statSync(run.dataPath);
+    if(!stat.isFile()||!stat.size||stat.size>4*1024*1024)return null;
+    const buf=fs.readFileSync(run.dataPath);
+    const encoding=(readCadStatus(run)||'').split('|')[3];
+    let text;
+    if(encoding==='UTF8')text=new TextDecoder('utf-8',{fatal:true}).decode(buf);
+    else if(/^ANSI_125[0-8]$/.test(encoding||''))text=new TextDecoder('windows-'+encoding.slice(5),{fatal:true}).decode(buf);
+    else if(buf.every(b=>b<128))text=buf.toString('ascii');
+    else return null;
+    if(!text.startsWith('TYPE|LAYER|LENGTH|AREA|NAME|ATTR'))return null;
+    return {path:run.dataPath,text};
+  } catch { return null; } finally { dropCadRun(run); }
 });
 
 /* ---------- export the LISP plugin ---------- */
@@ -132,17 +144,21 @@ const PING_SCRIPT = [
   "$ProgressPreference = 'SilentlyContinue'",
   "$ErrorActionPreference = 'Stop'",
   "$acad = $null",
+  "if (@(Get-Process acad -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId }).Count -gt 1) { Write-Output 'MULTIPLE_CAD_INSTANCES'; exit 0 }",
   "try { $acad = [Runtime.InteropServices.Marshal]::GetActiveObject('AutoCAD.Application') } catch { Write-Output 'NOACAD'; exit 0 }",
   "$ver = ''",
   "try { $ver = $acad.Version } catch { }",
-  "try { $doc = $acad.ActiveDocument; Write-Output ('OK|' + $ver + '|' + $doc.Name) } catch { Write-Output ('BUSY|' + $ver) }"
+  "try { $doc = $acad.ActiveDocument; Write-Output ('OK|' + $ver + '|' + $doc.Name + '|' + $acad.HWND + '|' + $doc.HWND) } catch { Write-Output ('BUSY|' + $ver) }"
 ].join('\r\n');
 
-function buildSendScript(lspPath, modes, statusPath, sentPath, selectMode) {
+function buildSendScript(lspPath, modes, statusPath, sentPath, dataPath, selectMode, identity) {
   const psPath = value => value.replace(/\\/g, '/').replace(/'/g, "''");
   const lsp = psPath(lspPath);
   const st = psPath(statusPath);
   const sn = psPath(sentPath);
+  const data = psPath(dataPath);
+  if(!/^\d+\|\d+$/.test(identity))throw Error('Invalid CAD identity');
+  const [appWindow,docWindow]=identity.split('|');
 
   const lines = [
     "$ProgressPreference = 'SilentlyContinue'",
@@ -154,8 +170,11 @@ function buildSendScript(lspPath, modes, statusPath, sentPath, selectMode) {
     "$doc = $null",
     "for ($i = 0; $i -lt 10; $i++) { try { $doc = $acad.ActiveDocument; break } catch { Start-Sleep -Milliseconds 400 } }",
     "if ($doc -eq $null) { WriteSt 'FAIL|NODOC'; exit 0 }",
+    "if ([string]$acad.HWND -ne '" + appWindow + "' -or [string]$doc.HWND -ne '" + docWindow + "') { WriteSt 'FAIL|DRAWING_CHANGED'; exit 0 }",
+    "try { if (-not $acad.GetAcadState().IsQuiescent) { WriteSt 'FAIL|BUSY'; exit 0 } } catch { WriteSt 'FAIL|BUSY'; exit 0 }",
     "$lsp = '" + lsp + "'",
     "$statusFile = '" + st + "'",
+    "$dataFile = '" + data + "'",
     "$modes = '" + modes + "'",
     "$selMode = '" + selectMode + "'",
     "if ($selMode -ne 'current') {",
@@ -163,12 +182,11 @@ function buildSendScript(lspPath, modes, statusPath, sentPath, selectMode) {
     "  Start-Sleep -Milliseconds 400",
     "}",
     "$q = [char]34",
-    "$fn = if ($selMode -eq 'current') { '(c:METRESEL)' } else { '(c:METRE)' }",
-    "$cmd = '(progn (setq *dm-mc-load-ok* (and (boundp (quote *mc-bridge-version*)) (= *mc-bridge-version* 2))) (if (not *dm-mc-load-ok*) (setq *dm-mc-load-ok* (not (vl-catch-all-error-p (vl-catch-all-apply (quote load) (list ' + $q + $lsp + $q + ')))))) (if *dm-mc-load-ok* (progn (setq *mc-modes* ' + $q + $modes + $q + ') ' + $fn + ') (progn (prompt ' + $q + 'MetreCAD: built-in tool could not be loaded by AutoCAD.' + $q + ') (if (setq *dm-mc-status* (open ' + $q + $statusFile + $q + ' ' + $q + 'w' + $q + ')) (progn (write-line ' + $q + 'FAIL|LISP_LOAD_BLOCKED' + $q + ' *dm-mc-status*) (close *dm-mc-status*))))) (princ))'",
+    "$cmd = '(progn (setq *dm-mc-load-ok* (and (boundp (quote *mc-bridge-version*)) (= *mc-bridge-version* 3))) (if (not *dm-mc-load-ok*) (setq *dm-mc-load-ok* (not (vl-catch-all-error-p (vl-catch-all-apply (quote load) (list ' + $q + $lsp + $q + ')))))) (if *dm-mc-load-ok* (mc:run ' + $q + $dataFile + $q + ' ' + $q + $statusFile + $q + ' ' + $q + $modes + $q + ' ' + $q + $selMode + $q + ') (if (setq *dm-mc-status* (open ' + $q + $statusFile + $q + ' ' + $q + 'w' + $q + ')) (progn (write-line ' + $q + 'FAIL|LISP_LOAD_BLOCKED' + $q + ' *dm-mc-status*) (close *dm-mc-status*)))) (princ))'",
     "$sent = $false",
     "$lastErr = ''",
     "for ($i = 0; $i -lt 6; $i++) {",
-    "  try { $doc.SendCommand($cmd + \"`n\"); $sent = $true; break }",
+    "  try { if ([string]$acad.ActiveDocument.HWND -ne '" + docWindow + "') { WriteSt 'FAIL|DRAWING_CHANGED'; exit 0 }; $doc.SendCommand($cmd + \"`n\"); $sent = $true; break }",
     "  catch { $lastErr = $_.Exception.Message; Start-Sleep -Milliseconds 700 }",
     "}",
     "if ($sent) { Set-Content -LiteralPath '" + sn + "' -Value 'SENT' -Encoding ASCII -ErrorAction SilentlyContinue }",
@@ -177,47 +195,37 @@ function buildSendScript(lspPath, modes, statusPath, sentPath, selectMode) {
   return lines.join('\r\n');
 }
 
-ipcMain.handle('cad-connect', async (e, { modes, selectMode }) => {
+ipcMain.handle('cad-connect', async (e, payload={}) => {
   const src = path.join(__dirname, 'cad', 'MetreCAD.lsp');
-  if (!fs.existsSync(src)) return { ok: false, code: 'NOLSP' };
-
-  const tmp = os.tmpdir();
-  const lspPath = src;
-  const statusPath = path.join(tmp, 'metre-status.txt');
-  const sentPath = path.join(tmp, 'metre-sent.txt');
-
-  try { fs.unlinkSync(statusPath); } catch (err) { /* ignore */ }
-  try { fs.unlinkSync(sentPath); } catch (err) { /* ignore */ }
-
-  const pr = await runPS(PING_SCRIPT, 15000);
-  const out = pr.out || '';
-
-  if (out.includes('NOACAD')) return { ok: false, code: 'NOACAD', detail: pr.errOut || pr.err };
-  if (out.includes('BUSY')) return { ok: false, code: 'BUSY', detail: out };
-  if (!out.includes('OK|')) return { ok: false, code: 'UNKNOWN', detail: (pr.errOut || pr.err || out || 'empty').slice(0, 400) };
-
-  const parts = out.split('|');
-  const info = { version: parts[1] || '', doc: parts.slice(2).join('|') || '' };
-
-  const m = (modes && modes.length ? modes.join(',') : 'line,dim,att').replace(/[^a-z,]/g, '');
-  const sm = (selectMode === 'current') ? 'current' : 'pick';
-  const script = buildSendScript(lspPath, m, statusPath, sentPath, sm);
-  const b64 = Buffer.from(script, 'utf16le').toString('base64');
-
-  /* بدون detached: فرآیند باید به دسکتاپ دسترسی داشته باشد تا COM کار کند */
-  const child = spawn(PS_EXE,
-    ['-NoProfile', '-NonInteractive', '-EncodedCommand', b64],
-    { stdio: 'ignore', windowsHide: true });
-  child.unref();
-
-  return { ok: true, code: 'SENT', info };
+  if (!fs.existsSync(src)) return {ok:false,code:'NOLSP'};
+  if(cadRun && Date.now()<cadRun.expires && !/^(DONE|FAIL|EMPTY)\|/.test(readCadStatus(cadRun)||''))return {ok:false,code:'BUSY'};
+  if(cadRun)dropCadRun(cadRun);
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dm-cad-'));
+  const run={dir,statusPath:path.join(dir,'status.txt'),sentPath:path.join(dir,'sent.txt'),dataPath:path.join(dir,'data.txt'),expires:Date.now()+CAD_REQUEST_MS};
+  cadRun=run;
+  try{
+    const pr=await runPS(PING_SCRIPT,15000),out=pr.out||'';
+    if(!out.startsWith('OK|')){
+      const code=['NOACAD','BUSY','MULTIPLE_CAD_INSTANCES'].find(c=>out.startsWith(c))||'UNKNOWN';
+      dropCadRun(run);return {ok:false,code,detail:(pr.errOut||pr.err||out).slice(0,400)};
+    }
+    const parts=out.split('|'),identity=parts.slice(-2).join('|');
+    const modes=Array.isArray(payload.modes)?payload.modes.filter(m=>['line','dim','att'].includes(m)):[];
+    const m=modes.length?modes.join(','):'line,dim,att',sm=payload.selectMode==='current'?'current':'pick';
+    const script=buildSendScript(src,m,run.statusPath,run.sentPath,run.dataPath,sm,identity);
+    const b64=Buffer.from(script,'utf16le').toString('base64');
+    const child=spawn(PS_EXE,['-NoProfile','-NonInteractive','-EncodedCommand',b64],{stdio:'ignore',windowsHide:true});
+    child.on('error',()=>{if(cadRun===run)try{fs.writeFileSync(run.statusPath,'FAIL|BUSY','ascii')}catch{}});
+    child.unref();
+    return {ok:true,code:'SENT',info:{version:parts[1],doc:parts.slice(2,-2).join('|')}};
+  }catch(error){dropCadRun(run);return {ok:false,code:'UNKNOWN',detail:String(error.message).slice(0,400)}}
 });
 
 /* ---------- تست اتصال (عیب‌یابی) ---------- */
 ipcMain.handle('cad-test', async () => {
   const pr = await runPS(PING_SCRIPT, 15000);
   return {
-    out: pr.out || '',
+    out: (pr.out||'').startsWith('OK|')?pr.out.split('|').slice(0,-2).join('|'):pr.out||'',
     err: (pr.errOut || pr.err || '').slice(0, 500),
     ok: (pr.out || '').includes('OK|')
   };
@@ -225,12 +233,10 @@ ipcMain.handle('cad-test', async () => {
 
 /* ---------- وضعیت خروجی اتوکد ---------- */
 ipcMain.handle('cad-status', async () => {
-  const tmp = os.tmpdir();
-  const sp = path.join(tmp, 'metre-status.txt');
-  const np = path.join(tmp, 'metre-sent.txt');
-  let status = null, sent = null;
-  try { if (fs.existsSync(sp)) status = fs.readFileSync(sp, 'utf8').replace(/^\uFEFF/, '').trim(); } catch (e) { /* ignore */ }
-  try { if (fs.existsSync(np)) sent = fs.readFileSync(np, 'utf8').replace(/^\uFEFF/, '').trim(); } catch (e) { /* ignore */ }
-  if (!status && !sent) return null;
-  return { status, sent };
+  const run=cadRun;if(!run)return null;
+  if(Date.now()>=run.expires){dropCadRun(run);return {status:'FAIL|TIMEOUT',sent:null}}
+  const status=readCadStatus(run);
+  let sent=null;try{sent=fs.readFileSync(run.sentPath,'utf8').trim()}catch{}
+  if(status&&/^(FAIL|EMPTY)\|/.test(status))dropCadRun(run);
+  return status||sent?{status,sent}:null;
 });
