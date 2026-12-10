@@ -185,7 +185,7 @@ async function verifyTakeoffShell(win,host){
   const pdfFile=path.join(root,'letter.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:pdfFile});assert.ok((await call('exportRun',{doc,format:'pdf',forceDialog:true})).ok);assert.equal(fs.readFileSync(pdfFile).subarray(0,4).toString(),'%PDF');
   console.log('Real font Office export PASS '+JSON.stringify({font:chosen,correspondenceXlsx:previewXlsx.length,word:fs.statSync(wordFile).size,pdf:fs.statSync(pdfFile).size}));
   console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));
-  pilots.dispose();win.destroy();win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{preload:path.resolve(__dirname,'../desktop/preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true}});pilots=createPilots(win);await verifyTakeoffShell(win,pilots);
+  const previousWindow=win;win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{preload:path.resolve(__dirname,'../desktop/preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true}});pilots.dispose();previousWindow.destroy();pilots=createPilots(win);await verifyTakeoffShell(win,pilots);
   clearTimeout(watchdog);pilots.dispose();win.destroy();app.exit(0);
  }catch(e){console.error(e);clearTimeout(watchdog);try{pilots?.dispose()}catch{}if(win&&!win.isDestroyed())win.destroy();app.exit(1)}
 })();
