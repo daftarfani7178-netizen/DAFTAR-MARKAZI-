@@ -56,3 +56,16 @@ test('AutoRebar English CAD tables use Spec., No. and the emitted WEIGTH footer'
  s.cells[5][5]='11.66';
  assert.equal(r.summarize({sheets:[s]}).pending,true);
 });
+
+test('explicit sheet selection aggregates exact weights only from selected valid sheets',()=>{
+ const a=make([['قطر mm','وزن کل kg'],['16','20.125'],['12','2.25']],'A');
+ const b=make([['قطر mm','وزن کل kg'],['16','3.375'],['12','1.25']],'B');
+ const invalid=make([['unknown','other'],['1','999']],'C');
+ const w={sheets:[a,b,invalid]};
+ const sum=r.summarize(w,['A','B']);assert.equal(sum.pending,false);
+ assert.deepEqual(sum.rows.map(x=>[x.diameter,x.kg]),[[12,3.5],[16,23.5]]);
+ assert.equal(r.sumRows(sum.rows).at(-1)[3],27);
+ assert.equal(r.summarize(w,['B']).rows.find(x=>x.diameter===16).kg,3.375);
+ assert.equal(r.summarize(w,[]).pending,true);
+ assert.equal(r.summarize(w,['A','C']).pending,true);
+});

@@ -92,7 +92,22 @@ async function exercise(){
  action('جستجو','چیدمان');await ask('b');assert(cell(2,0).classList.contains('active'),'Search');
  action('جایگزینی متن','ویرایش');await ask('b');await ask('c');assert(activeSheet().cells[2][0]==='c','Replace text');
  select(1,2);extend(2,2);action('جمع محدوده','چیدمان');assert(activeSheet().cells[3][2]==='=SUM(C2:C3)'&&cell(3,2).textContent==='30','AutoSum');
- click(d,'+ شیت');await tick();select(0,0);const matrix=Array.from({length:2500},(_,r)=>Array.from({length:200},(_,c)=>r===2499&&c===199?'LAST':r===0&&c===0?'FIRST':'').join('\t')).join('\n');const dt=new DataTransfer();dt.setData('text/plain',matrix);d.querySelector('.dm-grid-viewport').dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));await tick();assert(activeSheet().cells.length===2500&&activeSheet().cells[2499][199]==='LAST','Maximum logical capacity');assert(d.querySelectorAll('td[data-r]').length<20000,'Virtualized row count');const view=d.querySelector('.dm-grid-viewport');view.scrollTop=0;await tick();const edge=view.getBoundingClientRect(),startCell=cell(0,0);startCell.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1}));window.dispatchEvent(new PointerEvent('pointermove',{buttons:1,clientX:edge.left+Math.min(180,view.clientWidth/2),clientY:edge.bottom+50}));await new Promise(r=>setTimeout(r,220));window.dispatchEvent(new PointerEvent('pointerup'));assert(view.scrollTop>0,'Dragging beyond bottom scrolls automatically');assert([...view.querySelectorAll('td.selected')].some(td=>Number(td.dataset.r)>0),'Drag selection extends while scrolling');const stopped=view.scrollTop;await tick();assert(view.scrollTop===stopped,'Autoscroll stops on release');view.scrollTop=view.scrollHeight;await tick();assert(cell(2499,199)?.textContent==='LAST','Virtual scroll reaches end');
+ click(d,'+ شیت');await tick();select(0,0);const matrix=Array.from({length:2500},(_,r)=>Array.from({length:200},(_,c)=>r===2499&&c===199?'LAST':r===0&&c===0?'FIRST':'').join('\t')).join('\n');const dt=new DataTransfer();dt.setData('text/plain',matrix);d.querySelector('.dm-grid-viewport').dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));await tick();assert(activeSheet().cells.length===2500&&activeSheet().cells[2499][199]==='LAST','Maximum logical capacity');assert(d.querySelectorAll('td[data-r]').length<20000,'Virtualized row count');const view=d.querySelector('.dm-grid-viewport');view.scrollTop=0;await tick();const edge=view.getBoundingClientRect(),startCell=cell(0,0);startCell.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1}));window.dispatchEvent(new PointerEvent('pointermove',{buttons:1,clientX:edge.left+Math.min(180,view.clientWidth/2),clientY:edge.bottom+50}));await new Promise(r=>setTimeout(r,220));window.dispatchEvent(new PointerEvent('pointerup'));assert(view.scrollTop>0,'Dragging beyond bottom scrolls automatically');assert([...view.querySelectorAll('td.selected')].some(td=>Number(td.dataset.r)>0),'Drag selection extends while scrolling');const stopped=view.scrollTop;await tick();assert(view.scrollTop===stopped,'Autoscroll stops on release');
+ const dragEdge=async(side)=>{
+  view.scrollTop=600;view.scrollLeft=activeSheet().rtl?-600:600;await tick();await tick();
+  const r=view.getBoundingClientRect(),x=r.left+view.clientWidth/2,y=r.top+view.clientHeight/2;
+  const td=document.elementFromPoint(x,y)?.closest('td[data-r]');assert(td,'Visible drag start '+side);
+  td.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1,clientX:x,clientY:y}));
+  const beforeX=view.scrollLeft,beforeY=view.scrollTop;
+  window.dispatchEvent(new PointerEvent('pointermove',{buttons:1,clientX:side==='left'?r.left-40:side==='right'?r.right+40:x,clientY:side==='up'?r.top-40:side==='down'?r.bottom+40:y}));
+  await new Promise(r=>setTimeout(r,240));window.dispatchEvent(new PointerEvent('pointerup'));
+  const delta=side==='left'?beforeX-view.scrollLeft:side==='right'?view.scrollLeft-beforeX:side==='up'?beforeY-view.scrollTop:view.scrollTop-beforeY;
+  assert(delta>0,'Autoscroll '+side+' in '+(activeSheet().rtl?'RTL':'LTR'));
+  assert(view.querySelectorAll('td.selected').length>1,'Selection expands '+side);
+ };
+ for(const side of ['left','right','up','down'])await dragEdge(side);
+ action('جهت شیت RTL/LTR','چیدمان');await tick();for(const side of ['left','right','up','down'])await dragEdge(side);
+ action('جهت شیت RTL/LTR','چیدمان');await tick();view.scrollTop=view.scrollHeight;await tick();assert(cell(2499,199)?.textContent==='LAST','Virtual scroll reaches end');
  select(2499,199);const bottomScroll=view.scrollTop,rightScroll=view.scrollLeft;
  const lastFormula=d.querySelector('[aria-label="فرمول یا محتوای سلول"]');lastFormula.value='=1+2';lastFormula.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
  assert(cell(2499,199)?.textContent==='3'&&view.scrollTop===bottomScroll&&view.scrollLeft===rightScroll,'Editing GR2500 keeps the cell visible at the current scroll position');
@@ -122,6 +137,25 @@ async function exercise(){
  const column=d.querySelector('th[data-axis=col][data-index="2"]');column.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:200,clientY:200}));click(d.querySelector('.dm-cell-menu'),'حذف ستون');assert(activeSheet().cells[0].length===2,'Column header context deletes selected column');
  const row=d.querySelector('th[data-axis=row][data-index="1"]');row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:200,clientY:200}));click(d.querySelector('.dm-cell-menu'),'حذف سطر');assert(activeSheet().cells.length===2,'Row header context deletes selected row');
  select(0,0);const target=cell(0,0),beforeRect=target.getBoundingClientRect();target.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));const editor=target.querySelector('textarea');assert(editor&&getComputedStyle(editor).borderTopWidth==='0px'&&getComputedStyle(editor).outlineStyle==='none','Editor has no internal border');assert(target.getBoundingClientRect().height===beforeRect.height,'Editing preserves row height');editor.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await tick();
+ // A second import into an already populated RTL sheet must retain unrelated addresses.
+ click(d,'+ شیت');await tick();edit(5,5,'=2+3');action('جهت شیت RTL/LTR','چیدمان');select(0,0);
+ click(d.querySelector('nav'),'فایل و برداشت');click(d,'خواندن جدول از AutoCAD');await tick();
+ const existing=document.querySelector('.dm-grid-export[open]');click(existing,'ثبت در جدول');await tick();
+ assert(!existing.open&&!activeSheet().rtl&&activeSheet().cells[5][5]==='=2+3'&&cell(5,5).textContent==='5','Import adopts source direction without relocating existing formula');
+ assert(cell(0,0).textContent==='POS'&&cell(0,0).getBoundingClientRect().left<cell(0,2).getBoundingClientRect().left,'Source physical order in populated sheet');
+ // Header selection with Ctrl+- and structural Undo.
+ const colHeader=d.querySelector('th[data-axis=col][data-index="4"]');colHeader.click();const oldWidth=activeSheet().cells[0].length;
+ view.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,ctrlKey:true,key:'-',code:'Minus'}));
+ assert(activeSheet().cells[0].length===oldWidth-1&&activeSheet().cells[5][4]==='=2+3','Ctrl-minus removes selected column and relocates other data');
+ view.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,ctrlKey:true,key:'z',code:'KeyZ'}));
+ assert(activeSheet().cells[0].length===oldWidth&&activeSheet().cells[5][5]==='=2+3','Undo structural deletion');
+ const rowHeader=d.querySelector('th[data-axis=row][data-index="4"]');rowHeader.click();const oldHeight=activeSheet().cells.length;
+ view.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,ctrlKey:true,key:'-',code:'Minus'}));
+ assert(activeSheet().cells.length===oldHeight-1&&activeSheet().cells[4][5]==='=2+3','Ctrl-minus removes selected row');
+ // Closing a preview on the backdrop must not register or verify the table.
+ select(0,0);click(d,'خواندن جدول از AutoCAD');await tick();const dismiss=document.querySelector('.dm-grid-export[open]'),beforeDismiss=window.verified;
+ dismiss.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:0,clientY:0}));await tick();
+ assert(!dismiss.open&&window.verified===beforeDismiss,'Backdrop cancellation never verifies CAD preview');
  const before=document.documentElement.style.overflow;assert(d.matches(':modal')&&before==='hidden','Grid modal locks background');
  const nested=document.createElement('dialog'),scroller=document.createElement('div'),content=document.createElement('div');scroller.style.cssText='height:100px;width:240px;overflow-y:scroll;overflow-x:hidden';content.style.cssText='height:600px;width:200px';scroller.append(content);nested.append(scroller);document.body.append(nested);nested.showModal();await tick();scroller.scrollTop=20;await tick();assert(scroller.clientHeight>0&&scroller.scrollHeight>scroller.clientHeight,'Scrollable fixture layout: '+scroller.clientHeight+'/'+scroller.scrollHeight);
  const outside=new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true});document.body.dispatchEvent(outside);assert(outside.defaultPrevented,'Background wheel blocked');
@@ -129,7 +163,7 @@ async function exercise(){
  scroller.scrollTop=scroller.scrollHeight;const boundary=new WheelEvent('wheel',{deltaY:30,bubbles:true,cancelable:true});scroller.dispatchEvent(boundary);assert(boundary.defaultPrevented,'Modal boundary blocks scroll chaining');
  nested.close();nested.remove();assert(document.documentElement.style.overflow==='hidden','Nested close preserves underlying modal lock');
  click(d.querySelector('header'),'بازگشت');click(document.querySelector('#dm-rebar-landing'),'متره سرانگشتی');await tick();assert(document.documentElement.style.overflow==='', 'Modal close restores background scroll');
- return {icons:icons.length,passed:['initial CAD and clipboard workflow','font toggles','alignments','RTL/LTR','fill down/across','clear','formula','freeze/unfreeze','append/insert/delete rows and columns','merge/unmerge','copy and paste values','cut','column width and row height','row boundary resizing across RTL and virtual rows','distinct icons','sort','filter','search','replace','AutoSum','nested modal and wheel isolation','500000 logical cells with compact initial sheet','physical CAD column order and exact dimensions','XLSX drag-drop formula and merge','drag selection autoscroll','CAD adopts source direction','header deletion','summary sheet picker','borderless in-cell editing','backdrop dismissal'],scrollRestored:true};
+ return {icons:icons.length,passed:['initial CAD and clipboard workflow','font toggles','alignments','RTL/LTR','fill down/across','clear','formula','freeze/unfreeze','append/insert/delete rows and columns','merge/unmerge','copy and paste values','cut','column width and row height','row boundary resizing across RTL and virtual rows','distinct icons','sort','filter','search','replace','AutoSum','nested modal and wheel isolation','500000 logical cells with compact initial sheet','physical CAD column order and exact dimensions','XLSX drag-drop formula and merge','drag selection autoscroll','CAD adopts source direction','header deletion','summary sheet picker','borderless in-cell editing','backdrop dismissal','four-way LTR and RTL drag scroll','populated sheet source direction','header keyboard deletion and undo','CAD preview cancellation'],scrollRestored:true};
 
 
 }
