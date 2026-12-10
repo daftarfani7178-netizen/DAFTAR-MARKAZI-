@@ -60,7 +60,29 @@ async function quickWorkflow(expectedFont){
  const rename=await wait(()=>document.querySelector('dialog.dm-grid-question[open]'),'Rename');rename.querySelector('input').value='CI شیت';rename.querySelector('form').requestSubmit();
  await wait(()=>tabs.textContent.includes('CI شیت'),'Rename persisted');tabs.querySelector('[aria-selected=true]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));const inline=tabs.querySelector('input[aria-label="نام شیت"]');assert(inline,'Double-click rename');inline.value='CI شیت دو';inline.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));assert(tabs.textContent.includes('CI شیت دو'),'Inline rename persisted');
  assert(!tabs.textContent.includes('شیت قبلی')&&!tabs.textContent.includes('شیت بعدی'),'Legacy navigation visible');
- return {quick:q,exact:ex,verified:['real quick registration','hidden CSV','quick preview back','library shared report','manual exact grid','live summary','exact registration','sheet right click rename']};
+ // Two valid sheets: exact totals for one and combined selections.
+ edit(0,0,'پوز');edit(0,1,'قطر mm');edit(0,2,'وزن کل kg');edit(1,0,'001');edit(1,1,'16');edit(1,2,'4.75');edit(2,0,'002');edit(2,1,'12');edit(2,2,'6.25');
+ const pickerTotal=async(indices,total)=>{
+  click(d,'خلاصه وزن میلگرد به تفکیک سایز');const picker=await wait(()=>document.querySelector('.dm-summary-select[open]'),'Summary picker');
+  [...picker.querySelectorAll('input[type=checkbox]')].forEach((box,i)=>box.checked=indices.includes(i));click(picker,'نمایش خلاصه');
+  const result=await wait(()=>document.querySelector('.dm-weight-dialog[open]'),'Selected summary');
+  assert(result.querySelector('.dm-summary-hero strong')?.textContent===String(total),'Selected exact total '+total+' actual '+result.textContent);
+  const rect=result.getBoundingClientRect();result.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:Math.round(rect.left+20),clientY:Math.round(rect.top+20)}));assert(result.open,'Inside double-click must not dismiss summary');
+  result.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:0,clientY:0}));await tick();assert(!result.open,'Outside double-click dismisses summary');
+ };
+ await pickerTotal([0],20);await pickerTotal([1],11);await pickerTotal([0,1],31);
+ return {quick:q,exact:ex,verified:['real quick registration','hidden CSV','quick preview back','library shared report','manual exact grid','live summary','exact registration','sheet right click rename','selected sheet totals (20, 11, 31)','inside and outside summary double-click']};
+}
+async function verifyEditor(wc,theme){
+ const r=await wc.executeJavaScript(String.raw`(()=>{
+  const d=document.querySelector('#dm-grid-dialog'),td=d.querySelector('td[data-r="1"][data-c="1"]');
+  td.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1}));window.dispatchEvent(new PointerEvent('pointerup'));
+  const before=td.getBoundingClientRect(),selected=getComputedStyle(td).backgroundColor,original=td.textContent;
+  td.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));const editor=td.querySelector('textarea'),style=getComputedStyle(editor),after=td.getBoundingClientRect(),outline=getComputedStyle(td),frame=getComputedStyle(td,'::after');
+  const value={before:[before.width,before.height],after:[after.width,after.height],selected,background:outline.backgroundColor,borders:['Top','Right','Bottom','Left'].map(side=>style['border'+side+'Width']),outline:style.outlineStyle,shadow:style.boxShadow,frame:frame.boxShadow,cellOutline:outline.outlineStyle,focused:document.activeElement===editor,caret:style.caretColor,ink:style.color};
+  editor.value='999';editor.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));value.original=original;value.restored=d.querySelector('td[data-r="1"][data-c="1"]').textContent;return value;
+ })()`);
+ assert.deepEqual(r.before,r.after,theme+' editor dimensions');assert.equal(r.selected,r.background,theme+' selected background');assert.deepEqual(r.borders,['0px','0px','0px','0px'],theme+' internal borders');assert.equal(r.outline,'none');assert.equal(r.shadow,'none');assert.notEqual(r.frame,'none');assert.equal(r.cellOutline,'none');assert.ok(r.focused);assert.equal(r.caret,r.ink);assert.equal(r.restored,r.original);console.log('INTEGRATION_STAGE editor '+theme+' geometry and caret verified');
 }
 (async()=>{
  let win,pilots;
@@ -87,6 +109,7 @@ async function quickWorkflow(expectedFont){
   wc.on('console-message',(_e,details)=>{const msg=typeof details==='object'?details.message:String(details);if(msg?.includes('INTEGRATION_STAGE'))console.log(msg)});
   await wc.executeJavaScript("window.alert=(s)=>{console.log('INTEGRATION_STAGE alert: '+s);throw Error(String(s))};window.confirm=(s)=>{console.log('INTEGRATION_STAGE confirm: '+s);return true};void 0;");
   const report=await wc.executeJavaScript('('+quickWorkflow.toString()+')('+JSON.stringify(chosen)+')');
+  await verifyEditor(wc,'light');
   console.log('INTEGRATION_STAGE renderer workflow complete');const raw={unified:true,workbook:report.exact.workbook,summary:report.exact.summary,paper:'A4',orientation:'landscape'};
   const target=path.join(root,'actual-report.xlsx');dialog.showSaveDialog=async()=>({canceled:false,filePath:target});
   const saved=await wc.executeJavaScript('window.api.gridExport('+JSON.stringify({...raw,type:'xlsx'})+')');
@@ -107,7 +130,7 @@ async function quickWorkflow(expectedFont){
    summary.close();return {background,summaryColor};
   })()`);
   const darkRgb=/rgb\(32, 34, 38\)|color\(srgb 0\.125/;
-  assert.match(dark.background,darkRgb);assert.match(dark.summaryColor,darkRgb);
+  assert.match(dark.background,darkRgb);assert.match(dark.summaryColor,darkRgb);await verifyEditor(wc,'dark');
   for(const id of ['concrete','checklists-permit','checklists-asbuilt-shop','correspondence']){
    console.log('INTEGRATION_STAGE pilot '+id);const r=await pilots.update({id,rect:{x:0,y:0,width:1400,height:860},theme:'dark'});assert.equal(r.status,'ready','Pilot startup: '+id);
   }
