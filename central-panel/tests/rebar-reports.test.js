@@ -90,3 +90,18 @@ test('standalone AFTER summary requires explicit numeric weights, units and unam
   [['شرح','T12','T12'],['وزن کل به تفکیک سایز(کیلوگرم)','10','5']]
  ])assert.equal(r.summarize({sheets:[make(cells)]}).pending,true);
 });
+
+test('independent AFTER summary accepts diameter label, English WEIGTH and explicit grand total',()=>{
+ const a=make([['قطر','T12','T16'],['طول کل (متر طول)','12','6'],['وزن واحد(کیلوگرم)','0.888','1.578'],['وزن کل به تفکیک سایز(کیلوگرم)','10.656','9.468'],['وزن کل(کیلوگرم)','20.124 Kg.','']]);
+ const b=make([['Description','T12','T16'],['TOTAL LENGTH (m)','12','6'],['UNIT WEIGTH (Kg)','0.888','1.578'],['WEIGTH (Kg)','10.66','9.47'],['GRAND TOTAL (Kg)','20 Kg.','']],'English');
+ for(const s of [a,b]){const result=r.summarize({sheets:[s]});assert.equal(result.pending,false);assert.equal(result.rows[0].pieces,null)}
+ a.cells[4][1]='unknown';assert.equal(r.summarize({sheets:[a]}).pending,true);
+});
+test('matching independent summary and detail cannot silently double count',()=>{
+ const a=make([['قطر mm','وزن کل kg'],['12','10.656'],['16','9.468']],'Detail');
+ const b=make([['شرح','T12','T16'],['وزن کل به تفکیک سایز(کیلوگرم)','10.656','9.468']],'Summary');
+ const book={sheets:[a,b]};assert.equal(r.summarize(book).pending,true);
+ assert.equal(r.summarize(book,['Summary']).pending,false);
+ assert.equal(r.summarize(book,['Detail']).pending,false);
+ b.cells[1][1]='30';assert.equal(r.summarize(book).pending,false);
+});

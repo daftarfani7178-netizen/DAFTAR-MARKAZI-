@@ -29,10 +29,13 @@ function createRebarReports(g){
  }
  function afterSummary(s){
   const ev=g.evaluate(s),dia=h=>{const m=/^(?:t|ø|φ|d|میلگرد)\s*(\d{1,3}(?:\.\d+)?)\s*(?:mm)?$/i.exec(normalize(h));return m&&Number(m[1])>0&&Number(m[1])<=100?Number(m[1]):null};
+  const perSizeWeight=h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h);
+  const englishWeight=h=>/^weig(?:ht|th)\s*\((?:kg|t)\)$/.test(h);
   let heads=s.cells.flatMap((row,i)=>{
    const headers=row.map(normalize),cols=headers.flatMap((v,c)=>dia(v)!==null?[[c,dia(v)]]:[]);
    const englishLayout=headers.includes('spec.')&&headers.includes('l/a')&&headers.includes('no.');
-   return cols.length&&new Set(cols.map(a=>a[1])).size===cols.length&&(headers.some(diameter)||englishLayout)?[{i,cols,headers,englishLayout}]:[];
+   const detailHeader=englishLayout||(headers.some(diameter)&&(headers.some(quantity)||headers.some(len)||headers.some(h=>/^(?:pos\.?|پوز|ردیف)$/.test(h))));
+   return cols.length&&new Set(cols.map(a=>a[1])).size===cols.length&&detailHeader?[{i,cols,headers,englishLayout}]:[];
   });
   // A separately selected AFTER summary contains size columns, but no POS
   // or quantity/detail header. Only recognize a clear per-size weight footer.
@@ -42,19 +45,20 @@ function createRebarReports(g){
     const headers=row.map(normalize),cols=headers.flatMap((v,c)=>dia(v)!==null?[[c,dia(v)]]:[]);
     return cols.length&&new Set(cols.map(a=>a[1])).size===cols.length?[{i,cols,headers,englishLayout:false,summaryOnly:true}]:[];
    });
-   const explicitWeight=h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h);
-   if(candidates.length!==1||!s.cells.slice(candidates[0].i+1).some(row=>row.some(v=>explicitWeight(normalize(v)))))return null;
-   heads=candidates;
+   if(candidates.length!==1)return null;
+   const tail=s.cells.slice(candidates[0].i+1).map(row=>row.map(normalize));
+   const english=tail.some(row=>row.some(englishWeight))&&tail.some(row=>row.some(h=>/^grand\s*total\s*\((?:kg|t)\)$/.test(h)));
+   if(!english&&!tail.some(row=>row.some(perSizeWeight)))return null;
+   heads=[{...candidates[0],englishLayout:english}];
   }
   const rows=[],errors=[],totals=[];
   for(let block=0;block<heads.length;block++){
    const result=afterBlock(heads[block],heads[block+1]?.i??s.cells.length);rows.push(...result.rows);errors.push(...result.errors);if(!result.errors.length)totals.push({kg:result.totalKg??result.rows.reduce((n,x)=>n+x.kg,0),declared:result.totalKg!==undefined});
   }
-  return {rows:errors.length?[]:rows,errors,totalKg:errors.length?null:totals.reduce((a,x)=>a+x.kg,0),declared:!errors.length&&totals.some(x=>x.declared)};
+  return {rows:errors.length?[]:rows,errors,totalKg:errors.length?null:totals.reduce((a,x)=>a+x.kg,0),declared:!errors.length&&totals.some(x=>x.declared),summaryOnly:heads.every(h=>h.summaryOnly===true)};
   function afterBlock({i,cols,headers,englishLayout,summaryOnly=false},end){
   const find=fn=>s.cells.flatMap((row,r)=>r>i&&r<end&&row.some(v=>fn(normalize(v)))?[r]:[]);
-  const weights=find(h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h)||
-   englishLayout&&/^weig(?:ht|th)\s*\((?:kg|t)\)$/.test(h));
+  const weights=find(h=>perSizeWeight(h)||englishLayout&&englishWeight(h));
   if(weights.length!==1)return {rows:[],errors:[{row:i+1,error:'ردیف وزن تفکیکی این جدول یکتا نیست یا یافت نشد.'}]};
   const wr=weights[0],lr=find(h=>/طول\s*کل|total\s*length/i.test(h)).filter(r=>r<wr),mr=find(h=>/وزن\s*واحد|unit\s*weig(?:ht|th)/i.test(h)).filter(r=>r<wr);
   const ds=headers.flatMap((v,c)=>diameter(v)||englishLayout&&v==='spec.'?[c]:[]);
@@ -69,7 +73,7 @@ function createRebarReports(g){
    }
    const result=cols.map(([c,diameter])=>{
     const kg=number(wr,c,!summaryOnly)*factor,length=lr.length===1?number(lr[0],c,!summaryOnly):null;
-    if(length!==null&&mr.length===1){const m=number(mr[0],c,true);if(Math.abs(kg-length*m)>Math.max(.02,.0001*kg))throw Error('وزن تفکیکی با طول کل و وزن واحد سازگار نیست.')}
+    if(length!==null&&mr.length===1){const m=number(mr[0],c,!summaryOnly);if(Math.abs(kg-length*m)>Math.max(.02,.0001*kg))throw Error('وزن تفکیکی با طول کل و وزن واحد سازگار نیست.')}
     if(length!==null&&!summaryOnly){let detail=0;for(let y=i+1;y<lr[0];y++)detail+=number(y,c,true);if(Math.abs(detail-length)>Math.max(.02,.0001*length))throw Error('طول کل با ریز متره سازگار نیست.')}
     let pieces=null;
     if(!summaryOnly&&lr.length===1&&ds.length===1&&qs.length===1){
@@ -86,16 +90,18 @@ function createRebarReports(g){
     return {diameter,kg,orderKg:kg,length,pieces};
    });
    let totalKg;const overall=find(h=>/^وزن\s*کل\s*(?:\(|$)|^grand\s*total/i.test(h)).filter(r=>r>wr);
+   if(summaryOnly&&overall.length>1)throw Error('جمع کل خلاصه مستقل یکتا نیست.');
    if(overall.length===1){
     const values=s.cells[overall[0]].flatMap((v,c)=>{const x=normalize(ev(overall[0],c)).replace(/[,٬]/g,'');const m=/^(\d+(?:\.\d+)?)\s*(?:kg\.?|کیلوگرم|t|تن)?$/.exec(x);return m?[[Number(m[1]),x]]:[]});
     if(values.length===1){const [value,x]=values[0],declared=unit(x)||unit(s.cells[overall[0]].map(normalize).join(' '));if(declared){const actual=result.reduce((a,v)=>a+v.kg,0),target=value*(declared==='t'?1000:1),tolerance=(declared==='t'?1000:1)*(.5*10**(-((/^\d+\.(\d+)/.exec(x)?.[1]||'').length))+.000001);if(Math.abs(actual-target)>Math.max(tolerance,.02))throw Error('وزن کل با جمع وزن‌های تفکیکی سازگار نیست.');totalKg=target;}}
+    if(summaryOnly&&totalKg===undefined)throw Error('مقدار یا واحد جمع کل خلاصه مستقل معتبر نیست.');
    }
    return {rows:result,errors:[],totalKg};
   }catch(e){return {rows:[],errors:[{row:wr+1,error:e.message}]}}
   }
  }
  function summarize(w,names=w.sheets.map(s=>s.name)){
-  const groups=new Map(),errors=[],mappings={};let included=0,totalKg=0,declared=false;
+  const groups=new Map(),errors=[],mappings={},sources=[];let included=0,totalKg=0,declared=false;
   for(const s of w.sheets.filter(sh=>names.includes(sh.name))){
    const manual=w.mapping?.[s.name];
    if(manual?.include===false||!nonempty(s))continue;
@@ -103,9 +109,14 @@ function createRebarReports(g){
    if(!after&&!cfg){errors.push({sheet:s.name,error:'ستون قطر و وزن کل همراه با واحد، یا طول برش و تعداد، مشخص نیست.'});continue}
    if(cfg)mappings[s.name]=cfg;
    try{const result=after||g.summary(s,cfg);if(result.errors.length){errors.push(...result.errors.map(e=>({...e,sheet:s.name})));continue}if(!result.rows.length){errors.push({sheet:s.name,error:'ردیف معتبر میلگرد یافت نشد.'});continue}included++;totalKg+=result.totalKg??result.rows.reduce((n,x)=>n+x.kg,0);declared=declared||result.declared===true;
+    sources.push({name:s.name,summaryOnly:result.summaryOnly===true,rows:result.rows});
     for(const v of result.rows){const x=groups.get(v.diameter)||{diameter:v.diameter,kg:0,orderKg:0,length:0,pieces:0};x.kg+=v.kg;x.orderKg+=v.orderKg;for(const k of ['length','pieces'])x[k]=x[k]===null||v[k]===null?null:x[k]+v[k];groups.set(v.diameter,x)}
    }catch(e){errors.push({sheet:s.name,error:e.message})}
   }
+  // No guessed deduplication: identical independent summaries could refer to
+  // the same detail table OR to distinct work. Ask the user to select sheets.
+  const signature=rows=>JSON.stringify(rows.filter(x=>x.kg>0).map(x=>[x.diameter,Math.round(x.kg*100)/100]).sort((a,b)=>a[0]-b[0]));
+  for(const a of sources.filter(x=>x.summaryOnly)){const key=signature(a.rows);if(key!=='[]'&&sources.some(b=>b.name!==a.name&&signature(b.rows)===key))errors.push({sheet:a.name,error:'خلاصه مستقل با وزن شیت دیگری یکسان است؛ برای جلوگیری از دوباره‌شماری فقط شیت‌های مستقل را انتخاب کنید.'});}
   if([...groups.values()].some(x=>![x.kg,x.orderKg].every(Number.isFinite)||[x.length,x.pieces].some(v=>v!==null&&!Number.isFinite(v))))errors.push({sheet:'جمع کل',error:'مجموع خارج از محدوده عددی است.'});
   const rows=[...groups.values()].sort((a,b)=>a.diameter-b.diameter).map(x=>({...x,equivalentBars:x.length===null?null:Math.ceil(x.length/12)}));
   return {rows:errors.length?[]:rows,errors,pending:errors.length>0||!included,mappings,totalKg:errors.length?null:totalKg,declared};

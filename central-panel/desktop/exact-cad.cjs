@@ -96,8 +96,8 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
     const requestId = randomBytes(16).toString('hex');
     const interactive = operation === 'length-pick'||operation==='table-pick'||operation==='shapes-pick';
     const controller = new AbortController();
-    current = { controller, interactive, cancelled: false };
-    let deadline, timedOut=false;
+    current = { controller, interactive, phase:'connecting', cancelled: false };
+    let deadline, timedOut=false, stderr, onData;
     const tableOperation=operation==='table-pick'||operation==='table-verify'||operation==='shapes-pick';
     const extractionLimit=tableOperation?tableExtractionMs:extractionMs;
     const arm=(ms=connectionMs)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},ms);deadline.unref()};
@@ -108,14 +108,20 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
         shell: false, windowsHide: true, timeout: interactive ? 0 : extractionLimit, maxBuffer: tableOperation?4*1024*1024:512*1024, signal: controller.signal,
       });
       if(interactive){
-        arm();let message='';reading.child.stderr.setEncoding('utf8').on('data',chunk=>{
+        arm();let message='';stderr=reading.child.stderr.setEncoding('utf8');onData=chunk=>{
           message+=chunk;const lines=message.split(/\r?\n/);message=lines.pop();
-          for(const line of lines){if(line==='PICKING')arm(pickMs);if(line==='EXTRACTING')arm(extractionLimit);}
-        });
+          for(const line of lines){
+            if(controller.signal.aborted)break;
+            if(line==='PICKING'&&current.phase==='connecting'){current.phase='picking';arm(pickMs);}
+            if(line==='EXTRACTING'&&current.phase!=='extracting'){current.phase='extracting';if(current.cancelled)controller.abort();else arm(extractionLimit);}
+          }
+        };stderr.on('data',onData);
       }
       const {stdout}=await reading;
-      const raw = JSON.parse(stdout);
-      if (current.cancelled || raw?.code === 'SELECTION_CANCELLED') return { error: { status: 'cancelled' } };
+      if(current.cancelled)return {error:{status:'cancelled'}};
+      if(timedOut)return {error:errorResult('TIMEOUT')};
+      let raw;try{raw=JSON.parse(stdout)}catch{return {error:errorResult('INVALID_RESPONSE')}}
+      if (raw?.code === 'SELECTION_CANCELLED') return { error: { status: 'cancelled' } };
       if (raw?.code) return { error: errorResult(raw.code) };
       if (!validDocument(raw?.documentId) || !safeText(raw.drawing, 256))
         return { error: errorResult('INVALID_RESPONSE') };
@@ -126,6 +132,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
       return { error: errorResult(error.code === 'ENOENT' ? 'READER_MISSING' : error.killed ? 'TIMEOUT' : 'READ_FAILED') };
     } finally {
       clearTimeout(deadline);
+      if(stderr&&onData)stderr.removeListener('data',onData);
       current = undefined;
     }
   }
@@ -135,8 +142,8 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
       tableSession.cancel();
       if (current) {
         current.cancelled = true;
-        // AutoCAD owns the on-screen prompt. Let Enter or Escape release it and clean up the selection set.
-        if (!current.interactive) current.controller.abort();
+        // During the actual on-screen prompt, AutoCAD owns selection cleanup.
+        if (current.phase!=='picking') current.controller.abort();
       }
       return { status: 'cancelled' };
     },

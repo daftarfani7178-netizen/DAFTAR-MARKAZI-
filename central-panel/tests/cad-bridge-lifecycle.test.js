@@ -35,3 +35,37 @@ test('interactive pick deadline is replaced by the extraction deadline',async()=
  })});
  assert.equal((await cad.table()).code,'TIMEOUT');
 });
+
+test('cancel during connection or extraction aborts reader and permits a new request',async()=>{
+ for(const extracting of [false,true]){
+  let call=0,ready;
+  const gate=new Promise(resolve=>{ready=resolve});
+  const cad=createExactCad({platform:'win32',connectionMs:500,tableExtractionMs:500,runReader:fake(({args,stderr,resolve})=>{
+   if(++call>1){resolve(status(args[0]));return;}
+   queueMicrotask(()=>{if(extracting)stderr.write('PICKING\nEXTRACTING\n');ready()});
+  })});
+  const first=cad.table();await gate;cad.cancel();
+  assert.deepEqual(await first,{status:'cancelled'});
+  assert.equal((await cad.probe()).status,'ready');
+ }
+});
+test('cancel during CAD-owned pick waits for CAD to release selection and discards late success',async()=>{
+ let call=0,ready,release;
+ const gate=new Promise(resolve=>{ready=resolve});
+ const cad=createExactCad({platform:'win32',connectionMs:500,pickMs:500,runReader:fake(({args,stderr,resolve})=>{
+  if(++call>1){resolve(status(args[0]));return;}
+  release=()=>resolve({code:'SELECTION_CANCELLED'});queueMicrotask(()=>{stderr.write('PICKING\n');ready()});
+ })});
+ const first=cad.table();await gate;cad.cancel();assert.equal((await cad.probe()).code,'BUSY');
+ release();assert.deepEqual(await first,{status:'cancelled'});assert.equal((await cad.probe()).status,'ready');
+});
+test('stale response ID and process failure are rejected; the next request works',async()=>{
+ let call=0;
+ const cad=createExactCad({platform:'win32',runReader:fake(({args,resolve,reject})=>{
+  switch(++call){case 1:resolve(status('wrong'));break;case 2:reject(Object.assign(Error('missing reader'),{code:'ENOENT'}));break;case 3:resolve({code:'NOT_CONNECTED'});break;default:resolve(status(args[0]));}
+ })});
+ assert.equal((await cad.probe()).code,'INVALID_RESPONSE');
+ assert.equal((await cad.probe()).code,'READER_MISSING');
+ assert.equal((await cad.probe()).code,'NOT_CONNECTED');
+ assert.equal((await cad.probe()).status,'ready');
+});

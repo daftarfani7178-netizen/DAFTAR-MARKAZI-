@@ -183,7 +183,7 @@ internal static class ExactCadReader
                         attributes.Add(tag,text);
                     }
                     if(attributes.Count > 64) return Reply("INVALID_ATTRIBUTES");
-                    if(attributes.Count > 0) blocks.Add(new { handle, name = (string)entity.EffectiveName, attributes });
+                    if(attributes.Count > 0) blocks.Add(new { handle, name = BlockDisplayName((object)entity, cadVersion), attributes });
                     if(blocks.Count > 512) return Reply("SELECTION_LIMIT");
                     continue;
                 }
@@ -535,6 +535,19 @@ internal static class ExactCadReader
         paths.Add(points);
     }
 
+    // EffectiveName is a newer API (dynamic blocks, AutoCAD 2006).
+    // On older releases ordinary block Name is the correct identity.
+    private static string BlockDisplayName(object value, string version)
+    {
+        dynamic entity = value;
+        var match = Regex.Match(version ?? "", @"^(\d+)\.(\d+)");
+        int major, minor;
+        if (match.Success && Int32.TryParse(match.Groups[1].Value, out major) &&
+            Int32.TryParse(match.Groups[2].Value, out minor) &&
+            (major < 16 || (major == 16 && minor < 2))) return (string)entity.Name;
+        return (string)entity.EffectiveName;
+    }
+
     // Legacy AutoCAD may not expose SECURELOAD at all. Never write it.
     // Only a confirmed pre-2014 version may report unavailable; modern
     // errors and actual disconnection must not be treated as legacy.
@@ -585,7 +598,12 @@ internal static class ExactCadReader
             Console.Error.WriteLine("EXTRACTING");
             return ReadSelection((object)selection, limit);
         }
-        finally { selection.Delete(); }
+        finally {
+            // Closing the CAD process while selecting can also invalidate the set.
+            // Do not replace the original cancellation/disconnect with cleanup failure.
+            try { selection.Delete(); }
+            catch (COMException error) { if (!IsDisconnected(error)) throw; }
+        }
     }
 
     private static bool IsBusy(COMException error)
