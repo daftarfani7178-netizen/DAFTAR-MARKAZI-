@@ -593,7 +593,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  function card(label,desc,icon,fn){const b=btn('',fn);b.className='dm-rebar-card';b.setAttribute('aria-label',label);b.append(makeIcon(icon),el('strong',label),el('small',desc));return b}
  function showLanding(){if(d.open)d.close();if(libraryDialog.open)libraryDialog.close();if(!landing.open)landing.showModal()}
  function showLibrary(){if(landing.open)landing.close();renderLibrary();if(!libraryDialog.open)libraryDialog.showModal()}
- const qCard=card('متره سرانگشتی','محاسبات سقف و فونداسیون','calculator',()=>landing.close()),eCard=card('متره دقیق','جدول سلولی و برداشت از اتوکد','grid',showExact),lCard=card('کتابخانه میلگرد','متره‌های ثبت‌شده و نسخه‌ها','library',showLibrary);lCard.classList.add('dm-library-card');cards.append(qCard,eCard,lCard);landing.append(intro,cards);document.body.append(landing);
+ const qCard=card('متره سرانگشتی','محاسبات سقف و فونداسیون','calculator',()=>landing.close()),eCard=card('متره دقیق','جدول سلولی و برداشت از اتوکد','grid',showExact),lCard=card('کتابخانه میلگرد','متره‌های ثبت‌شده و نسخه‌ها','library',showLibrary);lCard.classList.add('dm-library-card');lCard.id='dm-rebar-library-open';cards.append(qCard,eCard,lCard);landing.append(intro,cards);document.body.append(landing);
  const libraryHeader=el('header');libraryHeader.append(el('h2','کتابخانه میلگرد'),btn('بازگشت',showLanding));libraryDialog.append(libraryHeader,libraryPanel,libraryStatus);document.body.append(libraryDialog);
  const open=btn('بازگشت به انتخاب متره',showLanding);open.id='dm-exact-open';open.className='btn no-print';host.append(open);
  header.lastElementChild.onclick=showLanding;header.lastElementChild.textContent='بازگشت';

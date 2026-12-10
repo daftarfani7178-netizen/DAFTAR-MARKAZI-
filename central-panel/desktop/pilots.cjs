@@ -137,12 +137,19 @@ function createPilots(win){
   if(active!==nextId){hideViews();active=null;}
   const id=payload?.id;
   if(!lookup(id))return {status:'rejected'};
+  if(payload.entry!==undefined&&(id!=='rebar'||payload.entry!=='library'||!Number.isSafeInteger(payload.entryToken)||payload.entryToken<1))return {status:'rejected'};
   const bounds=safeBounds(payload.rect,win.getContentBounds());
   if(!bounds){hide();return {status:'hidden'};}
   try{
    const item=await init(id);await item.ready;await syncTheme(item,payload.theme);
    if(disposed||ticket!==sequence)return {status:'stale'};
    if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};
+   if(payload.entry==='library'&&item.libraryToken!==payload.entryToken){
+    // A fixed allowlisted destination; never execute renderer-supplied code or paths.
+    const opened=await item.view.webContents.executeJavaScript(`(()=>{const target=document.getElementById('dm-rebar-library-open');if(!target)return false;if(document.querySelector('#dm-library-dialog[open]'))return true;if(document.querySelector('.dm-grid-export[open]'))return false;document.getElementById('dm-exact-open')?.click();target.click();return !!document.querySelector('#dm-library-dialog[open]')})()`);
+    if(!opened)return {status:'failed'};item.libraryToken=payload.entryToken;
+    if(disposed||ticket!==sequence)return {status:'stale'};
+   }
    if(!item.bounds||Object.keys(bounds).some(k=>item.bounds[k]!==bounds[k])){item.view.setBounds(bounds);item.bounds=bounds;}
    if(active!==id){item.view.setVisible(true);active=id;}
    return {status:'ready'};

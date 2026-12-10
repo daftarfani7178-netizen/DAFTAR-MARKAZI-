@@ -131,6 +131,13 @@ async function verifyEditor(wc,theme){
   })()`);
   const darkRgb=/rgb\(32, 34, 38\)|color\(srgb 0\.125/;
   assert.match(dark.background,darkRgb);assert.match(dark.summaryColor,darkRgb);await verifyEditor(wc,'dark');
+  const direct={id:'rebar',rect:{x:0,y:0,width:1400,height:860},theme:'dark',entry:'library',entryToken:1};
+  assert.equal((await pilots.update(direct)).status,'ready');assert.ok(await wc.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'Direct library entry');
+  await wc.executeJavaScript("[...document.querySelectorAll('#dm-library-dialog header button')].find(b=>b.textContent==='بازگشت').click();void 0");
+  assert.equal((await pilots.update(direct)).status,'ready');assert.ok(await wc.executeJavaScript("!document.querySelector('#dm-library-dialog[open]')"),'Resize must not reopen library');
+  assert.equal((await pilots.update({...direct,entryToken:2})).status,'ready');assert.ok(await wc.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'New explicit entry opens library');
+  assert.equal((await pilots.update({...direct,id:'concrete'})).status,'rejected','Library entry restricted to rebar');
+  console.log('INTEGRATION_STAGE takeoff library entry and replay protection verified');
   for(const id of ['concrete','checklists-permit','checklists-asbuilt-shop','correspondence']){
    console.log('INTEGRATION_STAGE pilot '+id);const r=await pilots.update({id,rect:{x:0,y:0,width:1400,height:860},theme:'dark'});assert.equal(r.status,'ready','Pilot startup: '+id);
   }
