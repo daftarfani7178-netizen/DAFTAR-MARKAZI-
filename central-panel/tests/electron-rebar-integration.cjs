@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,dialog,webContents,ipcMain}=require('electron');
+const {app,BrowserWindow,dialog,webContents,ipcMain,nativeImage,shell}=require('electron');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createPilots}=require('../desktop/pilots.cjs');
 const {fontLibrary,fontInfo}=require('../desktop/font-library.cjs');
@@ -183,6 +183,55 @@ async function verifyTakeoffShell(win,host){
   const wordFile=path.join(root,'letter.docx');dialog.showSaveDialog=async()=>({canceled:false,filePath:wordFile});assert.ok((await call('exportRun',{doc,format:'docx',forceDialog:true})).ok);
   const word=readOfficeZip(fs.readFileSync(wordFile)).find(x=>x.name==='word/document.xml').data.toString('utf8');assert.ok(word.includes('w:cs="'+chosen+'"')&&word.includes('آزمایش متن فارسی و English 123'),'Real DOCX text and font');
   const pdfFile=path.join(root,'letter.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:pdfFile});assert.ok((await call('exportRun',{doc,format:'pdf',forceDialog:true})).ok);assert.equal(fs.readFileSync(pdfFile).subarray(0,4).toString(),'%PDF');
+  // Real DOCX/XLSX template packages with body and metadata placeholders.
+  const docRoot=path.resolve(__dirname,'../..',path.dirname(path.dirname(legacy))),legacyLib=name=>require(path.join(docRoot,'lib',name));
+  const templateDoc={...doc,fields:{...doc.fields,subject:'{{موضوع}}',number:'{{شماره}}'},blocks:[{t:'p',runs:[{text:'{{متن}}'}]}]};
+  const wordTemplate=Buffer.from(legacyLib('docx').buildDocx(templateDoc)),excelTemplate=Buffer.from(legacyLib('xlsx').buildXlsx(templateDoc));
+  const wordTemplateFile=path.join(root,'letter-template.docx');fs.writeFileSync(wordTemplateFile,wordTemplate);
+  dialog.showOpenDialog=async()=>({canceled:false,filePaths:[wordTemplateFile]});
+  const addedWord=await call('tplPick',{kind:'docx'});assert.equal(addedWord.added.length,1,JSON.stringify(addedWord.errors));assert.equal(addedWord.added[0].hasBody,true);
+  const wordId=addedWord.added[0].id;
+  const addBytes=(kind,name,bytes)=>correspondent.executeJavaScript('window.api.tplAddBytes({kind:'+JSON.stringify(kind)+',files:[{name:'+JSON.stringify(name)+',bytes:new Uint8Array('+JSON.stringify([...bytes])+')}]})');
+  const bad=await addBytes('xlsx','wrong.xlsx',Buffer.from('not an Excel file'));assert.equal(bad.added.length,0);assert.equal(bad.errors.length,1);
+  const noTokens=await addBytes('xlsx','without-tokens.xlsx',previewXlsx);assert.equal(noTokens.added.length,0,'Static workbook cannot silently be issued as filled template');
+  // Exercise the renderer drop path instead of passing OS paths to IPC.
+  await correspondent.executeJavaScript("document.querySelector('[data-view=templates]').click();void 0");
+  await correspondent.executeJavaScript("document.querySelector('#tplTabs [data-kind=xlsx]').click();void 0");
+  await correspondent.executeJavaScript("(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array("+JSON.stringify([...excelTemplate])+ ")],'ci-template.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));document.getElementById('tplDrop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));return true})()");
+  const uploadedExcel=await wait(async()=>{const result=await call('tplList');return result.list.find(t=>t.fileName==='ci-template.xlsx')},'Actual Excel template drag and drop');
+  assert.equal(uploadedExcel.hasBody,true);
+  const templateWordOutput=path.join(root,'filled.docx');dialog.showSaveDialog=async()=>({canceled:false,filePath:templateWordOutput});
+  assert.ok((await call('exportRun',{doc,format:'docx',templateId:wordId,forceDialog:true})).ok);
+  const filledWord=readOfficeZip(fs.readFileSync(templateWordOutput)).find(e=>e.name==='word/document.xml').data.toString('utf8');
+  assert.ok(filledWord.includes('آزمایش متن فارسی و English 123')&&!filledWord.includes('{{متن}}')&&!filledWord.includes('{{موضوع}}'),'Word template fills actual text and metadata');
+  const templatedPreview=Buffer.from(await call('previewWorkbook',{doc,templateId:uploadedExcel.id})),templateExcelOutput=path.join(root,'filled.xlsx');
+  dialog.showSaveDialog=async()=>({canceled:false,filePath:templateExcelOutput});assert.ok((await call('exportRun',{doc,format:'xlsx',templateId:uploadedExcel.id,forceDialog:true})).ok);
+  assert.deepEqual(fs.readFileSync(templateExcelOutput),templatedPreview);
+  const textXml=readOfficeZip(templatedPreview).filter(e=>e.name==='xl/sharedStrings.xml'||e.name.startsWith('xl/worksheets/')).map(e=>e.data.toString('utf8')).join('');
+  assert.ok(textXml.includes('آزمایش متن فارسی و English 123')&&!textXml.includes('{{متن}}'),'Excel template body filled');
+  const pixels=Buffer.alloc(124*175*4,255);for(let y=0;y<30;y++)for(let x=0;x<124;x++){const i=(y*124+x)*4;pixels[i]=120;pixels[i+1]=60;pixels[i+2]=40;}
+  const png=nativeImage.createFromBitmap(pixels,{width:124,height:175}).toPNG(),imageTemplate=await addBytes('pdf','letterhead.png',png);
+  assert.equal(imageTemplate.added.length,1,JSON.stringify(imageTemplate.errors));
+  let pdfTemplate=imageTemplate.added[0];
+  if(process.platform==='win32'){
+   const addedPdf=await addBytes('pdf','letterhead.pdf',fs.readFileSync(pdfFile));
+   assert.equal(addedPdf.added.length,1,'Windows native PDF template raster: '+JSON.stringify(addedPdf.errors));pdfTemplate=addedPdf.added[0];console.log('INTEGRATION_STAGE native Windows PDF template first page rendered');
+  }else{
+   const unsupported=await addBytes('pdf','letterhead.pdf',fs.readFileSync(pdfFile));assert.equal(unsupported.added.length,0,'Direct PDF is explicitly unsupported outside Windows');
+  }
+  const thumb=await call('tplThumb',{id:pdfTemplate.id});assert.ok(thumb.ok&&thumb.dataUrl.startsWith('data:image/png;base64,'));
+  const templatedHtml=await call('previewHtml',{...doc,previewTemplateId:pdfTemplate.id});assert.ok(templatedHtml.includes(thumb.dataUrl)&&templatedHtml.includes('tpl-content'),'Preview uses same selected letterhead');
+  const templatePdfOutput=path.join(root,'filled.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:templatePdfOutput});
+  assert.ok((await call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true})).ok);
+  assert.equal(fs.readFileSync(templatePdfOutput).subarray(0,4).toString(),'%PDF');
+  assert.ok(/\/Subtype\s*\/Image\b/.test(fs.readFileSync(templatePdfOutput).toString('latin1')),'Actual PDF includes template raster');
+  const archived=(await call('archiveList')).find(it=>it.path===templatePdfOutput);assert.ok(archived&&archived.templateId===pdfTemplate.id);
+  const opened=[],revealed=[],originalOpen=shell.openPath,originalReveal=shell.showItemInFolder;shell.openPath=async p=>{opened.push(p);return ''};shell.showItemInFolder=p=>revealed.push(p);
+  try{assert.ok((await call('archiveOpen',{id:archived.id})).ok);assert.ok((await call('archiveReveal',{id:archived.id})).ok);assert.equal((await call('openPath',path.join(root,'unregistered.pdf'))).ok,false);assert.equal(opened.length,1);assert.equal(revealed.length,1)}finally{shell.openPath=originalOpen;shell.showItemInFolder=originalReveal}
+  assert.ok(await correspondent.executeJavaScript("document.documentElement.dataset.dmCorrespondence==='1'&&document.getElementById('previewFrame').getAttribute('sandbox')==='allow-same-origin'&&!!document.querySelector('.dm-add-template')"));
+  const checkTheme=async mode=>{assert.equal((await pilots.update({id:'correspondence',rect:{x:0,y:0,width:1400,height:860},theme:mode})).status,'ready');return correspondent.executeJavaScript("(()=>{document.querySelector('[data-view=minutes]').click();return {paper:getComputedStyle(document.getElementById('paper')).backgroundColor,card:getComputedStyle(document.getElementById('fieldsCard')).backgroundColor,theme:document.documentElement.dataset.theme}})()")};
+  const lightCorrespondence=await checkTheme('light'),darkCorrespondence=await checkTheme('dark');assert.equal(lightCorrespondence.paper,'rgb(255, 255, 255)');assert.equal(darkCorrespondence.paper,'rgb(255, 255, 255)');assert.notEqual(lightCorrespondence.card,darkCorrespondence.card);
+  console.log('INTEGRATION_STAGE correspondence validated picker, actual Excel drop, filled Office and PDF templates, archive and themes PASS');
   console.log('Real font Office export PASS '+JSON.stringify({font:chosen,correspondenceXlsx:previewXlsx.length,word:fs.statSync(wordFile).size,pdf:fs.statSync(pdfFile).size}));
   console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));
   const previousWindow=win;win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{preload:path.resolve(__dirname,'../desktop/preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true}});pilots.dispose();previousWindow.destroy();pilots=createPilots(win);await verifyTakeoffShell(win,pilots);
