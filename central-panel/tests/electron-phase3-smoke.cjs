@@ -188,12 +188,20 @@ async function exercise(){
  assert(activeSheet().merges.map(m=>m.join(',')).sort().join(';')==='3,1,3,2;5,5,5,6','Conflicting merges open and the incoming merge is kept');
  action('واگرد','ویرایش');assert(JSON.stringify(activeSheet())===priorSheet,'One undo restores the original sheet and merges');
  // Existing blank merges must never cause a confirmation or block a CAD import.
- click(d,'+ شیت');await tick();select(1,0);extend(1,2);action('ادغام','چیدمان');select(2,1);extend(2,3);action('ادغام','چیدمان');select(3,2);extend(5,2);action('ادغام','چیدمان');
+ click(d,'+ شیت');await tick();select(2,0);extend(2,2);action('ادغام','چیدمان');select(2,3);extend(2,5);action('ادغام','چیدمان');select(3,2);extend(5,2);action('ادغام','چیدمان');
  select(1,1);click(d.querySelector('nav'),'فایل و برداشت');click(d,'خواندن جدول از AutoCAD');await tick();
  const blankMergePreview=document.querySelector('dialog.dm-grid-export[open]'),blankBefore=window.verified;
  click(blankMergePreview,'ثبت در جدول');await tick();
  assert(!blankMergePreview.open&&!document.querySelector('.dm-grid-question[open]')&&window.verified===blankBefore+1,'Blank existing merges import without prompt');
  assert(activeSheet().cells[1][1]==='POS','Source order retained');
+ // Same replacement policy applies to the current-sheet Excel import.
+ click(d,'+ شیت');await tick();select(2,0);extend(2,2);action('ادغام','چیدمان');select(1,1);
+ d.querySelector('.dm-grid-viewport').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:drop}));await tick();
+ const excelBlank=document.querySelector('.dm-report-preview[open]');click(excelBlank,'ورود در B2');await tick();
+ assert(!excelBlank.open&&!document.querySelector('.dm-grid-question[open]')&&activeSheet().cells[2][1]==='001','Excel ignores pre-existing blank crossing merge');
+ select(1,1);d.querySelector('.dm-grid-viewport').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:drop}));await tick();
+ const excelOccupied=document.querySelector('.dm-report-preview[open]'),excelPrior=JSON.stringify(activeSheet());click(excelOccupied,'ورود در B2');await tick();const excelPrompt=document.querySelector('.dm-grid-question[open]');assert(excelPrompt?.textContent.includes('اطلاعات از قبل در این شیت'),'Excel warns only for existing destination values');
+ click(excelPrompt,'بازگشت');await tick();assert(excelOccupied.open&&JSON.stringify(activeSheet())===excelPrior,'Excel cancellation is unchanged');click(excelOccupied,'بازگشت');await tick();
  // Three horizontally merged rows selected by their anchors become one rectangle.
  click(d,'+ شیت');await tick();edit(1,1,'first');
  for(let r=1;r<=3;r++){select(r,1);extend(r,3);action('ادغام','چیدمان')}

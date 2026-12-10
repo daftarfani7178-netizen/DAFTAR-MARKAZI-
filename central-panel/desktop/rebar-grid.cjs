@@ -571,18 +571,16 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
   const parts=await window.api.gridExcelParts(new Uint8Array(await file.arrayBuffer())),sheets=readFileExcel(parts,g);
   if(!destination.current())throw Error('مقصد تغییر کرده است. فایل را دوباره انتخاب کنید.');
   const p=el('dialog',undefined,{class:'dm-grid-export dm-report-preview'}),bar=el('header',undefined,{class:'dm-grid-actions dm-preview-header'}),body=el('div',undefined,{class:'dm-preview-body'}),picker=select(bar,'شیت',sheets.map((v,i)=>[String(i),v.sheet.name])),info=el('p'),tablePreview=el('table'),err=el('p','',{role:'status'});
-  const picked=()=>sheets[Number(picker.value)],importOne=()=>{
+  const picked=()=>sheets[Number(picker.value)],importOne=async()=>{
    if(!destination.current())throw Error('مقصد تغییر کرده است. دوباره ورود کنید.');
    const src=picked().sheet,[r,c]=destination.at,sh=s(),pristine=emptySheet(sh),h=src.cells.length,b=src.cells[0].length;
    if(r+h>g.R||c+b>g.C)throw Error('ابعاد فایل از ظرفیت مقصد بیشتر است.');
-   if(!pristine&&src.rtl!==sh.rtl)throw Error('جهت شیت مقصد با Excel متفاوت است. در شیت جدید وارد کنید.');
    const r1=r+h-1,c1=c+b-1,overlap=sh.merges.filter(m=>m[0]<=r1&&m[2]>=r&&m[1]<=c1&&m[3]>=c);
-   if(overlap.some(m=>m[0]<r||m[1]<c||m[2]>r1||m[3]>c1))throw Error('محدوده مقصد بخشی از ادغام موجود را قطع می‌کند.');
-   const occupied=sh.cells.slice(r,r+h).some((row,i)=>row.slice(c,c+b).some((v,j)=>v!==''||sh.figures[(r+i)+','+(c+j)]||sh.styles[(r+i)+','+(c+j)]));
-   if((occupied||overlap.length)&&!confirm('داده و قالب محدوده مقصد جایگزین شود؟'))return;
-   if(!destination.current())throw Error('مقصد تغییر کرده است.');
+   const occupied=sh.cells.slice(r,r+h).some((row,i)=>row.slice(c,c+b).some((v,j)=>v!==''||sh.figures[(r+i)+','+(c+j)]));
+   if(occupied&&!(await askFields('اطلاعات از قبل در این شیت وجود دارند. آیا مایل هستید اطلاعات جدید جایگزین شوند؟',[])))return;
+   if(!p.open||!destination.current())throw Error('مقصد تغییر کرده است.');
    change(()=>{
-    const base=pristine?{...sh,cells:g.empty(r+h,c+b),rtl:src.rtl,merges:[],figures:{},styles:{},widths:{},heights:{},freeze:false,freezeRows:0,freezeCols:0}:{...sh,merges:sh.merges.filter(m=>!overlap.includes(m))};
+    const base=pristine?{...sh,cells:g.empty(r+h,c+b),rtl:src.rtl,merges:[],figures:{},styles:{},widths:{},heights:{},freeze:false,freezeRows:0,freezeCols:0}:{...sh,rtl:src.rtl,merges:sh.merges.filter(m=>!overlap.includes(m))};
     const raw=src.cells.map((row,i)=>row.map((value,j)=>value.startsWith('=')&&src.styles[i+','+j]?.format!=='text'?value.replace(/"(?:[^"]|"")*"|(\$?)([A-Z]{1,2})(\$?)([1-9]\d{0,3})(?![\w(])/gi,(all,ac,col,ar,n)=>{if(!col)return all;const [y,x]=g.pos(col+n);return ac+g.col(x+c)+ar+(y+r+1)}):value));
     const target=g.paste(base,r,c,raw);for(let i=0;i<h;i++)for(let j=0;j<b;j++){const k=(r+i)+','+(c+j);delete target.styles[k];delete target.figures[k];if(src.styles[i+','+j])target.styles[k]=src.styles[i+','+j]}
     target.merges.push(...src.merges.map(m=>[m[0]+r,m[1]+c,m[2]+r,m[3]+c]));
@@ -598,7 +596,8 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
    if(!confirm('تمام شیت‌های فایل به صورت مستقل وارد شوند؟'))return;
    change(()=>{const index=w.active;if(replace)w.sheets.splice(index,1);const first=w.sheets.length;for(const v of sheets){const sh=clone(v.sheet);sh.name=uniqueImportName(sh.name);w.sheets.push(sh)}w.active=first;active=anchor=[0,0]});p.close();message('تمام شیت‌های Excel وارد شدند.'+(sheets.some(v=>v.warnings)?' بعضی فرمول‌ها یا تصاویر منتقل نشدند.':''));
   };
-  const safe=fn=>()=>{try{fn()}catch(e){err.textContent=e.message}};
+  let importing=false;
+  const safe=fn=>async()=>{if(importing)return;importing=true;try{await fn()}catch(e){err.textContent=e.message}finally{importing=false}};
   bar.prepend(el('h3','ورود Excel | '+file.name));bar.append(btn('ورود در '+g.address(...destination.at),safe(importOne)),btn('ورود همه شیت‌ها',safe(importAll)),btn('بازگشت',()=>p.close()));
   function draw(){const {sheet:sh,warnings,hasDrawing}=picked();info.textContent=sh.cells.length+' سطر × '+sh.cells[0].length+' ستون؛ '+sh.merges.length+' ادغام'+(warnings?' — '+warnings+' مورد نیازمند توجه (فرمول یا تصویر)':'')+(hasDrawing?' — تصاویر فایل در این ورود منتقل نمی‌شوند.':'');
    tablePreview.dir=sh.rtl?'rtl':'ltr';tablePreview.replaceChildren();const ev=g.evaluate(sh),nr=Math.min(25,sh.cells.length),nc=Math.min(16,sh.cells[0].length);
