@@ -28,17 +28,17 @@ async function quickWorkflow(expectedFont){
  progress('quick button');quick.click();const modal=await wait(()=>document.querySelector('dialog.dm-grid-question[open]'),'Quick registration');
  const fields=modal.querySelectorAll('input');fields[0].value='CI پروژه';fields[1].value='CI سرانگشتی';modal.querySelector('form').requestSubmit();
  progress('quick form submitted');await wait(()=>records().length===1,'Quick library record');progress('quick registered');
- const q=records()[0];assert(q.kind==='quick'&&q.summary.length&&q.workbook.quickSnapshot.reportRows.length,'Quick snapshot');
+ const q=records()[0];assert(q.kind==='quick'&&q.summary.length&&q.workbook.quickSnapshot.reportRows.length&&q.workbook.quickSnapshot.formState.items.length,'Quick snapshot includes original form');
  progress('quick preview');document.getElementById('dm-rebar-xlsx').click();const preview=await wait(()=>document.querySelector('dialog.dm-grid-export[open]'),'Quick XLSX preview');
  assert(!preview.textContent.includes('خلاصه وزن میلگرد بر اساس قطر'),'Synthetic summary must not appear');
  const titleCell=[...preview.querySelectorAll('td')].find(td=>td.textContent.startsWith('دفتر فنی |'));
  assert(titleCell&&getComputedStyle(titleCell).backgroundColor==='rgb(75, 91, 214)','Preview title fill: '+getComputedStyle(titleCell).backgroundColor);assert(getComputedStyle(titleCell).fontFamily.includes(expectedFont),'Preview selected font');
  click(preview,'بازگشت');await tick();
- document.getElementById('dm-exact-open').click();click(landing,'کتابخانه میلگرد');
+ document.getElementById('dm-exact-open').click();assert(landing.querySelectorAll('.dm-rebar-card').length===2,'Only two estimator cards');document.getElementById('dm-rebar-library-open').click();
  progress('library');const library=document.querySelector('#dm-library-dialog');assert(library.open,'Library not open');click(library,'Excel');
  const saved=await wait(()=>document.querySelector('dialog.dm-grid-export[open]'),'Library report');
  assert(saved.textContent.includes('CI سرانگشتی')&&!saved.textContent.includes('خلاصه وزن میلگرد بر اساس قطر'),'Library report format');click(saved,'بازگشت');await tick();
- click(library,'بازگشت');click(landing,'متره دقیق');
+ window.confirm=()=>true;const storedArea=q.workbook.quickSnapshot.formState.totalArea;document.getElementById('totalArea').value=String(storedArea+50);document.getElementById('totalArea').dispatchEvent(new Event('input',{bubbles:true}));click(library,'بازکردن');await tick();assert(!library.open&&!document.querySelector('#dm-grid-dialog').open&&Number(document.getElementById('totalArea').value)===storedArea,'Quick record restores its original form');document.getElementById('dm-exact-open').click();click(landing,'متره دقیق');
  progress('exact grid');const d=document.querySelector('#dm-grid-dialog');const fontControl=[...d.querySelectorAll('select')].find(q=>[...q.options].some(o=>o.value===expectedFont));assert(fontControl,'Imported family missing from grid');const cell=(r,c)=>d.querySelector('td[data-r="'+r+'"][data-c="'+c+'"]');
  const edit=(r,c,v)=>{cell(r,c).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,buttons:1}));window.dispatchEvent(new PointerEvent('pointerup'));const f=d.querySelector('[aria-label="فرمول یا محتوای سلول"]');f.value=v;f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))};
  const setMeta=(i,v)=>{const input=d.querySelectorAll('.dm-grid-meta input')[i];input.value=v;input.dispatchEvent(new Event('change',{bubbles:true}))};
@@ -50,7 +50,7 @@ async function quickWorkflow(expectedFont){
  assert(rightGutter>ra&&ra>rb&&rb>rc,'RTL sheet must mirror headers and gutter');
  assert(cell(1,0).textContent==='001'&&cell(1,1).textContent==='16'&&cell(1,0).getBoundingClientRect().x>cell(1,1).getBoundingClientRect().x,'RTL must mirror the cells at the same addresses');
  click(d,'جهت شیت RTL/LTR');assert(header().every((x,i)=>x===[gutter,a,b,c][i]),'LTR sheet should return to its original geometry');
- click(d,'خلاصه وزن میلگرد به تفکیک سایز');const summary=document.querySelector('.dm-weight-dialog[open]');assert(summary&&summary.textContent.includes('20'),'Live total incorrect');click(summary,'بازگشت');await tick();
+ click(d,'وزن کل به تفکیک');const summary=document.querySelector('.dm-weight-dialog[open]');assert(summary&&summary.textContent.includes('20'),'Live total incorrect');click(summary,'بازگشت');await tick();
  assert(!d.textContent.includes('روش پیشرفته'),'Advanced JSON not removed');
  progress('exact register');click(d,'ثبت نسخه در کتابخانه');await wait(()=>records().length===2,'Exact library record');
  const ex=records()[1];assert(ex.kind==='exact'&&ex.summary[0].diameter===16&&ex.summary[0].kg===20,'Exact summary not saved');
@@ -63,7 +63,7 @@ async function quickWorkflow(expectedFont){
  // Two valid sheets: exact totals for one and combined selections.
  edit(0,0,'پوز');edit(0,1,'قطر mm');edit(0,2,'وزن کل kg');edit(1,0,'001');edit(1,1,'16');edit(1,2,'4.75');edit(2,0,'002');edit(2,1,'12');edit(2,2,'6.25');
  const pickerTotal=async(indices,total)=>{
-  click(d,'خلاصه وزن میلگرد به تفکیک سایز');const picker=await wait(()=>document.querySelector('.dm-summary-select[open]'),'Summary picker');
+  click(d,'وزن کل به تفکیک');const picker=await wait(()=>document.querySelector('.dm-summary-select[open]'),'Summary picker');
   [...picker.querySelectorAll('input[type=checkbox]')].forEach((box,i)=>box.checked=indices.includes(i));click(picker,'نمایش خلاصه');
   const result=await wait(()=>document.querySelector('.dm-weight-dialog[open]'),'Selected summary');
   assert(result.querySelector('.dm-summary-hero strong')?.textContent===String(total),'Selected exact total '+total+' actual '+result.textContent);
@@ -95,7 +95,7 @@ async function verifyTakeoffShell(win,host){
   assert.ok(await run("document.querySelectorAll('#nav [data-route=takeoff]').length===1&&!document.querySelector('#nav [data-route=rebar]')&&!document.querySelector('#nav [data-route=concrete]')"),'One takeoff entry before opening');
   await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");
   assert.ok(await run("document.querySelector('.takeoff-page:not([hidden]) .takeoff-grid').children.length===2&&document.querySelector('#nav [data-route=rebar]')&&document.querySelector('#nav [data-route=concrete]')&&document.querySelector('#nav [data-route=takeoff-library]')"),'Expandable takeoff navigation');
-  assert.equal(calls.filter(x=>x).length,0,'Overview must not load either legacy renderer');
+  assert.equal(calls.filter(x=>x).length,0,'Overview must not load either legacy renderer');await wait(()=>run("document.querySelector('#nav .nav-subgroup').classList.contains('expanded')"),'Expanded group');await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");assert.ok(await run("document.querySelector('#nav .nav-subgroup').inert&&!document.querySelector('#nav .nav-subgroup').classList.contains('expanded')"),'Collapse on second click');await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");assert.ok(await run("!document.querySelector('#nav .nav-subgroup').inert"),'Expand on third click');
   await run("document.querySelector('#nav [data-route=concrete]').click();void 0");
   assert.ok(await run("document.querySelector('.pilot-page:not([hidden]) .pilot-bar').textContent.includes('حجم بتن')&&document.querySelector('#nav [data-route=takeoff]').classList.contains('active-parent')"),'Existing concrete route');
   assert.equal(calls.filter(x=>x).length,0,'Concrete stays lazy until user opens it');
@@ -154,7 +154,7 @@ async function verifyTakeoffShell(win,host){
    const grid=document.querySelector('#dm-grid-dialog');grid.querySelector('.dm-sheet-tabs [role=tab]').click();
    const td=grid.querySelector('td[data-r="1"][data-c="1"]');
    const background=getComputedStyle(td).backgroundColor;
-   [...grid.querySelectorAll('button')].find(b=>b.textContent==='خلاصه وزن میلگرد به تفکیک سایز').click();
+   [...grid.querySelectorAll('button')].find(b=>b.textContent==='وزن کل به تفکیک').click();
    const chooser=document.querySelector('.dm-summary-select[open]');if(!chooser)throw Error('Multiple sheets must prompt for summary selection');const choices=[...chooser.querySelectorAll('input[type=checkbox]')];choices.forEach((x,i)=>x.checked=i===0);[...chooser.querySelectorAll('button')].find(b=>b.textContent==='نمایش خلاصه').click();
    const summary=document.querySelector('.dm-weight-dialog[open]');if(!summary||!summary.textContent.includes('20'))throw Error('Selected sheet summary incorrect');
    const summaryColor=getComputedStyle(summary.querySelector('td')).backgroundColor;
