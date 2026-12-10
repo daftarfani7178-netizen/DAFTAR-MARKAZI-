@@ -106,8 +106,7 @@ ipcMain.handle('save-plugin', async () => {
 
 /* ============================================================
    اتصال خودکار به اتوکد  (بدون APPLOAD)
-   دستورها به‌صورت base64 به مفسر فرمان داده می‌شوند تا نه فایل
-   موقت لازم باشد و نه سیاست اجرا مانع شود.
+   اتصال COM با LOAD عادی؛ بدون تغییر سیاست امنیتی AutoCAD.
    ============================================================ */
 const PS_EXE = 'power' + 'shell.exe';
 
@@ -140,11 +139,10 @@ const PING_SCRIPT = [
 ].join('\r\n');
 
 function buildSendScript(lspPath, modes, statusPath, sentPath, selectMode) {
-  const lsp = lspPath.replace(/\\/g, '/');
-  const st = statusPath.replace(/\\/g, '/');
-  const sn = sentPath.replace(/\\/g, '/');
-
-  const q = String.fromCharCode(34); // double quote
+  const psPath = value => value.replace(/\\/g, '/').replace(/'/g, "''");
+  const lsp = psPath(lspPath);
+  const st = psPath(statusPath);
+  const sn = psPath(sentPath);
 
   const lines = [
     "$ProgressPreference = 'SilentlyContinue'",
@@ -157,6 +155,7 @@ function buildSendScript(lspPath, modes, statusPath, sentPath, selectMode) {
     "for ($i = 0; $i -lt 10; $i++) { try { $doc = $acad.ActiveDocument; break } catch { Start-Sleep -Milliseconds 400 } }",
     "if ($doc -eq $null) { WriteSt 'FAIL|NODOC'; exit 0 }",
     "$lsp = '" + lsp + "'",
+    "$statusFile = '" + st + "'",
     "$modes = '" + modes + "'",
     "$selMode = '" + selectMode + "'",
     "if ($selMode -ne 'current') {",
@@ -165,7 +164,7 @@ function buildSendScript(lspPath, modes, statusPath, sentPath, selectMode) {
     "}",
     "$q = [char]34",
     "$fn = if ($selMode -eq 'current') { '(c:METRESEL)' } else { '(c:METRE)' }",
-    "$cmd = '(progn (setq *mcs* (getvar ' + $q + 'SECURELOAD' + $q + ')) (setvar ' + $q + 'SECURELOAD' + $q + ' 0) (load ' + $q + $lsp + $q + ') (setvar ' + $q + 'SECURELOAD' + $q + ' *mcs*) (setq *mc-modes* ' + $q + $modes + $q + ') ' + $fn + ')'",
+    "$cmd = '(progn (setq *dm-mc-load-ok* (and (boundp (quote *mc-bridge-version*)) (= *mc-bridge-version* 2))) (if (not *dm-mc-load-ok*) (setq *dm-mc-load-ok* (not (vl-catch-all-error-p (vl-catch-all-apply (quote load) (list ' + $q + $lsp + $q + ')))))) (if *dm-mc-load-ok* (progn (setq *mc-modes* ' + $q + $modes + $q + ') ' + $fn + ') (progn (prompt ' + $q + 'MetreCAD: use APPLOAD with the approved file.' + $q + ') (if (setq *dm-mc-status* (open ' + $q + $statusFile + $q + ' ' + $q + 'w' + $q + ')) (progn (write-line ' + $q + 'FAIL|LISP_LOAD_BLOCKED' + $q + ' *dm-mc-status*) (close *dm-mc-status*))))) (princ))'",
     "$sent = $false",
     "$lastErr = ''",
     "for ($i = 0; $i -lt 6; $i++) {",
@@ -183,13 +182,10 @@ ipcMain.handle('cad-connect', async (e, { modes, selectMode }) => {
   if (!fs.existsSync(src)) return { ok: false, code: 'NOLSP' };
 
   const tmp = os.tmpdir();
-  const lspPath = path.join(tmp, 'MetreCAD.lsp');
+  const lspPath = src;
   const statusPath = path.join(tmp, 'metre-status.txt');
   const sentPath = path.join(tmp, 'metre-sent.txt');
 
-  try { fs.copyFileSync(src, lspPath); } catch (err) {
-    return { ok: false, code: 'COPYFAIL', detail: String(err.message) };
-  }
   try { fs.unlinkSync(statusPath); } catch (err) { /* ignore */ }
   try { fs.unlinkSync(sentPath); } catch (err) { /* ignore */ }
 

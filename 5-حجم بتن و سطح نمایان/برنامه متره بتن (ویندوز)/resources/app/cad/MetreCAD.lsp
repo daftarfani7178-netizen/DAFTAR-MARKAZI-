@@ -236,7 +236,6 @@
 
 ;; ---------- commands ----------
 (defun c:METRE ( / ss)
-  (setvar "CMDECHO" 0)
   (princ (strcat "\n[MetreCAD] Select objects (" (mc:types) "): "))
   (setq ss (ssget (list (cons 0 (mc:types)))))
   (mc:export ss)
@@ -245,7 +244,6 @@
 
 ;; uses the objects already selected in the drawing (pickfirst)
 (defun c:METRESEL ( / ss)
-  (setvar "CMDECHO" 0)
   (setq ss (ssget "I" (list (cons 0 (mc:types)))))
   (if ss
     (mc:export ss)
@@ -258,7 +256,6 @@
 )
 
 (defun c:METREW ( / ss)
-  (setvar "CMDECHO" 0)
   (princ "\n[MetreCAD] Window select: ")
   (setq ss (ssget (list (cons 0 (mc:types)))))
   (mc:export ss)
@@ -266,7 +263,6 @@
 )
 
 (defun c:METREL ( / e r)
-  (setvar "CMDECHO" 0)
   (princ "\n[MetreCAD] Pick an object: ")
   (if (setq e (car (entsel)))
     (progn
@@ -287,7 +283,6 @@
 )
 
 (defun c:METREALL ( / ss)
-  (setvar "CMDECHO" 0)
   (princ "\n[MetreCAD] Exporting every matching object...")
   (setq ss (ssget "X" (list (cons 0 (mc:types)))))
   (mc:export ss)
@@ -306,5 +301,6 @@
   (princ)
 )
 
+(setq *mc-bridge-version* 2)
 (princ (strcat "\n[MetreCAD] loaded. Modes: " *mc-modes*))
 (princ)

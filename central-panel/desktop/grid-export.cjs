@@ -11,6 +11,7 @@ const fs=require('node:fs/promises'),path=require('node:path');
 const g=createGrid(),lib=createTakeoffLibrary(g);
 const reports=require('../shared/rebar-reports.cjs').createRebarReports(g);
 const {readCadTable}=require('../shared/cad-table-grid.cjs');
+ const {decodeCadJson}=require('./cad-json.cjs');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isTakeoffTotal=row=>row?.some(v=>/^(?:طول\s*کل|وزن\s*(?:واحد|کل)|total\s*(?:length|weig(?:ht|th))|unit\s*weig(?:ht|th)|weig(?:ht|th)\s*\((?:kg|t)\)|grand\s*total)/i.test(String(v??'').replace(/[‌‍]/g,' ').trim()));
 function separateSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[];const names=raw.sheets??w.sheets.map(s=>s.name);if(!Array.isArray(names)||!names.length||new Set(names).size!==names.length||names.some(name=>!w.sheets.some(s=>s.name===name)))throw Error('شیت خروجی نامعتبر');for(const original of w.sheets.filter(s=>names.includes(s.name))){let sh=original,offsetR=0,offsetC=0;const evalOriginal=g.evaluate(original);
@@ -193,7 +194,7 @@ function gridHandlers(win){
  const result=await dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:path.join(app.getPath('documents'),name),filters:[{name:raw.type.toUpperCase(),extensions:[raw.type]}]});if(result.canceled||!result.filePath)return {status:'cancelled'};if(path.extname(result.filePath).toLowerCase()!=='.'+raw.type)throw Error('پسوند نامعتبر');await fs.writeFile(result.filePath,bytes);const openError=await openProduced(result.filePath);return {status:'done',openError}
  }finally{if(view&&!view.webContents.isDestroyed())view.webContents.close();busy=false}}],
  ['grid-excel-parts',bytes=>require('./excel-file.cjs').excelParts(bytes)],
- ['grid-read-json',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب فایل جدول یا پشتیبان',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});if(r.canceled||!r.filePaths.length)return null;const p=r.filePaths[0],st=await fs.stat(p);if(!st.isFile()||st.size>384*1024*1024||path.extname(p).toLowerCase()!=='.json')throw Error('فایل نامعتبر');const raw=JSON.parse((await fs.readFile(p,'utf8')).replace(/^\ufeff/,''));if(raw.native||raw.lines)return {cad:true,drawing:path.basename(p),...readCadTable(raw)};return raw}]
+ ['grid-read-json',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب فایل جدول یا پشتیبان',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});if(r.canceled||!r.filePaths.length)return null;const p=r.filePaths[0],st=await fs.stat(p);if(!st.isFile()||st.size>384*1024*1024||path.extname(p).toLowerCase()!=='.json')throw Error('فایل نامعتبر');const raw=decodeCadJson(await fs.readFile(p));if(raw.native||raw.lines)return {cad:true,drawing:path.basename(p),...readCadTable(raw)};return raw}]
  ])
 }
 module.exports={gridHandlers,exportSheets,renderGridPdf,formatExportValue};
