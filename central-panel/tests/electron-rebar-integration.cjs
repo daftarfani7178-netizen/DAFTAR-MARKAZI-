@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,dialog,webContents}=require('electron');
+const {app,BrowserWindow,dialog,webContents,ipcMain}=require('electron');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createPilots}=require('../desktop/pilots.cjs');
 const {fontLibrary,fontInfo}=require('../desktop/font-library.cjs');
@@ -84,6 +84,37 @@ async function verifyEditor(wc,theme){
  })()`);
  assert.deepEqual(r.before,r.after,theme+' editor dimensions');assert.equal(r.selected,r.background,theme+' selected background');assert.deepEqual(r.borders,['0px','0px','0px','0px'],theme+' internal borders');assert.equal(r.outline,'none',theme+' editor outline');assert.equal(r.shadow,'none',theme+' editor shadow');assert.notEqual(r.frame,'none',theme+' single perimeter frame');assert.equal(r.cellOutline,'none',theme+' no duplicate cell outline');assert.ok(r.focused,theme+' focus');assert.equal(r.caret,r.ink,theme+' caret color');assert.equal(r.restored,r.original);console.log('INTEGRATION_STAGE editor '+theme+' geometry and caret verified');
 }
+async function verifyTakeoffShell(win,host){
+ const wc=win.webContents,entry=pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href;
+ const calls=[];ipcMain.handle('panel:pilot',(e,payload)=>{assert.equal(e.sender,wc);assert.equal(e.senderFrame,wc.mainFrame);assert.equal(e.senderFrame.url,entry);calls.push(payload);return host.update(payload)});
+ ipcMain.handle('panel:info',()=>({version:'0.3.1',platform:process.platform,phase:3}));
+ try{
+  await win.loadURL(entry);win.show();
+  const run=js=>wc.executeJavaScript(js);
+  await wait(()=>run("!!document.querySelector('#nav [data-route=takeoff]')"),'Takeoff group nav');
+  assert.ok(await run("document.querySelectorAll('#nav [data-route=takeoff]').length===1&&!document.querySelector('#nav [data-route=rebar]')&&!document.querySelector('#nav [data-route=concrete]')"),'One takeoff entry before opening');
+  await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");
+  assert.ok(await run("document.querySelector('.takeoff-page:not([hidden]) .takeoff-grid').children.length===2&&document.querySelector('#nav [data-route=rebar]')&&document.querySelector('#nav [data-route=concrete]')&&document.querySelector('#nav [data-route=takeoff-library]')"),'Expandable takeoff navigation');
+  assert.equal(calls.filter(x=>x).length,0,'Overview must not load either legacy renderer');
+  await run("document.querySelector('#nav [data-route=concrete]').click();void 0");
+  assert.ok(await run("document.querySelector('.pilot-page:not([hidden]) .pilot-bar').textContent.includes('حجم بتن')&&document.querySelector('#nav [data-route=takeoff]').classList.contains('active-parent')"),'Existing concrete route');
+  assert.equal(calls.filter(x=>x).length,0,'Concrete stays lazy until user opens it');
+  await run("document.querySelector('#nav [data-route=takeoff-library]').click();void 0");
+  assert.ok(await run("document.querySelector('.takeoff-library-page:not([hidden]) .open-module').textContent.includes('کتابخانه متره میلگرد')"),'Library gateway');
+  await run("document.querySelector('.takeoff-library-page:not([hidden]) .open-module').click();void 0");
+  await wait(()=>run("document.querySelector('.pilot-page:not([hidden]) .pilot-status').textContent.includes('نسخه آزمایشی')"),'Direct shell library ready');
+  const rebar=webContents.getAllWebContents().find(c=>c!==wc&&c.getURL().includes('app.asar')&&c.getURL().endsWith('index.html'));
+  assert.ok(rebar&&await rebar.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'Actual library reached from shell');
+  assert.ok(await rebar.executeJavaScript("document.querySelector('#dm-library-dialog').textContent.includes('CI پروژه')"),'Existing records preserved through group entry');
+  assert.ok(calls.some(x=>x?.id==='rebar'&&x.entry==='library'),'Bounded library entry requested');
+  await run("document.querySelector('#nav [data-route=dashboard]').click();void 0");
+  await wait(()=>run("!!document.querySelector('.page:not([hidden]) .metrics')"),'Return dashboard');
+  assert.ok(await run("document.querySelector('#nav [data-route=takeoff]')&&!document.querySelector('#nav .nav-subgroup')"),'Group collapses outside takeoff');
+  await run("const q=document.getElementById('query');q.value='متره و برآورد';q.dispatchEvent(new Event('input',{bubbles:true}));void 0");
+  assert.ok(await run("!!document.querySelector('#results [data-route=takeoff]')"),'Group searchable');
+  console.log('INTEGRATION_STAGE actual shell takeoff navigation, lazy loading and existing library PASS');
+ }finally{ipcMain.removeHandler('panel:pilot');ipcMain.removeHandler('panel:info')}
+}
 (async()=>{
  let win,pilots;
  try{
@@ -154,6 +185,7 @@ async function verifyEditor(wc,theme){
   const pdfFile=path.join(root,'letter.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:pdfFile});assert.ok((await call('exportRun',{doc,format:'pdf',forceDialog:true})).ok);assert.equal(fs.readFileSync(pdfFile).subarray(0,4).toString(),'%PDF');
   console.log('Real font Office export PASS '+JSON.stringify({font:chosen,correspondenceXlsx:previewXlsx.length,word:fs.statSync(wordFile).size,pdf:fs.statSync(pdfFile).size}));
   console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));
+  pilots.dispose();win.destroy();win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{preload:path.resolve(__dirname,'../desktop/preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true}});pilots=createPilots(win);await verifyTakeoffShell(win,pilots);
   clearTimeout(watchdog);pilots.dispose();win.destroy();app.exit(0);
  }catch(e){console.error(e);clearTimeout(watchdog);try{pilots?.dispose()}catch{}if(win&&!win.isDestroyed())win.destroy();app.exit(1)}
 })();

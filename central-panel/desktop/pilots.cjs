@@ -144,15 +144,16 @@ function createPilots(win){
    const item=await init(id);await item.ready;await syncTheme(item,payload.theme);
    if(disposed||ticket!==sequence)return {status:'stale'};
    if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};
+   let entryBlocked=false;
    if(payload.entry==='library'&&item.libraryToken!==payload.entryToken){
     // A fixed allowlisted destination; never execute renderer-supplied code or paths.
     const opened=await item.view.webContents.executeJavaScript(`(()=>{const target=document.getElementById('dm-rebar-library-open');if(!target)return false;if(document.querySelector('#dm-library-dialog[open]'))return true;if(document.querySelector('.dm-grid-export[open]'))return false;document.getElementById('dm-exact-open')?.click();target.click();return !!document.querySelector('#dm-library-dialog[open]')})()`);
-    if(!opened)return {status:'failed'};item.libraryToken=payload.entryToken;
+    if(!opened)entryBlocked=true;else item.libraryToken=payload.entryToken;
     if(disposed||ticket!==sequence)return {status:'stale'};
    }
    if(!item.bounds||Object.keys(bounds).some(k=>item.bounds[k]!==bounds[k])){item.view.setBounds(bounds);item.bounds=bounds;}
    if(active!==id){item.view.setVisible(true);active=id;}
-   return {status:'ready'};
+   return {status:'ready',...(entryBlocked?{entryBlocked:true}:{})};
   }catch{
    if(ticket===sequence&&!disposed)signal(id,'failed');
    return {status:'failed'};

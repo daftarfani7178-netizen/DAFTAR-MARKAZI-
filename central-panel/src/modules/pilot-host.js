@@ -15,8 +15,8 @@ export function createPilotHost({workspace,getRoute,isObscured,notify,navigate})
    try{
     const result=await api.pilot(payload);
     if(token!==request||getRoute()!==id)return;
-    if(result.status==='ready'){host.status.textContent='نسخه آزمایشی · داده مستقل از برنامه اصلی';if(library&&pendingLibrary===library)pendingLibrary=null}
-    else if(result.status==='failed'||result.status==='rejected')host.status.textContent='بارگذاری انجام نشد؛ نسخه مرجع یا محیط اجرا را بررسی کنید.';
+    if(result.status==='ready'){host.status.textContent=result.entryBlocked?'ابتدا پنجره فرعی باز را ببندید و دوباره کتابخانه را انتخاب کنید.':'نسخه آزمایشی · داده مستقل از برنامه اصلی';if(library&&pendingLibrary===library)pendingLibrary=null}
+    else if(result.status==='failed'||result.status==='rejected'){if(library&&pendingLibrary===library)pendingLibrary=null;host.status.textContent='بارگذاری انجام نشد؛ نسخه مرجع یا محیط اجرا را بررسی کنید.';}
    }catch{if(token===request)host.status.textContent='ارتباط با میزبان داخلی برقرار نشد.'}
   });
  }
