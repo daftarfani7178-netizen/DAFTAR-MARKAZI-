@@ -33,7 +33,7 @@ const rules={
 const sharedRules=[
  ['body','background:var(--dm-bg)!important;color:var(--dm-text)!important;font-family:var(--dm-font)!important;font-size:var(--dm-fs-body)!important;'],
  ['button,input,select,textarea:not(:where(#dm-grid-dialog td.dm-editing textarea))','font-family:var(--dm-font)!important;'],
- ['button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible:not(:where(#dm-grid-dialog td.dm-editing textarea))','outline:2px solid var(--dm-accent)!important;outline-offset:2px;'],
+ ['button:focus-visible:not(:where(#dm-grid-dialog .dm-tab-renaming)),input:focus-visible:not(:where(#dm-grid-dialog .dm-tab-renaming input)),select:focus-visible,textarea:focus-visible:not(:where(#dm-grid-dialog td.dm-editing textarea))','outline:2px solid var(--dm-accent)!important;outline-offset:2px;'],
  ['button:not(:disabled):hover','border-color:var(--dm-accent)!important;'],
  ['thead th','font-weight:600!important;'],
 ];

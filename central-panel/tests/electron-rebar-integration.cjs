@@ -57,7 +57,7 @@ async function quickWorkflow(expectedFont){
  progress('sheet context menu');click(d,'+ شیت');const tabs=d.querySelector('.dm-sheet-tabs');assert(tabs.querySelectorAll('[role=tab]').length===2,'Sheet tabs');
  const tab=tabs.querySelector('[aria-selected=true]');tab.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:300,clientY:500}));
  const menu=d.querySelector('.dm-sheet-menu');assert(!menu.hidden,'Context menu unavailable');click(menu,'تغییر نام');
- const rename=await wait(()=>document.querySelector('dialog.dm-grid-question[open]'),'Rename');rename.querySelector('input').value='CI شیت';rename.querySelector('form').requestSubmit();
+ const rename=await wait(()=>tabs.querySelector('input[aria-label="نام شیت"]'),'Rename');assert(getComputedStyle(rename).outlineStyle==='none'&&getComputedStyle(rename).borderTopWidth==='0px','Sheet rename has no internal focus frame');rename.value='CI شیت';rename.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
  await wait(()=>tabs.textContent.includes('CI شیت'),'Rename persisted');tabs.querySelector('[aria-selected=true]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));const inline=tabs.querySelector('input[aria-label="نام شیت"]');assert(inline,'Double-click rename');inline.value='CI شیت دو';inline.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));assert(tabs.textContent.includes('CI شیت دو'),'Inline rename persisted');
  assert(!tabs.textContent.includes('شیت قبلی')&&!tabs.textContent.includes('شیت بعدی'),'Legacy navigation visible');
  // Two valid sheets: exact totals for one and combined selections.
