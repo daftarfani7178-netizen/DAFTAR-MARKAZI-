@@ -1,7 +1,7 @@
 'use strict';
 function tableScope(raw){
  if(!raw||typeof raw.documentId!=='string'||!/^[A-F0-9]{64}$/.test(raw.documentId)
-    ||!Number.isInteger(raw.insunits)||raw.insunits<0||![0,1,2].includes(raw.secureLoad))return null;
+    ||!Number.isInteger(raw.insunits)||raw.insunits<0||![null,0,1,2].includes(raw.secureLoad))return null;
  return {documentId:raw.documentId,insunits:raw.insunits,secureLoad:raw.secureLoad};
 }
 function verifyTableScope(raw,requestId,expected){

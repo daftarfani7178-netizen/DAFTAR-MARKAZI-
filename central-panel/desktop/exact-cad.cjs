@@ -88,10 +88,10 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
       openingHandles: openings.map(h=>h.toUpperCase()) } : {}) };
 }
 
-function createExactCad() {
+function createExactCad({runReader=run, platform=process.platform, connectionMs=10000, extractionMs=10000, tableExtractionMs=30000, pickMs=180000}={}) {
   let current;
   async function query(operation, argument) {
-    if (process.platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
+    if (platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
     if (current) return { error: errorResult('BUSY') };
     const requestId = randomBytes(16).toString('hex');
     const interactive = operation === 'length-pick'||operation==='table-pick'||operation==='shapes-pick';
@@ -99,18 +99,18 @@ function createExactCad() {
     current = { controller, interactive, cancelled: false };
     let deadline, timedOut=false;
     const tableOperation=operation==='table-pick'||operation==='table-verify'||operation==='shapes-pick';
-    const extractionLimit=tableOperation?30000:10000;
-    const arm=(ms=10000)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},ms);deadline.unref()};
+    const extractionLimit=tableOperation?tableExtractionMs:extractionMs;
+    const arm=(ms=connectionMs)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},ms);deadline.unref()};
     try {
       const args = [requestId, operation];
       if (argument) args.push(argument);
-      const reading = run(reader, args, {
+      const reading = runReader(reader, args, {
         shell: false, windowsHide: true, timeout: interactive ? 0 : extractionLimit, maxBuffer: tableOperation?4*1024*1024:512*1024, signal: controller.signal,
       });
       if(interactive){
         arm();let message='';reading.child.stderr.setEncoding('utf8').on('data',chunk=>{
           message+=chunk;const lines=message.split(/\r?\n/);message=lines.pop();
-          for(const line of lines){if(line==='PICKING')clearTimeout(deadline);if(line==='EXTRACTING')arm(extractionLimit);}
+          for(const line of lines){if(line==='PICKING')arm(pickMs);if(line==='EXTRACTING')arm(extractionLimit);}
         });
       }
       const {stdout}=await reading;
@@ -147,7 +147,7 @@ function createExactCad() {
       const {raw,requestId,error}=await query('shapes-pick');
       if(error)return error;
       try{
-        if(raw.version!==1||raw.requestId!==requestId||raw.mode!=='shapes'||![0,1,2].includes(raw.secureLoad)||
+        if(raw.version!==1||raw.requestId!==requestId||raw.mode!=='shapes'||![null,0,1,2].includes(raw.secureLoad)||
            !['done','empty'].includes(raw.status)||!Array.isArray(raw.rejected)||raw.rejected.length>512)throw Error('INVALID_RESPONSE');
         const annotations=raw.rejected.filter(item=>item?.reason==='ANNOTATION').length;
         return {status:raw.status,shapes:normalizeCadShapes(raw.shapes),annotations,rejected:raw.rejected.length-annotations};

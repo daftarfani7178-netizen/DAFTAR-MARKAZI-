@@ -164,7 +164,7 @@ function buildSendScript(lspPath, modes, statusPath, sentPath, selectMode) {
     "}",
     "$q = [char]34",
     "$fn = if ($selMode -eq 'current') { '(c:METRESEL)' } else { '(c:METRE)' }",
-    "$cmd = '(progn (setq *dm-mc-load-ok* (and (boundp (quote *mc-bridge-version*)) (= *mc-bridge-version* 2))) (if (not *dm-mc-load-ok*) (setq *dm-mc-load-ok* (not (vl-catch-all-error-p (vl-catch-all-apply (quote load) (list ' + $q + $lsp + $q + ')))))) (if *dm-mc-load-ok* (progn (setq *mc-modes* ' + $q + $modes + $q + ') ' + $fn + ') (progn (prompt ' + $q + 'MetreCAD: use APPLOAD with the approved file.' + $q + ') (if (setq *dm-mc-status* (open ' + $q + $statusFile + $q + ' ' + $q + 'w' + $q + ')) (progn (write-line ' + $q + 'FAIL|LISP_LOAD_BLOCKED' + $q + ' *dm-mc-status*) (close *dm-mc-status*))))) (princ))'",
+    "$cmd = '(progn (setq *dm-mc-load-ok* (and (boundp (quote *mc-bridge-version*)) (= *mc-bridge-version* 2))) (if (not *dm-mc-load-ok*) (setq *dm-mc-load-ok* (not (vl-catch-all-error-p (vl-catch-all-apply (quote load) (list ' + $q + $lsp + $q + ')))))) (if *dm-mc-load-ok* (progn (setq *mc-modes* ' + $q + $modes + $q + ') ' + $fn + ') (progn (prompt ' + $q + 'MetreCAD: built-in tool could not be loaded by AutoCAD.' + $q + ') (if (setq *dm-mc-status* (open ' + $q + $statusFile + $q + ' ' + $q + 'w' + $q + ')) (progn (write-line ' + $q + 'FAIL|LISP_LOAD_BLOCKED' + $q + ' *dm-mc-status*) (close *dm-mc-status*))))) (princ))'",
     "$sent = $false",
     "$lastErr = ''",
     "for ($i = 0; $i -lt 6; $i++) {",

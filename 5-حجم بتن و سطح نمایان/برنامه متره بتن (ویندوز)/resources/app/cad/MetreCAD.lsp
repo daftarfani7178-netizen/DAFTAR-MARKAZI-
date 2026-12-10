@@ -224,7 +224,7 @@
       (close f)
       (mc:status n)
       (princ (strcat "\n[MetreCAD] " (itoa n) " objects exported."))
-      (princ "\n[MetreCAD] Return to the application — data is ready.")
+      (princ "\n[MetreCAD] Return to the application - data is ready.")
     )
     (progn
       (mc:empty)

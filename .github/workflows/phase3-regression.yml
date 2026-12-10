@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/unified-central-panel
+      - fix/cad-lisp-compatibility-2000-2027
     paths:
       - 'central-panel/**'
       - '.github/workflows/phase3-regression.yml'

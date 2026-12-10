@@ -62,9 +62,10 @@ internal static class ExactCadReader
             if (!application.GetAcadState().IsQuiescent) return Reply("BUSY");
             if (application.Documents.Count == 0) return Reply("NO_DRAWING");
             dynamic document = application.ActiveDocument;
-            var secureLoad = Convert.ToInt32((object)document.GetVariable("SECURELOAD"), Invariant);
+            var cadVersion = (string)application.Version;
+            var secureLoad = ReadSecureLoad((object)document, cadVersion);
             // External COM reading does not load executable code inside AutoCAD. Do not alter SECURELOAD.
-            if (secureLoad < 0 || secureLoad > 2) return Reply("INVALID_SECURELOAD");
+            if (secureLoad.HasValue && (secureLoad.Value < 0 || secureLoad.Value > 2)) return Reply("INVALID_SECURELOAD");
             // Composite region workspace is a separate, more privileged operation.
             if (mode == "area" && secureLoad == 0) return Reply("UNSAFE_SECURELOAD");
             var fullName = (string)document.FullName;
@@ -75,7 +76,7 @@ internal static class ExactCadReader
             if (mode == "status")
             {
                 Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode = "status", status = "ready",
-                    documentId, drawing = (string)document.Name, cadVersion = (string)application.Version, insunits, secureLoad }));
+                    documentId, drawing = (string)document.Name, cadVersion, insunits, secureLoad }));
                 return 0;
             }
             object[] selected;
@@ -126,7 +127,7 @@ internal static class ExactCadReader
                 dynamic check = application.ActiveDocument;
                 if (Identity((string)check.FullName, (long)application.HWND, (long)check.HWND) != documentId
                     || Convert.ToInt32((object)check.GetVariable("INSUNITS"), Invariant) != insunits
-                    || Convert.ToInt32((object)check.GetVariable("SECURELOAD"), Invariant) != secureLoad)
+                    || ReadSecureLoad((object)check, cadVersion) != secureLoad)
                     return Reply("DRAWING_CHANGED");
                 Json.MaxJsonLength = 4 * 1024 * 1024;
                 Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
@@ -154,7 +155,7 @@ internal static class ExactCadReader
                 }
                 dynamic check=application.ActiveDocument;
                 if(Identity((string)check.FullName,(long)application.HWND,(long)check.HWND)!=documentId ||
-                   Convert.ToInt32((object)check.GetVariable("SECURELOAD"),Invariant)!=secureLoad ||
+                   ReadSecureLoad((object)check, cadVersion)!=secureLoad ||
                    Convert.ToInt32((object)check.GetVariable("INSUNITS"),Invariant)!=insunits) return Reply("DRAWING_CHANGED");
                 Json.MaxJsonLength=4*1024*1024;
                 Console.WriteLine(Json.Serialize(new {version=1,requestId=args[0],mode,documentId,drawing=(string)document.Name,insunits,secureLoad,status=shapes.Count==0?"empty":"done",shapes,rejected}));
@@ -237,7 +238,7 @@ internal static class ExactCadReader
             dynamic after = application.ActiveDocument;
             if (Identity((string)after.FullName, (long)application.HWND, (long)after.HWND) != documentId
                 || Convert.ToInt32((object)after.GetVariable("INSUNITS"), Invariant) != insunits
-                || Convert.ToInt32((object)after.GetVariable("SECURELOAD"), Invariant) != secureLoad)
+                || ReadSecureLoad((object)after, cadVersion) != secureLoad)
                 return Reply("DRAWING_CHANGED");
             Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
                 drawing = (string)document.Name, drawingKey = Identity(fullName, 0L, 0L), insunits, status = (mode == "attributes" ? blocks.Count : entities.Count) == 0 ? "empty" : "done", entities, polygons, areaResult, blocks }));
@@ -532,6 +533,25 @@ internal static class ExactCadReader
         count+=points.Length;
         if (count>4096 || paths.Count>=128) throw new InvalidOperationException("GEOMETRY_LIMIT");
         paths.Add(points);
+    }
+
+    // Legacy AutoCAD may not expose SECURELOAD at all. Never write it.
+    // Only a confirmed pre-2014 version may report unavailable; modern
+    // errors and actual disconnection must not be treated as legacy.
+    private static int? ReadSecureLoad(object value, string version)
+    {
+        dynamic document = value;
+        try { return Convert.ToInt32((object)document.GetVariable("SECURELOAD"), Invariant); }
+        catch (COMException error)
+        {
+            if (IsDisconnectedOrBusy(error)) throw;
+            var match = Regex.Match(version ?? "", @"^(\d+)\.(\d+)");
+            int major, minor;
+            if (match.Success && Int32.TryParse(match.Groups[1].Value, out major) &&
+                Int32.TryParse(match.Groups[2].Value, out minor) &&
+                (major < 19 || (major == 19 && minor == 0))) return null;
+            throw;
+        }
     }
 
     private static int Reply(string code) { Console.WriteLine(Json.Serialize(new { code })); return 0; }

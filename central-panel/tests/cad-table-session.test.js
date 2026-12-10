@@ -53,3 +53,17 @@ test('read-only CAD table import works at existing security setting 0 and still 
  const raw={...base,secureLoad:0};const session=createTableSession(async()=>({requestId:'req',raw:structuredClone(raw)}));
  const p=await session.read();assert.equal(p.status,'done');assert.equal(p.cadScope.secureLoad,0);assert.deepEqual(await session.verify(p.cadScope),{status:'ready'});
 });
+
+test('legacy table preview verifies explicit unavailable security capability and rejects changed active drawing',async()=>{
+ const raw={...base,secureLoad:null};let drawing=documentId;
+ const session=createTableSession(async()=>({requestId:'req',raw:{...structuredClone(raw),documentId:drawing}}));
+ const p=await session.read();assert.equal(p.status,'done');assert.equal(p.cadScope.secureLoad,null);
+ drawing='B'.repeat(64);assert.equal((await session.verify(p.cadScope)).code,'DRAWING_CHANGED');
+});
+test('a disconnected or timed-out verification consumes the ticket without inserting data',async()=>{
+ for(const code of ['READ_FAILED','TIMEOUT','NOT_CONNECTED']){
+  const session=createTableSession(async op=>op==='table-pick'?{requestId:'req',raw:structuredClone(base)}:{error:{status:'error',code}});
+  const p=await session.read();assert.equal((await session.verify(p.cadScope)).code,code);
+  assert.equal((await session.verify(p.cadScope)).code,'STALE_TABLE');
+ }
+});

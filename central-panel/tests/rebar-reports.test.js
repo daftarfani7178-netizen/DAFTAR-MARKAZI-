@@ -75,3 +75,18 @@ test('AFTER summary preserves the validated explicit final weights across blocks
  const b=a.map(row=>row.slice());b[5][3]='11 Kg.';
  const v=r.summarize({sheets:[make([...a,[],...b])]});assert.equal(v.pending,false);assert.equal(v.totalKg,22);assert.equal(v.declared,true);assert.ok(Math.abs(v.rows[0].kg-21.312)<1e-8);
 });
+
+test('independent AFTER summary without detail headers uses explicit size weights and leaves pieces unknown',()=>{
+ const s=make([['شرح','T12','T16'],['طول کل (متر طول)','12','6'],['وزن واحد(کیلوگرم)','0.888','1.578'],['وزن کل به تفکیک سایز(کیلوگرم)','10.656','9.468'],['وزن کل(کیلوگرم)','20.124 Kg.','']]);
+ const result=r.summarize({sheets:[s]});assert.equal(result.pending,false);assert.equal(result.totalKg,20.124);
+ assert.deepEqual(result.rows.map(x=>[x.diameter,x.kg,x.length,x.pieces]),[[12,10.656,12,null],[16,9.468,6,null]]);
+ s.cells[3][1]='99';assert.equal(r.summarize({sheets:[s]}).pending,true);
+});
+test('standalone AFTER summary requires explicit numeric weights, units and unambiguous rows',()=>{
+ for(const cells of [
+  [['شرح','T12','T16'],['وزن کل به تفکیک سایز(کیلوگرم)','10','']],
+  [['شرح','T12','T16'],['وزن کل به تفکیک سایز','10','5']],
+  [['شرح','T12','T16'],['unrecognized','2','3'],['وزن کل به تفکیک سایز(کیلوگرم)','10','5']],
+  [['شرح','T12','T12'],['وزن کل به تفکیک سایز(کیلوگرم)','10','5']]
+ ])assert.equal(r.summarize({sheets:[make(cells)]}).pending,true);
+});

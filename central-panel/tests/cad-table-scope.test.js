@@ -21,3 +21,11 @@ test('external read-only table session permits existing SECURELOAD=0 without cha
  assert.deepEqual(scope.tableScope(off),off);assert.deepEqual(scope.verifyTableScope(response,'new-request',off),{status:'ready'});
  assert.equal(scope.verifyTableScope(reply,'new-request',off).code,'DRAWING_CHANGED');
 });
+
+test('legacy security capability is explicitly absent, not equivalent to a disabled or missing value',()=>{
+ const legacy={...expected,secureLoad:null},response={...reply,secureLoad:null};
+ assert.deepEqual(scope.tableScope(legacy),legacy);
+ assert.deepEqual(scope.verifyTableScope(response,'new-request',legacy),{status:'ready'});
+ assert.equal(scope.verifyTableScope({...response,secureLoad:0},'new-request',legacy).code,'DRAWING_CHANGED');
+ const missing={...legacy};delete missing.secureLoad;assert.equal(scope.tableScope(missing),null);
+});

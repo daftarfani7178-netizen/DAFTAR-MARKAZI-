@@ -29,18 +29,29 @@ function createRebarReports(g){
  }
  function afterSummary(s){
   const ev=g.evaluate(s),dia=h=>{const m=/^(?:t|ø|φ|d|میلگرد)\s*(\d{1,3}(?:\.\d+)?)\s*(?:mm)?$/i.exec(normalize(h));return m&&Number(m[1])>0&&Number(m[1])<=100?Number(m[1]):null};
-  const heads=s.cells.flatMap((row,i)=>{
+  let heads=s.cells.flatMap((row,i)=>{
    const headers=row.map(normalize),cols=headers.flatMap((v,c)=>dia(v)!==null?[[c,dia(v)]]:[]);
    const englishLayout=headers.includes('spec.')&&headers.includes('l/a')&&headers.includes('no.');
    return cols.length&&new Set(cols.map(a=>a[1])).size===cols.length&&(headers.some(diameter)||englishLayout)?[{i,cols,headers,englishLayout}]:[];
   });
-  if(!heads.length)return null;
+  // A separately selected AFTER summary contains size columns, but no POS
+  // or quantity/detail header. Only recognize a clear per-size weight footer.
+  // Do not treat a second summary as an extra block when detail heads exist.
+  if(!heads.length){
+   const candidates=s.cells.flatMap((row,i)=>{
+    const headers=row.map(normalize),cols=headers.flatMap((v,c)=>dia(v)!==null?[[c,dia(v)]]:[]);
+    return cols.length&&new Set(cols.map(a=>a[1])).size===cols.length?[{i,cols,headers,englishLayout:false,summaryOnly:true}]:[];
+   });
+   const explicitWeight=h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h);
+   if(candidates.length!==1||!s.cells.slice(candidates[0].i+1).some(row=>row.some(v=>explicitWeight(normalize(v)))))return null;
+   heads=candidates;
+  }
   const rows=[],errors=[],totals=[];
   for(let block=0;block<heads.length;block++){
    const result=afterBlock(heads[block],heads[block+1]?.i??s.cells.length);rows.push(...result.rows);errors.push(...result.errors);if(!result.errors.length)totals.push({kg:result.totalKg??result.rows.reduce((n,x)=>n+x.kg,0),declared:result.totalKg!==undefined});
   }
   return {rows:errors.length?[]:rows,errors,totalKg:errors.length?null:totals.reduce((a,x)=>a+x.kg,0),declared:!errors.length&&totals.some(x=>x.declared)};
-  function afterBlock({i,cols,headers,englishLayout},end){
+  function afterBlock({i,cols,headers,englishLayout,summaryOnly=false},end){
   const find=fn=>s.cells.flatMap((row,r)=>r>i&&r<end&&row.some(v=>fn(normalize(v)))?[r]:[]);
   const weights=find(h=>/وزن\s*(?:کل|مجموع).*(?:تفکیک|سایز|قطر)|(?:total\s*weight|weight\s*total).*?(?:size|diameter)/i.test(h)||
    englishLayout&&/^weig(?:ht|th)\s*\((?:kg|t)\)$/.test(h));
@@ -52,12 +63,16 @@ function createRebarReports(g){
   if(!factor)return {rows:[],errors:[{row:wr+1,error:'واحد وزن تفکیکی مشخص نیست.'}]};
   try{
    const number=(r,c,blank=false)=>{const v=ev(r,c);if(String(v).trim()===''&&blank)return 0;if(String(v).trim()==='')throw Error('سلول جمع خالی است');const n=g.num(normalize(v).replace(/[,٬]/g,''));if(!Number.isFinite(n)||n<0)throw Error('جمع نامعتبر');return n};
+   if(summaryOnly){
+    if(lr.length>1||mr.length>1)throw Error('ردیف طول کل یا وزن واحد در خلاصه یکتا نیست.');
+    for(let y=i+1;y<wr;y++)if(!lr.includes(y)&&!mr.includes(y)&&s.cells[y].some(v=>String(v).trim()))throw Error('ساختار جدول خلاصه مستقل نامشخص است.');
+   }
    const result=cols.map(([c,diameter])=>{
-    const kg=number(wr,c,true)*factor,length=lr.length===1?number(lr[0],c,true):null;
+    const kg=number(wr,c,!summaryOnly)*factor,length=lr.length===1?number(lr[0],c,!summaryOnly):null;
     if(length!==null&&mr.length===1){const m=number(mr[0],c,true);if(Math.abs(kg-length*m)>Math.max(.02,.0001*kg))throw Error('وزن تفکیکی با طول کل و وزن واحد سازگار نیست.')}
-    if(length!==null){let detail=0;for(let y=i+1;y<lr[0];y++)detail+=number(y,c,true);if(Math.abs(detail-length)>Math.max(.02,.0001*length))throw Error('طول کل با ریز متره سازگار نیست.')}
+    if(length!==null&&!summaryOnly){let detail=0;for(let y=i+1;y<lr[0];y++)detail+=number(y,c,true);if(Math.abs(detail-length)>Math.max(.02,.0001*length))throw Error('طول کل با ریز متره سازگار نیست.')}
     let pieces=null;
-    if(lr.length===1&&ds.length===1&&qs.length===1){
+    if(!summaryOnly&&lr.length===1&&ds.length===1&&qs.length===1){
      pieces=0;
      for(let y=i+1;y<lr[0];y++){
       const line=number(y,c,true);if(!line)continue;

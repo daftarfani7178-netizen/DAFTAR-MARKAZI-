@@ -21,3 +21,10 @@ test('LISP source respects native load policy and supports legacy file open',()=
   assert.doesNotMatch(main,/SECURELOAD/i);
   assert.match(main,/LISP_LOAD_BLOCKED/);
 });
+
+test('central table tools only expose direct CAD action, not standalone LISP import',()=>{
+ const grid=fs.readFileSync(new URL('../desktop/rebar-grid.cjs',import.meta.url),'utf8');
+ assert.doesNotMatch(grid,/ورود فایل لیسپ JSON/);
+ assert.match(grid,/gridCadRead\(/);
+ assert.match(grid,/gridCadVerify\(/);
+});
