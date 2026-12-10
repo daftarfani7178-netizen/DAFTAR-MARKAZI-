@@ -28,3 +28,8 @@ test('central table tools only expose direct CAD action, not standalone LISP imp
  assert.match(grid,/gridCadRead\(/);
  assert.match(grid,/gridCadVerify\(/);
 });
+
+test('tracked CAD sources do not write protected CAD variables',()=>{
+ const files=['../../3-att maker/source/Ac/Acad.cs','../../6-کوپلر/FUD-CuplerThread-src/acad.py','../../5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/main.js','../../5-حجم بتن و سطح نمایان/برنامه متره بتن (ویندوز)/resources/app/cad/MetreCAD.lsp','../cad/DM_TABLE_READ.lsp','../desktop/exact-cad-reader.cs','../desktop/exact-cad-regions.cs'];
+ for(const file of files){const source=fs.readFileSync(new URL(file,import.meta.url),'utf8');assert.doesNotMatch(source,/(?:setvar|SetVariable)\s*\(?\s*\\?["'](?:SECURELOAD|TRUSTEDPATHS|LISPSYS)/i,file)}
+});

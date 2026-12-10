@@ -7,6 +7,8 @@ on:
       - fix/cad-lisp-compatibility-2000-2027
     paths:
       - 'central-panel/**'
+      - '3-att maker/source/**'
+      - '6-کوپلر/FUD-CuplerThread-src/**'
       - '.github/workflows/phase3-regression.yml'
   workflow_dispatch:
 
@@ -62,3 +64,17 @@ jobs:
         shell: bash
         run: |
           echo 'Automated tests/build only: live AutoCAD COM, Excel rendering, full Electron application acceptance and physical input devices are not accepted by this workflow.' >> "$GITHUB_STEP_SUMMARY"
+
+  standalone-cad-source:
+    name: Standalone CAD source checks
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Coupler mock COM regression
+        run: python central-panel/tests/standalone/test_coupler_com.py
+      - name: Compile ATT Maker source (no AutoCAD required)
+        run: dotnet build "3-att maker/source/AttributeMakerApp.csproj" -c Release

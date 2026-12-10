@@ -65,3 +65,17 @@ test('AFTER line-drawn table preserves both total-label and value merges through
 });
 
 test('CAD physical order is left-to-right regardless of reversed line endpoints',()=>{const lines=[l([6,0],[0,0]),l([6,1],[0,1]),l([0,0],[0,1]),l([1,1],[1,0]),l([4,0],[4,1]),l([6,1],[6,0])],texts=[{p:[.5,.5,0],text:'POS',rotation:0},{p:[2,.5,0],text:'SHAPE',rotation:0},{p:[5,.5,0],text:'WEIGHT',rotation:0}];assert.deepEqual(cad.readCadTable({lines,texts}).cells,[['POS','SHAPE','WEIGHT']])});
+
+test('large dense line table retains dimensions and physical cell positions',()=>{
+ const rows=500,cols=50,lines=[];
+ for(let y=0;y<=rows;y++)lines.push(l([0,y],[cols,y]));
+ for(let x=0;x<=cols;x++)lines.push(l([x,0],[x,rows]));
+ const data=cad.readCadTable({lines,texts:[{p:[.5,rows-.5,0],text:'001',rotation:0},{p:[cols-.5,.5,0],text:'آخر',rotation:0}]});
+ assert.equal(data.cells.length,rows);assert.equal(data.cells[0].length,cols);
+ assert.equal(data.cells[0][0],'001');assert.equal(data.cells.at(-1).at(-1),'آخر');assert.equal(data.merges.length,0);
+});
+test('native grid can retain a 1000 row by 20 column table',()=>{
+ const cells=Array.from({length:1000},()=>Array(20).fill(''));cells[999][19]='۰۱۲';
+ const data=cad.readCadTable({native:{cells,merges:[]}});
+ assert.equal(data.cells.length,1000);assert.equal(data.cells[999][19],'۰۱۲');
+});

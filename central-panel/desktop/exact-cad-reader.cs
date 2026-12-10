@@ -56,6 +56,8 @@ internal static class ExactCadReader
         }
         try
         {
+            // Generic ROT lookup is ambiguous with multiple full AutoCAD processes.
+            if (MultipleCadProcesses()) return Reply("MULTIPLE_CAD_INSTANCES");
             dynamic application;
             try { application = Marshal.GetActiveObject("AutoCAD.Application"); }
             catch (COMException) { return Reply("NOT_CONNECTED"); }
@@ -264,6 +266,7 @@ internal static class ExactCadReader
         var texts = new List<object>();
         var figures = new List<object>();
         int figurePoints = 0;
+        int geometryTextBudget = 500000;
         foreach (object obj in selected)
         {
             dynamic e = obj;
@@ -271,7 +274,8 @@ internal static class ExactCadReader
             if (type == "AcDbTable") {
                 if (selected.Length != 1) throw new InvalidOperationException("Select a single table");
                 int nr = (int)e.Rows, nc = (int)e.Columns;
-                if (nr < 1 || nr > 500 || nc < 1 || nc > 40) throw new InvalidOperationException("Table size");
+                if (nr < 1 || nr > 2500 || nc < 1 || nc > 200 || (long)nr * nc > 20000) throw new InvalidOperationException("Table size");
+                int textBudget = 500000;
                 var cells = new List<string[]>();
                 var merges = new List<int[]>();
                 for (int r=0; r<nr; r++) {
@@ -282,7 +286,7 @@ internal static class ExactCadReader
                         if (merged && (r != r0 || c != c0)) { row[c]=""; continue; }
                         if (merged) merges.Add(new int[] {r0,c0,r1,c1});
                         row[c] = (string)e.GetText(r,c);
-                        if(row[c].Length>4000) throw new InvalidOperationException("Cell length");
+                        if(row[c].Length>4000 || (textBudget -= row[c].Length)<0) throw new InvalidOperationException("Cell length or table text budget");
                     }
                     cells.Add(row);
                 }
@@ -304,7 +308,7 @@ internal static class ExactCadReader
             else if(type=="AcDbText"||type=="AcDbMText"){
                 object lo=null,hi=null;e.GetBoundingBox(ref lo,ref hi);var a=Point(lo);var b=Point(hi);
                 string text=(string)e.TextString;
-                if(text.Length>4000)throw new InvalidOperationException("Cell length");
+                if(text.Length>4000 || (geometryTextBudget -= text.Length)<0)throw new InvalidOperationException("Cell length or table text budget");
                 texts.Add(new {p=new double[]{(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2},text,rotation=(double)e.Rotation, multiline=type=="AcDbMText"});
             }
             else if(type == "AcDbBlockReference")
@@ -537,6 +541,21 @@ internal static class ExactCadReader
 
     // EffectiveName is a newer API (dynamic blocks, AutoCAD 2006).
     // On older releases ordinary block Name is the correct identity.
+    private static bool MultipleCadProcesses()
+    {
+        int session;
+        using (var self = System.Diagnostics.Process.GetCurrentProcess()) session = self.SessionId;
+        var processes = System.Diagnostics.Process.GetProcessesByName("acad");
+        int count = 0;
+        try {
+            foreach (var process in processes) {
+                try { if (!process.HasExited && process.SessionId == session) count++; }
+                catch (InvalidOperationException) { }
+            }
+            return count > 1;
+        } finally { foreach (var process in processes) process.Dispose(); }
+    }
+
     private static string BlockDisplayName(object value, string version)
     {
         dynamic entity = value;

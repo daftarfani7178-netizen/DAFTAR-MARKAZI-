@@ -31,6 +31,7 @@ function installConcreteCad() {
   const instructions = 'بعد از زدن «اتومتره»، اشیا را در AutoCAD انتخاب کنید و Enter بزنید. برای لغو از Esc استفاده کنید.';
   const errors = {
     NOT_CONNECTED: 'AutoCAD باز یا در دسترس نیست.', NO_DRAWING: 'در AutoCAD نقشه‌ای باز نیست.',
+    MULTIPLE_CAD_INSTANCES: 'چند نمونه AutoCAD باز است؛ فقط نمونه موردنظر را باز نگه دارید.',
     UNSAVED_DRAWING: 'نقشهٔ باز باید قبلاً ذخیره شده باشد.', UNSAFE_SECURELOAD: 'مقدار SECURELOAD باید ۱ یا ۲ باشد.',
     BUSY: 'AutoCAD یا برداشت قبلی مشغول است. پس از پایان فرمان دوباره تلاش کنید.',
     TIMEOUT: 'AutoCAD در مهلت مقرر پاسخ نداد.', READER_MISSING: 'خوانندهٔ اتصال در دسترس نیست. پنل را دوباره اجرا کنید.',

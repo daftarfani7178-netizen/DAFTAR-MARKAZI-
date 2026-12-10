@@ -14,6 +14,8 @@ import win32com.client as win32
 from win32com.client import VARIANT, dynamic
 
 RPC_E_CALL_REJECTED = -2147418111
+RPC_E_SERVERCALL_RETRYLATER = -2147417846
+MK_E_UNAVAILABLE = -2147221021
 
 ACAD_PROGID = "AutoCAD.Application"
 
@@ -36,7 +38,7 @@ def _retry(fn, tries=90, delay=0.1):
         except pythoncom.com_error as exc:
             STATS['com'] += 1
             last = exc
-            if exc.hresult == RPC_E_CALL_REJECTED:
+            if exc.hresult in (RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER):
                 time.sleep(delay)
                 continue
             raise
@@ -77,9 +79,11 @@ def get_app(launch=False):
     try:
         raw = _retry(lambda: pythoncom.GetActiveObject(ACAD_PROGID))
         return _wrap(raw)
-    except Exception:
+    except pythoncom.com_error as exc:
+        if exc.hresult != MK_E_UNAVAILABLE:
+            raise
         if not launch:
-            raise AcadError("اتوکد باز نیست. اول اتوکد را باز کنید.")
+            raise AcadError("اتوکد باز نیست. اول اتوکد را باز کنید.") from exc
         clsid = pythoncom.CLSIDFromProgID(ACAD_PROGID)
         raw = _retry(lambda: pythoncom.CoCreateInstance(
             clsid, None, pythoncom.CLSCTX_LOCAL_SERVER, pythoncom.IID_IDispatch))

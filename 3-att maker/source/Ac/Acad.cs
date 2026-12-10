@@ -118,6 +118,8 @@ namespace AttributeMakerApp.Ac
         public event Action<bool> PickStateChanged;
 
         int _hwnd;
+        Thread _pickWorker;
+        bool _pickInProgress;
 
         void CacheHwnd()
         {
@@ -163,10 +165,20 @@ namespace AttributeMakerApp.Ac
         /// </summary>
         bool RunPickOffThread(string lisp, int timeoutMs)
         {
+            if (_pickInProgress || (_pickWorker != null && _pickWorker.IsAlive)) { LastError = "عملیات انتخاب قبلی هنوز در حال اجراست."; return false; }
             CancelRequested = false;
             LastError = "";
             Exception err = null;
             CacheHwnd();
+            long expectedApp, expectedDoc;
+            string expectedName;
+            try {
+                expectedApp = Convert.ToInt64((object)_app.HWND);
+                dynamic target = _app.ActiveDocument;
+                expectedDoc = Convert.ToInt64((object)target.HWND);
+                expectedName = (string)target.FullName;
+            } catch (Exception ex) { LastError = ex.Message; return false; }
+            _pickInProgress = true;
 
             var onPick = PickStateChanged;
             if (onPick != null) { try { onPick(true); } catch { } }
@@ -180,6 +192,9 @@ namespace AttributeMakerApp.Ac
                     {
                         dynamic app = Marshal.GetActiveObject("AutoCAD.Application");
                         dynamic doc = app.ActiveDocument;
+                        if (CancelRequested) throw new OperationCanceledException();
+                        if (Convert.ToInt64((object)app.HWND) != expectedApp || Convert.ToInt64((object)doc.HWND) != expectedDoc || !String.Equals((string)doc.FullName, expectedName, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidOperationException("نقشه یا نمونه اتوکد تغییر کرده است.");
                         doc.SendCommand(lisp);
                         return null;
                     }, 40);
@@ -192,6 +207,7 @@ namespace AttributeMakerApp.Ac
             });
             worker.SetApartmentState(ApartmentState.STA);
             worker.IsBackground = true;
+            _pickWorker = worker;
             worker.Start();
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -211,9 +227,15 @@ namespace AttributeMakerApp.Ac
             }
 
             if (onPick != null) { try { onPick(false); } catch { } }
+            _pickInProgress = false;
 
-            if (worker.IsAlive) { LastError = "اتوکد پاسخ نداد."; return false; }
+            if (worker.IsAlive) { CancelRequested = true; LastError = "اتوکد پاسخ نداد."; return false; }
             if (err != null) { LastError = err.Message; return false; }
+            if (CancelRequested) return false;
+            try {
+                dynamic actual = _app.ActiveDocument;
+                if (Convert.ToInt64((object)_app.HWND) != expectedApp || Convert.ToInt64((object)actual.HWND) != expectedDoc || !String.Equals((string)actual.FullName, expectedName, StringComparison.OrdinalIgnoreCase)) { LastError = "نقشه یا نمونه اتوکد تغییر کرده است."; return false; }
+            } catch (Exception ex) { LastError = ex.Message; return false; }
             return true;
         }
 
