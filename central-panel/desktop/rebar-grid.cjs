@@ -615,7 +615,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  libraryDialog.addEventListener('cancel',e=>{e.preventDefault();showLanding()});d.addEventListener('cancel',e=>{e.preventDefault();showLanding()});
  landing.addEventListener('cancel',e=>e.preventDefault());
  // Technical recovery remains available only in the library, pending the user's deletion decision.
- const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));const fallback=files.querySelectorAll('button');for(const b of fallback)if(b.textContent==='ورود فایل لیسپ JSON')b.remove();for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryDialog.insertBefore(backup,libraryStatus);
+ const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryDialog.insertBefore(backup,libraryStatus);
  showLanding();
 }
 function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+','+readExcelFile.toString()+','+createShapeLibrary.toString()+');'}
