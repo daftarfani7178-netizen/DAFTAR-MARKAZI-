@@ -18,3 +18,11 @@
 .takeoff-page .module-card,.takeoff-library-page .module-card{padding:18px;gap:14px}
 .collapsed .nav-subgroup{display:none}
 @media(max-width:760px){.nav-subgroup{display:none}.takeoff-grid{grid-template-columns:1fr}}
+
+.nav-group-caret{margin-inline-start:auto;display:flex;transition:transform .2s ease}.nav-group-caret svg{width:13px;height:13px}
+.nav-item[aria-expanded=true] .nav-group-caret{transform:rotate(180deg)}
+.nav-subgroup{display:grid;grid-template-rows:0fr;opacity:0;overflow:hidden;transition:grid-template-rows .22s ease,opacity .2s ease,margin .22s ease;margin-block:0;border-inline-start-color:transparent}
+.nav-subgroup.expanded{grid-template-rows:1fr;opacity:1;margin-block:3px 8px;border-inline-start-color:var(--line)}
+.nav-subgroup-content{min-height:0;overflow:hidden}
+.collapsed .nav-subgroup,.collapsed .nav-group-caret{display:none}
+@media(max-width:760px){.nav-subgroup,.nav-group-caret{display:none}}

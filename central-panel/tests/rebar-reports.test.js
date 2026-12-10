@@ -69,3 +69,9 @@ test('explicit sheet selection aggregates exact weights only from selected valid
  assert.equal(r.summarize(w,[]).pending,true);
  assert.equal(r.summarize(w,['A','C']).pending,true);
 });
+
+test('AFTER summary preserves the validated explicit final weights across blocks, not just a single detail section',()=>{
+ const a=[['Pos','سایز میلگرد','تعداد','T12'],['1','12','10','12'],['طول کل (متر طول)','','','12'],['وزن واحد(کیلوگرم)','','','0.888'],['وزن کل به تفکیک سایز(کیلوگرم)','','','10.656'],['وزن کل(کیلوگرم)','','','11 Kg.']];
+ const b=a.map(row=>row.slice());b[5][3]='11 Kg.';
+ const v=r.summarize({sheets:[make([...a,[],...b])]});assert.equal(v.pending,false);assert.equal(v.totalKg,22);assert.equal(v.declared,true);assert.ok(Math.abs(v.rows[0].kg-21.312)<1e-8);
+});
