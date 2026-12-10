@@ -168,6 +168,25 @@ async function exercise(){
  select(0,0);click(d,'خواندن جدول از AutoCAD');await tick();const dismiss=document.querySelector('.dm-grid-export[open]'),beforeDismiss=window.verified;
  dismiss.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:0,clientY:0}));await tick();
  assert(!dismiss.open&&window.verified===beforeDismiss,'Backdrop cancellation never verifies CAD preview');
+ // Replace only the destination when existing merges cross its left, right and bottom edges.
+ click(d,'+ شیت');await tick();edit(2,0,'شناسه بیرون مقصد');edit(2,3,'داده پیشین');edit(5,5,'=2+3');
+ select(2,0);extend(2,2);action('ادغام','چیدمان');
+ select(2,3);extend(2,5);action('ادغام','چیدمان');
+ select(3,2);extend(5,2);action('ادغام','چیدمان');
+ select(5,5);extend(5,6);action('ادغام','چیدمان');
+ const priorSheet=JSON.stringify(activeSheet());
+ select(1,1);click(d.querySelector('nav'),'فایل و برداشت');click(d,'خواندن جدول از AutoCAD');await tick();
+ const crossingPreview=document.querySelector('dialog.dm-grid-export[open]'),beforeCrossing=window.verified;
+ click(crossingPreview,'ثبت در جدول');await tick();
+ const crossingPrompt=document.querySelector('.dm-grid-question[open]');assert(crossingPrompt?.textContent.includes('از مرز مقصد'),'Crossing merges prompt for replacement');
+ click(crossingPrompt,'بازگشت');await tick();
+ assert(crossingPreview.open&&JSON.stringify(activeSheet())===priorSheet&&window.verified===beforeCrossing,'Declining preserves all merges and values');
+ click(crossingPreview,'ثبت در جدول');await tick();click(document.querySelector('.dm-grid-question[open]'),'تأیید');await tick();
+ assert(!crossingPreview.open&&window.verified===beforeCrossing+1,'Confirmed CAD import handles crossing merges');
+ assert(activeSheet().cells[1][1]==='POS'&&activeSheet().cells[2][3]==='12'&&cell(2,2).querySelector('svg polyline'),'CAD data starts at B2 with its geometry');
+ assert(activeSheet().cells[2][0]==='شناسه بیرون مقصد'&&activeSheet().cells[5][5]==='=2+3'&&cell(5,5).colSpan===2,'Outside values, formulas and unrelated merges are preserved');
+ assert(activeSheet().merges.map(m=>m.join(',')).sort().join(';')==='3,1,3,2;5,5,5,6','Conflicting merges open and the incoming merge is kept');
+ action('واگرد','ویرایش');assert(JSON.stringify(activeSheet())===priorSheet,'One undo restores the original sheet and merges');
  const before=document.documentElement.style.overflow;assert(d.matches(':modal')&&before==='hidden','Grid modal locks background');
  const nested=document.createElement('dialog'),scroller=document.createElement('div'),content=document.createElement('div');scroller.style.cssText='height:100px;width:240px;overflow-y:scroll;overflow-x:hidden';content.style.cssText='height:600px;width:200px';scroller.append(content);nested.append(scroller);document.body.append(nested);nested.showModal();await tick();scroller.scrollTop=20;await tick();assert(scroller.clientHeight>0&&scroller.scrollHeight>scroller.clientHeight,'Scrollable fixture layout: '+scroller.clientHeight+'/'+scroller.scrollHeight);
  const outside=new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true});document.body.dispatchEvent(outside);assert(outside.defaultPrevented,'Background wheel blocked');

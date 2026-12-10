@@ -449,15 +449,18 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
    if(r1>=g.R||c1>=g.C)throw Error('ابعاد جدول از محدوده مقصد بیرون می‌زند.');
    const occupied=sh.cells.slice(r0,r1+1).some((row,i)=>row.slice(c0,c1+1).some((v,j)=>v!==''||sh.figures[(r0+i)+','+(c0+j)]));
    const overlap=sh.merges.filter(m=>m[0]<=r1&&m[2]>=r0&&m[1]<=c1&&m[3]>=c0);
-   if(overlap.some(m=>m[0]<r0||m[1]<c0||m[2]>r1||m[3]>c1))throw Error('ادغام موجود از محدودهٔ مقصد بیرون می‌زند. ابتدا آن را باز کنید.');
+   const crossesBoundary=overlap.some(([r,c,endRow,end])=>r<r0||c<c0||endRow>r1||end>c1);
    const empty=sh.cells.every(row=>row.every(v=>v===''))&&!Object.keys(sh.figures).length&&!Object.keys(sh.styles).length;
    const pristine=empty&&!sh.merges.length;
-   const compact=pristine||empty&&overlap.length===sh.merges.length&&sh.cells.length===30&&sh.cells[0].length===12&&!Object.keys(sh.widths).length&&!Object.keys(sh.heights).length&&!sh.freeze;
+   const compact=pristine||empty&&!crossesBoundary&&overlap.length===sh.merges.length&&sh.cells.length===30&&sh.cells[0].length===12&&!Object.keys(sh.widths).length&&!Object.keys(sh.heights).length&&!sh.freeze;
    // CAD preview is already in physical left-to-right order. Adopt its page direction, never reverse stored addresses.
    const rtl=t.dir==='rtl',payload=raw;
    const merges=payload.merges.map(([r,c,endRow,end])=>[r0+r,c0+c,r0+endRow,c0+end]);
    const mergeKeys=new Set(merges.map(m=>m.join(',')));
-   if((occupied||overlap.some(m=>!mergeKeys.has(m.join(','))))&&!(await askFields('اطلاعات و ادغام‌های موجود در محدودهٔ مقصد جایگزین شوند؟',[])))return;
+   if(occupied||overlap.some(m=>!mergeKeys.has(m.join(',')))){
+    const prompt=crossesBoundary?'ادغام‌هایی که از مرز مقصد عبور می‌کنند باز شوند و جدول در محدودهٔ مقصد ثبت شود؟':'اطلاعات و ادغام‌های موجود در محدودهٔ مقصد جایگزین شوند؟';
+    if(!(await askFields(prompt,[])))return;
+   }
    if(!p.open||!current())throw Error(changed);
    const base=compact?{...sh,cells:g.empty(r1+1,c1+1),merges:[],widths:{},heights:{},rtl,freeze:false,freezeRows:0,freezeCols:0}:{...sh,rtl,merges:sh.merges.filter(m=>!overlap.includes(m))};
    const target=g.paste(base,...dest,payload.cells);
