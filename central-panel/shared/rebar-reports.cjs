@@ -110,7 +110,7 @@ function createRebarReports(g){
   if(data.spacerRows?.length||data.coupler)section('اسپیسر و کوپلر',['شرح','نوع','ارتفاع mm','فاصله cm','تعداد خالص','تعداد کل','قیمت تومان','هزینه تومان'],[...(data.spacerRows||[]).map(r=>[r.name,r.type,r.h,r.mode==='rib'?r.rib+' × '+r.spacer:r.sx+' × '+r.sy,r.raw,r.total,r.price,r.cost]),...(data.coupler?[['کوپلر مکانیکی','کوپلر','','',data.coupler.base,data.coupler.count,data.coupler.price,data.coupler.cost]]:[])]);
   const summary={rows:data.bySize.map(r=>({diameter:Number(r.size),kg:r.total,orderKg:r.total,length:r.lenTotal,pieces:null,equivalentBars:Math.ceil(r.lenTotal/12)})),errors:[]};
   const sh=g.validateSheet({...g.sheet('متره میلگرد'),cells:rows.map(row=>row.map(String)),styles,merges,widths,heights,rtl:true});
-  return {workbook:{version:1,sheets:[sh],active:0,project,title,location:'',reference:'',mapping:{},quickSnapshot:{model:data.t.id,rows:data.rows,reportRows:rows,parameters:state.params?.[data.t.id]||{},area:data.totalArea,waste:data.waste??state.waste,totals:data.totals,auxiliary:data.auxRows||[],spacers:data.spacerRows||[],coupler:data.coupler||{}}},summary};
+  return {workbook:{version:1,sheets:[sh],active:0,project,title,location:'',reference:'',mapping:{},quickSnapshot:{model:data.t.id,rows:data.rows,reportRows:rows,parameters:state.params||{},formState:JSON.parse(JSON.stringify(state)),area:data.totalArea,waste:data.waste??state.waste,totals:data.totals,auxiliary:data.auxRows||[],spacers:data.spacerRows||[],coupler:data.coupler||{}}},summary};
  }
  return {detect,afterSummary,summarize,sumRows,quickBook};
 }

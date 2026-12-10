@@ -143,3 +143,21 @@
 #dm-grid-dialog .dm-sheet-tabs button.dm-tab-renaming{position:relative;flex:none;box-sizing:border-box;padding:0!important;border-color:transparent!important;outline:0!important;box-shadow:inset 0 0 0 2px var(--dm-accent)!important}
 #dm-grid-dialog .dm-sheet-tabs button.dm-tab-renaming input{position:absolute;inset:2px;width:calc(100% - 4px)!important;height:calc(100% - 4px)!important;min-height:0!important;min-width:0!important;box-sizing:border-box;margin:0;padding:3px 6px!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;color:inherit!important;font:inherit!important;text-align:center;caret-color:currentColor}
 }
+
+@media screen{
+#dm-rebar-landing[open]{align-items:stretch;justify-content:flex-start;gap:18px;padding:24px 32px}
+#dm-rebar-landing .dm-rebar-intro{text-align:start;max-width:none}
+#dm-rebar-landing .dm-rebar-cards{width:100%;max-width:960px;margin:0;align-self:flex-start}
+#dm-rebar-landing .dm-rebar-card{min-height:136px;align-items:flex-start;text-align:start;padding:20px}
+#dm-grid-dialog .dm-sheet-tabs button[role=tab]{border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;outline:0!important}
+#dm-grid-dialog .dm-sheet-tabs button[role=tab].active{border-bottom-color:var(--dm-accent)!important}
+#dm-grid-dialog .dm-sheet-tabs button[role=tab]:hover,#dm-grid-dialog .dm-sheet-tabs button[role=tab]:focus-visible{border-bottom-color:var(--dm-accent)!important;background:var(--dm-hover)!important}
+#dm-grid-dialog .dm-sheet-tabs button.dm-tab-renaming{box-shadow:inset 0 0 0 2px var(--dm-accent)!important}
+#dm-library-dialog .dm-flyout{position:relative;display:inline-flex}
+#dm-library-dialog .dm-flyout>button{min-width:34px;font-size:22px;line-height:1}
+#dm-library-dialog .dm-flyout-menu{position:fixed;inset:auto;z-index:100;min-width:160px;max-width:calc(100vw - 16px);overflow:auto;background:var(--dm-surface);border:1px solid var(--dm-border);border-radius:8px;box-shadow:var(--dm-shadow);padding:5px}
+#dm-library-dialog .dm-flyout-menu[hidden]{display:none!important}
+#dm-library-dialog .dm-flyout-menu:not([hidden]){display:grid;gap:4px}
+#dm-library-dialog .dm-flyout-menu button{border-color:transparent;text-align:start}
+#dm-library-dialog .dm-library-delete{color:var(--dm-danger);border-color:var(--dm-danger)}
+}
