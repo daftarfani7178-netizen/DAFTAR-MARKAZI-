@@ -63,7 +63,9 @@ function Await-Result($operation,[type]$resultType){
 $file=Await-Result ($storage::GetFileFromPathAsync($env:DM_PDF_INPUT)) $storage
 $pdf=Await-Result ($pdfType::LoadFromFileAsync($file)) $pdfType
 if($pdf.PageCount -lt 1 -or $pdf.IsPasswordProtected){throw 'PDF empty or encrypted'}
-$page=$pdf.GetPage(0)
+$index=[int]$env:DM_PDF_PAGE
+if($index -lt 0 -or $index -ge $pdf.PageCount){throw 'PDF page out of range'}
+$page=$pdf.GetPage([uint32]$index)
 $stream=[Windows.Storage.Streams.InMemoryRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]::new()
 try{
  $options=[Windows.Data.Pdf.PdfPageRenderOptions,Windows.Data.Pdf,ContentType=WindowsRuntime]::new()
@@ -86,12 +88,13 @@ try{
  }finally{$reader.Dispose()}
 }finally{$stream.Dispose();$page.Dispose()}
 `;
-async function rasterizePdf(input,output){
+async function rasterizePdf(input,output,page=0){
+ if(!Number.isInteger(page)||page<0||page>=200)throw Error('شماره صفحه معتبر نیست.');
  if(process.platform!=='win32')throw Error('قالب PDF مستقیم در این سیستم پشتیبانی نمی‌شود؛ تصویر PNG یا JPG سربرگ را وارد کنید.');
  const exe=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
  const command=Buffer.from(renderScript,'utf16le').toString('base64');
  try{
-  await new Promise((resolve,reject)=>execFile(exe,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',command],{windowsHide:true,timeout:25000,maxBuffer:128*1024,env:{...process.env,DM_PDF_INPUT:input,DM_PDF_OUTPUT:output}},(e,stdout,stderr)=>e?reject(Error((stderr||e.message).slice(0,2000))):resolve()));
+  await new Promise((resolve,reject)=>execFile(exe,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',command],{windowsHide:true,timeout:25000,maxBuffer:128*1024,env:{...process.env,DM_PDF_INPUT:input,DM_PDF_OUTPUT:output,DM_PDF_PAGE:String(page)}},(e,stdout,stderr)=>e?reject(Error((stderr||e.message).slice(0,2000))):resolve()));
   const stat=await fs.stat(output);if(!stat.isFile()||stat.size>MAX)throw Error('Invalid raster');
   const bytes=await fs.readFile(output);validateTemplate(bytes,'pdf','png');return bytes;
  }catch(e){await fs.rm(output,{force:true}).catch(()=>{});throw Error('تبدیل صفحه اول قالب PDF ناموفق بود. از PDF بدون رمز یا تصویر سربرگ استفاده کنید. ('+String(e.message).slice(0,220)+')')}

@@ -104,7 +104,7 @@ function createPilots(win){
    await wc.executeJavaScript(modalLockScript(id));
    if(id==='rebar'||id==='concrete'){await wc.executeJavaScript(id==='rebar'?gridRendererScript():exactRendererScript(id));await wc.executeJavaScript(reportExportScript(id));await wc.executeJavaScript(printPreviewScript());}
    if(checklists)await wc.executeJavaScript(printPreviewScript(false));
-   if(id==='checklists-permit'||id==='correspondence')await wc.executeJavaScript(workbookPreviewScript(id));
+   if(id==='checklists-permit')await wc.executeJavaScript(workbookPreviewScript(id));
    await wc.executeJavaScript(groupedActionsScript(id));
    if(id==='correspondence')await wc.executeJavaScript(correspondenceRendererScript());
   })();

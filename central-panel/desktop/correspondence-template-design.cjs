@@ -30,11 +30,12 @@ function inspect(bytes,kind){
 }
 function settings(kind,raw={},legacyTop=1){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('تنظیمات قالب نامعتبر است.');
- const out={preserveFont:raw.preserveFont===true,mappings:[]};
+ const out={preserveFont:raw.preserveFont!==false,mappings:[]};
  if(kind==='pdf'){
   const source=raw.margins||{},m={};
   for(const [k,d] of Object.entries({top:legacyTop,right:.72,bottom:.78,left:.72})){const n=source[k]===undefined?d:Number(source[k]);if(!Number.isFinite(n)||n<.1||n>5)throw Error('حاشیه باید بین ۰٫۱ و ۵ اینچ باشد.');m[k]=n}
-  if(m.left+m.right>7.2||m.top+m.bottom>10.5)throw Error('ناحیه متن بیش از حد کوچک است.');out.margins=m;return out;
+  if(m.left+m.right>7.2||m.top+m.bottom>10.5)throw Error('ناحیه متن بیش از حد کوچک است.');out.margins=m;
+  if(raw.regions!==undefined){if(!Array.isArray(raw.regions)||raw.regions.length>60)throw Error('ناحیه‌های PDF معتبر نیستند.');out.regions=raw.regions.map(region=>{if(!region||!FIELDS.includes(region.field)||!Number.isInteger(region.page)||region.page<0||region.page>=200)throw Error('فیلد یا صفحه PDF معتبر نیست.');const r={field:region.field,page:region.page};for(const k of ['x','y','w','h']){const n=Number(region[k]);if(!Number.isFinite(n)||n<0||n>1)throw Error('مختصات ناحیه PDF معتبر نیست.');r[k]=n}if(r.w<.02||r.h<.01||r.x+r.w>1.000001||r.y+r.h>1.000001)throw Error('ناحیه متن باید داخل صفحه باشد.');r.fontSize=Number(region.fontSize??12);if(!Number.isFinite(r.fontSize)||r.fontSize<6||r.fontSize>48)throw Error('اندازه فونت PDF معتبر نیست.');return r});for(let i=0;i<out.regions.length;i++)for(let j=0;j<i;j++){const a=out.regions[i],b=out.regions[j];if(a.page===b.page&&a.x<b.x+b.w-1e-6&&b.x<a.x+a.w-1e-6&&a.y<b.y+b.h-1e-6&&b.y<a.y+a.h-1e-6)throw Error('ناحیه‌های متن PDF هم‌پوشانی دارند.')}}return out;
  }
  if(!['docx','xlsx'].includes(kind)||!Array.isArray(raw.mappings||[])||(raw.mappings||[]).length>FIELDS.length)throw Error('نگاشت قالب نامعتبر است.');
  const used=new Set(),fields=new Set();
