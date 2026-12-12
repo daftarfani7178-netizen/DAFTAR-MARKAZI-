@@ -33,3 +33,9 @@ test('Word body tables are native editable tables, with inherited source font an
  const out=fill.fillOfficeTemplate(source,'docx',{blocks:[{t:'table',rows:[[{text:'Header',header:true},{text:'Value'}],[{text:'Persian فارسی'},{text:'123'}]]}]},{'متن':'Header | Value\nPersian فارسی | 123'},zip),x=xml(out,part);
  assert.match(x,/Before[\s\S]*<w:tbl>[\s\S]*<w:tr>[\s\S]*<w:tc>[\s\S]*CompanyFont[\s\S]*Header[\s\S]*<\/w:tbl>[\s\S]*After/);assert.equal([...x.matchAll(/<w:tc>/g)].length,4);assert.doesNotMatch(x,/Header \| Value/);
 });
+
+test('Block-level plain text control remains a single paragraph even for a rich body',()=>{
+ const part='word/document.xml',source=pack({[part]:'<w:document><w:body><w:sdt><w:sdtPr><w:tag w:val="DM_Body"/><w:text w:multiLine="1"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>placeholder</w:t></w:r></w:p></w:sdtContent></w:sdt></w:body></w:document>'});
+ const bytes=fill.fillOfficeTemplate(source,'docx',{blocks:[{t:'p',runs:[{text:'one'}]},{t:'table',rows:[[{text:'two'}]]}]},{'متن':'one\ntwo'},zip),x=xml(bytes,part);
+ assert.match(x,/one<\/w:t><w:br\/><w:t xml:space="preserve">two/);assert.equal([...x.matchAll(/<w:p>/g)].length,1);assert.doesNotMatch(x,/<w:tbl>|__DM_PLAIN_BODY__/);
+});

@@ -16,15 +16,15 @@ function rewriteTextNode(node,tag,text){
 // A token can span runs of a single logical paragraph/string, never two
 // paragraphs or cells. All matches are found in the original text, so user
 // values containing {{...}} are literal and never substituted again.
-function fillContainer(xml,tag,values,allowBody=true){
- const nodes=textNodes(xml,tag),original=nodes.map(n=>n.text),texts=original.slice(),plain=original.join(''),matches=[...plain.matchAll(/\{\{([^{}]+)\}\}/g)].filter(m=>Object.hasOwn(values,m[1])&&(allowBody||m[1]!=='متن'));
+function fillContainer(xml,tag,values,allowBody=true,plainBodyKey='متن'){
+ const nodes=textNodes(xml,tag),original=nodes.map(n=>n.text),texts=original.slice(),plain=original.join(''),matches=[...plain.matchAll(/\{\{([^{}]+)\}\}/g)].filter(m=>Object.hasOwn(values,m[1])&&(allowBody||m[1]!=='متن'&&m[1]!==plainBodyKey));
  let used=0,body=0;
  const at=pos=>{let offset=0;for(let n=0;n<original.length;n++){const end=offset+original[n].length;if(pos<end)return [n,pos-offset];offset=end}throw Error('موقعیت نشانه قالب نامعتبر است.')};
  for(const m of matches.reverse()){
   const [first,start]=at(m.index),[last,end]=at(m.index+m[0].length-1),value=String(values[m[1]]??'');
   if(first===last)texts[first]=texts[first].slice(0,start)+value+texts[first].slice(end+1);
   else{texts[first]=texts[first].slice(0,start)+value;for(let n=first+1;n<last;n++)texts[n]='';texts[last]=texts[last].slice(end+1)}
-  used++;if(m[1]==='متن')body++;
+  used++;if(m[1]==='متن'||m[1]===plainBodyKey)body++;
  }
  let cursor=0,out='';for(let i=0;i<nodes.length;i++){const n=nodes[i];out+=xml.slice(cursor,n.start)+rewriteTextNode(n,tag,texts[i]);cursor=n.end}
  return {xml:out+xml.slice(cursor),used,body};
@@ -48,12 +48,13 @@ function fillOfficeTemplate(bytes,format,doc,values,zip){
  const add=result=>{used+=result.used;body+=result.body;return result.xml};
  if(format==='docx'){
   for(const e of entries){if(!/^word\/(?:document|header\d*|footer\d*)\.xml$/.test(e.name))continue;const main=e.name==='word/document.xml';
-   const xml=markWordControls(e.data.toString('utf8'),Object.keys(values),values,main).replace(/<w:p(?=\s|>)(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g,p=>{
+   const original=e.data.toString('utf8');let plainBodyKey='__DM_PLAIN_BODY__';while(original.includes(plainBodyKey)||Object.hasOwn(values,plainBodyKey))plainBodyKey+='_';const localValues={...values,[plainBodyKey]:values['متن']??''};
+   const xml=markWordControls(original,Object.keys(values),values,main,plainBodyKey).replace(/<w:p(?=\s|>)(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g,p=>{
     const text=textNodes(p,'w:t').map(n=>n.text).join('');
     // An entire, ordinary body marker inherits the original paragraph/run
     // formatting; no central font, margin or invented letterhead.
     if(main&&text.trim()==='{{متن}}'&&!/<w:(?:drawing|pict|object|fldChar|fldSimple|instrText|sdt|hyperlink|bookmarkStart|bookmarkEnd|sectPr|commentRangeStart|commentRangeEnd|numPr)\b/i.test(p)){used++;body++;return richWordParagraph(p,doc.blocks)}
-    return add(fillContainer(p,'w:t',values,main));
+    return add(fillContainer(p,'w:t',localValues,main,plainBodyKey));
    });e.data=Buffer.from(xml);
   }
  }else if(format==='xlsx'){

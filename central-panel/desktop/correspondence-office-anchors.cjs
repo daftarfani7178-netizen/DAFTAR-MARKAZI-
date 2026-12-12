@@ -32,12 +32,12 @@ function wordControls(xml,fields){
  }
  return out.sort((a,b)=>a.at-b.at);
 }
-function markWordControls(xml,fields,values,main){
+function markWordControls(xml,fields,values,main,plainBodyKey='متن'){
  const controls=wordControls(xml,fields);
  for(const c of controls){if(!c.supported||!main&&c.field==='متن')throw Error('کنترل Word '+c.name+' برای تکمیل داخلی پشتیبانی نمی‌شود؛ از برنامه اصلی استفاده کنید.');if(c.plain&&!c.multiline&&/[\r\n]/.test(String(values[c.field]??'')))throw Error('کنترل Word '+c.name+' تک‌خطی است؛ حالت چندخطی را فعال کنید.')}
  for(const c of controls.reverse()){
   let first=true;
-  const content=c.content.replace(/<w:t(?=\s|>)(?:\s[^>]*)?>[\s\S]*?<\/w:t>/g,()=>{const v=first?esc('{{'+c.field+'}}'):'';first=false;return '<w:t xml:space="preserve">'+v+'</w:t>'});
+  const content=c.content.replace(/<w:t(?=\s|>)(?:\s[^>]*)?>[\s\S]*?<\/w:t>/g,()=>{const v=first?esc('{{'+(c.plain&&c.field==='متن'?plainBodyKey:c.field)+'}}'):'';first=false;return '<w:t xml:space="preserve">'+v+'</w:t>'});
   const pr=c.pr.replace(/<w:showingPlcHdr(?=\s|\/|>)[^>]*\/>|<w:showingPlcHdr(?=\s|>)[^>]*>[\s\S]*?<\/w:showingPlcHdr>/g,'');
   const next=c.raw.replace(c.pr,()=>pr).replace(c.content,()=>content);xml=xml.slice(0,c.at)+next+xml.slice(c.end);
  }
