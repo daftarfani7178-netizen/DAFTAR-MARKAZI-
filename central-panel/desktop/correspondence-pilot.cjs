@@ -226,7 +226,7 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  async function managerStart({templateId,doc}={}){
   if(!docOk(doc)||!String(doc.fields.subject||'').trim())return error('موضوع مکاتبه را برای نام‌گذاری و دسته‌بندی وارد کنید.');
   const t=await findTemplate(templateId);if(!t||!manager.allowed.includes(t.kind)||!usable(t,doc))return error('قالب Office معتبر نیست.');
-  const ds=await list(draftIndex);if(ds.length>=20)return error('ابتدا یکی از پیش‌نویس‌ها را نهایی کنید.');
+  const ds=await activeDrafts();if(ds.length>=20)return error('ابتدا یکی از پیش‌نویس‌ها را نهایی کنید.');
   if(t.nativeOnly&&['dot','dotm','xlt','xltm','ott','ots'].includes(t.ext))return error('برای صدور از این قالب قدیمی یا ماکرودار، ابتدا آن را در Office به‌صورت DOCX/XLSX بدون ماکرو ذخیره و وارد کنید.');
   const cleanDoc={kind:doc.kind,subKind:doc.subKind||null,fields:{...doc.fields},blocks:[]};
   const bytes=t.nativeOnly?await readLimited(tplPath(t)):await officeSource(t),ext=t.nativeOnly?t.ext:t.kind;
@@ -236,22 +236,31 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
   try{await write(draftIndex,[d,...ds])}catch(e){await fs.rm(path.dirname(draftPath(d)),{recursive:true,force:true});throw e}
   let opened;try{opened=await openDraft(d)}catch(e){opened=error(e.message)}return {...opened,draft:d,path:draftPath(d),fileName:path.basename(draftPath(d))};
  }
+ // An interruption after committing the archive but before updating the draft index
+ // must not leave hidden drafts consuming the limit or trigger repeat issuance.
+ // Only reconcile index metadata; never delete recovered working files.
+ async function activeDrafts(){
+  const ds=await list(draftIndex),archived=new Set((await list(archiveFile)).map(e=>e.draftId).filter(Boolean));
+  const active=ds.filter(d=>!d.managed||!archived.has(d.id));
+  if(active.length!==ds.length){await write(draftIndex,active);for(const d of ds)if(d.managed&&archived.has(d.id))observations.delete(d.id)}
+  return active;
+ }
  async function managerFinish(d,{hash,allowUnchanged=false,manual=false}={}){
   if(!d.managed)return error('این پیش‌نویس به مسیر مدیریت جدید تعلق ندارد.');
+  const items=await list(archiveFile),existing=items.find(e=>e.draftId===d.id);if(existing){await activeDrafts();return {ok:true,entry:existing,path:existing.path}}
   const observed=await probe(draftPath(d));if(observed.state==='busy')return error('فایل هنوز در Word یا Excel باز است.');
   if(observed.state!=='free'&&!(manual&&process.platform!=='win32'))return error('بسته بودن فایل قابل تأیید نیست؛ Office را ببندید و دوباره تلاش کنید.');
   const bytes=await readDraft(d),actualHash=digest(bytes);if(observed.hash&&observed.hash!==actualHash||hash&&hash!==actualHash)return error('فایل تغییر کرده است؛ دوباره بررسی کنید.');
   if(actualHash===d.initialHash&&!allowUnchanged)return {ok:false,unchanged:true};
-  const items=await list(archiveFile),existing=items.find(e=>e.draftId===d.id);if(existing)return {ok:true,entry:existing,path:existing.path};
   const meta=lib('compose').compose(d.doc),ext=draftExt(d),dir=await folder();
   await checkOutputTarget(path.join(dir,'dm-output-check-'+id()+'.'+ext));
   const target=await manager.uniqueWrite(dir,d.baseName,ext,bytes);
-  try{if(d.nativeOnly&&process.platform==='win32')await fs.writeFile(target+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');const entry={id:id(),kind:d.doc.kind,subKind:d.doc.subKind,kindLabel:meta.kindLabel,title:d.doc.fields.subject,subtitle:meta.subtitle||'',number:d.doc.fields.number||'',date:d.doc.fields.date||'',format:d.format,ext,path:target,fileName:path.basename(target),size:bytes.length,createdAt:new Date().toISOString(),templateId:d.templateId,templateName:d.templateName,doc:d.doc,externalEdited:true,managed:true,draftId:d.id};
+  try{if(d.nativeOnly&&process.platform==='win32')await fs.writeFile(target+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');const entry={id:id(),kind:d.doc.kind,subKind:d.doc.subKind,kindLabel:meta.kindLabel,title:d.doc.fields.subject,subtitle:meta.subtitle||'',number:d.doc.fields.number||'',date:d.doc.fields.date||'',format:d.format,ext,nativeOnly:d.nativeOnly===true,path:target,fileName:path.basename(target),size:bytes.length,createdAt:new Date().toISOString(),templateId:d.templateId,templateName:d.templateName,doc:d.doc,externalEdited:true,managed:true,draftId:d.id};
    await write(archiveFile,[entry,...items]);await write(draftIndex,(await list(draftIndex)).filter(x=>x.id!==d.id));observations.delete(d.id);const finalProbe=await probe(draftPath(d));if(finalProbe.state==='free'&&finalProbe.hash===actualHash||process.platform!=='win32'&&manual){await fs.rm(draftPath(d),{force:true}).catch(()=>{});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{})}return {ok:true,entry,path:target};
   }catch(e){if(!(await list(archiveFile)).some(x=>x.draftId===d.id))await fs.rm(target,{force:true}).catch(()=>{});throw e}
  }
  async function managerPoll(){
-  const ds=(await list(draftIndex)).filter(d=>d.managed),issued=[],status=[];
+  const ds=(await activeDrafts()).filter(d=>d.managed),issued=[],status=[];
   // Poll sequentially, using exact file identity; no Office process is terminated.
   for(const d of ds){try{const observation=await probe(draftPath(d)),next=manager.nextObservation(observations.get(d.id),observation,d.initialHash);observations.set(d.id,next);if(next.ready){const r=await managerFinish(d,{hash:next.hash});if(r.ok)issued.push(r.entry);else status.push({id:d.id,state:'pending',error:r.error})}else status.push({id:d.id,state:observation.state,changed:observation.hash&&observation.hash!==d.initialHash})}catch(e){status.push({id:d.id,state:'pending',error:e.message})}}
   return {ok:true,issued,status};
