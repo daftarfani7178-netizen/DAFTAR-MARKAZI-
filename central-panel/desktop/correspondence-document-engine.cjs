@@ -18,27 +18,26 @@ $kind=$env:DM_OFFICE_KIND
 $proc=if($kind -eq 'docx'){'WINWORD'}else{'EXCEL'}
 $sid=[Diagnostics.Process]::GetCurrentProcess().SessionId
 if(@(Get-Process -Name $proc -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid}).Count -gt 0){throw 'OFFICE_BUSY: close the application before automatic preview'}
-$a=$null;$d=$null;$owned=$false;$linkSetting=$null;$askSetting=$null
+$a=$null;$d=$null;$owned=$false
 try {
  if($kind -eq 'docx'){
   $a=New-Object -ComObject Word.Application
   if($a.Documents.Count -ne 0){throw 'OFFICE_BUSY: existing documents'}
   $owned=$true
   $a.AutomationSecurity=3;$a.DisplayAlerts=0;$a.Visible=$false
-  $linkSetting=$a.Options.UpdateLinksAtOpen;$a.Options.UpdateLinksAtOpen=$false
   $d=$a.Documents.Open($env:DM_OFFICE_INPUT,$false,$true,$false)
   $d.ExportAsFixedFormat($env:DM_OFFICE_OUTPUT,17,$false,0)
  }else{
   $a=New-Object -ComObject Excel.Application
   if($a.Workbooks.Count -ne 0){throw 'OFFICE_BUSY: existing workbooks'}
   $owned=$true
-  $a.AutomationSecurity=3;$a.DisplayAlerts=$false;$a.EnableEvents=$false;$askSetting=$a.AskToUpdateLinks;$a.AskToUpdateLinks=$false;$a.Visible=$false
+  $a.AutomationSecurity=3;$a.DisplayAlerts=$false;$a.EnableEvents=$false;$a.Visible=$false
   $d=$a.Workbooks.Open($env:DM_OFFICE_INPUT,0,$true)
   $d.ExportAsFixedFormat(0,$env:DM_OFFICE_OUTPUT,0,$true,$false)
  }
 }finally{
  if($d){try{if($kind -eq 'docx'){$d.Close(0)}else{$d.Close($false)}}catch{};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($d)}catch{}}
- if($a){if($owned){try{if($null -ne $linkSetting){$a.Options.UpdateLinksAtOpen=$linkSetting};if($null -ne $askSetting){$a.AskToUpdateLinks=$askSetting}}catch{};try{$a.Quit()}catch{}};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($a)}catch{}}
+ if($a){if($owned){try{$a.Quit()}catch{}};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($a)}catch{}}
  [GC]::Collect();[GC]::WaitForPendingFinalizers()
 }
 `;
@@ -86,9 +85,9 @@ function regionBoxes(pdf,config){
 function ensurePdfSafe(pdf){
  // The original is preserved, not re-created. Signed/encrypted or active files
  // cannot be treated as writable stationery without explicit native editing.
- const form=pdf.catalog.get(PDFName.of('AcroForm'));
- if(form){let f;try{f=pdf.getForm().getFields()}catch{throw Error('ساختار فرم PDF برای تکمیل داخلی مناسب نیست.')}if(f.some(x=>x.constructor.name==='PDFSignature'))throw Error('PDF امضاشده را در برنامه اصلی ویرایش کنید.')}
- for(const key of ['OpenAction','AA'])if(pdf.catalog.get(PDFName.of(key)))throw Error('PDF دارای عمل خودکار است؛ در برنامه اصلی بررسی کنید.');
+ const form=pdf.catalog.lookupMaybe(PDFName.of('AcroForm'),require('pdf-lib').PDFDict);
+ if(form){if(form.has(PDFName.of('XFA'))||form.has(PDFName.of('SigFlags')))throw Error('PDF امضاشده یا فرم پویا را در برنامه اصلی ویرایش کنید.');let f;try{f=pdf.getForm().getFields()}catch{throw Error('ساختار فرم PDF برای تکمیل داخلی مناسب نیست.')}if(f.some(x=>x.constructor.name==='PDFSignature'))throw Error('PDF امضاشده را در برنامه اصلی ویرایش کنید.')}
+ for(const key of ['OpenAction','AA','Perms'])if(pdf.catalog.get(PDFName.of(key)))throw Error('PDF دارای عمل خودکار است؛ در برنامه اصلی بررسی کنید.');
  const names=pdf.catalog.lookupMaybe(PDFName.of('Names'),require('pdf-lib').PDFDict);
  if(names?.has(PDFName.of('JavaScript'))||names?.has(PDFName.of('EmbeddedFiles')))throw Error('PDF دارای محتوای فعال یا پیوست جاسازی‌شده است.');
 }

@@ -272,13 +272,25 @@ async function verifyTakeoffShell(win,host){
   const templatePdfOutput=path.join(root,'filled.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:templatePdfOutput});
   assert.ok((await call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true})).ok);
   assert.equal(fs.readFileSync(templatePdfOutput).subarray(0,4).toString(),'%PDF');
-  assert.ok(/\/Subtype\s*\/Image\b/.test(fs.readFileSync(templatePdfOutput).toString('latin1')),'Actual PDF includes template raster');
+  if(pdfTemplate.ext==='pdf'){
+   const {PDFDocument}=require('pdf-lib'),original=await PDFDocument.load(fs.readFileSync(pdfFile)),filled=await PDFDocument.load(fs.readFileSync(templatePdfOutput));
+   assert.deepEqual(filled.getPages().map(p=>p.getSize()),original.getPages().map(p=>p.getSize()),'Original PDF pages and dimensions preserved');
+  }else assert.ok(/\/Subtype\s*\/Image\b/.test(fs.readFileSync(templatePdfOutput).toString('latin1')),'Image letterhead includes raster');
   const archived=(await call('archiveList')).find(it=>it.path===templatePdfOutput);assert.ok(archived&&archived.templateId===pdfTemplate.id);
+  const pdoc=await call('previewDocument',{doc,format:'pdf',templateId:pdfTemplate.id});assert.ok(pdoc.ok&&pdoc.pages>=1&&!pdoc.sourceOnly);
+  const copyPdf=path.join(root,'exact-preview.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:copyPdf});assert.ok((await call('savePreviewPdf',{id:pdoc.id})).ok);
+  const finalPdf=path.join(root,'exact-final.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:finalPdf});assert.ok((await call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true})).ok);
+  assert.deepEqual(fs.readFileSync(copyPdf),fs.readFileSync(finalPdf),'Actual PDF preview bytes are the exact exported bytes');
+  await assert.rejects(()=>call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true}),/آرشیو/);
+  assert.deepEqual(fs.readFileSync(copyPdf),fs.readFileSync(finalPdf),'Existing archived version unchanged');
+  if(process.platform==='win32'){const page=await call('previewPage',{id:pdoc.id,page:0});assert.ok(page.ok&&page.dataUrl.startsWith('data:image/png;base64,'));const repeat=await call('previewPage',{id:pdoc.id,page:0});assert.equal(repeat.dataUrl,page.dataUrl);console.log('INTEGRATION_STAGE real PDF preview and exact export PASS')}
+  const duplicate=await call('tplDuplicate',{id:wordId});assert.ok(duplicate.ok&&duplicate.list.some(t=>t.id!==wordId&&t.category==='letter'&&t.name.includes('کپی')));
+  assert.ok(await correspondent.executeJavaScript("(()=>{document.querySelector('[data-view=templates]').click();document.querySelector('.dm-library-categories [data-category=letter]').click();document.querySelector('#tplTabs [data-kind=docx]').click();return !!document.querySelector('.dm-schema-sheet')&&!document.querySelector('.tpl-thumb img')&&!Array.from(document.querySelectorAll('button')).some(b=>/تکمیل متن و فیلدهای قالب|نوشتن روی قالب/.test(b.textContent))})()"),'Schematic library and only one writing editor');
   const opened=[],revealed=[],originalOpen=shell.openPath,originalReveal=shell.showItemInFolder;shell.openPath=async p=>{opened.push(p);return ''};shell.showItemInFolder=p=>revealed.push(p);
   try{assert.ok((await call('archiveOpen',{id:archived.id})).ok);assert.ok((await call('archiveReveal',{id:archived.id})).ok);assert.equal((await call('openPath',path.join(root,'unregistered.pdf'))).ok,false);assert.equal(opened.length,1);assert.equal(revealed.length,1)}finally{shell.openPath=originalOpen;shell.showItemInFolder=originalReveal}
   assert.ok(await correspondent.executeJavaScript("document.documentElement.dataset.dmCorrespondence==='1'&&document.getElementById('previewFrame').getAttribute('sandbox')==='allow-same-origin'&&!!document.querySelector('.dm-add-template')"));
   const checkTheme=async mode=>{assert.equal((await pilots.update({id:'correspondence',rect:{x:0,y:0,width:1400,height:860},theme:mode})).status,'ready');return correspondent.executeJavaScript("(()=>{document.querySelector('[data-view=minutes]').click();return {paper:getComputedStyle(document.getElementById('paper')).backgroundColor,card:getComputedStyle(document.getElementById('fieldsCard')).backgroundColor,theme:document.documentElement.dataset.theme}})()")};
-  const lightCorrespondence=await checkTheme('light'),darkCorrespondence=await checkTheme('dark');assert.equal(lightCorrespondence.paper,'rgb(255, 255, 255)');assert.equal(darkCorrespondence.paper,'rgb(255, 255, 255)');assert.notEqual(lightCorrespondence.card,darkCorrespondence.card);
+  const lightCorrespondence=await checkTheme('light'),darkCorrespondence=await checkTheme('dark');assert.notEqual(lightCorrespondence.paper,darkCorrespondence.paper,'Writing surface follows central theme');assert.equal(lightCorrespondence.paper,lightCorrespondence.card);assert.equal(darkCorrespondence.paper,darkCorrespondence.card);assert.notEqual(lightCorrespondence.card,darkCorrespondence.card);
   console.log('INTEGRATION_STAGE correspondence validated picker, actual Excel drop, filled Office and PDF templates, archive and themes PASS');
   console.log('Real font Office export PASS '+JSON.stringify({font:chosen,correspondenceXlsx:previewXlsx.length,word:fs.statSync(wordFile).size,pdf:fs.statSync(pdfFile).size}));
   console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));

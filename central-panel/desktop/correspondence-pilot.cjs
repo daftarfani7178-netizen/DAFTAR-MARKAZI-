@@ -79,7 +79,7 @@ function correspondenceHandlers(win,root){
  async function background(t){if(!t)return null;if(t.kind!=='pdf')throw Error('نوع سربرگ PDF معتبر نیست.');let b,ext=t.ext;if(ext==='pdf'){const target=pngPath(t);try{b=await readLimited(target)}catch(e){if(e.code!=='ENOENT')throw e;validateTemplate(await readLimited(tplPath(t)),'pdf','pdf',nativeImage);b=await rasterizePdf(tplPath(t),target)}ext='png'}else b=await readLimited(tplPath(t));validateTemplate(b,'pdf',ext,nativeImage);return 'data:image/'+(ext==='png'?'png':'jpeg')+';base64,'+b.toString('base64')}
  function pdfMarkup(doc,preview,bg,t){const config=design.settings('pdf',t?.design||{},t?.padTop||1);const html=lib('pdf').buildHtml(doc,preview,bg?{bg,pad:config.margins.top}:{});return bg?html.replace('</head>',design.pdfCss(config.margins)+'</head>'):html}
  async function printPdf(doc,bg,t){
-  if(t?.ext==='pdf')return documentEngine.overlayPdf(await readLimited(tplPath(t)),design.settings('pdf',t.design||{},t.padTop||1),lib('tokens').buildTokens(doc,lib('compose').compose(doc)),renderPdfRegion);
+  if(t?.ext==='pdf')return documentEngine.overlayPdf(await readLimited(tplPath(t)),design.settings('pdf',t.design||{},t.padTop||1),lib('tokens').buildTokens(doc,lib('compose').compose(doc)),(box,text)=>renderPdfRegion(box,text,doc));
   const family=await currentFamily(),html=await styledHtml(pdfMarkup(doc,false,bg,t),family);
   // No second BrowserWindow: an unattached sandboxed view renders the original HTML.
   const ses=session.fromPartition('dm-pilot-pdf');
@@ -93,12 +93,17 @@ function correspondenceHandlers(win,root){
    return await wc.printToPDF({pageSize:'A4',printBackground:true,displayHeaderFooter:!bg,headerTemplate:'<div></div>',footerTemplate:footer,margins:bg?{top:0,bottom:0,left:0,right:0}:{top:.72,bottom:.78,left:.72,right:.72},preferCSSPageSize:false,generateDocumentOutline:false});
   }finally{if(!wc.isDestroyed())wc.close()}
  }
- async function renderPdfRegion(box,text){
+ function richPdfBody(blocks,safe){
+  const runs=items=>(items||[]).map(r=>{let text=safe(r?.text||'');if(r?.b)text='<b>'+text+'</b>';if(r?.i)text='<i>'+text+'</i>';if(r?.u)text='<u>'+text+'</u>';if(r?.st)text='<s>'+text+'</s>';return text}).join('');
+  return (blocks||[]).map(b=>{if(!b)return '';if(b.t==='p'||b.t==='h'){const tag=b.t==='h'?'h3':'p';const align=['left','right','center','justify'].includes(b.align)?b.align:'right';return '<'+tag+' style="text-align:'+align+'">'+runs(b.runs)+'</'+tag+'>'}if(b.t==='ol'||b.t==='ul')return '<'+b.t+'>'+(b.items||[]).map(i=>'<li>'+runs(i.runs)+'</li>').join('')+'</'+b.t+'>';if(b.t==='table')return '<table>'+(b.rows||[]).map(r=>'<tr>'+r.map(c=>'<td>'+safe(c?.text||'')+'</td>').join('')+'</tr>').join('')+'</table>';return ''}).join('');
+ }
+ async function renderPdfRegion(box,text,doc){
   const ses=session.fromPartition('dm-pilot-pdf-region');ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));ses.setPermissionCheckHandler(()=>false);ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith('data:')&&d.url!=='about:blank'}));
   const view=new WebContentsView({webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,javascript:false,backgroundThrottling:false}}),wc=view.webContents;wc.setWindowOpenHandler(()=>({action:'deny'}));
   const safe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const family=await currentFamily(),font=await documentFontCss(family);
-  const html='<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>'+font+'@page{size:'+box.width+'pt '+box.height+'pt;margin:0}html,body{margin:0;padding:0;background:transparent;color:#111;font-family:'+JSON.stringify(family)+',sans-serif;font-size:'+box.fontSize+'pt;line-height:1.35;overflow-wrap:anywhere}body{white-space:pre-wrap}*{box-sizing:border-box}</style></head><body>'+safe(text)+'</body></html>';
+  const body=box.field==='متن'?richPdfBody(doc.blocks,safe):safe(text);
+  const html='<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>'+font+'@page{size:'+box.width+'pt '+box.height+'pt;margin:0}html,body{margin:0;padding:0;background:transparent;color:#111;font-family:'+JSON.stringify(family)+',sans-serif;font-size:'+box.fontSize+'pt;line-height:1.35;overflow-wrap:anywhere}body{white-space:pre-wrap}*{box-sizing:border-box}p,h3{margin:0 0 4pt}table{border-collapse:collapse;width:100%}td,th{border:.5pt solid #777;padding:2pt;overflow-wrap:anywhere}ul,ol{margin:0;padding-inline-start:14pt}</style></head><body>'+body+'</body></html>';
   try{await wc.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));const bytes=await wc.printToPDF({pageSize:{width:box.width/72,height:box.height/72},preferCSSPageSize:true,printBackground:false,displayHeaderFooter:false,margins:{top:0,bottom:0,left:0,right:0}});return bytes}finally{if(!wc.isDestroyed())wc.close()}
  }
  async function mappedSource(t){const bytes=await readLimited(tplPath(t));validateTemplate(bytes,t.kind,t.ext,nativeImage);const mapped=design.applyMappings(bytes,t.kind,t.design||{},lib('zip').zip);const details=validateTemplate(mapped,t.kind,t.ext,nativeImage);if(!details.hasTokens)throw Error('ابتدا محل حداقل یک فیلد را در تنظیم قالب '+(t.kind==='xlsx'?'Excel':'Word')+' مشخص کنید.');return mapped}
@@ -141,12 +146,19 @@ function correspondenceHandlers(win,root){
   if(p.cache.has(page))return p.cache.get(page);
   const data=await documentEngine.pageImage(p.pdf,page);const result={ok:true,...data};if(p.cache.size>=3)p.cache.delete(p.cache.keys().next().value);p.cache.set(page,result);return result;
  }
+ async function checkOutputTarget(target){
+  const absolute=path.resolve(target),parent=await fs.realpath(path.dirname(absolute)),actual=path.join(parent,path.basename(absolute)),normalize=p=>process.platform==='win32'?p.toLowerCase():p;
+  for(const managed of [templates,draftRoot]){const root=await fs.realpath(managed).catch(()=>path.resolve(managed)),rel=path.relative(normalize(root),normalize(actual));if(!rel||(!path.isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+path.sep)))throw Error('مسیر فایل اصلی قالب یا پیش‌نویس قابل بازنویسی نیست.');}
+  const existing=await fs.lstat(actual).catch(e=>{if(e.code==='ENOENT')return null;throw e});if(existing?.isSymbolicLink()||existing&&!existing.isFile())throw Error('مسیر خروجی معتبر نیست.');
+  for(const old of await list(archiveFile)){if(typeof old.path!=='string')continue;const resolved=await fs.realpath(old.path).catch(()=>path.resolve(old.path));if(normalize(resolved)===normalize(actual))throw Error('این نام قبلاً در آرشیو ثبت شده است؛ برای حفظ نسخه پیشین نام دیگری انتخاب کنید.')}
+  return actual;
+ }
  async function savePreviewPdf({id:key}={}){
   const p=preparedDocument;if(!p||p.id!==key||p.sourceOnly)return error('ابتدا پیش‌نمایش سند تکمیل‌شده را بسازید.');
   const prefs=await settings(),name=buildBaseName(p.doc,lib('compose').compose(p.doc),prefs.namePatterns);
   const res=await dialog.showSaveDialog(win,{title:'ذخیره PDF همان پیش‌نمایش',defaultPath:path.join(await folder(),name+'.pdf'),filters:[{name:'PDF',extensions:['pdf']}]});if(res.canceled||!res.filePath)return {ok:false,canceled:true};
   const target=path.extname(res.filePath)?res.filePath:res.filePath+'.pdf';if(path.extname(target).toLowerCase()!=='.pdf')return error('پسوند نامعتبر.');
-  await fs.writeFile(target,p.pdf);return {ok:true,path:target};
+  const actual=await checkOutputTarget(target);await fs.writeFile(actual,p.pdf);return {ok:true,path:actual};
  }
  async function exportRun(payload={}){
   const {doc,format,forceDialog,templateId}=payload;if(!docOk(doc)||!has(kinds,format))return error('bad-request');
@@ -162,7 +174,7 @@ function correspondenceHandlers(win,root){
    const res=await dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:target,filters:[{name:format.toUpperCase(),extensions:[format]}]});if(res.canceled||!res.filePath)return {ok:false,canceled:true};target=res.filePath;if(!path.extname(target))target+='.'+format;
   }else{let n=1;while(await fs.stat(target).then(()=>true).catch(e=>{if(e.code==='ENOENT')return false;throw e})){n++;target=path.join(output,name+' ('+n+').'+format)}}
   if(path.extname(target).toLowerCase()!=='.'+format)return error('پسوند فایل نامعتبر است.');
-  await fs.writeFile(target,buf);
+  target=await checkOutputTarget(target);await fs.writeFile(target,buf);
   if(payload.trial===true)return {ok:true,path:target,trial:true};
   const stat=await fs.stat(target),entry={id:id(),kind:doc.kind,subKind:doc.subKind||null,kindLabel:meta.kindLabel,title:meta.title||'بدون عنوان',subtitle:meta.subtitle||'',number:doc.fields.number||'',date:doc.fields.date||'',format,path:target,fileName:path.basename(target),size:stat.size,createdAt:new Date().toISOString(),templateId:t?.id||null,templateName:t?.name||null,doc};
   const items=await list(archiveFile);items.unshift(entry);await write(archiveFile,items);return {ok:true,path:target,entry,list:items};
@@ -199,7 +211,7 @@ function correspondenceHandlers(win,root){
   if(save.canceled||!save.filePath)return {ok:false,canceled:true};
   let target=save.filePath;if(!path.extname(target))target+='.'+d.format;
   if(path.extname(target).toLowerCase()!=='.'+d.format)return error('پسوند فایل نامعتبر است.');
-  const actual=path.resolve(target),root=await fs.realpath(draftRoot),rel=path.relative(root,actual);
+  const actual=await checkOutputTarget(target),root=await fs.realpath(draftRoot),rel=path.relative(root,actual);
   if(rel===''||(!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel)))return error('خروجی را خارج از پوشه پیش‌نویس ذخیره کنید.');
   const existing=await fs.lstat(actual).catch(e=>{if(e.code==='ENOENT')return null;throw e});if(existing?.isSymbolicLink()||existing&&!existing.isFile())return error('مسیر خروجی معتبر نیست.');
   if(digest(await readDraft(d))!==hash)return error('فایل در حال تغییر است؛ ذخیره و بسته شدن برنامه اصلی را کنترل کنید و دوباره ثبت کنید.');
