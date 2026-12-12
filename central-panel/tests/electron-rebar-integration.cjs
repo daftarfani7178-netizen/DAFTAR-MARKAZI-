@@ -193,6 +193,27 @@ async function verifyTakeoffShell(win,host){
   const addedWord=await call('tplPick',{kind:'docx'});assert.equal(addedWord.added.length,1,JSON.stringify(addedWord.errors));assert.equal(addedWord.added[0].hasBody,true);
   const wordId=addedWord.added[0].id;
   const addBytes=(kind,name,bytes)=>correspondent.executeJavaScript('window.api.tplAddBytes({kind:'+JSON.stringify(kind)+',files:[{name:'+JSON.stringify(name)+',bytes:new Uint8Array('+JSON.stringify([...bytes])+')}]})');
+  const makeTemplate=(bytes,format)=>{const e=readOfficeZip(bytes),manifest=e.find(x=>x.name==='[Content_Types].xml'),before=format==='docx'?'wordprocessingml.document.main+xml':'spreadsheetml.sheet.main+xml',after=format==='docx'?'wordprocessingml.template.main+xml':'spreadsheetml.template.main+xml';assert.ok(manifest.data.toString().includes(before));manifest.data=Buffer.from(manifest.data.toString().replace(before,after));return Buffer.from(legacyLib('zip').zip(e))};
+  const dotx=makeTemplate(wordTemplate,'docx'),xltx=makeTemplate(excelTemplate,'xlsx');
+  const dotxFile=path.join(root,'layout.DOTX');fs.writeFileSync(dotxFile,dotx);
+  dialog.showOpenDialog=async(_win,options)=>{assert.ok(options.filters[0].extensions.includes('dotx'));assert.ok(options.filters[1].extensions.includes('xlsb'));return {canceled:false,filePaths:[dotxFile]}};
+  const wordLayout=await call('tplPick',{kind:'docx'});assert.equal(wordLayout.added.length,1,JSON.stringify(wordLayout.errors));assert.equal(wordLayout.added[0].ext,'dotx');
+  const sheetLayout=await addBytes(null,'layout.XLTX',xltx);assert.equal(sheetLayout.added.length,1,JSON.stringify(sheetLayout.errors));assert.equal(sheetLayout.added[0].ext,'xltx');
+  const normalizedWord=path.join(root,'normalized-dotx.docx');dialog.showSaveDialog=async()=>({canceled:false,filePath:normalizedWord});
+  assert.ok((await call('exportRun',{doc,format:'docx',templateId:wordLayout.added[0].id,forceDialog:true})).ok);
+  const wordParts=readOfficeZip(fs.readFileSync(normalizedWord));assert.match(wordParts.find(e=>e.name==='[Content_Types].xml').data.toString(),/wordprocessingml.document.main\+xml/);assert.match(wordParts.find(e=>e.name==='word/document.xml').data.toString(),/آزمایش متن فارسی/);
+  const normalizedXlsx=Buffer.from(await call('previewWorkbook',{doc,templateId:sheetLayout.added[0].id}));assert.match(readOfficeZip(normalizedXlsx).find(e=>e.name==='[Content_Types].xml').data.toString(),/spreadsheetml.sheet.main\+xml/);
+  assert.deepEqual(fs.readFileSync(dotxFile),dotx,'Original DOTX unchanged');
+  const rtf=Buffer.from('{\\rtf1\\ansi Original layout}'),native=await addBytes(null,'old-layout.RTF',rtf);assert.equal(native.added.length,1);const nativeId=native.added[0].id;assert.equal(native.added[0].nativeOnly,true);
+  await assert.rejects(()=>call('exportRun',{doc,format:'docx',templateId:nativeId,forceDialog:true}),/برنامه اصلی/);
+  const oldNativeOpen=shell.openPath;let nativePath;
+  shell.openPath=async file=>{nativePath=file;return ''};
+  try{const d=await call('draftStart',{doc,format:'docx',templateId:nativeId,original:true});assert.ok(d.ok&&nativePath.endsWith('.rtf'));assert.deepEqual(fs.readFileSync(nativePath),rtf);
+   const edited=Buffer.from('{\\rtf1\\ansi Edited layout}');fs.writeFileSync(nativePath,edited);
+   const review=await call('draftPreview',{id:d.draft.id});assert.equal(review.ok,false);assert.ok(review.reviewHash);
+   const finalRtf=path.join(root,'native-final.rtf');dialog.showSaveDialog=async()=>({canceled:false,filePath:finalRtf});const fin=await call('draftFinish',{id:d.draft.id,reviewHash:review.reviewHash});assert.ok(fin.ok&&fin.entry.ext==='rtf');assert.deepEqual(fs.readFileSync(finalRtf),edited);assert.ok((await call('archiveOpen',{id:fin.entry.id})).ok);
+  }finally{shell.openPath=oldNativeOpen}
+  console.log('INTEGRATION_STAGE expanded Office template formats PASS');
   const bad=await addBytes('xlsx','wrong.xlsx',Buffer.from('not an Excel file'));assert.equal(bad.added.length,0);assert.equal(bad.errors.length,1);
   const noTokens=await addBytes('xlsx','without-tokens.xlsx',previewXlsx);assert.equal(noTokens.added.length,1,'Static workbook can be configured');const staticId=noTokens.added[0].id;
   await assert.rejects(()=>call('previewWorkbook',{doc,templateId:staticId}),/محل حداقل یک فیلد/);

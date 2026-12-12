@@ -49,7 +49,7 @@ function correspondenceHandlers(win,root){
     if(!kind||requestedKind&&requestedKind!==kind||!templateExtensions(kind).includes(ext))throw Error(ext==='pdf'?'در این سیستم، تصویر سربرگ PDF را وارد کنید.':'پسوند با نوع قالب انتخاب‌شده سازگار نیست.');
     if(items.filter(t=>t.kind===kind).length>=100)throw Error('limit');
     const bytes=await input.read();total+=bytes.length;if(total>32*1024*1024)throw Error('حجم مجموع فایل‌ها در هر بار ورود حداکثر ۳۲ مگابایت است.');
-    const details=validateTemplate(bytes,kind,ext,nativeImage);
+    const details=validateTemplate(bytes,kind,ext,nativeImage);if(['dotx','xltx'].includes(ext)&&!details.nativeOnly)normalizeOfficeTemplate(bytes,kind,ext,lib('zip').zip);
     entry={id:id(),kind,category,name:path.basename(file,path.extname(file)),fileName:file,ext,size:bytes.length,createdAt:new Date().toISOString(),padTop:kind==='pdf'?1:.72,...details};
     await fs.writeFile(tplPath(entry),bytes,{flag:'wx'});
     if(ext==='pdf')await rasterizePdf(tplPath(entry),pngPath(entry));
@@ -215,7 +215,7 @@ function correspondenceHandlers(win,root){
  }
  async function previewDraft({id:key}={}){
   const d=(await list(draftIndex)).find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');
-  const bytes=await readDraft(d),hash=digest(bytes);if(d.nativeOnly)return error(nativeOnlyMessage);const pdf=d.format==='pdf'?bytes:await documentEngine.officePdf(bytes,d.format);
+  const bytes=await readDraft(d),hash=digest(bytes);if(d.nativeOnly)return {...error(nativeOnlyMessage),reviewHash:hash};let pdf;try{pdf=d.format==='pdf'?bytes:await documentEngine.officePdf(bytes,d.format)}catch(e){return {...error(e.message),reviewHash:hash}}
   const count=(await documentEngine.loadPdf(pdf)).getPageCount();
   if(digest(await readDraft(d))!==hash)return error('فایل هنگام تولید پیش‌نمایش تغییر کرد. ابتدا آن را ذخیره و ببندید.');
   preparedDocument={id:id(),key:null,bytes:null,pdf,pages:count,sourceOnly:true,doc:d.doc,format:d.format,templateId:d.templateId,cache:new Map(),draftId:d.id};
