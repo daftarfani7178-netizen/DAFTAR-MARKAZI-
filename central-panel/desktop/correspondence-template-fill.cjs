@@ -1,5 +1,6 @@
 'use strict';
 const {readOfficeZip}=require('./office-font.cjs');
+const {markWordControls}=require('./correspondence-office-anchors.cjs');
 const xmlEscape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const decode=s=>String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#x([0-9a-f]+);/gi,(_,x)=>{const n=parseInt(x,16);return n<=0x10ffff?String.fromCodePoint(n):''}).replace(/&#(\d+);/g,(_,x)=>{const n=Number(x);return n<=0x10ffff?String.fromCodePoint(n):''}).replace(/&amp;/g,'&');
 const esc=s=>{s=String(s??'');if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s))throw Error('متن حاوی کاراکتر نامعتبر XML است.');return xmlEscape(s)};
@@ -46,7 +47,7 @@ function fillOfficeTemplate(bytes,format,doc,values,zip){
  const add=result=>{used+=result.used;body+=result.body;return result.xml};
  if(format==='docx'){
   for(const e of entries){if(!/^word\/(?:document|header\d*|footer\d*)\.xml$/.test(e.name))continue;const main=e.name==='word/document.xml';
-   const xml=e.data.toString('utf8').replace(/<w:p(?=\s|>)(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g,p=>{
+   const xml=markWordControls(e.data.toString('utf8'),Object.keys(values),values,main).replace(/<w:p(?=\s|>)(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g,p=>{
     const text=textNodes(p,'w:t').map(n=>n.text).join('');
     // An entire, ordinary body marker inherits the original paragraph/run
     // formatting; no central font, margin or invented letterhead.

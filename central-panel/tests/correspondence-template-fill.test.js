@@ -18,3 +18,12 @@ test('Word and Excel tokens cannot span unrelated paragraphs or cells; unmapped 
  const out=fill.fillOfficeTemplate(source,'xlsx',{blocks:[]},{'متن':'{{موضوع}}\nline','موضوع':'Title'},zip);assert.match(xml(out,sheet),/s="7"/);assert.match(xml(out,sheet),/\{\{موضوع\}\}\nline/);assert.match(xml(out,sheet),/Title/);assert.match(xml(out,sheet),/<f>1\+2<\/f>/);
  assert.throws(()=>fill.fillOfficeTemplate(pack({'word/document.xml':'<w:p><w:r><w:t>{{موضوع}}</w:t></w:r></w:p>'}),'docx',{blocks:[]},{'متن':'missing','موضوع':'title'},zip),/محل متن/);
 });
+
+test('Word DM content controls fill in place and preserve control identity and styles',()=>{
+ const part='word/document.xml',control=(name,props,text)=>'<w:sdt><w:sdtPr><w:tag w:val="'+name+'"/><w:id w:val="123"/>'+props+'</w:sdtPr><w:sdtContent><w:r><w:rPr><w:b/></w:rPr><w:t>'+text+'</w:t></w:r></w:sdtContent></w:sdt>';
+ const source=pack({[part]:'<w:document><w:body><w:p>'+control('DM_Subject','<w:text/><w:showingPlcHdr/>','Placeholder')+'</w:p><w:p>'+control('DM_Body','<w:text w:multiLine="1"/>','Body')+'</w:p><w:p>'+control('Other','<w:text/>','Untouched')+'</w:p></w:body></w:document>'});
+ const out=fill.fillOfficeTemplate(source,'docx',{blocks:[]},{'موضوع':'{{متن}} literal','متن':'First\nSecond'},zip),x=xml(out,part);
+ assert.match(x,/DM_Subject/);assert.match(x,/\{\{متن\}\} literal/);assert.match(x,/First<\/w:t><w:br\/><w:t xml:space="preserve">Second/);assert.match(x,/Untouched/);assert.match(x,/<w:b\/>/);assert.doesNotMatch(x,/showingPlcHdr/);assert.match(xml(source,part),/Placeholder/);
+ const locked=pack({[part]:'<w:p>'+control('DM_Body','<w:lock w:val="contentLocked"/>','Body')+'</w:p>'});assert.throws(()=>fill.fillOfficeTemplate(locked,'docx',{blocks:[]},{'متن':'a'},zip),/کنترل Word/);
+ const single=pack({[part]:'<w:p>'+control('DM_Body','<w:text/>','Body')+'</w:p>'});assert.throws(()=>fill.fillOfficeTemplate(single,'docx',{blocks:[]},{'متن':'a\nb'},zip),/تک‌خطی/);
+});

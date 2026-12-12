@@ -229,6 +229,7 @@ function installCorrespondenceUI(){
   const font=make('input');font.type='checkbox';font.checked=config.preserveFont!==false;
   if(t.kind!=='pdf')row('حفظ فونت اصلی قالب',font);
   let render=()=>{},field,loc,choose;
+  if(t.kind!=='pdf'){const anchorNote=make('p',t.kind==='docx'?'کنترل‌های متنی Word با Tag مانند DM_Body، DM_Subject یا DM_Number خودکار تکمیل می‌شوند.':'محدوده‌های نام‌دار تک‌سلولی Excel مانند DM_Body، DM_Subject یا DM_Number خودکار تکمیل می‌شوند.');controls.append(anchorNote);for(const a of source.anchors||[])controls.append(make('p',a.name+' ← '+a.field+(a.supported?'':' — '+(a.reason||'پشتیبانی نمی‌شود')),'dm-template-detail'+(a.supported?'':' warn')))}
   const baseFields=result.fields.filter(f=>!config.customFields.includes(f)),fieldMenus=[];
   const refill=()=>{for(const sel of fieldMenus){const before=sel.value;sel.replaceChildren();for(const name of [...baseFields,...config.customFields]){const o=make('option',name);o.value=name;sel.append(o)}if([...sel.options].some(o=>o.value===before))sel.value=before}};
   const fieldSelect=()=>{const sel=make('select');fieldMenus.push(sel);refill();return sel};

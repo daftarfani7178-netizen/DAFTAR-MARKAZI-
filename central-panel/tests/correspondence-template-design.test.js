@@ -29,3 +29,11 @@ test('PDF margins are bounded and mapping fields and locations must be unique',(
 });
 
 test('custom fields are validated and can be mapped without changing built-in fields',()=>{const c=design.settings('docx',{customFields:['کد کنترل'],mappings:[{field:'کد کنترل',paragraph:2}]});assert.deepEqual(c.customFields,['کد کنترل']);assert.equal(c.mappings[0].field,'کد کنترل');assert.throws(()=>design.settings('docx',{customFields:['متن']}));assert.throws(()=>design.settings('pdf',{customFields:['__proto__']}));assert.throws(()=>design.settings('docx',{mappings:[{field:'Unknown',paragraph:2}]}));});
+
+test('Excel DM named ranges fill only absolute internal single cells and preserve name formulas',()=>{
+ const part='xl/worksheets/sheet1.xml',wb='xl/workbook.xml',make=formula=>pack({[wb]:'<workbook><sheets><sheet name="O&apos;Brien" r:id="rId1"/></sheets><definedNames><definedName name="DM_Body">'+formula+'</definedName><definedName name="Print_Area">ignored</definedName></definedNames></workbook>','xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',[part]:'<worksheet><sheetData><row r="1"><c r="A1" s="3"/><c r="B1"><f>1+2</f><v>3</v></c></row></sheetData></worksheet>'});
+ const source=make("'O''Brien'!$A$1"),ins=design.inspect(source,'xlsx');assert.equal(ins.anchors[0].field,'متن');assert.equal(ins.anchors[0].supported,true);
+ const out=design.applyMappings(source,'xlsx',{},zip);assert.match(xml(out,part),/r="A1" s="3" t="inlineStr"><is><t xml:space="preserve">\{\{متن\}\}/);assert.equal(xml(out,wb),xml(source,wb));assert.match(xml(out,part),/<f>1\+2<\/f>/);
+ for(const f of ["'O''Brien'!$A$1:$B$1","'[external.xlsx]O''Brien'!$A$1","'O''Brien'!$B$1"])assert.throws(()=>design.applyMappings(make(f),'xlsx',{},zip));
+ assert.throws(()=>design.applyMappings(source,'xlsx',{mappings:[{field:'متن',part,cell:'B1'}]},zip),/تکراری/);
+});

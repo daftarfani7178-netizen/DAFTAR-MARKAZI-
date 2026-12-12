@@ -1,6 +1,7 @@
 'use strict';
 const path=require('node:path');
 const {readOfficeZip}=require('./office-font.cjs');
+const anchors=require('./correspondence-office-anchors.cjs');
 const FIELDS=['شماره','تاریخ','موضوع','گیرنده','گیرنده‌عطف','نوع','پروژه','رشته','محل','شرکت','واحد','امضا','سمت','اولویت','پیوست','رونوشت','ساعت','متن'];
 const escape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const decode=s=>String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#x([0-9a-f]+);/gi,(_,x)=>{const n=parseInt(x,16);return n<=0x10ffff?String.fromCodePoint(n):''}).replace(/&#(\d+);/g,(_,x)=>{const n=Number(x);return n<=0x10ffff?String.fromCodePoint(n):''}).replace(/&amp;/g,'&');
@@ -22,10 +23,10 @@ function mergedCovered(xml,address){
  for(const m of xml.matchAll(/<mergeCell(?=\s)[^>]*\/?>/g)){const [a,b]=attr(m[0],'ref').split(':');if(!addrOK(a)||!addrOK(b))continue;const [r0,c0]=pos(a),[r1,c1]=pos(b);if(r>=r0&&r<=r1&&c>=c0&&c<=c1&&address!==a)return true}return false;
 }
 function cellInfo(raw,shared){const type=attr(raw.slice(0,raw.indexOf('>')+1),'t'),value=/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec(raw)?.[1]||'';return type==='s'?shared[Number(value)]||'':type==='inlineStr'?txt(raw,'t'):decode(value)}
-function inspect(bytes,kind){
- const es=entriesFor(bytes);
- if(kind==='docx'){const x=es.find(e=>e.name==='word/document.xml')?.data.toString('utf8')||'',p=pars(x);return {kind,paragraphs:p.slice(0,600).map((m,i)=>({index:i,text:txt(m[0],'w:t').slice(0,500),selectable:safePara(m[0])})),truncated:p.length>600}}
- if(kind==='xlsx'){const shared=[...(es.find(e=>e.name==='xl/sharedStrings.xml')?.data.toString('utf8')||'').matchAll(/<si(?:\s[^>]*)?>[\s\S]*?<\/si>/g)].map(m=>txt(m[0],'t'));return {kind,sheets:sheetParts(es).slice(0,50).map(sh=>{const x=es.find(e=>e.name===sh.part).data.toString('utf8');return {...sh,cells:[...x.matchAll(cellRE)].slice(0,3000).map(m=>({address:attr(m[0].slice(0,m[0].indexOf('>')+1),'r'),text:cellInfo(m[0],shared).slice(0,300),formula:/<f(?:\s|>|\/)/.test(m[0])})).filter(c=>addrOK(c.address)),merges:[...x.matchAll(/<mergeCell(?=\s)[^>]*\/?>/g)].slice(0,1000).map(m=>attr(m[0],'ref'))}})}}
+function inspect(bytes,kind,raw={}){
+ const es=entriesFor(bytes),fields=[...FIELDS,...(raw.customFields||[])];
+ if(kind==='docx'){const x=es.find(e=>e.name==='word/document.xml')?.data.toString('utf8')||'',p=pars(x);return {kind,paragraphs:p.slice(0,600).map((m,i)=>({index:i,text:txt(m[0],'w:t').slice(0,500),selectable:safePara(m[0])})),truncated:p.length>600,anchors:es.filter(e=>/^word\/(?:document|header\d*|footer\d*)\.xml$/.test(e.name)).flatMap(e=>anchors.wordControls(e.data.toString('utf8'),fields).map(({name,field,supported,reason})=>({name,field,supported:supported&&(e.name==='word/document.xml'||field!=='متن'),reason,part:e.name}))).slice(0,100)}}
+ if(kind==='xlsx'){const shared=[...(es.find(e=>e.name==='xl/sharedStrings.xml')?.data.toString('utf8')||'').matchAll(/<si(?:\s[^>]*)?>[\s\S]*?<\/si>/g)].map(m=>txt(m[0],'t'));return {kind,anchors:anchors.excelAnchors(es,sheetParts(es),fields).slice(0,100),sheets:sheetParts(es).slice(0,50).map(sh=>{const x=es.find(e=>e.name===sh.part).data.toString('utf8');return {...sh,cells:[...x.matchAll(cellRE)].slice(0,3000).map(m=>({address:attr(m[0].slice(0,m[0].indexOf('>')+1),'r'),text:cellInfo(m[0],shared).slice(0,300),formula:/<f(?:\s|>|\/)/.test(m[0])})).filter(c=>addrOK(c.address)),merges:[...x.matchAll(/<mergeCell(?=\s)[^>]*\/?>/g)].slice(0,1000).map(m=>attr(m[0],'ref'))}})}}
  throw Error('نوع قالب نامعتبر');
 }
 function settings(kind,raw={},legacyTop=1){
@@ -48,8 +49,10 @@ function settings(kind,raw={},legacyTop=1){
  }return out;
 }
 function applyMappings(bytes,kind,raw,zip){
- const config=settings(kind,raw);if(!config.mappings.length)return bytes;
+ const config=settings(kind,raw);
  const es=entriesFor(bytes);
+ if(kind==='xlsx'){const automatic=anchors.excelAnchors(es,sheetParts(es),[...FIELDS,...config.customFields]);const mapped=new Set(config.mappings.map(m=>m.field));const occupied=new Set(config.mappings.map(m=>m.part+':'+m.cell));for(const a of automatic){if(mapped.has(a.field)){if(config.mappings.some(m=>m.field===a.field&&m.part===a.part&&m.cell===a.cell))continue;throw Error('نگاشت تکراری فیلد '+a.field+'؛ محدوده نام‌دار و نگاشت دستی را بررسی کنید.')}if(!a.supported||!addrOK(a.cell)||occupied.has(a.part+':'+a.cell))throw Error('محدوده نام‌دار '+a.name+' معتبر یا یکتا نیست.');config.mappings.push({field:a.field,part:a.part,cell:a.cell});mapped.add(a.field);occupied.add(a.part+':'+a.cell)}}
+ if(!config.mappings.length)return bytes;
  if(kind==='docx'){
   const e=es.find(e=>e.name==='word/document.xml');let x=e.data.toString('utf8'),p=pars(x);
   const edits=config.mappings.map(m=>{const hit=p[m.paragraph];if(!hit||!safePara(hit[0]))throw Error('بند Word قابل جایگذاری نیست.');let old=hit[0],first=true;const token=escape('{{'+m.field+'}}');
