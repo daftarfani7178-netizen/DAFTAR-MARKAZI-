@@ -2,7 +2,10 @@
 const fs=require('node:fs/promises'),path=require('node:path'),{execFile}=require('node:child_process');
 const {readOfficeZip}=require('./office-font.cjs');
 const MAX=16*1024*1024;
-const extensions={docx:['docx'],xlsx:['xlsx'],pdf:['pdf','png','jpg','jpeg']};
+const extensions={docx:['docx','dotx','doc','dot','docm','dotm','rtf','odt','ott'],xlsx:['xlsx','xltx','xls','xlt','xlsm','xltm','xlsb','ods','ots'],pdf:['pdf','png','jpg','jpeg']};
+const documentExtensions=['docx','xlsx','pdf'];
+const normalizable=new Set(['docx','dotx','xlsx','xltx']);
+const nativeOnlyMessage='این فرمت در کتابخانه محفوظ است؛ برای حفظ ساختار و ماکروها، کپی آن را در برنامه اصلی باز کنید. برای تکمیل و پیش‌نمایش داخلی، یک نسخه DOCX یا XLSX بدون ماکرو ذخیره و وارد کنید.';
 const kindOf=ext=>Object.keys(extensions).find(k=>extensions[k].includes(ext));
 function imageDimensions(bytes,ext){
  if(ext==='png'){
@@ -23,8 +26,22 @@ function imageDimensions(bytes,ext){
 function validateTemplate(bytes,kind,ext,nativeImage){
  if(!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>MAX||kindOf(ext)!==kind)throw Error('نوع یا حجم قالب معتبر نیست (حداکثر ۱۶ مگابایت).');
  if(kind==='docx'||kind==='xlsx'){
-  const entries=readOfficeZip(bytes),names=new Set(entries.map(e=>e.name));
-  if(kind==='docx'&&!names.has('word/document.xml')||kind==='xlsx'&&(!names.has('xl/workbook.xml')||!names.has('xl/styles.xml')))throw Error('محتوای فایل با نوع قالب سازگار نیست.');
+  if(['doc','dot','xls','xlt'].includes(ext)){
+   if(bytes.length<512||!bytes.subarray(0,8).equals(Buffer.from('d0cf11e0a1b11ae1','hex')))throw Error('ساختار فایل باینری Office معتبر نیست.');
+   const hasStream=name=>bytes.includes(Buffer.from(name+'\0','utf16le'));
+   if(kind==='docx'?!hasStream('WordDocument'):!(hasStream('Workbook')||hasStream('Book')))throw Error('نوع سند باینری Office با پسوند سازگار نیست.');
+   return {nativeOnly:true};
+  }
+  if(ext==='rtf'){if(!/^\{\\rtf[1-9]/.test(bytes.subarray(0,16).toString('ascii')))throw Error('فایل RTF معتبر نیست.');return {nativeOnly:true}}
+  if(['odt','ott','ods','ots'].includes(ext)){
+   const entries=readOfficeZip(bytes,{opaque:true,openDocument:true}),mime=entries.find(e=>e.name==='mimetype')?.data.toString('ascii'),expected='application/vnd.oasis.opendocument.'+(kind==='docx'?'text':'spreadsheet')+(['ott','ots'].includes(ext)?'-template':'');
+   if(mime!==expected||!entries.some(e=>e.name==='content.xml'))throw Error('محتوای OpenDocument با پسوند سازگار نیست.');return {nativeOnly:true};
+  }
+  const entries=readOfficeZip(bytes,{opaque:true}),names=new Set(entries.map(e=>e.name));
+  if(kind==='docx'&&!names.has('word/document.xml')||kind==='xlsx'&&!names.has(ext==='xlsb'?'xl/workbook.bin':'xl/workbook.xml'))throw Error('محتوای فایل با نوع قالب سازگار نیست.');
+  const manifest=entries.find(e=>e.name==='[Content_Types].xml').data.toString('utf8');
+  const active=entries.some(e=>/(?:^|\/)_xmlsignatures\/|vbaProject\.bin$|activeX\/|macrosheets\//i.test(e.name))||/macroEnabled|vbaProject/i.test(manifest);
+  if(!normalizable.has(ext)||active)return {nativeOnly:true};
   if(entries.some(e=>/\.(?:xml|rels)$/i.test(e.name)&&/<!DOCTYPE|<!ENTITY/i.test(e.data.toString('utf8'))))throw Error('ساختار XML قالب معتبر نیست.');
   const sources=entries.filter(e=>kind==='docx'?/^word\/(?:document|header\d*|footer\d*)\.xml$/.test(e.name):e.name==='xl/sharedStrings.xml'||/^xl\/worksheets\/sheet\d+\.xml$/.test(e.name));
   const text=sources.map(e=>e.data.toString('utf8').replace(/<[^>]+>/g,'')).join('\n');
@@ -40,6 +57,18 @@ function validateTemplate(bytes,kind,ext,nativeImage){
  if(!w||!h||w>6000||h>6000||w*h>16000000)throw Error('ابعاد تصویر سربرگ بیش از حد مجاز است.');
  if(nativeImage){const image=nativeImage.createFromBuffer(bytes);if(image.isEmpty())throw Error('تصویر سربرگ قابل خواندن نیست.')}
  return {};
+}
+// Work on a document package, not a renamed template. Original bytes remain in the library.
+function normalizeOfficeTemplate(bytes,kind,ext,zip){
+ const v=validateTemplate(bytes,kind,ext);if(v.nativeOnly)throw Error(nativeOnlyMessage);
+ if(ext===kind)return bytes;
+ if(!['dotx','xltx'].includes(ext))throw Error(nativeOnlyMessage);
+ const entries=readOfficeZip(bytes),manifest=entries.find(e=>e.name==='[Content_Types].xml');
+ const base='application/vnd.openxmlformats-officedocument.'+(kind==='docx'?'wordprocessingml.':'spreadsheetml.');
+ const before=base+'template.main+xml',after=base+(kind==='docx'?'document':'sheet')+'.main+xml',xml=manifest.data.toString('utf8');
+ if(!xml.includes(before))throw Error('نوع محتوای قالب Office با پسوند سازگار نیست.');
+ manifest.data=Buffer.from(xml.replace(before,after));
+ return zip(entries);
 }
 // Windows' built-in PDF renderer, restricted to the selected, copied first page.
 // No script execution-policy changes, executable loading inside Office, or shell interpolation.
@@ -99,4 +128,4 @@ async function rasterizePdf(input,output,page=0){
   const bytes=await fs.readFile(output);validateTemplate(bytes,'pdf','png');return bytes;
  }catch(e){await fs.rm(output,{force:true}).catch(()=>{});throw Error('تبدیل صفحه اول قالب PDF ناموفق بود. از PDF بدون رمز یا تصویر سربرگ استفاده کنید. ('+String(e.message).slice(0,220)+')')}
 }
-module.exports={MAX,extensions,kindOf,validateTemplate,imageDimensions,rasterizePdf};
+module.exports={MAX,extensions,documentExtensions,nativeOnlyMessage,kindOf,validateTemplate,normalizeOfficeTemplate,imageDimensions,rasterizePdf};

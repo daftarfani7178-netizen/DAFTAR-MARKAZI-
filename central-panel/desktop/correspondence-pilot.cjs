@@ -3,7 +3,7 @@ const {app,dialog,WebContentsView,session,nativeImage,shell}=require('electron')
 const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto');
 const {DEFAULT_SETTINGS,DEFAULT_NAME_PATTERNS,buildBaseName}=require('./correspondence-naming.cjs');
 const {patchOfficeFont,currentFamily,styledHtml,documentFontCss}=require('./office-font.cjs');
-const {MAX,extensions:kinds,kindOf,validateTemplate,rasterizePdf}=require('./correspondence-templates.cjs');
+const {MAX,extensions:kinds,documentExtensions,nativeOnlyMessage,kindOf,validateTemplate,normalizeOfficeTemplate,rasterizePdf}=require('./correspondence-templates.cjs');
 const design=require('./correspondence-template-design.cjs');
 const {fillOfficeTemplate}=require('./correspondence-template-fill.cjs');
 const documentEngine=require('./correspondence-document-engine.cjs');
@@ -33,7 +33,7 @@ function correspondenceHandlers(win,root){
  }
  function tplPath(t){if(!/^[a-f0-9-]{36}$/.test(t.id)||!Object.values(kinds).flat().includes(t.ext))throw Error('Invalid template identity');return path.join(templates,t.id+'.'+t.ext)}
  async function findTemplate(key){return (await list(tplFile)).find(t=>t.id===key)}
- const capabilities={nativePdf:process.platform==='win32',nativeOffice:process.platform==='win32',fileDrop:true,maxBytes:MAX,templateDesign:true};
+ const capabilities={nativePdf:process.platform==='win32',nativeOffice:process.platform==='win32',fileDrop:true,maxBytes:MAX,templateDesign:true,extensions:kinds};
  const templateExtensions=kind=>kinds[kind].filter(ext=>ext!=='pdf'||capabilities.nativePdf);
  async function readLimited(file){const stat=await fs.stat(file);if(!stat.isFile()||!stat.size||stat.size>MAX)throw Error('حداکثر حجم قالب ۱۶ مگابایت است.');const bytes=await fs.readFile(file);if(!bytes.length||bytes.length>MAX)throw Error('حجم قالب نامعتبر است.');return bytes}
  const pngPath=t=>{tplPath(t);return path.join(templates,t.id+'.bg.png')};
@@ -61,10 +61,10 @@ function correspondenceHandlers(win,root){
  }
  async function pickTemplates({kind,category='shared'}={}){
   if(!has(kinds,kind))return error('نوع قالب معتبر نیست.');
-  const res=await dialog.showOpenDialog(win,{title:'انتخاب فایل قالب',properties:['openFile','multiSelections'],filters:[{name:'قالب',extensions:templateExtensions(kind)}]});
+  const res=await dialog.showOpenDialog(win,{title:'انتخاب فایل قالب',properties:['openFile','multiSelections'],filters:[{name:'قالب '+kind.toUpperCase(),extensions:templateExtensions(kind)},{name:'همه قالب‌های پشتیبانی‌شده',extensions:Object.keys(kinds).flatMap(templateExtensions)}]});
   if(res.canceled||!res.filePaths.length)return {ok:false,canceled:true};
   if(res.filePaths.length>10)return error('در هر بار حداکثر ۱۰ فایل وارد کنید.');
-  return addTemplates(res.filePaths.map(source=>({name:path.basename(source),read:()=>readLimited(source)})),kind,category);
+  return addTemplates(res.filePaths.map(source=>({name:path.basename(source),read:()=>readLimited(source)})),null,category);
  }
  async function addTemplateBytes({kind,files,category='shared'}={}){
   if(!Array.isArray(files)||!files.length||files.length>10||files.some(f=>!f||typeof f.name!=='string'||!(f.bytes instanceof Uint8Array)||!f.bytes.byteLength||f.bytes.byteLength>MAX)||files.reduce((a,f)=>a+f.bytes.byteLength,0)>32*1024*1024)return error('در هر بار حداکثر ۱۰ فایل، هر فایل ۱۶ مگابایت و مجموعاً ۳۲ مگابایت وارد کنید.');
@@ -75,7 +75,7 @@ function correspondenceHandlers(win,root){
  if(action==='category'){if(!categories.includes(payload.category))return error('دسته کتابخانه معتبر نیست.');item.category=payload.category}
  if(action==='rename')item.name=String(payload.name||'').trim().slice(0,80)||item.name;
  if(action==='pad'){const v=Number(payload.padTop);item.padTop=Number.isFinite(v)?Math.min(3,Math.max(.3,v)):1;if(item.design?.margins)item.design.margins.top=item.padTop}
- if(action==='design'){const config=design.settings(item.kind,payload.design,item.padTop||1);if(item.ext==='pdf')documentEngine.regionBoxes(await documentEngine.loadPdf(await readLimited(tplPath(item))),config);if(item.kind!=='pdf')design.applyMappings(await readLimited(tplPath(item)),item.kind,config,lib('zip').zip);item.design=config;if(config.margins)item.padTop=config.margins.top;}
+ if(action==='design'){if(item.nativeOnly)return error(nativeOnlyMessage);const config=design.settings(item.kind,payload.design,item.padTop||1);if(item.ext==='pdf')documentEngine.regionBoxes(await documentEngine.loadPdf(await readLimited(tplPath(item))),config);if(item.kind!=='pdf')design.applyMappings(await officeSource(item),item.kind,config,lib('zip').zip);item.design=config;if(config.margins)item.padTop=config.margins.top;}
  preparedWorkbook=null;preparedDocument=null;await write(tplFile,items);return {ok:true,list:items}}
  async function background(t){if(!t)return null;if(t.kind!=='pdf')throw Error('نوع سربرگ PDF معتبر نیست.');let b,ext=t.ext;if(ext==='pdf'){const target=pngPath(t);try{b=await readLimited(target)}catch(e){if(e.code!=='ENOENT')throw e;validateTemplate(await readLimited(tplPath(t)),'pdf','pdf',nativeImage);b=await rasterizePdf(tplPath(t),target)}ext='png'}else b=await readLimited(tplPath(t));validateTemplate(b,'pdf',ext,nativeImage);return 'data:image/'+(ext==='png'?'png':'jpeg')+';base64,'+b.toString('base64')}
  function pdfMarkup(doc,preview,bg,t){const config=design.settings('pdf',t?.design||{},t?.padTop||1);const html=lib('pdf').buildHtml(doc,preview,bg?{bg,pad:config.margins.top}:{});return bg?html.replace('</head>',design.pdfCss(config.margins)+'</head>'):html}
@@ -107,7 +107,8 @@ function correspondenceHandlers(win,root){
   const html='<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>'+font+'@page{size:'+box.width+'pt '+box.height+'pt;margin:0}html,body{margin:0;padding:0;background:transparent;color:#111;font-family:'+JSON.stringify(family)+',sans-serif;font-size:'+box.fontSize+'pt;line-height:1.35;overflow-wrap:anywhere}body{white-space:pre-wrap}*{box-sizing:border-box}p,h3{margin:0 0 4pt}table{border-collapse:collapse;width:100%}td,th{border:.5pt solid #777;padding:2pt;overflow-wrap:anywhere}ul,ol{margin:0;padding-inline-start:14pt}</style></head><body>'+body+'</body></html>';
   try{await wc.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));const bytes=await wc.printToPDF({pageSize:{width:box.width/72,height:box.height/72},preferCSSPageSize:true,printBackground:false,displayHeaderFooter:false,margins:{top:0,bottom:0,left:0,right:0}});return bytes}finally{if(!wc.isDestroyed())wc.close()}
  }
- async function mappedSource(t){const bytes=await readLimited(tplPath(t));validateTemplate(bytes,t.kind,t.ext,nativeImage);const mapped=design.applyMappings(bytes,t.kind,t.design||{},lib('zip').zip);validateTemplate(mapped,t.kind,t.ext,nativeImage);return mapped}
+ async function officeSource(t){if(t.nativeOnly)throw Error(nativeOnlyMessage);return normalizeOfficeTemplate(await readLimited(tplPath(t)),t.kind,t.ext,lib('zip').zip)}
+ async function mappedSource(t){const bytes=await officeSource(t);const mapped=design.applyMappings(bytes,t.kind,t.design||{},lib('zip').zip);validateTemplate(mapped,t.kind,t.kind,nativeImage);return mapped}
  function officeFont(bytes,t,family,kind){return t&&t.design?.preserveFont!==false?bytes:patchOfficeFont(bytes,family,kind)}
  async function buildWorkbook(doc,template,meta,family){
   return documentBytes(doc,'xlsx',template,family);
@@ -130,12 +131,12 @@ function correspondenceHandlers(win,root){
   return officeFont(bytes,t,family,format);
  }
  async function prepareDocument({doc,format,templateId,sourceOnly=false}={}){
-  if(!docOk(doc)||!has(kinds,format))return error('سند معتبر نیست.');
+  if(!docOk(doc)||!documentExtensions.includes(format))return error('سند معتبر نیست.');
   const t=templateId?await findTemplate(templateId):null;if(templateId&&(!t||t.kind!==format||!usable(t,doc)))return error('قالب معتبر نیست.');
   const family=await currentFamily(),key=documentKey(doc,format,t,family);
   if(!sourceOnly&&preparedDocument?.key===key)return {ok:true,id:preparedDocument.id,pages:preparedDocument.pages,sourceOnly:false};
   let bytes,pdf,original=sourceOnly===true;
-  if(original){if(!t||t.ext!==format)return error('پیش‌نمایش اصل فایل برای این قالب موجود نیست.');bytes=await readLimited(tplPath(t))}
+  if(original){if(!t||t.kind!==format||format==='pdf'&&t.ext!=='pdf')return error('پیش‌نمایش اصل فایل برای این قالب موجود نیست.');bytes=format==='pdf'?await readLimited(tplPath(t)):await officeSource(t)}
   else bytes=await documentBytes(doc,format,t,family);
   pdf=format==='pdf'?bytes:await documentEngine.officePdf(bytes,format);
   const loaded=await documentEngine.loadPdf(pdf),count=loaded.getPageCount();
@@ -170,7 +171,7 @@ function correspondenceHandlers(win,root){
   const actual=await checkOutputTarget(target);await fs.writeFile(actual,p.pdf);return {ok:true,path:actual};
  }
  async function exportRun(payload={}){
-  const {doc,format,forceDialog,templateId}=payload;if(!docOk(doc)||!has(kinds,format))return error('bad-request');
+  const {doc,format,forceDialog,templateId}=payload;if(!docOk(doc)||!documentExtensions.includes(format))return error('bad-request');
   const s=await settings(),meta=lib('compose').compose(doc),name=buildBaseName(doc,meta,s.namePatterns),t=templateId?await findTemplate(templateId):null;
   if(templateId&&(!t||t.kind!==format||!usable(t,doc)))return error('قالب معتبر نیست');
   const family=await currentFamily(),key=documentKey(doc,format,t,family);
@@ -190,30 +191,31 @@ function correspondenceHandlers(win,root){
  }
  // External editing is a copy-based session, not Office automation. The final
  // saved bytes are the editor's output; never regenerate them on return.
- const draftPath=d=>{if(!/^[a-f0-9-]{36}$/.test(d.id)||!has(kinds,d.format))throw Error('پیش‌نویس نامعتبر');return path.join(draftRoot,d.id+'.'+d.format)};
+ const draftExt=d=>d.ext||d.format;
+ const draftPath=d=>{if(!/^[a-f0-9-]{36}$/.test(d.id)||!documentExtensions.includes(d.format)||kindOf(draftExt(d))!==d.format||d.format==='pdf'&&draftExt(d)!=='pdf')throw Error('پیش‌نویس نامعتبر');return path.join(draftRoot,d.id+'.'+draftExt(d))};
  const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
  async function readDraft(d){
   const file=draftPath(d),stat=await fs.lstat(file);if(!stat.isFile()||stat.isSymbolicLink())throw Error('فایل پیش‌نویس معتبر نیست.');
   const real=await fs.realpath(file);if(path.dirname(real)!==await fs.realpath(draftRoot))throw Error('مسیر پیش‌نویس نامعتبر است.');
-  const bytes=await readLimited(real);validateTemplate(bytes,d.format,d.format,nativeImage);return bytes;
+  const bytes=await readLimited(real);validateTemplate(bytes,d.format,draftExt(d),nativeImage);return bytes;
  }
- async function openDraft(d){await readDraft(d);const result=await shell.openPath(draftPath(d));return result?error(result):{ok:true,draft:d}}
+ async function openDraft(d){await readDraft(d);const file=draftPath(d);if(d.nativeOnly&&process.platform==='win32')await fs.writeFile(file+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');const result=await shell.openPath(file);return result?error(result):{ok:true,draft:d,path:file}}
  async function startDraft({doc,format,templateId,original=false}={}){
-  if(!docOk(doc)||!has(kinds,format))return error('سند نامعتبر');
+  if(!docOk(doc)||!documentExtensions.includes(format))return error('سند نامعتبر');
   const t=templateId?await findTemplate(templateId):null;if(templateId&&(t?.kind!==format||!usable(t,doc)))return error('قالب نامعتبر یا متعلق به بخش دیگری است.');
   const drafts=await list(draftIndex);if(drafts.length>=20)return error('حداکثر ۲۰ پیش‌نویس خارجی؛ ابتدا یکی را نهایی کنید.');
-  const meta=lib('compose').compose(doc),family=await currentFamily();let bytes;
-  if(original){if(!t||t.ext!==format)return error('قالب اصلی این نوع فایل در دسترس نیست.');bytes=await readLimited(tplPath(t));}
+  const meta=lib('compose').compose(doc),family=await currentFamily();let bytes,ext=format,nativeOnly=false;
+  if(original){if(!t||t.kind!==format||format==='pdf'&&t.ext!=='pdf')return error('قالب اصلی این نوع فایل در دسترس نیست.');if(t.nativeOnly){bytes=await readLimited(tplPath(t));ext=t.ext;nativeOnly=true}else bytes=format==='pdf'?await readLimited(tplPath(t)):await officeSource(t);}
   else bytes=await documentBytes(doc,format,t,family);
-  validateTemplate(bytes,format,format,nativeImage);
-  const d={id:id(),format,doc,templateId:t?.id||null,templateName:t?.name||null,initialHash:digest(bytes),createdAt:new Date().toISOString(),original:original===true};
+  validateTemplate(bytes,format,ext,nativeImage);
+  const d={id:id(),format,ext,nativeOnly,doc,templateId:t?.id||null,templateName:t?.name||null,initialHash:digest(bytes),createdAt:new Date().toISOString(),original:original===true};
   await fs.mkdir(draftRoot,{recursive:true});await fs.writeFile(draftPath(d),bytes,{flag:'wx'});
   try{await write(draftIndex,[d,...drafts])}catch(e){await fs.rm(draftPath(d),{force:true});throw e}
   const opened=await openDraft(d);return {...opened,draft:d};
  }
  async function previewDraft({id:key}={}){
   const d=(await list(draftIndex)).find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');
-  const bytes=await readDraft(d),hash=digest(bytes),pdf=d.format==='pdf'?bytes:await documentEngine.officePdf(bytes,d.format);
+  const bytes=await readDraft(d),hash=digest(bytes);if(d.nativeOnly)return error(nativeOnlyMessage);const pdf=d.format==='pdf'?bytes:await documentEngine.officePdf(bytes,d.format);
   const count=(await documentEngine.loadPdf(pdf)).getPageCount();
   if(digest(await readDraft(d))!==hash)return error('فایل هنگام تولید پیش‌نمایش تغییر کرد. ابتدا آن را ذخیره و ببندید.');
   preparedDocument={id:id(),key:null,bytes:null,pdf,pages:count,sourceOnly:true,doc:d.doc,format:d.format,templateId:d.templateId,cache:new Map(),draftId:d.id};
@@ -226,17 +228,17 @@ function correspondenceHandlers(win,root){
   if(hash===d.initialHash&&!allowUnchanged)return {ok:false,unchanged:true};
   const doc={...d.doc,fields:{...d.doc.fields}};if(metadata!==undefined){if(!metadata||typeof metadata!=='object'||Array.isArray(metadata))return error('مشخصات نام‌گذاری نامعتبر است.');for(const k of ['subject','number','date','project','recipient'])if(Object.hasOwn(metadata,k)){if(typeof metadata[k]!=='string'||metadata[k].length>1000)return error('مشخصات نام‌گذاری نامعتبر است.');doc.fields[k]=metadata[k]}}
   const meta=lib('compose').compose(doc),prefs=await settings(),name=buildBaseName(doc,meta,prefs.namePatterns);
-  const save=await dialog.showSaveDialog(win,{title:'ثبت نهایی نسخه ویرایش‌شده',defaultPath:path.join(await folder(),name+'.'+d.format),filters:[{name:d.format.toUpperCase(),extensions:[d.format]}]});
+  const save=await dialog.showSaveDialog(win,{title:'ثبت نهایی نسخه ویرایش‌شده',defaultPath:path.join(await folder(),name+'.'+draftExt(d)),filters:[{name:draftExt(d).toUpperCase(),extensions:[draftExt(d)]}]});
   if(save.canceled||!save.filePath)return {ok:false,canceled:true};
-  let target=save.filePath;if(!path.extname(target))target+='.'+d.format;
-  if(path.extname(target).toLowerCase()!=='.'+d.format)return error('پسوند فایل نامعتبر است.');
+  let target=save.filePath;if(!path.extname(target))target+='.'+draftExt(d);
+  if(path.extname(target).toLowerCase()!=='.'+draftExt(d))return error('پسوند فایل نامعتبر است.');
   const actual=await checkOutputTarget(target),root=await fs.realpath(draftRoot),rel=path.relative(root,actual);
   if(rel===''||(!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel)))return error('خروجی را خارج از پوشه پیش‌نویس ذخیره کنید.');
   const existing=await fs.lstat(actual).catch(e=>{if(e.code==='ENOENT')return null;throw e});if(existing?.isSymbolicLink()||existing&&!existing.isFile())return error('مسیر خروجی معتبر نیست.');
   if(digest(await readDraft(d))!==hash)return error('فایل در حال تغییر است؛ ذخیره و بسته شدن برنامه اصلی را کنترل کنید و دوباره ثبت کنید.');
-  const items=await list(archiveFile),entry={id:id(),kind:doc.kind,subKind:doc.subKind||null,kindLabel:meta.kindLabel,title:meta.title||'بدون عنوان',subtitle:meta.subtitle||'',number:doc.fields.number||'',date:doc.fields.date||'',format:d.format,path:actual,fileName:path.basename(actual),size:bytes.length,createdAt:new Date().toISOString(),templateId:d.templateId,templateName:d.templateName,doc,externalEdited:true,draftId:d.id};
+  const items=await list(archiveFile),entry={id:id(),kind:doc.kind,subKind:doc.subKind||null,kindLabel:meta.kindLabel,title:meta.title||'بدون عنوان',subtitle:meta.subtitle||'',number:doc.fields.number||'',date:doc.fields.date||'',format:d.format,ext:draftExt(d),nativeOnly:d.nativeOnly===true,path:actual,fileName:path.basename(actual),size:bytes.length,createdAt:new Date().toISOString(),templateId:d.templateId,templateName:d.templateName,doc,externalEdited:true,draftId:d.id};
   if(items.some(x=>x.draftId===d.id))return error('این پیش‌نویس قبلاً ثبت شده است.');
-  await fs.writeFile(actual,bytes);await write(archiveFile,[entry,...items]);
+  await fs.writeFile(actual,bytes);if(d.nativeOnly&&process.platform==='win32')await fs.writeFile(actual+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');await write(archiveFile,[entry,...items]);
   // If cleanup fails, the archived draftId prevents duplicate registration.
   await write(draftIndex,drafts.filter(x=>x.id!==d.id));await fs.rm(draftPath(d),{force:true}).catch(()=>{});
   return {ok:true,path:actual,entry,list:[entry,...items]};
@@ -250,9 +252,9 @@ function correspondenceHandlers(win,root){
  }
  async function archiveAction(payload,mode){
   const items=await list(archiveFile),item=mode==='path'?items.find(t=>t.path===payload):items.find(t=>t.id===payload?.id);
-  if(!item||!['docx','xlsx','pdf'].includes(item.format)||typeof item.path!=='string'||!path.isAbsolute(item.path)||path.extname(item.path).toLowerCase()!=='.'+item.format)return error('فایل در آرشیو معتبر نیست.');
+  if(!item||!documentExtensions.includes(item.format)||kindOf(item.ext||item.format)!==item.format||typeof item.path!=='string'||!path.isAbsolute(item.path)||path.extname(item.path).toLowerCase()!=='.'+(item.ext||item.format))return error('فایل در آرشیو معتبر نیست.');
   const stat=await fs.lstat(item.path).catch(()=>null);if(!stat?.isFile()||stat.isSymbolicLink())return error('missing');
-  try{const actual=await fs.realpath(item.path);if(path.extname(actual).toLowerCase()!=='.'+item.format)return error('مسیر خروجی معتبر نیست.');if(mode==='reveal'){shell.showItemInFolder(actual);return {ok:true}}const result=await shell.openPath(actual);return result?error(result):{ok:true}}catch(e){return error(e.message)}
+  try{const actual=await fs.realpath(item.path);if(path.extname(actual).toLowerCase()!=='.'+(item.ext||item.format))return error('مسیر خروجی معتبر نیست.');if(mode==='reveal'){shell.showItemInFolder(actual);return {ok:true}}const result=await shell.openPath(actual);return result?error(result):{ok:true}}catch(e){return error(e.message)}
  }
  async function previewHtml(doc){
   if(!docOk(doc))throw Error('سند برای پیش‌نمایش معتبر نیست.');
@@ -271,7 +273,7 @@ function correspondenceHandlers(win,root){
  ['dialog:pickFolder',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب پوشه ذخیره خروجی‌ها',properties:['openDirectory','createDirectory'],defaultPath:await folder()});if(r.canceled||!r.filePaths.length)return null;chosenFolder=r.filePaths[0];return chosenFolder}],
  ['preview:html',previewHtml],['preview:document',prepareDocument],['preview:page',previewPage],['preview:savePdf',savePreviewPdf],['preview:openPdf',openPreviewPdf],
  ['name:preview',async ({doc,patterns}={})=>{if(!docOk(doc))return error('bad-request');return {ok:true,name:buildBaseName(doc,lib('compose').compose(doc),patterns|| (await settings()).namePatterns)}}],
- ['tpl:inspect',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');return {ok:true,template:t,fields:[...design.FIELDS,...(t.design?.customFields||[])],source:t.kind==='pdf'?{kind:'pdf',dataUrl:await background(t),pages:t.ext==='pdf'?(await documentEngine.loadPdf(await readLimited(tplPath(t)))).getPages().map(p=>({width:p.getWidth(),height:p.getHeight(),rotation:p.getRotation().angle})):null}:design.inspect(await readLimited(tplPath(t)),t.kind,t.design||{})}}],
+ ['tpl:inspect',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');return {ok:true,template:t,fields:[...design.FIELDS,...(t.design?.customFields||[])],source:t.kind==='pdf'?{kind:'pdf',dataUrl:await background(t),pages:t.ext==='pdf'?(await documentEngine.loadPdf(await readLimited(tplPath(t)))).getPages().map(p=>({width:p.getWidth(),height:p.getHeight(),rotation:p.getRotation().angle})):null}:design.inspect(await officeSource(t),t.kind,t.design||{})}}],
  ['tpl:setDesign',p=>mutateTemplate(p,'design')],['tpl:page',async ({id:key,page}={})=>{const t=await findTemplate(key);if(!t||t.ext!=='pdf')return error('قالب PDF معتبر نیست.');return {ok:true,...await documentEngine.pageImage(await readLimited(tplPath(t)),page)}}],['tpl:setCategory',p=>mutateTemplate(p,'category')],['tpl:duplicate',p=>mutateTemplate(p,'duplicate')],
  ['draft:list',async()=>{const items=await list(archiveFile);return (await list(draftIndex)).filter(d=>!items.some(e=>e.draftId===d.id)).map(({doc,...d})=>({...d,subject:doc.fields.subject||'',metadata:Object.fromEntries(['subject','number','date','project','recipient'].map(k=>[k,String(doc.fields[k]||'').slice(0,1000)]))}))}],
  ['draft:preview',previewDraft],['draft:start',startDraft],['draft:open',async ({id:key}={})=>{const d=(await list(draftIndex)).find(x=>x.id===key);return d?openDraft(d):error('پیش‌نویس یافت نشد.') }],['draft:finish',finishDraft],

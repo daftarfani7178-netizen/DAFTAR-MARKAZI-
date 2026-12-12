@@ -6,7 +6,7 @@ const {fontLibrary,validFamily}=require('./font-library.cjs');
 const {lookup}=require('./pilot-policy.cjs');
 const {zip,crc32}=require(path.resolve(__dirname,'../..',path.dirname(path.dirname(lookup('correspondence').path)),'lib/zip.js'));
 const MAX=32*1024*1024,EXPANDED=96*1024*1024;
-function readOfficeZip(input){
+function readOfficeZip(input,{opaque=false,openDocument=false}={}){
  const b=Buffer.from(input);if(b.length<22||b.length>MAX)throw Error('حجم بسته Office نامعتبر است');
  let e=b.length-22;for(;e>=Math.max(0,b.length-65557);e--)if(b.readUInt32LE(e)===0x06054b50&&e+22+b.readUInt16LE(e+20)===b.length)break;
  if(e<Math.max(0,b.length-65557)||b.readUInt16LE(e+4)||b.readUInt16LE(e+6))throw Error('بسته Office نامعتبر است');
@@ -19,12 +19,12 @@ function readOfficeZip(input){
   if(next>end||(flags&1)||![0,8].includes(method)||size>MAX||(total+=size)>EXPANDED||local+30>start||b.readUInt32LE(local)!==0x04034b50)throw Error('بخش فشرده Office نامعتبر است');
   const name=b.toString('utf8',p+46,p+46+n),ln=b.readUInt16LE(local+26),dataStart=local+30+ln+b.readUInt16LE(local+28);
   if(!name||names.has(name)||name.startsWith('/')||/[\\\x00-\x1f]/.test(name)||name.split('/').includes('..')||b.toString('utf8',local+30,local+30+ln)!==name||dataStart+packed>start||b.readUInt16LE(local+8)!==method)throw Error('نام یا موقعیت بخش Office نامعتبر است');
-  if(/(?:^|\/)_xmlsignatures\/|vbaProject\.bin$/i.test(name))throw Error('قالب امضاشده یا ماکرو‌دار برای تغییر فونت مجاز نیست');
+  if(!opaque&&/(?:^|\/)_xmlsignatures\/|vbaProject\.bin$/i.test(name))throw Error('قالب امضاشده یا ماکرو‌دار برای تغییر فونت مجاز نیست');
   const raw=b.subarray(dataStart,dataStart+packed),data=method===0?Buffer.from(raw):inflateRawSync(raw,{maxOutputLength:Math.max(1,size)});
   if(data.length!==size||crc32(data)!==crc)throw Error('صحت بخش Office تأیید نشد');
   names.add(name);entries.push({name,data});p=next;
  }
- if(p!==end||!names.has('[Content_Types].xml'))throw Error('ساختار Office نامعتبر است');
+ if(p!==end||!openDocument&&!names.has('[Content_Types].xml'))throw Error('ساختار Office نامعتبر است');
  return entries;
 }
 function patchOfficeFont(bytes,family,format){
