@@ -30,16 +30,18 @@ function inspect(bytes,kind){
 }
 function settings(kind,raw={},legacyTop=1){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('تنظیمات قالب نامعتبر است.');
- const out={preserveFont:raw.preserveFont!==false,mappings:[]};
+ const out={preserveFont:raw.preserveFont!==false,mappings:[],customFields:[]};
+ if(raw.customFields!==undefined){if(!Array.isArray(raw.customFields)||raw.customFields.length>20)throw Error('حداکثر ۲۰ فیلد اختصاصی مجاز است.');for(const name of raw.customFields){if(typeof name!=='string'||name!==name.trim()||!name||name.length>60||/[{}\x00-\x1f]/.test(name)||['__proto__','constructor','prototype'].includes(name)||FIELDS.includes(name)||out.customFields.includes(name))throw Error('نام فیلد اختصاصی نامعتبر یا تکراری است.');out.customFields.push(name)}}
+ const allowedFields=new Set([...FIELDS,...out.customFields]);
  if(kind==='pdf'){
   const source=raw.margins||{},m={};
   for(const [k,d] of Object.entries({top:legacyTop,right:.72,bottom:.78,left:.72})){const n=source[k]===undefined?d:Number(source[k]);if(!Number.isFinite(n)||n<.1||n>5)throw Error('حاشیه باید بین ۰٫۱ و ۵ اینچ باشد.');m[k]=n}
   if(m.left+m.right>7.2||m.top+m.bottom>10.5)throw Error('ناحیه متن بیش از حد کوچک است.');out.margins=m;
-  if(raw.regions!==undefined){if(!Array.isArray(raw.regions)||raw.regions.length>60)throw Error('ناحیه‌های PDF معتبر نیستند.');out.regions=raw.regions.map(region=>{if(!region||!FIELDS.includes(region.field)||!Number.isInteger(region.page)||region.page<0||region.page>=200)throw Error('فیلد یا صفحه PDF معتبر نیست.');const r={field:region.field,page:region.page};for(const k of ['x','y','w','h']){const n=Number(region[k]);if(!Number.isFinite(n)||n<0||n>1)throw Error('مختصات ناحیه PDF معتبر نیست.');r[k]=n}if(r.w<.02||r.h<.01||r.x+r.w>1.000001||r.y+r.h>1.000001)throw Error('ناحیه متن باید داخل صفحه باشد.');r.fontSize=Number(region.fontSize??12);if(!Number.isFinite(r.fontSize)||r.fontSize<6||r.fontSize>48)throw Error('اندازه فونت PDF معتبر نیست.');return r});for(let i=0;i<out.regions.length;i++)for(let j=0;j<i;j++){const a=out.regions[i],b=out.regions[j];if(a.page===b.page&&a.x<b.x+b.w-1e-6&&b.x<a.x+a.w-1e-6&&a.y<b.y+b.h-1e-6&&b.y<a.y+a.h-1e-6)throw Error('ناحیه‌های متن PDF هم‌پوشانی دارند.')}}return out;
+  if(raw.regions!==undefined){if(!Array.isArray(raw.regions)||raw.regions.length>60)throw Error('ناحیه‌های PDF معتبر نیستند.');out.regions=raw.regions.map(region=>{if(!region||!allowedFields.has(region.field)||!Number.isInteger(region.page)||region.page<0||region.page>=200)throw Error('فیلد یا صفحه PDF معتبر نیست.');const r={field:region.field,page:region.page};for(const k of ['x','y','w','h']){const n=Number(region[k]);if(!Number.isFinite(n)||n<0||n>1)throw Error('مختصات ناحیه PDF معتبر نیست.');r[k]=n}if(r.w<.02||r.h<.01||r.x+r.w>1.000001||r.y+r.h>1.000001)throw Error('ناحیه متن باید داخل صفحه باشد.');r.fontSize=Number(region.fontSize??12);if(!Number.isFinite(r.fontSize)||r.fontSize<6||r.fontSize>48)throw Error('اندازه فونت PDF معتبر نیست.');return r});for(let i=0;i<out.regions.length;i++)for(let j=0;j<i;j++){const a=out.regions[i],b=out.regions[j];if(a.page===b.page&&a.x<b.x+b.w-1e-6&&b.x<a.x+a.w-1e-6&&a.y<b.y+b.h-1e-6&&b.y<a.y+a.h-1e-6)throw Error('ناحیه‌های متن PDF هم‌پوشانی دارند.')}}return out;
  }
- if(!['docx','xlsx'].includes(kind)||!Array.isArray(raw.mappings||[])||(raw.mappings||[]).length>FIELDS.length)throw Error('نگاشت قالب نامعتبر است.');
+ if(!['docx','xlsx'].includes(kind)||!Array.isArray(raw.mappings||[])||(raw.mappings||[]).length>allowedFields.size)throw Error('نگاشت قالب نامعتبر است.');
  const used=new Set(),fields=new Set();
- for(const m of raw.mappings||[]){if(!m||!FIELDS.includes(m.field)||fields.has(m.field))throw Error('فیلد نگاشت تکراری یا نامعتبر است.');fields.add(m.field);let o;
+ for(const m of raw.mappings||[]){if(!m||!allowedFields.has(m.field)||fields.has(m.field))throw Error('فیلد نگاشت تکراری یا نامعتبر است.');fields.add(m.field);let o;
   if(kind==='docx'){if(!Number.isInteger(m.paragraph)||m.paragraph<0||m.paragraph>=600)throw Error('بند Word نامعتبر است.');o={field:m.field,paragraph:m.paragraph}}
   else{if(!/^xl\/worksheets\/sheet\d+\.xml$/.test(m.part||'')||!addrOK(m.cell||''))throw Error('نشانی سلول Excel نامعتبر است.');o={field:m.field,part:m.part,cell:m.cell}}
   const key=kind==='docx'?o.paragraph:o.part+':'+o.cell;if(used.has(key))throw Error('هر محل فقط برای یک فیلد قابل انتخاب است.');used.add(key);out.mappings.push(o)

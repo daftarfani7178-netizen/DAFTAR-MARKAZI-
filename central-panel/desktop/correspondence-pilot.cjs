@@ -80,7 +80,7 @@ function correspondenceHandlers(win,root){
  async function background(t){if(!t)return null;if(t.kind!=='pdf')throw Error('نوع سربرگ PDF معتبر نیست.');let b,ext=t.ext;if(ext==='pdf'){const target=pngPath(t);try{b=await readLimited(target)}catch(e){if(e.code!=='ENOENT')throw e;validateTemplate(await readLimited(tplPath(t)),'pdf','pdf',nativeImage);b=await rasterizePdf(tplPath(t),target)}ext='png'}else b=await readLimited(tplPath(t));validateTemplate(b,'pdf',ext,nativeImage);return 'data:image/'+(ext==='png'?'png':'jpeg')+';base64,'+b.toString('base64')}
  function pdfMarkup(doc,preview,bg,t){const config=design.settings('pdf',t?.design||{},t?.padTop||1);const html=lib('pdf').buildHtml(doc,preview,bg?{bg,pad:config.margins.top}:{});return bg?html.replace('</head>',design.pdfCss(config.margins)+'</head>'):html}
  async function printPdf(doc,bg,t){
-  if(t?.ext==='pdf')return documentEngine.overlayPdf(await readLimited(tplPath(t)),design.settings('pdf',t.design||{},t.padTop||1),lib('tokens').buildTokens(doc,lib('compose').compose(doc)),(box,text)=>renderPdfRegion(box,text,doc));
+  if(t?.ext==='pdf')return documentEngine.overlayPdf(await readLimited(tplPath(t)),design.settings('pdf',t.design||{},t.padTop||1),templateValues(doc,t,lib('compose').compose(doc)),(box,text)=>renderPdfRegion(box,text,doc));
   const family=await currentFamily(),html=await styledHtml(pdfMarkup(doc,false,bg,t),family);
   // No second BrowserWindow: an unattached sandboxed view renders the original HTML.
   const ses=session.fromPartition('dm-pilot-pdf');
@@ -107,7 +107,7 @@ function correspondenceHandlers(win,root){
   const html='<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>'+font+'@page{size:'+box.width+'pt '+box.height+'pt;margin:0}html,body{margin:0;padding:0;background:transparent;color:#111;font-family:'+JSON.stringify(family)+',sans-serif;font-size:'+box.fontSize+'pt;line-height:1.35;overflow-wrap:anywhere}body{white-space:pre-wrap}*{box-sizing:border-box}p,h3{margin:0 0 4pt}table{border-collapse:collapse;width:100%}td,th{border:.5pt solid #777;padding:2pt;overflow-wrap:anywhere}ul,ol{margin:0;padding-inline-start:14pt}</style></head><body>'+body+'</body></html>';
   try{await wc.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));const bytes=await wc.printToPDF({pageSize:{width:box.width/72,height:box.height/72},preferCSSPageSize:true,printBackground:false,displayHeaderFooter:false,margins:{top:0,bottom:0,left:0,right:0}});return bytes}finally{if(!wc.isDestroyed())wc.close()}
  }
- async function mappedSource(t){const bytes=await readLimited(tplPath(t));validateTemplate(bytes,t.kind,t.ext,nativeImage);const mapped=design.applyMappings(bytes,t.kind,t.design||{},lib('zip').zip);const details=validateTemplate(mapped,t.kind,t.ext,nativeImage);if(!details.hasTokens)throw Error('ابتدا محل حداقل یک فیلد را در تنظیم قالب '+(t.kind==='xlsx'?'Excel':'Word')+' مشخص کنید.');return mapped}
+ async function mappedSource(t){const bytes=await readLimited(tplPath(t));validateTemplate(bytes,t.kind,t.ext,nativeImage);const mapped=design.applyMappings(bytes,t.kind,t.design||{},lib('zip').zip);validateTemplate(mapped,t.kind,t.ext,nativeImage);return mapped}
  function officeFont(bytes,t,family,kind){return t&&t.design?.preserveFont!==false?bytes:patchOfficeFont(bytes,family,kind)}
  async function buildWorkbook(doc,template,meta,family){
   return documentBytes(doc,'xlsx',template,family);
@@ -120,12 +120,13 @@ function correspondenceHandlers(win,root){
   preparedWorkbook={key:JSON.stringify([doc,templateId||null,family]),bytes};
   return new Uint8Array(bytes);
  }
+ function templateValues(doc,t,meta){const values=lib('tokens').buildTokens(doc,meta),custom=doc.fields?.customFields?.[t?.id];for(const name of t?.design?.customFields||[])if(typeof name==='string'&&!Object.hasOwn(values,name))Object.defineProperty(values,name,{value:typeof custom?.[name]==='string'?custom[name].slice(0,20000):'',enumerable:true});return values}
  function documentKey(doc,format,t,family){return JSON.stringify([doc,format,t?.id||null,t?.design||null,t?.padTop||null,family])}
  async function documentBytes(doc,format,t,family){
   const meta=lib('compose').compose(doc);
   if(format==='pdf')return printPdf(doc,t?.ext==='pdf'?null:await background(t),t);
   const source=t?await mappedSource(t):null;
-  const bytes=source?fillOfficeTemplate(source,format,doc,lib('tokens').buildTokens(doc,meta),lib('zip').zip):(format==='docx'?lib('docx').buildDocx(doc):lib('xlsx').buildXlsx(doc));
+  const bytes=source?fillOfficeTemplate(source,format,doc,templateValues(doc,t,meta),lib('zip').zip):(format==='docx'?lib('docx').buildDocx(doc):lib('xlsx').buildXlsx(doc));
   return officeFont(bytes,t,family,format);
  }
  async function prepareDocument({doc,format,templateId,sourceOnly=false}={}){
@@ -153,6 +154,13 @@ function correspondenceHandlers(win,root){
   const existing=await fs.lstat(actual).catch(e=>{if(e.code==='ENOENT')return null;throw e});if(existing?.isSymbolicLink()||existing&&!existing.isFile())throw Error('مسیر خروجی معتبر نیست.');
   for(const old of await list(archiveFile)){if(typeof old.path!=='string')continue;const resolved=await fs.realpath(old.path).catch(()=>path.resolve(old.path));if(normalize(resolved)===normalize(actual))throw Error('این نام قبلاً در آرشیو ثبت شده است؛ برای حفظ نسخه پیشین نام دیگری انتخاب کنید.')}
   return actual;
+ }
+ async function openPreviewPdf({id:key}={}){
+  const p=preparedDocument;if(!p||p.id!==key)return error('پیش‌نمایش منقضی شده است.');
+  const dir=path.join(base,'preview-files');await fs.mkdir(dir,{recursive:true});const file=path.join(dir,p.id+'.pdf');await fs.writeFile(file,p.pdf);
+  const entries=(await fs.readdir(dir,{withFileTypes:true})).filter(e=>e.isFile()&&/^[a-f0-9-]{36}\.pdf$/.test(e.name)&&e.name!==path.basename(file));
+  for(const e of entries.slice(0,Math.max(0,entries.length-4)))await fs.rm(path.join(dir,e.name),{force:true}).catch(()=>{});
+  const result=await shell.openPath(file);return result?error(result):{ok:true};
  }
  async function savePreviewPdf({id:key}={}){
   const p=preparedDocument;if(!p||p.id!==key||p.sourceOnly)return error('ابتدا پیش‌نمایش سند تکمیل‌شده را بسازید.');
@@ -251,9 +259,9 @@ function correspondenceHandlers(win,root){
  ['archive:clear',async p=>{if(p?.deleteFiles)return unavailable();await write(archiveFile,[]);return {ok:true,list:[]}}],
  ['archive:open',p=>archiveAction(p,'open')],['archive:reveal',p=>archiveAction(p,'reveal')],['shell:openPath',p=>archiveAction(p,'path')],
  ['dialog:pickFolder',async()=>{const r=await dialog.showOpenDialog(win,{title:'انتخاب پوشه ذخیره خروجی‌ها',properties:['openDirectory','createDirectory'],defaultPath:await folder()});if(r.canceled||!r.filePaths.length)return null;chosenFolder=r.filePaths[0];return chosenFolder}],
- ['preview:html',previewHtml],['preview:document',prepareDocument],['preview:page',previewPage],['preview:savePdf',savePreviewPdf],
+ ['preview:html',previewHtml],['preview:document',prepareDocument],['preview:page',previewPage],['preview:savePdf',savePreviewPdf],['preview:openPdf',openPreviewPdf],
  ['name:preview',async ({doc,patterns}={})=>{if(!docOk(doc))return error('bad-request');return {ok:true,name:buildBaseName(doc,lib('compose').compose(doc),patterns|| (await settings()).namePatterns)}}],
- ['tpl:inspect',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');return {ok:true,template:t,fields:design.FIELDS,source:t.kind==='pdf'?{kind:'pdf',dataUrl:await background(t),pages:t.ext==='pdf'?(await documentEngine.loadPdf(await readLimited(tplPath(t)))).getPages().map(p=>({width:p.getWidth(),height:p.getHeight(),rotation:p.getRotation().angle})):null}:design.inspect(await readLimited(tplPath(t)),t.kind)}}],
+ ['tpl:inspect',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');return {ok:true,template:t,fields:[...design.FIELDS,...(t.design?.customFields||[])],source:t.kind==='pdf'?{kind:'pdf',dataUrl:await background(t),pages:t.ext==='pdf'?(await documentEngine.loadPdf(await readLimited(tplPath(t)))).getPages().map(p=>({width:p.getWidth(),height:p.getHeight(),rotation:p.getRotation().angle})):null}:design.inspect(await readLimited(tplPath(t)),t.kind)}}],
  ['tpl:setDesign',p=>mutateTemplate(p,'design')],['tpl:page',async ({id:key,page}={})=>{const t=await findTemplate(key);if(!t||t.ext!=='pdf')return error('قالب PDF معتبر نیست.');return {ok:true,...await documentEngine.pageImage(await readLimited(tplPath(t)),page)}}],['tpl:setCategory',p=>mutateTemplate(p,'category')],['tpl:duplicate',p=>mutateTemplate(p,'duplicate')],
  ['draft:list',async()=>{const items=await list(archiveFile);return (await list(draftIndex)).filter(d=>!items.some(e=>e.draftId===d.id)).map(({doc,...d})=>({...d,subject:doc.fields.subject||''}))}],
  ['draft:start',startDraft],['draft:open',async ({id:key}={})=>{const d=(await list(draftIndex)).find(x=>x.id===key);return d?openDraft(d):error('پیش‌نویس یافت نشد.') }],['draft:finish',finishDraft],

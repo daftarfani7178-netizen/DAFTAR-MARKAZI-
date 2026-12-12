@@ -27,3 +27,5 @@ test('PDF margins are bounded and mapping fields and locations must be unique',(
  assert.throws(()=>design.settings('pdf',{margins:{top:5,bottom:5,left:4,right:4}}));
  assert.throws(()=>design.settings('docx',{mappings:[{field:'متن',paragraph:0},{field:'موضوع',paragraph:0}]}));
 });
+
+test('custom fields are validated and can be mapped without changing built-in fields',()=>{const c=design.settings('docx',{customFields:['کد کنترل'],mappings:[{field:'کد کنترل',paragraph:2}]});assert.deepEqual(c.customFields,['کد کنترل']);assert.equal(c.mappings[0].field,'کد کنترل');assert.throws(()=>design.settings('docx',{customFields:['متن']}));assert.throws(()=>design.settings('pdf',{customFields:['__proto__']}));assert.throws(()=>design.settings('docx',{mappings:[{field:'Unknown',paragraph:2}]}));});

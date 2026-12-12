@@ -201,6 +201,7 @@ async function verifyTakeoffShell(win,host){
   assert.ok((await call('tplSetDesign',{id:staticId,design:{preserveFont:true,mappings:[{field:'متن',part,cell}]}})).ok);
   const staticPreview=Buffer.from(await call('previewWorkbook',{doc,templateId:staticId}));
   assert.ok(readOfficeZip(staticPreview).some(e=>e.name===part&&e.data.toString('utf8').includes('آزمایش متن فارسی')));
+  const customConfigured=await call('tplSetDesign',{id:staticId,design:{preserveFont:true,customFields:['کد کنترل'],mappings:[{field:'متن',part,cell}]}});assert.ok(customConfigured.ok);assert.ok((await call('tplInspect',{id:staticId})).fields.includes('کد کنترل'));
   const staticSource=await call('tplInspect',{id:staticId});assert.deepEqual(staticSource.source,inspected.source,'Saved mapping never mutates original template');
   const staticWord=await addBytes('docx','without-tokens.docx',fs.readFileSync(wordFile));assert.equal(staticWord.added.length,1);
   const sourceWord=await call('tplInspect',{id:staticWord.added[0].id}),paragraph=sourceWord.source.paragraphs.find(p=>p.selectable&&p.text.includes('آزمایش متن فارسی'));assert.ok(paragraph,'Selectable original paragraph');
@@ -276,7 +277,7 @@ async function verifyTakeoffShell(win,host){
    const {PDFDocument}=require('pdf-lib'),original=await PDFDocument.load(fs.readFileSync(pdfFile)),filled=await PDFDocument.load(fs.readFileSync(templatePdfOutput));
    assert.deepEqual(filled.getPages().map(p=>p.getSize()),original.getPages().map(p=>p.getSize()),'Original PDF pages and dimensions preserved');
   }else assert.ok(/\/Subtype\s*\/Image\b/.test(fs.readFileSync(templatePdfOutput).toString('latin1')),'Image letterhead includes raster');
-  const archived=(await call('archiveList')).find(it=>it.path===templatePdfOutput);assert.ok(archived&&archived.templateId===pdfTemplate.id);
+  const archived=(await call('archiveList')).find(it=>path.resolve(it.path).toLowerCase()===fs.realpathSync(templatePdfOutput).toLowerCase());assert.ok(archived&&archived.templateId===pdfTemplate.id);
   const pdoc=await call('previewDocument',{doc,format:'pdf',templateId:pdfTemplate.id});assert.ok(pdoc.ok&&pdoc.pages>=1&&!pdoc.sourceOnly);
   const copyPdf=path.join(root,'exact-preview.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:copyPdf});assert.ok((await call('savePreviewPdf',{id:pdoc.id})).ok);
   const finalPdf=path.join(root,'exact-final.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:finalPdf});assert.ok((await call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true})).ok);

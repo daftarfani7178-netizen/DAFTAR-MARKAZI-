@@ -36,7 +36,7 @@ function richWordParagraph(p,blocks){
   if(!tags.length)return rPr;if(!rPr||/<w:rPr\s*\/>/.test(rPr))return '<w:rPr>'+tags.join('')+'</w:rPr>';return rPr.replace('</w:rPr>',tags.join('')+'</w:rPr>');
  }
  const one=run=>'<w:r>'+marks(run)+'<w:t xml:space="preserve">'+String(run.text??'').split(/\r\n|\r|\n/).map(esc).join('</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>';
- const paragraph=runs=>pOpen+pPr+(runs||[]).map(one).join('')+'</w:p>';
+ let paragraphCount=0;const paragraph=runs=>(paragraphCount++===0?pOpen:pOpen.replace(/\s+(?:w14:paraId|w14:textId)\s*=\s*(["'])[^"']*\1/g,''))+pPr+(runs||[]).map(one).join('')+'</w:p>';
  const out=[];
  for(const b of blocks||[]){if(!b)continue;if(b.t==='p'||b.t==='h')out.push(paragraph(b.runs));else if(b.t==='ul'||b.t==='ol')for(const [i,item] of (b.items||[]).entries())out.push(paragraph([{text:(b.t==='ol'?(i+1)+'. ':'• ')},...(item.runs||[])]));else if(b.t==='table')for(const row of b.rows||[])out.push(paragraph([{text:row.map(c=>c?.text??'').join(' | ')}]));}
  return out.join('')||paragraph([]);

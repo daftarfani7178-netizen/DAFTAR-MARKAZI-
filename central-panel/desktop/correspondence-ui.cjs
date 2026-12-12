@@ -56,7 +56,7 @@ function installCorrespondenceUI(){
 .dm-real-preview img[hidden]{display:none}
 .dm-real-preview-controls button:disabled{opacity:.45}
 .dm-template-active{padding:9px 12px!important}
-.dm-template-active h3{font-size:13px}
+.dm-template-active h3{font-size:13px}.dm-custom-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}.dm-writing-tools{display:grid;gap:12px}.dm-writing-tools section{border:1px solid var(--dm-border);border-radius:8px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dm-writing-tools h3{width:100%;margin:0;font-size:14px}.dm-writing-tools textarea{width:100%;min-height:75px;background:var(--dm-surface);color:var(--dm-text);border:1px solid var(--dm-control-border);font:inherit;padding:8px;border-radius:8px}
 .dm-template-active p{font-size:12px;color:var(--dm-muted);margin:0}
 .dm-library-search{min-width:160px;flex:1}
 .tpl-thumb.dm-schematic{min-height:120px;display:grid;place-items:center;position:relative}
@@ -148,8 +148,8 @@ function installCorrespondenceUI(){
  const librarySearch=make('input',undefined,'dm-library-search');librarySearch.placeholder='جستجوی نام قالب';librarySearch.setAttribute('aria-label','جستجوی قالب‌ها');librarySearch.oninput=()=>renderTemplates();
  const libraryButton=templateNav.closest('button'),libMenu=make('div',undefined,'dm-tpl-library-sub'),libInner=make('div'),categoryBar=make('div',undefined,'dm-library-categories');
  libraryButton.setAttribute('aria-expanded','false');libraryButton.append(make('span','‹','nav-caret'));libMenu.append(libInner);libraryButton.after(libMenu);get('tplTabs').before(categoryBar,librarySearch);
- const activeCard=make('section',undefined,'dm-template-active'),activeTitle=make('h3'),activeDescription=make('p');
- activeCard.id='dm-active-template';activeCard.hidden=true;activeCard.append(activeTitle,activeDescription);get('paper').before(activeCard);
+ const activeCard=make('section',undefined,'dm-template-active'),activeTitle=make('h3'),activeDescription=make('p'),activeCustom=make('div',undefined,'dm-custom-fields');
+ activeCard.id='dm-active-template';activeCard.hidden=true;activeCard.append(activeTitle,activeDescription,activeCustom);get('paper').before(activeCard);
  const prefKey='dm-correspondence-template-scopes-v1',defaultKey='dm-correspondence-template-defaults-v1',formats=['docx','xlsx','pdf'],legacyPrefs={...state.tplByFormat};let scoped={},defaults={};
  try{const raw=JSON.parse(localStorage.getItem(defaultKey)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))defaults=raw}catch{}
  try{const raw=JSON.parse(localStorage.getItem(prefKey)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))scoped=raw}catch{}
@@ -169,11 +169,12 @@ function installCorrespondenceUI(){
  const useOriginal=useTemplate;
  useTemplate=function(t){const category=categoryOf(t),kind=category==='shared'?editorCategory():category,sub=kind==='letter'?(state.lastEditor?.kind==='letter'?state.lastEditor.sub:state.sub||'contractor'):null;if(kind==='letter'){const letter=document.querySelector('#letterSub [data-sub="'+sub+'"]');if(letter)letter.click();else activate(kind,sub)}else activate(kind,sub);state.format=t.kind;state.tplByFormat[t.kind]=t.id;for(const b of get('formatSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.fmt===state.format);tplPrefsSave();refreshTemplateSelect();updateDockMeta();saveLocal();setMode('preview');toast('قالب انتخاب شد',t.name,'ok')};
  function showActiveTemplate(){
-  const t=validEditor(state.view)?currentTemplate():null;activeCard.hidden=false;
+  const t=validEditor(state.view)?currentTemplate():null;activeCard.hidden=false;activeCustom.replaceChildren();
   if(!validEditor(state.view)){activeCard.hidden=true;return}
   activeTitle.textContent=t?'قالب فعال | '+t.name:'قالب فعال | آماده دفتر مرکزی';
   activeDescription.textContent=t?categoryLabels[categoryOf(t)]+' · '+t.kind.toUpperCase()+' — قالب اختصاصی، با حفظ چیدمان فایل؛ متن را در همین صفحه بنویسید.':'قالب آماده برنامه؛ متن و مشخصات مکاتبه در چیدمان استاندارد دفتر مرکزی قرار می‌گیرند.';
   if(t&&t.kind!=='pdf'&&!t.hasBody&&!t.design?.mappings?.some(m=>m.field==='متن'))activeDescription.textContent+=' محل متن را یک‌بار در تنظیم قالب مشخص کنید؛ یا در برنامه اصلی ادامه دهید.';
+  if(t?.design?.customFields?.length){for(const name of t.design.customFields){const label=make('label',undefined,'fl'),input=make('input');input.type='text';input.maxLength=20000;input.value=state.fields.customFields?.[t.id]?.[name]||'';input.oninput=()=>{const all=state.fields.customFields||{},values=all[t.id]||{};state.fields.customFields={...all,[t.id]:{...values,[name]:input.value}};saveLocalSoon();markDirty()};label.append(make('span',name),input);activeCustom.append(label)}}
   if(docHint)docHint.textContent=t?'فونت و ظاهر خروجی از قالب انتخاب‌شده؛ رنگ محیط تابع تم برنامه':'فونت از تنظیمات مرکزی دفتر فنی';
  }
  const originalTemplates=renderTemplates;
@@ -220,7 +221,7 @@ function installCorrespondenceUI(){
  }
  async function openTemplateEditor(t){
   let result;try{result=await window.api.tplInspect({id:t.id});if(!result?.ok)throw Error(result?.error||'قالب قابل خواندن نیست.')}catch(e){toast('پیش‌نمایش قالب ناموفق بود',e.message,'err');return}
-  t=result.template;const source=result.source,config=JSON.parse(JSON.stringify(t.design||{preserveFont:true,mappings:[]}));config.mappings??=[];
+  t=result.template;const source=result.source,config=JSON.parse(JSON.stringify(t.design||{preserveFont:true,mappings:[]}));config.mappings??=[];config.customFields??=[];
   const p=make('dialog',undefined,'dm-template-editor'),title=make('h2','تنظیم قالب | '+t.name),layout=make('div',undefined,'dm-design-layout'),controls=make('div'),view=make('div',undefined,'dm-design-source'),status=make('p',''),actions=make('div',undefined,'dm-design-row');
   const action=(label,fn,primary=false)=>{const b=make('button',label,primary?'primary':'');b.type='button';b.onclick=async()=>{try{await fn()}catch(e){status.textContent=e.message}};return b};
   const row=(label,input)=>{const r=make('label',undefined,'dm-design-row');r.append(make('span',label),input);controls.append(r);return input};
@@ -228,12 +229,16 @@ function installCorrespondenceUI(){
   const font=make('input');font.type='checkbox';font.checked=config.preserveFont!==false;
   if(t.kind!=='pdf')row('حفظ فونت اصلی قالب',font);
   let render=()=>{},field,loc,choose;
+  const baseFields=result.fields.filter(f=>!config.customFields.includes(f)),fieldMenus=[];
+  const refill=()=>{for(const sel of fieldMenus){const before=sel.value;sel.replaceChildren();for(const name of [...baseFields,...config.customFields]){const o=make('option',name);o.value=name;sel.append(o)}if([...sel.options].some(o=>o.value===before))sel.value=before}};
+  const fieldSelect=()=>{const sel=make('select');fieldMenus.push(sel);refill();return sel};
+  const newField=make('input');newField.placeholder='نام فیلد اختصاصی';newField.maxLength=60;row('فیلد اختصاصی',newField);controls.append(action('افزودن فیلد',()=>{const name=newField.value.trim();if(!name||/[{}\n\r]/.test(name)||baseFields.includes(name)||config.customFields.includes(name)||config.customFields.length>=20||['__proto__','constructor','prototype'].includes(name))throw Error('نام فیلد نامعتبر یا تکراری است.');config.customFields.push(name);newField.value='';refill();customList()}));const customBox=make('div');controls.append(customBox);function customList(){customBox.replaceChildren();for(const name of config.customFields){const r=make('div',undefined,'dm-design-row');r.append(make('span',name),action('حذف فیلد',()=>{if(!confirm('فیلد و محل‌های تعریف‌شده آن حذف شوند؟'))return;config.customFields=config.customFields.filter(x=>x!==name);config.mappings=config.mappings.filter(x=>x.field!==name);if(config.regions)config.regions=config.regions.filter(x=>x.field!==name);refill();customList();render()}));customBox.append(r)}}customList();
   if(t.kind==='pdf'){
    config.margins??={top:t.padTop||1,right:.72,bottom:.78,left:.72};
    const page=make('div',undefined,'dm-design-page'),img=make('img'),overlays=make('div');img.src=source.dataUrl;page.append(img,overlays);view.append(page);
    if(t.ext==='pdf'&&source.pages?.length){
     const pageSel=make('select');source.pages.forEach((_,i)=>{const o=make('option','صفحه '+(i+1));o.value=String(i);pageSel.append(o)});row('صفحه',pageSel);
-    const f=make('select');for(const field of result.fields){const o=make('option',field);o.value=field;f.append(o)}f.value='متن';row('فیلد',f);
+    const f=fieldSelect();f.value='متن';row('فیلد',f);
     const numbers={};for(const [key,label,val] of [['x','از چپ (%)',10],['y','از بالا (%)',18],['w','عرض (%)',80],['h','ارتفاع (%)',60],['fontSize','اندازه فونت (pt)',12]]){const n=make('input');n.type='number';n.min=key==='fontSize'?'6':'0';n.max=key==='fontSize'?'48':'100';n.step='0.5';n.value=String(val);numbers[key]=n;row(label,n)}
     controls.append(make('p','موقعیت هر فیلد را به درصد صفحه اصلی تعیین کنید. با افزودن ناحیه، فقط همان فیلد درج می‌شود؛ بدون ناحیه سفارشی، متن در حاشیه‌های فعلی صفحه اول قرار می‌گیرد.'));
     const list=make('div',undefined,'dm-pdf-region-list');controls.append(list);let serial=0;
@@ -247,7 +252,7 @@ function installCorrespondenceUI(){
    }
   }else{
    controls.append(make('p',t.kind==='docx'?'پیش‌نمایش محتوای واقعی بندهای Word (نه صفحه‌بندی کامل Word). با انتخاب بند، محتوای همان بند با فیلد جایگزین می‌شود.':'پیش‌نمایش سلول‌های واقعی Excel؛ سلول آغازین ادغام را انتخاب کنید. سلول فرمول‌دار قابل جایگزینی نیست.'));
-   field=make('select');for(const f of result.fields){const o=make('option',f);o.value=f;field.append(o)}row('فیلد نامه',field);
+   field=fieldSelect();row('فیلد نامه',field);
    loc=make('p','محل موردنظر را انتخاب کنید.');controls.append(loc);let selected=null;
    const mappings=make('div');controls.append(mappings);
    const updateMappings=()=>{mappings.replaceChildren();for(const m of config.mappings){const r=make('div',undefined,'dm-design-row');r.append(make('span',m.field+' ← '+(t.kind==='docx'?'بند '+(m.paragraph+1):source.sheets.find(s=>s.part===m.part)?.name+'!'+m.cell)),action('حذف',()=>{config.mappings=config.mappings.filter(x=>x!==m);updateMappings()}));mappings.append(r)}};
@@ -298,10 +303,11 @@ function installCorrespondenceUI(){
  const next=command('صفحه بعد',()=>void displayPage(pageIndex+1)),smaller=command('−',()=>{zoom=Math.max(.4,zoom-.15);scalePage()}),larger=command('+',()=>{zoom=Math.min(3,zoom+.15);scalePage()}),fit=command('اندازه صفحه',()=>{zoom=1;scalePage()});
  const reload=command('به‌روزرسانی پیش‌نمایش',()=>refreshComposition(false)),original=command('نمایش اصل قالب',()=>refreshComposition(true));
  const savePdf=command('ذخیره PDF پیش‌نمایش',async()=>{if(!prepared||prepared.sourceOnly)return;try{const r=await window.api.savePreviewPdf({id:prepared.id});if(r?.ok)toast('PDF پیش‌نمایش ذخیره شد',r.path,'ok');else if(!r?.canceled)throw Error(r?.error||'ذخیره ناموفق')}catch(e){toast('ذخیره ناموفق',e.message,'err')}});
+ const printPdf=command('بازکردن برای چاپ',async()=>{if(!prepared)return;try{const r=await window.api.openPreviewPdf({id:prepared.id});if(!r?.ok)throw Error(r?.error||'بازکردن ناموفق')}catch(e){toast('بازکردن PDF ناموفق بود',e.message,'err')}});
  const full=command('نمای بزرگ',()=>{const p=simpleDialog('پیش‌نمایش سند');const img=make('img');img.src=pageImg.src;img.style.cssText='display:block;margin:auto;max-width:100%;height:auto;background:#fff';p.append(img,dialogAction(p,'بازگشت',()=>p.close()));p.showModal()});
  function scalePage(){const max=Math.max(120,scroller.clientWidth-24);if(pageImg.naturalWidth)pageImg.style.width=Math.round(Math.min(max,pageImg.naturalWidth)*zoom)+'px'}
  window.addEventListener('resize',scalePage);pageImg.onload=scalePage;
- function controls(){prev.disabled=!prepared||pageIndex<=0;next.disabled=!prepared||pageIndex>=prepared.pages-1;counter.textContent=prepared?(pageIndex+1)+' / '+prepared.pages:'—';savePdf.disabled=!prepared||prepared.sourceOnly;full.disabled=!prepared||pageImg.hidden;original.disabled=!currentTemplate()||currentTemplate().ext!==state.format;smaller.disabled=larger.disabled=fit.disabled=!prepared}
+ function controls(){prev.disabled=!prepared||pageIndex<=0;next.disabled=!prepared||pageIndex>=prepared.pages-1;counter.textContent=prepared?(pageIndex+1)+' / '+prepared.pages:'—';savePdf.disabled=!prepared||prepared.sourceOnly;printPdf.disabled=!prepared||pageImg.hidden;full.disabled=!prepared||pageImg.hidden;original.disabled=!currentTemplate()||currentTemplate().ext!==state.format;smaller.disabled=larger.disabled=fit.disabled=!prepared}
  function clearPreview(message){prepared=null;pageSerial++;pageImg.hidden=true;pageImg.removeAttribute('src');previewNote.textContent=message;previewNote.classList.remove('dm-preview-error');controls()}
  async function displayPage(index){if(!prepared||index<0||index>=prepared.pages)return;const seq=++pageSerial,id=prepared.id;pageImg.hidden=true;pageIndex=index;controls();try{const r=await window.api.previewPage({id,page:index});if(seq!==pageSerial||prepared?.id!==id)return;if(!r?.ok)throw Error(r?.error||'نمایش صفحه ناموفق بود');pageImg.src=r.dataUrl;pageImg.hidden=false;controls()}catch(e){if(seq===pageSerial){previewNote.textContent=e.message;previewNote.classList.add('dm-preview-error')}}}
  function refreshComposition(sourceOnly=false){
@@ -321,6 +327,30 @@ function installCorrespondenceUI(){
  get('formatSeg').addEventListener('click',()=>{tplPrefsSave();showActiveTemplate();if(state.mode==='preview')refreshComposition(false)});
  get('selTemplate').addEventListener('change',()=>{showActiveTemplate();if(state.mode==='preview')refreshComposition(false)});
  controls();
+ // Optional local writing aids; no network and no automatic change to existing letters.
+ const toolsKey='dm-correspondence-writing-aids-v1';
+ const writingData=()=>{try{const x=JSON.parse(localStorage.getItem(toolsKey)||'{}');return {recipients:Array.isArray(x.recipients)?x.recipients.slice(0,100):[],profiles:Array.isArray(x.profiles)?x.profiles.slice(0,50):[],phrases:Array.isArray(x.phrases)?x.phrases.slice(0,100):[]}}catch{return {recipients:[],profiles:[],phrases:[]}}};
+ const storeWriting=x=>localStorage.setItem(toolsKey,JSON.stringify(x));
+ const aids=make('button','ابزارهای نگارش','btn ghost');aids.type='button';get('fieldsCard').querySelector('.fields-head')?.append(aids);
+ aids.onclick=()=>{if(!validEditor(state.view))return;const p=simpleDialog('ابزارهای نگارش'),wrap=make('div',undefined,'dm-writing-tools'),status=make('p','');status.setAttribute('role','status');p.append(wrap,status);const data=writingData();
+  const apply=()=>{renderFields();showActiveTemplate();updateDockMeta();persistCurrent();markDirty()};
+  const group=title=>{const section=make('section');section.append(make('h3',title));wrap.append(section);return section};
+  const options=(select,list,label)=>{select.replaceChildren();for(const [i,item] of list.entries()){const o=make('option',label(item));o.value=String(i);select.append(o)}};
+  const r=group('گیرندگان پرتکرار'),recipient=make('input'),rs=make('select');recipient.placeholder='نام گیرنده';recipient.maxLength=500;recipient.value=state.fields.recipient||'';const redrawR=()=>options(rs,data.recipients,x=>x);redrawR();
+  r.append(recipient,dialogAction(p,'ذخیره گیرنده',()=>{const v=recipient.value.trim();if(!v)throw Error('گیرنده را وارد کنید.');if(!data.recipients.includes(v))data.recipients.unshift(v);data.recipients=data.recipients.slice(0,100);storeWriting(data);redrawR()}),rs,dialogAction(p,'استفاده',()=>{if(rs.value==='')return;state.fields.recipient=data.recipients[+rs.value];apply();p.close()}),dialogAction(p,'حذف',()=>{if(rs.value==='')return;data.recipients.splice(+rs.value,1);storeWriting(data);redrawR()}));
+  const project=group('اطلاعات ثابت پروژه'),pn=make('input'),ps=make('select'),keys=['project','org','orgSub','sender','senderTitle'];pn.placeholder='نام پروفایل پروژه';pn.value=state.fields.project||'';pn.maxLength=100;const redrawP=()=>options(ps,data.profiles,x=>x.name);redrawP();
+  project.append(pn,dialogAction(p,'ذخیره مشخصات فعلی',()=>{const name=pn.value.trim();if(!name)throw Error('نام پروفایل را وارد کنید.');const fields={};for(const k of keys)fields[k]=String(state.fields[k]||'').slice(0,1000);data.profiles=[{name,fields},...data.profiles.filter(x=>x.name!==name)].slice(0,50);storeWriting(data);redrawP()}),ps,dialogAction(p,'بارگذاری مشخصات',()=>{const x=data.profiles[+ps.value];if(!x||ps.value==='')return;if(!confirm('مشخصات ثابت فعلی با پروفایل انتخابی جایگزین شود؟'))return;for(const k of keys)state.fields[k]=x.fields[k]||'';apply();p.close()}),dialogAction(p,'حذف',()=>{if(ps.value==='')return;data.profiles.splice(+ps.value,1);storeWriting(data);redrawP()}));
+  const phrase=group('عبارت‌های اداری آماده'),pt=make('textarea'),ph=make('select');pt.placeholder='عبارت مورد استفاده مجدد را بنویسید';pt.maxLength=3000;const redrawH=()=>options(ph,data.phrases,x=>x.slice(0,65));redrawH();
+  phrase.append(pt,dialogAction(p,'ذخیره عبارت',()=>{const v=pt.value.trim();if(!v)throw Error('متن عبارت خالی است.');if(!data.phrases.includes(v))data.phrases.unshift(v);data.phrases=data.phrases.slice(0,100);storeWriting(data);redrawH()}),ph,dialogAction(p,'درج در متن',()=>{const v=data.phrases[+ph.value];if(!v||ph.value==='')return;p.close();setMode('edit');editor.focus();const node=make('p',v);editor.append(node);persistCurrent();updateDockMeta()}),dialogAction(p,'حذف',()=>{if(ph.value==='')return;data.phrases.splice(+ph.value,1);storeWriting(data);redrawH()}));
+  const seq=group('پیشنهاد شماره مکاتبه'),prefix=make('input');prefix.placeholder='پیشوند دلخواه، مثال PRJ-TQ-';prefix.maxLength=60;
+  seq.append(prefix,dialogAction(p,'پیشنهاد شماره بعدی',async()=>{const pre=prefix.value.trim();if(!pre)throw Error('ابتدا پیشوند شماره‌گذاری را وارد کنید.');const normalize=s=>String(s||'').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))),items=await window.api.archiveList();let max=0;for(const x of items){const n=normalize(x.number);if(x.kind===state.view&&String(x.doc?.fields?.project||'')===String(state.fields.project||'')&&n.startsWith(normalize(pre))&&/^\d+$/.test(n.slice(normalize(pre).length))){const q=Number(n.slice(normalize(pre).length));if(Number.isSafeInteger(q))max=Math.max(max,q)}}const number=pre+String(max+1).padStart(3,'0');if(confirm('شماره پیشنهادی: '+number+' — این شماره رزرو سازمانی نیست. ثبت شود؟')){state.fields.number=number;apply();p.close()}}));
+  p.append(dialogAction(p,'بازگشت',()=>p.close()));p.showModal();
+ };
+ // Explicit default applies when a new document is started, while draft-specific selections are retained.
+ get('btnNew').addEventListener('click',async e=>{if(!validEditor(state.view))return;e.preventDefault();e.stopImmediatePropagation();
+  if(editor.innerText.trim()&&!(await confirmDialog({title:'سند جدید',text:'محتوای فعلی این بخش پاک شود و سند تازه‌ای شروع شود؟',actions:[{label:'انصراف',value:false,kind:'ghost'},{label:'شروع سند جدید',value:true,kind:'primary'}]})))return;
+  delete store[keyOf()];state.fields=defaultsFor(state.view,state.sub);state.attendees=[];editor.innerHTML='';const pref=defaults[state.view];if(pref){state.tplByFormat={docx:'',xlsx:'',pdf:'',...pref.templates};state.format=pref.format;for(const b of get('formatSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.fmt===state.format);tplPrefsSave()}renderFields();refreshTemplateSelect();setMode('edit');updateDockMeta();saveLocal();toast('سند جدید آماده است','','info');
+ },true);
  const baseDock=updateDockMeta;let nameTimer,nameSerial=0;
  updateDockMeta=function(){baseDock();if(get('viewEditor').hidden)return;const serial=++nameSerial,format=state.format;clearTimeout(nameTimer);nameTimer=setTimeout(async()=>{try{const result=await window.api.previewName({doc:buildDoc()});if(serial===nameSerial&&result?.ok&&state.format===format){dockMeta.textContent='فایل: '+result.name+'.'+format;dockMeta.title=result.name+'.'+format}}catch{}},200)};
  const baseReopen=reopenFromArchive;
