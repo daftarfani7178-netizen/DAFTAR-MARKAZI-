@@ -149,10 +149,10 @@ function correspondenceHandlers(win,root){
   const data=await documentEngine.pageImage(p.pdf,page);const result={ok:true,...data};if(p.cache.size>=3)p.cache.delete(p.cache.keys().next().value);p.cache.set(page,result);return result;
  }
  async function checkOutputTarget(target){
-  const absolute=path.resolve(target),parent=await fs.realpath(path.dirname(absolute)),actual=path.join(parent,path.basename(absolute)),normalize=p=>process.platform==='win32'?p.toLowerCase():p;
+  const absolute=path.resolve(target),parent=await fs.realpath(path.dirname(absolute)),actual=path.join(parent,path.basename(absolute)),normalize=p=>process.platform==='win32'?path.win32.normalize(p.replace(/^\\\\\?\\UNC\\/i,'\\\\').replace(/^\\\\\?\\/,'')).toLowerCase():path.normalize(p);
   for(const managed of [templates,draftRoot]){const root=await fs.realpath(managed).catch(()=>path.resolve(managed)),rel=path.relative(normalize(root),normalize(actual));if(!rel||(!path.isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+path.sep)))throw Error('مسیر فایل اصلی قالب یا پیش‌نویس قابل بازنویسی نیست.');}
   const existing=await fs.lstat(actual).catch(e=>{if(e.code==='ENOENT')return null;throw e});if(existing?.isSymbolicLink()||existing&&!existing.isFile())throw Error('مسیر خروجی معتبر نیست.');
-  for(const old of await list(archiveFile)){if(typeof old.path!=='string')continue;const resolved=await fs.realpath(old.path).catch(()=>path.resolve(old.path));if(normalize(resolved)===normalize(actual))throw Error('این نام قبلاً در آرشیو ثبت شده است؛ برای حفظ نسخه پیشین نام دیگری انتخاب کنید.')}
+  for(const old of await list(archiveFile)){if(typeof old.path!=='string')continue;const resolved=await fs.realpath(old.path).catch(()=>path.resolve(old.path));if(normalize(resolved)===normalize(await fs.realpath(actual).catch(()=>actual)))throw Error('این نام قبلاً در آرشیو ثبت شده است؛ برای حفظ نسخه پیشین نام دیگری انتخاب کنید.')}
   return actual;
  }
  async function openPreviewPdf({id:key}={}){

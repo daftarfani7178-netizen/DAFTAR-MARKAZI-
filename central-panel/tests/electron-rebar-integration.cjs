@@ -271,13 +271,13 @@ async function verifyTakeoffShell(win,host){
   const thumb=await call('tplThumb',{id:pdfTemplate.id});assert.ok(thumb.ok&&thumb.dataUrl.startsWith('data:image/png;base64,'));
   const templatedHtml=await call('previewHtml',{...doc,previewTemplateId:pdfTemplate.id});assert.ok(templatedHtml.includes(thumb.dataUrl)&&templatedHtml.includes('tpl-content')&&templatedHtml.includes('padding:1.4in 0.6in 1.2in 0.7in!important'),'Preview uses same selected letterhead and margins');
   const templatePdfOutput=path.join(root,'filled.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:templatePdfOutput});
-  assert.ok((await call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true})).ok);
+  const pdfIssued=await call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true});assert.ok(pdfIssued.ok&&pdfIssued.entry?.id&&pdfIssued.entry.templateId===pdfTemplate.id,JSON.stringify(pdfIssued));
   assert.equal(fs.readFileSync(templatePdfOutput).subarray(0,4).toString(),'%PDF');
   if(pdfTemplate.ext==='pdf'){
    const {PDFDocument}=require('pdf-lib'),original=await PDFDocument.load(fs.readFileSync(pdfFile)),filled=await PDFDocument.load(fs.readFileSync(templatePdfOutput));
    assert.deepEqual(filled.getPages().map(p=>p.getSize()),original.getPages().map(p=>p.getSize()),'Original PDF pages and dimensions preserved');
   }else assert.ok(/\/Subtype\s*\/Image\b/.test(fs.readFileSync(templatePdfOutput).toString('latin1')),'Image letterhead includes raster');
-  const archived=(await call('archiveList')).find(it=>path.resolve(it.path).toLowerCase()===fs.realpathSync(templatePdfOutput).toLowerCase());assert.ok(archived&&archived.templateId===pdfTemplate.id);
+  const archiveItems=await call('archiveList');const archived=archiveItems.find(it=>it.id===pdfIssued.entry.id);assert.ok(archived&&archived.templateId===pdfTemplate.id,JSON.stringify({issued:pdfIssued.entry.id,archive:archiveItems.map(it=>({id:it.id,fileName:it.fileName,templateId:it.templateId}))}));assert.deepEqual(fs.readFileSync(archived.path),fs.readFileSync(templatePdfOutput),'Archived PDF identifies the actual saved file');
   const pdoc=await call('previewDocument',{doc,format:'pdf',templateId:pdfTemplate.id});assert.ok(pdoc.ok&&pdoc.pages>=1&&!pdoc.sourceOnly);
   const copyPdf=path.join(root,'exact-preview.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:copyPdf});assert.ok((await call('savePreviewPdf',{id:pdoc.id})).ok);
   const finalPdf=path.join(root,'exact-final.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:finalPdf});assert.ok((await call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true})).ok);
