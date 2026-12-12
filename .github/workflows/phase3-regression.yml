@@ -62,6 +62,9 @@ jobs:
       - name: Windows real legacy pilot integration
         if: runner.os == 'Windows'
         run: npx --no-install electron --disable-gpu tests/electron-rebar-integration.cjs
+      - name: Installed Office acceptance probe (explicit NOT TESTED if unavailable)
+        if: runner.os == 'Windows'
+        run: npm run acceptance:prepare -- --native
       - name: Acceptance scope
         if: always()
         shell: bash
