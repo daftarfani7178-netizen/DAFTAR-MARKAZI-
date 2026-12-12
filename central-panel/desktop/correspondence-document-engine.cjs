@@ -18,27 +18,27 @@ $kind=$env:DM_OFFICE_KIND
 $proc=if($kind -eq 'docx'){'WINWORD'}else{'EXCEL'}
 $sid=[Diagnostics.Process]::GetCurrentProcess().SessionId
 if(@(Get-Process -Name $proc -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid}).Count -gt 0){throw 'OFFICE_BUSY: close the application before automatic preview'}
-$a=$null;$d=$null;$owned=$false
+$a=$null;$d=$null;$owned=$false;$linkSetting=$null;$askSetting=$null
 try {
  if($kind -eq 'docx'){
   $a=New-Object -ComObject Word.Application
   if($a.Documents.Count -ne 0){throw 'OFFICE_BUSY: existing documents'}
   $owned=$true
   $a.AutomationSecurity=3;$a.DisplayAlerts=0;$a.Visible=$false
-  $a.Options.UpdateLinksAtOpen=$false
+  $linkSetting=$a.Options.UpdateLinksAtOpen;$a.Options.UpdateLinksAtOpen=$false
   $d=$a.Documents.Open($env:DM_OFFICE_INPUT,$false,$true,$false)
   $d.ExportAsFixedFormat($env:DM_OFFICE_OUTPUT,17,$false,0)
  }else{
   $a=New-Object -ComObject Excel.Application
   if($a.Workbooks.Count -ne 0){throw 'OFFICE_BUSY: existing workbooks'}
   $owned=$true
-  $a.AutomationSecurity=3;$a.DisplayAlerts=$false;$a.EnableEvents=$false;$a.AskToUpdateLinks=$false;$a.Visible=$false
+  $a.AutomationSecurity=3;$a.DisplayAlerts=$false;$a.EnableEvents=$false;$askSetting=$a.AskToUpdateLinks;$a.AskToUpdateLinks=$false;$a.Visible=$false
   $d=$a.Workbooks.Open($env:DM_OFFICE_INPUT,0,$true)
   $d.ExportAsFixedFormat(0,$env:DM_OFFICE_OUTPUT,0,$true,$false)
  }
 }finally{
  if($d){try{if($kind -eq 'docx'){$d.Close(0)}else{$d.Close($false)}}catch{};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($d)}catch{}}
- if($a){if($owned){try{$a.Quit()}catch{}};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($a)}catch{}}
+ if($a){if($owned){try{if($null -ne $linkSetting){$a.Options.UpdateLinksAtOpen=$linkSetting};if($null -ne $askSetting){$a.AskToUpdateLinks=$askSetting}}catch{};try{$a.Quit()}catch{}};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($a)}catch{}}
  [GC]::Collect();[GC]::WaitForPendingFinalizers()
 }
 `;
