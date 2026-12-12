@@ -31,7 +31,7 @@ test('native Office adapter copies exact bytes, blocks active content and remove
  const bytes=pack({'word/document.xml':'<w:document><w:p><w:r><w:t>Hello</w:t></w:r></w:p></w:document>'}),pdf=await fixture();let temp;
  const output=await engine.officePdf(bytes,'docx',{platform:'win32',execute:async(exe,args,options)=>{temp=options.env.DM_OFFICE_INPUT;assert.deepEqual(await fs.readFile(temp),bytes);const script=Buffer.from(args.at(-1),'base64').toString('utf16le');assert.match(script,/AutomationSecurity=3/);assert.match(script,/Documents.Open\(\$env:DM_OFFICE_INPUT,\$false,\$true,\$false\)/);assert.match(script,/ExportAsFixedFormat/);assert.doesNotMatch(script,/Stop-Process|GetActiveObject/);assert.equal(options.timeout,60000);await fs.writeFile(options.env.DM_OFFICE_OUTPUT,pdf)}});
  assert.deepEqual(output,pdf);await assert.rejects(()=>fs.stat(temp),{code:'ENOENT'});
- assert.throws(()=>engine.officeSafety(pack({'word/document.xml':'<doc/>','word/vbaProject.bin':'x'})),/فعال/);
+ assert.throws(()=>engine.officeSafety(pack({'word/document.xml':'<doc/>','word/vbaProject.bin':'x'})),/فعال|ماکرو/);
  assert.throws(()=>engine.officeSafety(pack({'word/_rels/document.xml.rels':'<Relationships><Relationship TargetMode="External" Type="http://x/image"/></Relationships>'})),/ارجاع خارجی/);
  await assert.rejects(()=>engine.officePdf(bytes,'docx',{platform:'linux'}),/ویندوز/);
 });

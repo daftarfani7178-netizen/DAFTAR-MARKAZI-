@@ -284,6 +284,7 @@ async function verifyTakeoffShell(win,host){
   await assert.rejects(()=>call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true}),/آرشیو/);
   assert.deepEqual(fs.readFileSync(copyPdf),fs.readFileSync(finalPdf),'Existing archived version unchanged');
   if(process.platform==='win32'){const page=await call('previewPage',{id:pdoc.id,page:0});assert.ok(page.ok&&page.dataUrl.startsWith('data:image/png;base64,'));const repeat=await call('previewPage',{id:pdoc.id,page:0});assert.equal(repeat.dataUrl,page.dataUrl);console.log('INTEGRATION_STAGE real PDF preview and exact export PASS');
+   await correspondent.executeJavaScript('loadTemplates()');
    await correspondent.executeJavaScript("document.querySelector('[data-view=minutes]').click();document.querySelector('#formatSeg [data-fmt=pdf]').click();const sel=document.getElementById('selTemplate');sel.value="+JSON.stringify(pdfTemplate.id)+";sel.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#modeSeg [data-mode=preview]').click();void 0");
    await wait(()=>correspondent.executeJavaScript("(()=>{const p=document.querySelector('.dm-real-preview img');return !!p&&!p.hidden&&p.naturalWidth>0})()"),'Actual PDF page displayed in main correspondence preview');
   }

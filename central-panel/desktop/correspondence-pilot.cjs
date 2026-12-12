@@ -5,6 +5,7 @@ const {DEFAULT_SETTINGS,DEFAULT_NAME_PATTERNS,buildBaseName}=require('./correspo
 const {patchOfficeFont,currentFamily,styledHtml,documentFontCss}=require('./office-font.cjs');
 const {MAX,extensions:kinds,kindOf,validateTemplate,rasterizePdf}=require('./correspondence-templates.cjs');
 const design=require('./correspondence-template-design.cjs');
+const {fillOfficeTemplate}=require('./correspondence-template-fill.cjs');
 const documentEngine=require('./correspondence-document-engine.cjs');
 const categories=['shared','letter','minutes','tq'];
 const categoryOf=t=>categories.includes(t?.category)?t.category:'shared';
@@ -124,8 +125,8 @@ function correspondenceHandlers(win,root){
   const meta=lib('compose').compose(doc);
   if(format==='pdf')return printPdf(doc,t?.ext==='pdf'?null:await background(t),t);
   const source=t?await mappedSource(t):null;
-  if(source&&lib('tokens').plainBody(doc.blocks).trim()&&!validateTemplate(source,format,t.ext,nativeImage).hasBody)throw Error('محل متن اصلی در قالب تعیین نشده است. از تنظیم قالب در کتابخانه یا برنامه اصلی استفاده کنید.');
-  return officeFont(format==='docx'?(source?lib('template').applyDocxTemplate(source,doc,meta):lib('docx').buildDocx(doc)):(source?lib('template').applyXlsxTemplate(source,doc,meta):lib('xlsx').buildXlsx(doc)),t,family,format);
+  const bytes=source?fillOfficeTemplate(source,format,doc,lib('tokens').buildTokens(doc,meta),lib('zip').zip):(format==='docx'?lib('docx').buildDocx(doc):lib('xlsx').buildXlsx(doc));
+  return officeFont(bytes,t,family,format);
  }
  async function prepareDocument({doc,format,templateId,sourceOnly=false}={}){
   if(!docOk(doc)||!has(kinds,format))return error('سند معتبر نیست.');
