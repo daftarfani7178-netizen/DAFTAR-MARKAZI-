@@ -213,11 +213,25 @@ async function verifyTakeoffShell(win,host){
   assert.ok(await correspondent.executeJavaScript("(()=>{const b=document.querySelector('.nav-parent[data-view=letter]');const before=b.getAttribute('aria-expanded');b.click();const changed=b.getAttribute('aria-expanded')!==before;b.click();return changed&&b.getAttribute('aria-expanded')===before})()"),'Letter expands and collapses');
   
   // Exercise the renderer drop path instead of passing OS paths to IPC.
-  await correspondent.executeJavaScript("document.querySelector('[data-view=templates]').click();void 0");
+  await correspondent.executeJavaScript("document.querySelector('[data-view=templates]').click();document.querySelector('.dm-library-categories [data-category=shared]').click();void 0");
   await correspondent.executeJavaScript("document.querySelector('#tplTabs [data-kind=xlsx]').click();void 0");
   await correspondent.executeJavaScript("(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array("+JSON.stringify([...excelTemplate])+ ")],'ci-template.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));document.getElementById('tplDrop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));return true})()");
   const uploadedExcel=await wait(async()=>{const result=await call('tplList');return result.list.find(t=>t.fileName==='ci-template.xlsx')},'Actual Excel template drag and drop');
-  assert.equal(uploadedExcel.hasBody,true);
+  assert.equal(uploadedExcel.hasBody,true);assert.equal(uploadedExcel.category,'shared');
+  const categorized=await call('tplSetCategory',{id:wordId,category:'letter'});assert.ok(categorized.ok);
+  const tq=await call('tplSetCategory',{id:staticWord.added[0].id,category:'tq'});assert.ok(tq.ok);
+  assert.equal((await call('tplSetCategory',{id:wordId,category:'invalid'})).ok,false);
+  const wrongKind=await call('exportRun',{doc:{...doc,kind:'tq'},format:'docx',templateId:wordId});assert.equal(wrongKind.ok,false);
+  await correspondent.executeJavaScript("document.querySelector('.dm-library-categories [data-category=tq]').click();document.querySelector('#tplTabs [data-kind=docx]').click();void 0");
+  await wait(()=>correspondent.executeJavaScript("document.getElementById('tplGrid').textContent.includes('without-tokens')&&!document.getElementById('tplGrid').textContent.includes('letter-template')"),'Separate TQ library');
+  await correspondent.executeJavaScript("document.querySelector('#tplGrid .tpl-card .use').click();void 0");
+  await wait(()=>correspondent.executeJavaScript("!document.getElementById('viewEditor').hidden&&document.querySelector('[data-view=tq]').classList.contains('on')&&!document.getElementById('dm-active-template').hidden&&document.getElementById('dm-active-template').textContent.includes('without-tokens')"),'TQ template loads directly in editor');
+  assert.equal(await correspondent.executeJavaScript("document.getElementById('selTemplate').value"),staticWord.added[0].id);
+  await correspondent.executeJavaScript("document.querySelector('[data-view=minutes]').click();void 0");
+  assert.notEqual(await correspondent.executeJavaScript("document.getElementById('selTemplate').value"),staticWord.added[0].id);
+  await correspondent.executeJavaScript("document.querySelector('[data-view=tq]').click();void 0");
+  assert.equal(await correspondent.executeJavaScript("document.getElementById('selTemplate').value"),staticWord.added[0].id,'TQ selection remains separate');
+  await correspondent.executeJavaScript("document.querySelector('[data-view=templates]').click();document.querySelector('.dm-library-categories [data-category=shared]').click();document.querySelector('#tplTabs [data-kind=xlsx]').click();void 0");
   assert.ok(await correspondent.executeJavaScript("(()=>{const el=document.getElementById('tplDrop');return el.textContent.includes('فرمت خودت را در اینجا بنداز')&&getComputedStyle(el).borderTopStyle==='dashed'&&el.getBoundingClientRect().height>=150})()"),'Upload drop area');
   const templateWordOutput=path.join(root,'filled.docx');dialog.showSaveDialog=async()=>({canceled:false,filePath:templateWordOutput});
   assert.ok((await call('exportRun',{doc,format:'docx',templateId:wordId,forceDialog:true})).ok);

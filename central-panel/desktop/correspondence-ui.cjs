@@ -48,6 +48,22 @@ function installCorrespondenceUI(){
 .dm-template-detail.warn{color:var(--dm-warning)}
 .dm-template-note{font-size:12px;color:var(--dm-muted);padding:8px 0;line-height:1.8}
 .dm-preview-error{color:var(--dm-danger);font-size:12px}
+.dm-tpl-library-sub{display:grid;grid-template-rows:0fr;opacity:0;overflow:hidden;transition:grid-template-rows .18s ease,opacity .18s ease}
+.dm-tpl-library-sub.open{grid-template-rows:1fr;opacity:1}
+.dm-tpl-library-sub>div{min-height:0;overflow:hidden}
+.dm-tpl-library-sub button{width:100%;text-align:start}
+.dm-library-categories{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.dm-library-categories button,.dm-template-active button,.dm-tpl-category{background:var(--dm-surface)!important;color:var(--dm-text)!important;border:1px solid var(--dm-control-border)!important;border-radius:var(--dm-radius);font:inherit;padding:7px 10px}
+.dm-library-categories button.on,.dm-tpl-library-sub button.on{background:var(--dm-accent-soft)!important;color:var(--dm-accent)!important}
+.dm-template-active{background:var(--dm-surface);color:var(--dm-text);border:1px solid var(--dm-border);border-radius:var(--dm-radius-card);padding:14px;margin:0 auto 12px;max-width:1080px}
+.dm-template-active[hidden]{display:none!important}
+.dm-template-active .dm-active-source{overflow:auto;max-height:280px;border:1px solid var(--dm-border);padding:10px;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.dm-template-active .dm-active-source img{display:block;max-height:340px;max-width:100%;margin:auto;object-fit:contain}
+.dm-template-active table{border-collapse:collapse;width:100%;direction:ltr}
+.dm-template-active th,.dm-template-active td{border:1px solid var(--dm-border);padding:6px;white-space:pre-wrap;text-align:start}
+.dm-template-active .dm-active-source button{white-space:pre-wrap;text-align:start;max-width:100%}
+.dm-template-active h3{margin:0 0 6px}
+.dm-template-active .dm-active-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .tpl-drop{min-height:156px!important;border:2px dashed var(--dm-control-border)!important;display:flex!important;justify-content:center!important;align-items:center!important;flex-direction:column!important;text-align:center!important;gap:10px!important}
 .tpl-drop.over{border-color:var(--dm-accent)!important}
 .tpl-drop-txt strong{font-size:16px!important;font-weight:700!important}
@@ -80,9 +96,9 @@ function installCorrespondenceUI(){
  const dropTitle=drop.querySelector('strong');if(dropTitle)dropTitle.textContent='فرمت خودت را در اینجا بنداز';
  const docHint=hint;if(docHint)docHint.textContent='فونت از تنظیمات مرکزی دفتر فنی';
  preview.setAttribute('sandbox','allow-same-origin');
- const templateNav=document.querySelector('.nav-item[data-view=templates] .nav-txt');if(templateNav)templateNav.textContent='قالب‌ها';
+ const templateNav=document.querySelector('.nav-item[data-view=templates] .nav-txt');if(templateNav)templateNav.textContent='کتابخانه';
  const templateTitle=get('viewTemplates')?.querySelector('h1');if(templateTitle)templateTitle.textContent='کتابخانه قالب‌های خروجی';
- const add=make('button','آپلود فرمت','dm-add-template');add.type='button';add.addEventListener('click',()=>{tplState.kind=state.format;activate('templates')});get('selTemplate').after(add);
+ const add=make('button','آپلود فرمت','dm-add-template');add.type='button';add.addEventListener('click',()=>{tplState.kind=state.format;openLibrary(editorCategory())});get('selTemplate').after(add);
  const note=make('p','','dm-template-note');drop.after(note);
  const external=make('button','ادامه در برنامه اصلی','dm-add-template'),resume=make('button','بازگشت از برنامه اصلی / ثبت نهایی','dm-add-template'),fill=make('button','نوشتن روی قالب','dm-add-template');
  for(const b of [external,resume,fill])b.type='button';add.after(fill,external,resume);
@@ -96,17 +112,58 @@ function installCorrespondenceUI(){
   parent.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();expanded=!expanded;sync()},true);
   sub.addEventListener('click',e=>{if(e.target.closest('.nav-sub-item')){expanded=true;sync()}},true);sync();
  }
+ const categoryLabels={letter:'نامه‌ها',tq:'استعلام فنی (TQ)',minutes:'صورت‌جلسه‌ها',shared:'قالب‌های مشترک'};
+ const categoryOf=t=>Object.hasOwn(categoryLabels,t?.category)?t.category:'shared';
+ const editorCategory=()=>Object.hasOwn(categoryLabels,state.view)&&state.view!=='shared'?state.view:(state.lastEditor?.kind||'minutes');
+ const scopeKey=(kind,sub)=>kind==='letter'?'letter:'+(sub||state.sub):kind;
+ const validEditor=kind=>['letter','tq','minutes'].includes(kind);
+ let libraryCategory='shared',libraryExpanded=false;
+ const libraryButton=templateNav.closest('button'),libMenu=make('div',undefined,'dm-tpl-library-sub'),libInner=make('div'),categoryBar=make('div',undefined,'dm-library-categories');
+ libraryButton.setAttribute('aria-expanded','false');libraryButton.append(make('span','‹','nav-caret'));libMenu.append(libInner);libraryButton.after(libMenu);get('tplTabs').before(categoryBar);
+ const activeCard=make('section',undefined,'dm-template-active'),activeTitle=make('h3'),activeDescription=make('p'),activeSource=make('div',undefined,'dm-active-source'),activeActions=make('div',undefined,'dm-active-actions');
+ activeCard.id='dm-active-template';activeCard.hidden=true;activeCard.append(activeTitle,activeDescription,activeActions,activeSource);get('paper').before(activeCard);
+ const activeFill=make('button','تکمیل متن و فیلدهای قالب'),activeNative=make('button','ادامه در برنامه اصلی');activeFill.type=activeNative.type='button';activeFill.onclick=()=>fillTemplate();activeNative.onclick=()=>externalEditor();activeActions.append(activeFill,activeNative);
+ const prefKey='dm-correspondence-template-scopes-v1',formats=['docx','xlsx','pdf'],legacyPrefs={...state.tplByFormat};let scoped={};
+ try{const raw=JSON.parse(localStorage.getItem(prefKey)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))scoped=raw}catch{}
+ function selection(kind,sub){const k=scopeKey(kind,sub),saved=scoped[k],out={docx:'',xlsx:'',pdf:''};for(const f of formats)out[f]=typeof saved?.templates?.[f]==='string'?saved.templates[f]:!saved&&typeof legacyPrefs[f]==='string'?legacyPrefs[f]:'';return {templates:out,format:formats.includes(saved?.format)?saved.format:null}}
+ const legacySave=tplPrefsSave;
+ tplPrefsSave=function(){legacySave();if(!validEditor(state.view))return;scoped[scopeKey(state.view,state.sub)]={templates:{...state.tplByFormat},format:state.format};try{localStorage.setItem(prefKey,JSON.stringify(scoped))}catch{}};
+ function restoreScope(kind,sub){const p=selection(kind,sub);state.tplByFormat=p.templates;if(p.format)state.format=p.format;for(const b of get('formatSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.fmt===state.format)}
+ restoreScope(editorCategory(),state.sub);
+ function syncCategory(){libraryButton.setAttribute('aria-expanded',String(libraryExpanded));libraryButton.classList.toggle('open',libraryExpanded);libMenu.classList.toggle('open',libraryExpanded);libMenu.inert=!libraryExpanded;for(const b of [...libInner.children,...categoryBar.children]){const on=b.dataset.category===libraryCategory;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}}
+ function openLibrary(category){if(!Object.hasOwn(categoryLabels,category))return;libraryCategory=category;libraryExpanded=true;syncCategory();activate('templates')}
+ for(const [id,label] of Object.entries(categoryLabels)){for(const [container,cls] of [[libInner,'nav-sub-item'],[categoryBar,'']]){const b=make('button',label,cls);b.type='button';b.dataset.category=id;b.onclick=()=>openLibrary(id);container.append(b)}}
+ libraryButton.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();if(state.view==='templates'){libraryExpanded=!libraryExpanded;syncCategory();return}openLibrary(editorCategory())},true);
+ const baseActivate=activate;
+ activate=function(kind,sub){if(validEditor(kind)){if(validEditor(state.view))tplPrefsSave();restoreScope(kind,sub||state.sub)}baseActivate(kind,sub);if(validEditor(kind)){refreshTemplateSelect();updateDockMeta()}else activeCard.hidden=true;syncCategory()};
+ const rawOfKind=tplOfKind;
+ tplOfKind=function(kind){const category=state.view==='templates'?libraryCategory:editorCategory();return rawOfKind(kind).filter(t=>categoryOf(t)===category||(state.view!=='templates'&&categoryOf(t)==='shared'))};
+ const useOriginal=useTemplate;
+ useTemplate=function(t){const category=categoryOf(t),kind=category==='shared'?editorCategory():category,sub=kind==='letter'?(state.lastEditor?.kind==='letter'?state.lastEditor.sub:state.sub||'contractor'):null;if(kind==='letter'){const letter=document.querySelector('#letterSub [data-sub="'+sub+'"]');if(letter)letter.click();else activate(kind,sub)}else activate(kind,sub);state.format=t.kind;state.tplByFormat[t.kind]=t.id;for(const b of get('formatSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.fmt===state.format);tplPrefsSave();refreshTemplateSelect();updateDockMeta();saveLocal();toast('قالب انتخاب شد',t.name,'ok')};
+ let sourceSerial=0;
+ async function showActiveTemplate(){
+  const serial=++sourceSerial,t=validEditor(state.view)?currentTemplate():null;activeCard.hidden=!t;if(!t){activeSource.replaceChildren();return}
+  activeTitle.textContent='قالب فعال | '+t.name;activeDescription.textContent=categoryLabels[categoryOf(t)]+' · '+t.kind.toUpperCase()+' — محتوای قالب در همین محیط بارگذاری شده است.';
+  activeSource.replaceChildren(make('p','در حال خواندن قالب…'));
+  try{const r=await window.api.tplInspect({id:t.id});if(serial!==sourceSerial||!validEditor(state.view)||currentTemplate()?.id!==t.id)return;if(!r?.ok)throw Error(r?.error||'قالب خوانده نشد.');
+   activeSource.replaceChildren();
+   if(t.kind==='pdf'){const img=make('img');img.alt=t.name;img.src=r.source.dataUrl;activeSource.append(img);activeDescription.textContent+=' صفحه اول سربرگ؛ ویرایش آزاد در برنامه اصلی.'}
+   else if(t.kind==='docx'){for(const a of r.source.paragraphs.slice(0,100)){const f=t.design?.mappings?.find(m=>m.paragraph===a.index)?.field;const line=make('div',a.text||' ');if(f||/\{\{[^{}]+\}\}/.test(a.text)){const b=make('button',(f?f+' — ':'')+(a.text||'بند خالی'));b.type='button';b.onclick=()=>fillTemplate();line.replaceChildren(b)}activeSource.append(line)}activeDescription.textContent+=' پیش‌نمایش بندها، نه صفحه‌بندی کامل Word.'}
+   else{for(const sh of r.source.sheets.slice(0,8)){activeSource.append(make('strong',sh.name));const tbl=make('table'),cells=new Map(sh.cells.map(c=>[c.address,c.text]));const mappings=new Map((t.design?.mappings||[]).filter(m=>m.part===sh.part).map(m=>[m.cell,m.field]));for(let row=1;row<=Math.min(15,Math.max(1,...sh.cells.slice(0,3000).map(c=>Number(c.address.match(/\d+$/)?.[0]||1))));row++){const tr=make('tr');tr.append(make('th',String(row)));for(let col=0;col<10;col++){const addr=String.fromCharCode(65+col)+row,txt=cells.get(addr)||'',field=mappings.get(addr),td=make('td');if(field||/\{\{[^{}]+\}\}/.test(txt)){const b=make('button',field||txt);b.type='button';b.title=addr;b.onclick=()=>fillTemplate();td.append(b)}else td.textContent=txt;tr.append(td)}tbl.append(tr)}activeSource.append(tbl)}activeDescription.textContent+=' نمونه سلول‌ها؛ چیدمان دقیق در Excel.'}
+  }catch(e){if(serial===sourceSerial)activeSource.replaceChildren(make('p',e.message))}
+ }
  const originalTemplates=renderTemplates;
  let capabilities={nativePdf:false,fileDrop:true};
  const updateNotes=()=>{const kind=tplState.kind;if(kind==='docx')note.textContent='Word: نشانه‌های جایگذاری را در فایل DOCX قرار دهید. بدون نشانه متن، متن سند به انتهای فایل افزوده می‌شود.';else if(kind==='xlsx')note.textContent='Excel: فایل XLSX را وارد کنید؛ نشانه‌ها یا محل فیلدها را در تنظیم قالب مشخص کنید. متن کامل فقط در محل متن درج می‌شود.';else note.textContent=capabilities.nativePdf?'PDF یا PNG/JPG: صفحه اول PDF هنگام ثبت به تصویر سربرگ تبدیل می‌شود. حاشیه بالا را برای محل متن تنظیم کنید.':'PDF: در این سیستم از تصویر PNG یا JPG سربرگ استفاده کنید؛ صدور PDF همچنان فعال است.';};
  const cardOriginal=tplCard;
  tplCard=function(t){const card=cardOriginal(t),body=card.querySelector('.tpl-body');
   if(t.kind==='docx'||t.kind==='xlsx'){const detail=make('small',(t.hasBody===true||t.design?.mappings?.some(m=>m.field==='متن'))?'جای متن کامل مشخص است':t.kind==='docx'?'متن در صورت نبود نشانه به انتهای سند افزوده می‌شود':(t.hasTokens||t.design?.mappings?.length)?'فقط جایگذاری فیلدهای موجود؛ بدون متن کامل':'ابتدا محل فیلدها را تنظیم کنید','dm-template-detail'+(t.kind==='xlsx'&&!t.hasBody&&!t.design?.mappings?.some(m=>m.field==='متن')?' warn':''));body?.append(detail)}
+  const category=make('select',undefined,'dm-tpl-category');category.setAttribute('aria-label','دسته کتابخانه');for(const [id,label] of Object.entries(categoryLabels)){const o=make('option',label);o.value=id;category.append(o)}category.value=categoryOf(t);category.onchange=async()=>{const next=category.value;try{const r=await window.api.tplSetCategory({id:t.id,category:next});if(!r?.ok)throw Error(r?.error||'انتقال ناموفق');tplState.list=r.list;renderTemplates();refreshTemplateSelect();toast('قالب به '+categoryLabels[next]+' منتقل شد','','ok')}catch(e){category.value=categoryOf(t);toast('انتقال ناموفق',e.message,'err')}};body?.append(category);
   const configure=make('button','تنظیم و پیش‌نمایش قالب');configure.type='button';configure.onclick=()=>openTemplateEditor(t);card.querySelector('.tpl-actions')?.prepend(configure);
   if(t.kind==='pdf'&&t.ext==='pdf'&&!capabilities.nativePdf){card.querySelector('.tpl-actions .use').disabled=true;body?.append(make('small','تبدیل PDF مستقیم در این سیستم فعال نیست','dm-template-detail warn'))}
   return card;
  };
- renderTemplates=function(){originalTemplates();updateNotes()};
+ renderTemplates=function(){originalTemplates();updateNotes();syncCategory();const sum=get('tplSummary');if(sum)sum.textContent=categoryLabels[libraryCategory]+' | '+faNum(tplOfKind(tplState.kind).length)+' قالب '+TPL_KIND_LABEL[tplState.kind]};
  const baseTplOfKind=tplOfKind;
 
  const nativeName=()=>({docx:'Word',xlsx:'Excel',pdf:'PDF'})[state.format];
@@ -187,20 +244,20 @@ function installCorrespondenceUI(){
  }
 
  const originalSelect=refreshTemplateSelect;
- refreshTemplateSelect=function(){originalSelect();if(state.format==='pdf'&&!capabilities.nativePdf){const sel=get('selTemplate');for(const op of [...sel.options])if(baseTplOfKind('pdf').some(t=>t.id===op.value&&t.ext==='pdf'))op.remove();if(!sel.value&&state.tplByFormat?.pdf){state.tplByFormat.pdf='';tplPrefsSave()}}};
+ refreshTemplateSelect=function(){if(!validEditor(state.view))return;originalSelect();if(state.format==='pdf'&&!capabilities.nativePdf){const sel=get('selTemplate');for(const op of [...sel.options])if(baseTplOfKind('pdf').some(t=>t.id===op.value&&t.ext==='pdf'))op.remove();if(!sel.value&&state.tplByFormat?.pdf){state.tplByFormat.pdf='';tplPrefsSave()}}void showActiveTemplate()};
  const rawLoad=loadTemplates;
  loadTemplates=async function(){try{const result=await window.api.tplList();if(result?.capabilities)capabilities=result.capabilities;TPL_ACCEPT.pdf=capabilities.nativePdf?['pdf','png','jpg','jpeg']:['png','jpg','jpeg'];tplState.list=result.list||[];tplState.limit=result.limit||100;updateTplCount();renderTemplates();refreshTemplateSelect()}catch(e){await rawLoad();toast('بارگذاری قالب‌ها ناموفق بود',e.message,'err')}};
  const oldPick=pickTemplates;
  // Native chooser errors used to disappear silently when the backend rejected the request.
- picker.removeEventListener('click',oldPick);picker.addEventListener('click',async()=>{if(picker.disabled)return;picker.disabled=true;try{const result=await window.api.tplPick({kind:tplState.kind});if(result?.ok)handleTplAdd(result);else if(!result?.canceled)toast('افزودن قالب انجام نشد',result?.error||'خطای نامشخص','err')}catch(e){toast('افزودن قالب انجام نشد',e.message,'err')}finally{picker.disabled=false}});
+ picker.removeEventListener('click',oldPick);picker.addEventListener('click',async()=>{if(picker.disabled)return;picker.disabled=true;try{const result=await window.api.tplPick({kind:tplState.kind,category:libraryCategory});if(result?.ok)handleTplAdd(result);else if(!result?.canceled)toast('افزودن قالب انجام نشد',result?.error||'خطای نامشخص','err')}catch(e){toast('افزودن قالب انجام نشد',e.message,'err')}finally{picker.disabled=false}});
  let dropping=false;
  document.addEventListener('dragover',e=>{if([...e.dataTransfer?.types||[]].includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}},true);
  document.addEventListener('drop',async e=>{const files=[...e.dataTransfer?.files||[]];if(!files.length)return;e.preventDefault();e.stopImmediatePropagation();drop.classList.remove('over');if(dropping)return;dropping=true;picker.disabled=true;
   try{if(files.length>10||files.some(f=>f.size>16*1024*1024||!f.size)||files.reduce((a,f)=>a+f.size,0)>32*1024*1024)throw Error('حداکثر ۱۰ فایل، هر فایل ۱۶ مگابایت و مجموع ۳۲ مگابایت.');
    const kind=drop.contains(e.target)?tplState.kind:null;
-   if(state.view!=='templates')activate('templates');
+   if(state.view!=='templates')openLibrary(editorCategory());
    const entries=await Promise.all(files.map(async f=>({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())})));
-   const result=await window.api.tplAddBytes({kind,files:entries});if(!result?.ok)throw Error(result?.error||'ورود ناموفق بود');if(!kind&&result.added?.length)tplState.kind=result.added[0].kind;handleTplAdd(result);
+   const result=await window.api.tplAddBytes({kind,category:libraryCategory,files:entries});if(!result?.ok)throw Error(result?.error||'ورود ناموفق بود');if(!kind&&result.added?.length)tplState.kind=result.added[0].kind;handleTplAdd(result);
   }catch(error){toast('افزودن قالب انجام نشد',error.message,'err')}finally{picker.disabled=false;dropping=false}
  },true);
  // The previous PDF-looking preview ignored the selected template. Keep a truthful
@@ -223,12 +280,12 @@ function installCorrespondenceUI(){
  // with the same view changes, using the format-aware preview above.
  setMode=function(mode){state.mode=mode;const isPreview=mode==='preview';get('paper').hidden=isPreview;get('previewShell').hidden=!isPreview;for(const b of get('modeSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.mode===mode);get('toolbar').style.opacity=isPreview?'.55':'1';get('toolbar').style.pointerEvents=isPreview?'none':'auto';if(isPreview)refreshComposition();else{previewSerial++;clearTimeout(previewTimer)}};
  document.addEventListener('input',e=>{if(state.mode==='preview'&&e.target.closest('#fieldsCard'))refreshComposition()});
- get('formatSeg').addEventListener('click',refreshComposition);
- get('selTemplate').addEventListener('change',refreshComposition);
+ get('formatSeg').addEventListener('click',()=>{tplPrefsSave();refreshComposition();void showActiveTemplate()});
+ get('selTemplate').addEventListener('change',()=>{refreshComposition();void showActiveTemplate()});
  const baseDock=updateDockMeta;let nameTimer,nameSerial=0;
  updateDockMeta=function(){baseDock();if(get('viewEditor').hidden)return;const serial=++nameSerial,format=state.format;clearTimeout(nameTimer);nameTimer=setTimeout(async()=>{try{const result=await window.api.previewName({doc:buildDoc()});if(serial===nameSerial&&result?.ok&&state.format===format){dockMeta.textContent='فایل: '+result.name+'.'+format;dockMeta.title=result.name+'.'+format}}catch{}},200)};
  const baseReopen=reopenFromArchive;
- reopenFromArchive=async function(it){if(it?.externalEdited){const yes=await confirmDialog({title:'سند ویرایش‌شده در برنامه اصلی',text:'محتوای نهایی داخل فایل ثبت‌شده است، نه پیش‌نویس متنی. فایل اصلی باز شود؟',actions:[{label:'انصراف',value:false,kind:'ghost'},{label:'بازکردن فایل',value:true,kind:'primary'}]});if(yes){const r=await window.api.archiveOpen({id:it.id});if(!r?.ok)toast('بازکردن ناموفق بود',r?.error||'','err')}return}if(!it?.doc){baseReopen(it);return}const key=it.doc.kind==='letter'?'letter:'+it.doc.subKind:it.doc.kind;const current=store[key];if(current?.html&&current.html!==it.doc.html){const yes=await confirmDialog({title:'بازکردن سند بایگانی',text:'پیش‌نویس فعلی این نوع سند جایگزین می‌شود. ادامه می‌دهید؟',actions:[{label:'انصراف',value:false,kind:'ghost'},{label:'بازکردن',value:true,kind:'primary'}]});if(!yes)return}baseReopen(it);if(['docx','xlsx','pdf'].includes(it.format)){state.format=it.format;for(const b of get('formatSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.fmt===state.format);if(it.templateId&&tplState.list.some(t=>t.id===it.templateId&&t.kind===it.format))state.tplByFormat[it.format]=it.templateId;else state.tplByFormat[it.format]='';tplPrefsSave();refreshTemplateSelect()}setMode('edit');persistCurrent();updateDockMeta()};
+ reopenFromArchive=async function(it){if(it?.externalEdited){const yes=await confirmDialog({title:'سند ویرایش‌شده در برنامه اصلی',text:'محتوای نهایی داخل فایل ثبت‌شده است، نه پیش‌نویس متنی. فایل اصلی باز شود؟',actions:[{label:'انصراف',value:false,kind:'ghost'},{label:'بازکردن فایل',value:true,kind:'primary'}]});if(yes){const r=await window.api.archiveOpen({id:it.id});if(!r?.ok)toast('بازکردن ناموفق بود',r?.error||'','err')}return}if(!it?.doc){baseReopen(it);return}const key=it.doc.kind==='letter'?'letter:'+it.doc.subKind:it.doc.kind;const current=store[key];if(current?.html&&current.html!==it.doc.html){const yes=await confirmDialog({title:'بازکردن سند بایگانی',text:'پیش‌نویس فعلی این نوع سند جایگزین می‌شود. ادامه می‌دهید؟',actions:[{label:'انصراف',value:false,kind:'ghost'},{label:'بازکردن',value:true,kind:'primary'}]});if(!yes)return}baseReopen(it);if(['docx','xlsx','pdf'].includes(it.format)){state.format=it.format;for(const b of get('formatSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.fmt===state.format);if(it.templateId&&tplState.list.some(t=>t.id===it.templateId&&t.kind===it.format&&(categoryOf(t)==='shared'||categoryOf(t)===it.doc.kind)))state.tplByFormat[it.format]=it.templateId;else state.tplByFormat[it.format]='';tplPrefsSave();refreshTemplateSelect()}setMode('edit');persistCurrent();updateDockMeta()};
  const baseArchiveRow=archiveRow;
  archiveRow=function(it){const row=baseArchiveRow(it);for(const b of row.querySelectorAll('button[title]'))b.setAttribute('aria-label',b.title);return row};
  // Escape or backdrop cancellation must not trigger an export. Suppress global
