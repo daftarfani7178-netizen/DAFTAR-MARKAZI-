@@ -211,11 +211,21 @@ function correspondenceHandlers(win,root){
   try{await write(draftIndex,[d,...drafts])}catch(e){await fs.rm(draftPath(d),{force:true});throw e}
   const opened=await openDraft(d);return {...opened,draft:d};
  }
- async function finishDraft({id:key,allowUnchanged=false}={}){
+ async function previewDraft({id:key}={}){
+  const d=(await list(draftIndex)).find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');
+  const bytes=await readDraft(d),hash=digest(bytes),pdf=d.format==='pdf'?bytes:await documentEngine.officePdf(bytes,d.format);
+  const count=(await documentEngine.loadPdf(pdf)).getPageCount();
+  if(digest(await readDraft(d))!==hash)return error('فایل هنگام تولید پیش‌نمایش تغییر کرد. ابتدا آن را ذخیره و ببندید.');
+  preparedDocument={id:id(),key:null,bytes:null,pdf,pages:count,sourceOnly:true,doc:d.doc,format:d.format,templateId:d.templateId,cache:new Map(),draftId:d.id};
+  return {ok:true,id:preparedDocument.id,pages:count,reviewHash:hash,unchanged:hash===d.initialHash,metadata:Object.fromEntries(['subject','number','date','project','recipient'].map(k=>[k,String(d.doc.fields[k]||'')]))};
+ }
+ async function finishDraft({id:key,allowUnchanged=false,reviewHash,metadata}={}){
   const drafts=await list(draftIndex),d=drafts.find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');
   const bytes=await readDraft(d),hash=digest(bytes);
+  if(reviewHash!==undefined&&reviewHash!==hash)return error('فایل پس از پیش‌نمایش تغییر کرده است؛ پیش‌نمایش را دوباره بررسی کنید.');
   if(hash===d.initialHash&&!allowUnchanged)return {ok:false,unchanged:true};
-  const doc=d.doc,meta=lib('compose').compose(doc),prefs=await settings(),name=buildBaseName(doc,meta,prefs.namePatterns);
+  const doc={...d.doc,fields:{...d.doc.fields}};if(metadata!==undefined){if(!metadata||typeof metadata!=='object'||Array.isArray(metadata))return error('مشخصات نام‌گذاری نامعتبر است.');for(const k of ['subject','number','date','project','recipient'])if(Object.hasOwn(metadata,k)){if(typeof metadata[k]!=='string'||metadata[k].length>1000)return error('مشخصات نام‌گذاری نامعتبر است.');doc.fields[k]=metadata[k]}}
+  const meta=lib('compose').compose(doc),prefs=await settings(),name=buildBaseName(doc,meta,prefs.namePatterns);
   const save=await dialog.showSaveDialog(win,{title:'ثبت نهایی نسخه ویرایش‌شده',defaultPath:path.join(await folder(),name+'.'+d.format),filters:[{name:d.format.toUpperCase(),extensions:[d.format]}]});
   if(save.canceled||!save.filePath)return {ok:false,canceled:true};
   let target=save.filePath;if(!path.extname(target))target+='.'+d.format;
@@ -264,7 +274,7 @@ function correspondenceHandlers(win,root){
  ['tpl:inspect',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');return {ok:true,template:t,fields:[...design.FIELDS,...(t.design?.customFields||[])],source:t.kind==='pdf'?{kind:'pdf',dataUrl:await background(t),pages:t.ext==='pdf'?(await documentEngine.loadPdf(await readLimited(tplPath(t)))).getPages().map(p=>({width:p.getWidth(),height:p.getHeight(),rotation:p.getRotation().angle})):null}:design.inspect(await readLimited(tplPath(t)),t.kind,t.design||{})}}],
  ['tpl:setDesign',p=>mutateTemplate(p,'design')],['tpl:page',async ({id:key,page}={})=>{const t=await findTemplate(key);if(!t||t.ext!=='pdf')return error('قالب PDF معتبر نیست.');return {ok:true,...await documentEngine.pageImage(await readLimited(tplPath(t)),page)}}],['tpl:setCategory',p=>mutateTemplate(p,'category')],['tpl:duplicate',p=>mutateTemplate(p,'duplicate')],
  ['draft:list',async()=>{const items=await list(archiveFile);return (await list(draftIndex)).filter(d=>!items.some(e=>e.draftId===d.id)).map(({doc,...d})=>({...d,subject:doc.fields.subject||''}))}],
- ['draft:start',startDraft],['draft:open',async ({id:key}={})=>{const d=(await list(draftIndex)).find(x=>x.id===key);return d?openDraft(d):error('پیش‌نویس یافت نشد.') }],['draft:finish',finishDraft],
+ ['draft:preview',previewDraft],['draft:start',startDraft],['draft:open',async ({id:key}={})=>{const d=(await list(draftIndex)).find(x=>x.id===key);return d?openDraft(d):error('پیش‌نویس یافت نشد.') }],['draft:finish',finishDraft],
  ['draft:discard',async ({id:key}={})=>{const ds=await list(draftIndex),d=ds.find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');await fs.rm(draftPath(d),{force:true});await write(draftIndex,ds.filter(x=>x.id!==key));return {ok:true}}],
 
  ['tpl:trial',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');const doc={kind:categoryOf(t)==='shared'?'letter':categoryOf(t),subKind:categoryOf(t)==='shared'||categoryOf(t)==='letter'?'internal':null,fields:{org:'شرکت نمونه',subject:'آزمایش قالب',number:'TEST-01',date:'۱۴۰۵/۰۹/۱۹',recipient:'گیرنده نمونه',sender:'امضا نمونه',project:'پروژه نمونه'},blocks:[{t:'p',runs:[{text:'این متن آزمایشی برای کنترل محل اطلاعات و چیدمان قالب است.'}]}]};return exportRun({doc,format:t.kind,templateId:t.id,forceDialog:true,trial:true})}],

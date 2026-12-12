@@ -18,13 +18,12 @@ test('PDF overlay preserves all page sizes, original source and explicit fields'
  assert.deepEqual(b.getPages().map(p=>p.getSize()),a.getPages().map(p=>p.getSize()));
  assert.notDeepEqual(result,source);assert.ok(b.getPages()[0].node.Contents());assert.ok(b.getPages()[1].node.Contents());
 });
-test('PDF refuses out-of-page, overlapping, rotated and overflowing regions instead of losing text',async()=>{
+test('PDF refuses out-of-page, overlapping and overflowing regions instead of losing text',async()=>{
  const bytes=await fixture();
  assert.throws(()=>design.settings('pdf',{regions:[{field:'متن',page:0,x:.9,y:.1,w:.5,h:.5}]}));
  const r={field:'متن',page:0,x:.1,y:.1,w:.5,h:.5};
  assert.throws(()=>design.settings('pdf',{regions:[r,{...r,field:'موضوع'}]}),/هم‌پوشانی/);
  await assert.rejects(()=>engine.overlayPdf(bytes,design.settings('pdf',{regions:[{...r,page:2}]}),{'متن':'a'},()=>{}),/صفحه/);
- const rotated=await PDFDocument.load(bytes);rotated.getPages()[0].setRotation(degrees(90));const rotatedBytes=Buffer.from(await rotated.save());await assert.rejects(()=>engine.overlayPdf(rotatedBytes,design.settings('pdf',{regions:[r]}),{},()=>{}),/چرخیده/);
  const cfg=design.settings('pdf',{regions:[r]});await assert.rejects(()=>engine.overlayPdf(bytes,cfg,{'متن':'too much'},async()=>{const p=await PDFDocument.create();p.addPage();p.addPage();return Buffer.from(await p.save())}),/جا نمی‌شود/);
 });
 test('native Office adapter copies exact bytes, blocks active content and removes temporary files',async()=>{
@@ -37,3 +36,12 @@ test('native Office adapter copies exact bytes, blocks active content and remove
 });
 
 test('PDF with metadata-only regions cannot silently drop the main text',async()=>{const bytes=await fixture();const config=design.settings('pdf',{regions:[{field:'موضوع',page:0,x:.1,y:.1,w:.5,h:.1}]});await assert.rejects(()=>engine.overlayPdf(bytes,config,{'متن':'Actual content'},()=>{}),/محل متن/)});
+
+test('rotated and offset crop PDF overlays use visual coordinates without changing page boxes',async()=>{
+ const pdf=await PDFDocument.create(),cfg=design.settings('pdf',{regions:[0,1,2,3].map(page=>({field:'متن',page,x:.1,y:.2,w:.3,h:.4}))});
+ for(const angle of [0,90,180,270]){const p=pdf.addPage([600,800]);p.setCropBox(20,40,400,600);p.setRotation(degrees(angle));p.drawText('Original',{x:60,y:100})}
+ const source=Buffer.from(await pdf.save()),boxes=engine.regionBoxes(await PDFDocument.load(source),cfg);
+ assert.deepEqual(boxes.map(r=>[r.width,r.height,r.placement.x,r.placement.y,r.placement.angle]),[[120,240,60,280,0],[180,160,260,100,90],[120,240,380,400,180],[180,160,180,580,270]]);
+ const result=await engine.overlayPdf(source,cfg,{'متن':'Test'},async r=>{const o=await PDFDocument.create();o.addPage([r.width,r.height]).drawText('Test');return Buffer.from(await o.save())});
+ const out=await PDFDocument.load(result);assert.deepEqual(out.getPages().map(p=>[p.getCropBox(),p.getRotation().angle]),pdf.getPages().map(p=>[p.getCropBox(),p.getRotation().angle]));
+});

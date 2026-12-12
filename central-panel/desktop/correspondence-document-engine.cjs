@@ -70,17 +70,29 @@ async function pageImage(bytes,index){
  });
 }
 function pageBox(page){
- const m=page.getMediaBox(),c=page.getCropBox(),r=page.getRotation().angle;
- if(r%360!==0||Math.abs(m.x)>1e-5||Math.abs(m.y)>1e-5||Math.abs(c.x-m.x)>1e-5||Math.abs(c.y-m.y)>1e-5||Math.abs(c.width-m.width)>1e-5||Math.abs(c.height-m.height)>1e-5)throw Error('صفحه چرخیده یا CropBox متفاوت دارد؛ برای حفظ دقیق طرح، از ویرایش در برنامه اصلی استفاده کنید.');
- if(!Number.isFinite(m.width)||!Number.isFinite(m.height)||m.width<72||m.height<72||m.width>3000||m.height>3000)throw Error('ابعاد صفحه خارج از محدوده تکمیل داخلی است.');
- return m;
+ const m=page.getMediaBox(),c=page.getCropBox(),angle=((page.getRotation().angle%360)+360)%360;
+ if(![0,90,180,270].includes(angle))throw Error('چرخش صفحه PDF نامعتبر است.');
+ const x=Math.max(m.x,c.x),y=Math.max(m.y,c.y),w=Math.min(m.x+m.width,c.x+c.width)-x,h=Math.min(m.y+m.height,c.y+c.height)-y;
+ if(![x,y,w,h].every(Number.isFinite)||w<72||h<72||w>3000||h>3000)throw Error('ابعاد صفحه خارج از محدوده تکمیل داخلی است.');
+ return {x,y,w,h,angle,width:angle%180?h:w,height:angle%180?w:h};
+}
+function placement(box,r){
+ // Convert bottom-left of visible (rotated crop) region to default PDF user space.
+ // Rotation of the drawn text cancels the clockwise page rotation.
+ const u=r.left,v=box.height-r.top-r.height;
+ switch(box.angle){
+  case 0:return {x:box.x+u,y:box.y+v,angle:0};
+  case 90:return {x:box.x+box.w-v,y:box.y+u,angle:90};
+  case 180:return {x:box.x+box.w-u,y:box.y+box.h-v,angle:180};
+  case 270:return {x:box.x+v,y:box.y+box.h-u,angle:270};
+ }
 }
 function regionBoxes(pdf,config){
- if(config.regions?.length){return config.regions.map(r=>{const page=pdf.getPages()[r.page];if(!page)throw Error('صفحه انتخاب‌شده در PDF وجود ندارد.');const {width,height}=pageBox(page);return {...r,left:r.x*width,top:r.y*height,width:r.w*width,height:r.h*height}})}
- const {width,height}=pageBox(pdf.getPages()[0]),m=config.margins;
+ if(config.regions?.length){return config.regions.map(r=>{const page=pdf.getPages()[r.page];if(!page)throw Error('صفحه انتخاب‌شده در PDF وجود ندارد.');const box=pageBox(page),region={...r,left:r.x*box.width,top:r.y*box.height,width:r.w*box.width,height:r.h*box.height};return {...region,placement:placement(box,region)}})}
+ const box=pageBox(pdf.getPages()[0]),{width,height}=box,m=config.margins;
  const w=width-72*(m.left+m.right),h=height-72*(m.top+m.bottom);
  if(w<36||h<24)throw Error('حاشیه‌ها برای ابعاد واقعی این صفحه بیش از حد بزرگ‌اند.');
- return [{field:'متن',page:0,left:m.left*72,top:m.top*72,width:w,height:h,fontSize:12}];
+ const region={field:'متن',page:0,left:m.left*72,top:m.top*72,width:w,height:h,fontSize:12};return [{...region,placement:placement(box,region)}];
 }
 function ensurePdfSafe(pdf){
  // The original is preserved, not re-created. Signed/encrypted or active files
@@ -98,8 +110,8 @@ async function overlayPdf(source,config,values,renderRegion){
   const value=String(values[r.field]??'');if(!value.trim())continue;
   const overlay=await loadPdf(await renderRegion(r,value));if(overlay.getPageCount()!==1)throw Error('متن در محدوده '+r.field+' جا نمی‌شود.');
   const p=pdf.getPages()[r.page],emb=await pdf.embedPage(overlay.getPages()[0]);
-  p.drawPage(emb,{x:r.left,y:p.getHeight()-r.top-r.height,width:r.width,height:r.height});
+  p.drawPage(emb,{x:r.placement.x,y:r.placement.y,rotate:require('pdf-lib').degrees(r.placement.angle),width:r.width,height:r.height});
  }
  const bytes=Buffer.from(await pdf.save({updateFieldAppearances:false}));if(bytes.length>MAX)throw Error('حجم PDF خروجی بیش از حد مجاز است.');return bytes;
 }
-module.exports={officeSafety,officePdf,loadPdf,pageImage,overlayPdf,regionBoxes,MAX_PAGES};
+module.exports={officeSafety,officePdf,loadPdf,pageImage,overlayPdf,regionBoxes,pageBox,MAX_PAGES};
