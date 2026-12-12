@@ -120,7 +120,7 @@ async function verifyTakeoffShell(win,host){
  let win,pilots;
  try{
   await app.whenReady();win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
-  await win.loadURL('about:blank');win.show();console.log('INTEGRATION_STAGE window ready');pilots=createPilots(win);
+  await win.loadURL('about:blank');win.show();console.log('INTEGRATION_STAGE window ready');pilots=createPilots(win,{correspondence:{launch:async file=>shell.openPath(file),watch:false}});
   const excelXml='<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="s1"><Interior ss:Color="#113355" ss:Pattern="Solid"/><Borders><Border ss:Position="Left" ss:LineStyle="Continuous"/></Borders></Style></Styles><Worksheet><Table ss:ExpandedColumnCount="2" ss:ExpandedRowCount="2"><Column ss:Width="75"/><Row ss:Height="30"><Cell ss:StyleID="s1"><Data ss:Type="Number">0.7512345678901234</Data></Cell><Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">1.5024691357802468</Data></Cell></Row><Row><Cell ss:MergeAcross="1"><Data ss:Type="String">001</Data></Cell></Row></Table></Worksheet></Workbook>';
   const pasted=await win.webContents.executeJavaScript('('+readExcelClipboard.toString()+')('+JSON.stringify(excelXml)+',('+createGrid.toString()+')(),4,3)');
   assert.deepEqual(pasted.cells,[['0.7512345678901234','=D5*2'],['001','']]);

@@ -15,7 +15,7 @@ const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const error=message=>({ok:false,error:message});
 const id=()=>crypto.randomUUID();
 function docOk(doc){return doc&&['minutes','letter','tq'].includes(doc.kind)&&doc.fields&&typeof doc.fields==='object'&&Array.isArray(doc.blocks)&&Buffer.byteLength(JSON.stringify(doc),'utf8')<=MAX}
-function correspondenceHandlers(win,root){
+function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=manager.probe,watch=true}={}){
  const lib=name=>require(path.join(root,'lib',name));
  const base=path.join(app.getPath('userData'),'pilot-data','correspondence'),templates=path.join(base,'templates'),output=path.join(base,'exports');
  const settingsFile=path.join(base,'settings.json'),archiveFile=path.join(base,'archive.json'),tplFile=path.join(templates,'index.json'),draftRoot=path.join(base,'external-drafts'),draftIndex=path.join(draftRoot,'index.json');
@@ -201,7 +201,7 @@ function correspondenceHandlers(win,root){
   const real=await fs.realpath(file);const parent=await fs.realpath(draftRoot),expected=d.managed?path.join(parent,d.id):parent;if(path.dirname(real)!==expected)throw Error('مسیر پیش‌نویس نامعتبر است.');
   const bytes=await readLimited(real);validateTemplate(bytes,d.format,draftExt(d),nativeImage);return bytes;
  }
- async function openDraft(d){await readDraft(d);const file=draftPath(d);if(d.nativeOnly&&process.platform==='win32')await fs.writeFile(file+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');const result=await shell.openPath(file);return result?error(result):{ok:true,draft:d,path:file}}
+ async function openDraft(d){await readDraft(d);const file=draftPath(d);if(d.nativeOnly&&process.platform==='win32')await fs.writeFile(file+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');const result=d.managed?await launch(file,d.format):await shell.openPath(file);return result?error(result):{ok:true,draft:d,path:file}}
  async function startDraft({doc,format,templateId,original=false}={}){
   if(!docOk(doc)||!documentExtensions.includes(format))return error('سند نامعتبر');
   const t=templateId?await findTemplate(templateId):null;if(templateId&&(t?.kind!==format||!usable(t,doc)))return error('قالب نامعتبر یا متعلق به بخش دیگری است.');
@@ -234,25 +234,26 @@ function correspondenceHandlers(win,root){
   const d={id:id(),managed:true,format:t.kind,ext,nativeOnly:t.nativeOnly===true,baseName,doc:cleanDoc,templateId:t.id,templateName:t.name,initialHash:digest(bytes),createdAt:new Date().toISOString(),original:true};
   await fs.mkdir(path.dirname(draftPath(d)),{recursive:true});await fs.writeFile(draftPath(d),bytes,{flag:'wx'});
   try{await write(draftIndex,[d,...ds])}catch(e){await fs.rm(path.dirname(draftPath(d)),{recursive:true,force:true});throw e}
-  const opened=await openDraft(d);return {...opened,draft:d,path:draftPath(d),fileName:path.basename(draftPath(d))};
+  let opened;try{opened=await openDraft(d)}catch(e){opened=error(e.message)}return {...opened,draft:d,path:draftPath(d),fileName:path.basename(draftPath(d))};
  }
  async function managerFinish(d,{hash,allowUnchanged=false,manual=false}={}){
   if(!d.managed)return error('این پیش‌نویس به مسیر مدیریت جدید تعلق ندارد.');
-  const observed=await manager.probe(draftPath(d));if(observed.state==='busy')return error('فایل هنوز در Word یا Excel باز است.');
+  const observed=await probe(draftPath(d));if(observed.state==='busy')return error('فایل هنوز در Word یا Excel باز است.');
   if(observed.state!=='free'&&!(manual&&process.platform!=='win32'))return error('بسته بودن فایل قابل تأیید نیست؛ Office را ببندید و دوباره تلاش کنید.');
   const bytes=await readDraft(d),actualHash=digest(bytes);if(observed.hash&&observed.hash!==actualHash||hash&&hash!==actualHash)return error('فایل تغییر کرده است؛ دوباره بررسی کنید.');
   if(actualHash===d.initialHash&&!allowUnchanged)return {ok:false,unchanged:true};
   const items=await list(archiveFile),existing=items.find(e=>e.draftId===d.id);if(existing)return {ok:true,entry:existing,path:existing.path};
   const meta=lib('compose').compose(d.doc),ext=draftExt(d),dir=await folder();
+  await checkOutputTarget(path.join(dir,'dm-output-check-'+id()+'.'+ext));
   const target=await manager.uniqueWrite(dir,d.baseName,ext,bytes);
   try{if(d.nativeOnly&&process.platform==='win32')await fs.writeFile(target+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');const entry={id:id(),kind:d.doc.kind,subKind:d.doc.subKind,kindLabel:meta.kindLabel,title:d.doc.fields.subject,subtitle:meta.subtitle||'',number:d.doc.fields.number||'',date:d.doc.fields.date||'',format:d.format,ext,path:target,fileName:path.basename(target),size:bytes.length,createdAt:new Date().toISOString(),templateId:d.templateId,templateName:d.templateName,doc:d.doc,externalEdited:true,managed:true,draftId:d.id};
-   await write(archiveFile,[entry,...items]);await write(draftIndex,(await list(draftIndex)).filter(x=>x.id!==d.id));observations.delete(d.id);const finalProbe=await manager.probe(draftPath(d));if(finalProbe.state==='free'&&finalProbe.hash===actualHash||process.platform!=='win32'&&manual){await fs.rm(draftPath(d),{force:true}).catch(()=>{});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{})}return {ok:true,entry,path:target};
+   await write(archiveFile,[entry,...items]);await write(draftIndex,(await list(draftIndex)).filter(x=>x.id!==d.id));observations.delete(d.id);const finalProbe=await probe(draftPath(d));if(finalProbe.state==='free'&&finalProbe.hash===actualHash||process.platform!=='win32'&&manual){await fs.rm(draftPath(d),{force:true}).catch(()=>{});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{})}return {ok:true,entry,path:target};
   }catch(e){if(!(await list(archiveFile)).some(x=>x.draftId===d.id))await fs.rm(target,{force:true}).catch(()=>{});throw e}
  }
  async function managerPoll(){
   const ds=(await list(draftIndex)).filter(d=>d.managed),issued=[],status=[];
   // Poll sequentially, using exact file identity; no Office process is terminated.
-  for(const d of ds){try{const observation=await manager.probe(draftPath(d)),next=manager.nextObservation(observations.get(d.id),observation,d.initialHash);observations.set(d.id,next);if(next.ready){const r=await managerFinish(d,{hash:next.hash});if(r.ok)issued.push(r.entry);else status.push({id:d.id,state:'pending',error:r.error})}else status.push({id:d.id,state:observation.state,changed:observation.hash&&observation.hash!==d.initialHash})}catch(e){status.push({id:d.id,state:'pending',error:e.message})}}
+  for(const d of ds){try{const observation=await probe(draftPath(d)),next=manager.nextObservation(observations.get(d.id),observation,d.initialHash);observations.set(d.id,next);if(next.ready){const r=await managerFinish(d,{hash:next.hash});if(r.ok)issued.push(r.entry);else status.push({id:d.id,state:'pending',error:r.error})}else status.push({id:d.id,state:observation.state,changed:observation.hash&&observation.hash!==d.initialHash})}catch(e){status.push({id:d.id,state:'pending',error:e.message})}}
   return {ok:true,issued,status};
  }
  async function previewDraft({id:key}={}){
@@ -265,6 +266,7 @@ function correspondenceHandlers(win,root){
  }
  async function finishDraft({id:key,allowUnchanged=false,reviewHash,metadata}={}){
   const drafts=await list(draftIndex),d=drafts.find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');
+  if(d.managed)return error('برای این کپی کاری از ثبت نسخه ذخیره‌شده در مکاتبه‌گر استفاده کنید.');
   const bytes=await readDraft(d),hash=digest(bytes);
   if(reviewHash!==undefined&&reviewHash!==hash)return error('فایل پس از پیش‌نمایش تغییر کرده است؛ پیش‌نمایش را دوباره بررسی کنید.');
   if(hash===d.initialHash&&!allowUnchanged)return {ok:false,unchanged:true};
@@ -307,8 +309,10 @@ function correspondenceHandlers(win,root){
   return bg?styled.replace('</head>','<style>@media screen{body{position:relative;padding:0!important}.tpl-bg{display:block!important;position:absolute;inset:0 auto auto 0}.tpl-content{position:relative}}</style></head>'):styled;
  }
  const unavailable=()=>error('این عملیات در پایلوت غیرفعال است؛ از نسخه اصلی استفاده کنید.');
+ const notices=[];
+ async function managerStatus(){const r=await managerPoll();r.issued=[...notices.splice(0),...r.issued];return r}
  const handlers=new Map([
- ['manager:thumb',managerThumb],['manager:start',managerStart],['manager:poll',managerPoll],['manager:finish',async ({id:key,allowUnchanged=false}={})=>{const d=(await list(draftIndex)).find(x=>x.id===key);return d?managerFinish(d,{allowUnchanged,manual:true}):error('پیش‌نویس یافت نشد.')}],
+ ['manager:thumb',managerThumb],['manager:start',managerStart],['manager:poll',managerStatus],['manager:finish',async ({id:key,allowUnchanged=false}={})=>{const d=(await list(draftIndex)).find(x=>x.id===key);return d?managerFinish(d,{allowUnchanged,manual:true}):error('پیش‌نویس یافت نشد.')}],
  ['app:info',async()=>({version:'1.0.0',dataDir:base,defaultOutputDir:await folder()})],
  ['settings:get',settings],['settings:save',saveSettings],['archive:list',()=>list(archiveFile)],['archive:remove',archiveRemove],
  ['archive:clear',async p=>{if(p?.deleteFiles)return unavailable();await write(archiveFile,[]);return {ok:true,list:[]}}],
@@ -320,12 +324,13 @@ function correspondenceHandlers(win,root){
  ['tpl:setDesign',p=>mutateTemplate(p,'design')],['tpl:page',async ({id:key,page}={})=>{const t=await findTemplate(key);if(!t||t.ext!=='pdf')return error('قالب PDF معتبر نیست.');return {ok:true,...await documentEngine.pageImage(await readLimited(tplPath(t)),page)}}],['tpl:setCategory',p=>mutateTemplate(p,'category')],['tpl:duplicate',p=>mutateTemplate(p,'duplicate')],
  ['draft:list',async()=>{const items=await list(archiveFile);return (await list(draftIndex)).filter(d=>!items.some(e=>e.draftId===d.id)).map(({doc,...d})=>({...d,subject:doc.fields.subject||'',metadata:Object.fromEntries(['subject','number','date','project','recipient'].map(k=>[k,String(doc.fields[k]||'').slice(0,1000)]))}))}],
  ['draft:preview',previewDraft],['draft:start',startDraft],['draft:open',async ({id:key}={})=>{const d=(await list(draftIndex)).find(x=>x.id===key);return d?openDraft(d):error('پیش‌نویس یافت نشد.') }],['draft:finish',finishDraft],
- ['draft:discard',async ({id:key}={})=>{const ds=await list(draftIndex),d=ds.find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');if(d.managed){const observation=await manager.probe(draftPath(d));if(observation.state!=='free'&&process.platform==='win32')return error('ابتدا فایل Office را ببندید.');await fs.rm(draftPath(d),{force:true});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{});observations.delete(d.id)}else await fs.rm(draftPath(d),{force:true});await write(draftIndex,ds.filter(x=>x.id!==key));return {ok:true}}],
+ ['draft:discard',async ({id:key}={})=>{const ds=await list(draftIndex),d=ds.find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');if(d.managed){const observation=await probe(draftPath(d));if(observation.state!=='free'&&process.platform==='win32')return error('ابتدا فایل Office را ببندید.');await fs.rm(draftPath(d),{force:true});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{});observations.delete(d.id)}else await fs.rm(draftPath(d),{force:true});await write(draftIndex,ds.filter(x=>x.id!==key));return {ok:true}}],
 
  ['tpl:trial',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');const doc={kind:categoryOf(t)==='shared'?'letter':categoryOf(t),subKind:categoryOf(t)==='shared'||categoryOf(t)==='letter'?'internal':null,fields:{org:'شرکت نمونه',subject:'آزمایش قالب',number:'TEST-01',date:'۱۴۰۵/۰۹/۱۹',recipient:'گیرنده نمونه',sender:'امضا نمونه',project:'پروژه نمونه'},blocks:[{t:'p',runs:[{text:'این متن آزمایشی برای کنترل محل اطلاعات و چیدمان قالب است.'}]}]};return exportRun({doc,format:t.kind,templateId:t.id,forceDialog:true,trial:true})}],
  ['export:run',exportRun],['export:preview-workbook',previewWorkbook],['tpl:list',async()=>({list:await list(tplFile),limit:100,capabilities})],['tpl:pick',pickTemplates],['tpl:addBytes',addTemplateBytes],['tpl:addPaths',unavailable],['tpl:remove',p=>mutateTemplate(p,'remove')],['tpl:rename',p=>mutateTemplate(p,'rename')],['tpl:setPad',p=>mutateTemplate(p,'pad')],['tpl:open',unavailable],['tpl:thumb',async ({id:key}={})=>{try{const t=await findTemplate(key),dataUrl=t?.kind==='pdf'?await background(t):null;return dataUrl?{ok:true,dataUrl}:{ok:false}}catch(e){return error(e.message)}}]
  ]);
  // Serialize mutating operations; no parallel JSON writes or multiple PDF workers.
- return new Map([...handlers].map(([key,fn])=>[key,payload=>{const job=queue.then(()=>fn(payload));queue=job.catch(()=>{});return job}]));
+ const wrapped=new Map([...handlers].map(([key,fn])=>[key,payload=>{const job=queue.then(()=>fn(payload));queue=job.catch(()=>{});return job}]));
+ let pending=false,stopped=false;const timer=watch&&process.platform==='win32'?setInterval(()=>{if(stopped||pending||win.isDestroyed())return;pending=true;const job=queue.then(async()=>{if(stopped)return;const r=await managerPoll();notices.push(...r.issued);if(notices.length>100)notices.splice(0,notices.length-100)});queue=job.catch(()=>{});job.catch(()=>{}).finally(()=>{pending=false})},3000):null;timer?.unref();wrapped.dispose=()=>{stopped=true;if(timer)clearInterval(timer)};return wrapped;
 }
 module.exports={correspondenceHandlers,docOk};

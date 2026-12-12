@@ -22,3 +22,13 @@ test('issued naming never overwrites a previous file, Windows reserved names san
 test('native file probe checks Office owner files and treats unverified state as unknown',async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'dm-probe-'));try{const file=path.join(dir,'sample.docx');await fs.writeFile(file,'x');await fs.writeFile(path.join(dir,'~$mple.docx'),'owner');let called=false;assert.deepEqual(await m.probe(file,{platform:'win32',execute:()=>{called=true}}),{state:'busy'});assert.equal(called,false);await fs.rm(path.join(dir,'~$mple.docx'));assert.deepEqual(await m.probe(file,{platform:'win32',execute:(exe,args,opts,cb)=>{assert.equal(opts.env.DM_WATCH_FILE,file);cb(null,'FREE '+a+'\r\n')}}),{state:'free',hash:a});assert.deepEqual(await m.probe(file,{platform:'linux'}),{state:'unknown'})}finally{await fs.rm(dir,{recursive:true,force:true})}
 });
+
+test('installed Word/Excel executable lookup and launch never use shell interpolation',async()=>{
+ const expected='C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE';
+ const execute=(exe,args,opts,cb)=>cb(null,'    (Default)    REG_SZ    '+expected+'\r\n');
+ const actual=await m.locateOffice('docx',{execute,stat:async p=>({isFile:()=>p===expected}),env:{SystemRoot:'C:\\Windows'}});
+ assert.equal(actual,expected);const {EventEmitter}=await import('node:events');let invoked;
+ await m.launchOffice('C:\\working\\نامه & موضوع.docx','docx',{platform:'win32',locate:async()=>expected,launch:(exe,args,opts)=>{invoked={exe,args,opts};const e=new EventEmitter();e.unref=()=>{};queueMicrotask(()=>e.emit('spawn'));return e}});
+ assert.equal(invoked.exe,expected);assert.deepEqual(invoked.args,['C:\\working\\نامه & موضوع.docx']);assert.equal(invoked.opts.shell,false);
+ await assert.rejects(()=>m.launchOffice('sample.xlsx','xlsx',{platform:'linux'}),/Windows/);
+});

@@ -31,7 +31,7 @@ const {createExactCad}=require('./exact-cad.cjs');
 function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')}
 async function verifyFile(file,expected,archive=false){const bytes=archive?await originalFs.promises.readFile(file):await readFile(file);if(gitHash(bytes)===expected)return;if(!archive){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8'),crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');if([lf,crlf].some(b=>gitHash(b)===expected))return}throw Error('Legacy source differs from baseline')}
 const repoRoot=path.resolve(__dirname,'..','..');
-function createPilots(win){
+function createPilots(win,options={}){
  async function notifyOpen(file){const error=await openProduced(file);if(error&&!win.isDestroyed())await dialog.showMessageBox(win,{type:'warning',title:'فایل ذخیره شد',message:'فایل ذخیره شد؛ باز شدن خودکار ناموفق بود.',detail:error,buttons:['تأیید']}).catch(()=>{});}
  const entries=new Map(), exactCad=createExactCad();let sequence=0,active=null,requestedId=null,cadEpoch=0,disposed=false;
  const storage=createGridStorage(path.join(app.getPath('userData'),'rebar-grid-store'));
@@ -89,7 +89,7 @@ function createPilots(win){
    await verifyFile(module.archive?path.join(repoRoot,module.archive):file,module.blob,!!module.archive);
    for(const resource of module.verified||[])await verifyFile(path.join(repoRoot,resource.path),resource.blob);
    if(module.bridge==='concrete')item.handlers=concreteHandlers(win);
-   if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)));
+   if(module.bridge==='correspondence')item.handlers=correspondenceHandlers(win,path.dirname(path.dirname(file)),options.correspondence);
    if(checklists||id==='correspondence'){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);}
    if(checklists)item.handlers.set('report-preview',createLegacyPreview(win,wc));
    if(exact){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('font-catalog',()=>fontLibrary().get());item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('grid-cad-shapes',exactCad.shapes);item.handlers.set('grid-cad-verify',exactCad.tableVerify);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
@@ -161,7 +161,7 @@ function createPilots(win){
    return {status:'failed'};
   }
  }
- function dispose(){ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ function dispose(){ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
  return {update,hide,dispose,refreshFonts};
 }
 module.exports={createPilots};

@@ -1,12 +1,12 @@
 'use strict';
-const path=require('node:path'),fs=require('node:fs/promises'),{execFile}=require('node:child_process');
+const path=require('node:path'),fs=require('node:fs/promises'),{execFile,spawn}=require('node:child_process');
 const allowed=['docx','xlsx'];
 const closeScript=String.raw`
 $ErrorActionPreference='Stop'
 try{
  $f=[IO.File]::Open($env:DM_WATCH_FILE,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
  try{$sha=[Security.Cryptography.SHA256]::Create();try{$hash=[BitConverter]::ToString($sha.ComputeHash($f)).Replace('-','').ToLowerInvariant();Write-Output ('FREE '+$hash)}finally{$sha.Dispose()}}finally{$f.Dispose()}
-}catch [IO.IOException]{if(($_.Exception.HResult -band 65535) -in @(32,33)){Write-Output 'BUSY'}else{throw}}
+}catch{$e=$_.Exception;while($e.InnerException){$e=$e.InnerException};if(($e.HResult -band 65535) -in @(32,33)){Write-Output 'BUSY'}else{throw}}
 `;
 async function probe(file,{platform=process.platform,execute=execFile}={}){
  if(platform!=='win32')return {state:'unknown'};
@@ -29,4 +29,24 @@ function cleanBase(name){
 async function uniqueWrite(dir,base,ext,bytes){
  await fs.mkdir(dir,{recursive:true});for(let n=1;n<=10000;n++){const target=path.join(dir,cleanBase(base)+(n===1?'':' ('+n+')')+'.'+ext);try{await fs.writeFile(target,bytes,{flag:'wx'});return target}catch(e){if(e.code!=='EEXIST')throw e}}throw Error('نام آزاد برای خروجی یافت نشد.');
 }
-module.exports={probe,nextObservation,cleanBase,uniqueWrite,allowed};
+async function locateOffice(format,{execute=execFile,stat=fs.stat,env=process.env}={}){
+ if(!allowed.includes(format))throw Error('نوع برنامه Office معتبر نیست.');
+ const exe=format==='docx'?'WINWORD.EXE':'EXCEL.EXE';
+ const reg=path.win32.join(env.SystemRoot||'C:\\Windows','System32','reg.exe'),candidates=[];
+ for(const root of ['HKCU','HKLM'])for(const view of ['64','32']){
+  const key=root+'\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\'+exe;
+  const out=await new Promise(resolve=>execute(reg,['query',key,'/ve','/reg:'+view],{windowsHide:true,timeout:4000,maxBuffer:16384},(e,stdout)=>resolve(e?'':String(stdout))));
+  for(const line of out.split(/\r?\n/)){const match=/\sREG_(?:EXPAND_)?SZ\s+(.+?)\s*$/i.exec(line);if(match)candidates.push(match[1].replace(/^"|"$/g,'').replace(/%([^%]+)%/g,(_,k)=>env[k]||env[Object.keys(env).find(x=>x.toLowerCase()===k.toLowerCase())]||'%'+k+'%'))}
+ }
+ for(const base of [env.ProgramFiles,env['ProgramFiles(x86)']].filter(Boolean))for(const rel of ['Microsoft Office\\root\\Office16','Microsoft Office\\Office16','Microsoft Office\\Office15','Microsoft Office\\Office14'])candidates.push(path.win32.join(base,rel,exe));
+ for(const file of new Set(candidates))if(path.win32.isAbsolute(file)&&path.win32.basename(file).toUpperCase()===exe&&await stat(file).then(s=>s.isFile()).catch(()=>false))return file;
+ throw Error('Microsoft '+(format==='docx'?'Word':'Excel')+' در مسیر نصب معتبر پیدا نشد. کپی کاری محفوظ است.');
+}
+async function launchOffice(file,format,{platform=process.platform,locate=locateOffice,launch=spawn}={}){
+ if(platform!=='win32')throw Error('ویرایش مستقیم Office به Windows و Word یا Excel نصب‌شده نیاز دارد.');
+ const exe=await locate(format);
+ // No shell, no arbitrary command-line input, only a program-owned working file.
+ await new Promise((resolve,reject)=>{const child=launch(exe,[file],{detached:true,stdio:'ignore',windowsHide:false,shell:false});child.once('error',reject);child.once('spawn',()=>{child.unref();resolve()})});
+ return '';
+}
+module.exports={probe,nextObservation,cleanBase,uniqueWrite,allowed,locateOffice,launchOffice};
