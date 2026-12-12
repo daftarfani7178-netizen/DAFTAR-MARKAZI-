@@ -9,6 +9,9 @@ const {readOfficeZip}=require('../desktop/office-font.cjs');
 const {lookup}=require('../desktop/pilot-policy.cjs');
 const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const officeManager=require('../desktop/correspondence-manager.cjs');
+let managerProbeOverride=null;
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'dm-rebar-integration-'));
 app.setPath('userData',path.join(root,'profile'));
 const watchdog=setTimeout(()=>{console.error('Integration timeout');app.exit(1)},100000);
@@ -120,7 +123,7 @@ async function verifyTakeoffShell(win,host){
  let win,pilots;
  try{
   await app.whenReady();win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
-  await win.loadURL('about:blank');win.show();console.log('INTEGRATION_STAGE window ready');pilots=createPilots(win,{correspondence:{launch:async file=>shell.openPath(file),watch:false}});
+  await win.loadURL('about:blank');win.show();console.log('INTEGRATION_STAGE window ready');pilots=createPilots(win,{correspondence:{launch:async file=>shell.openPath(file),probe:async file=>managerProbeOverride?managerProbeOverride(file):officeManager.probe(file),watch:false}});
   const excelXml='<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="s1"><Interior ss:Color="#113355" ss:Pattern="Solid"/><Borders><Border ss:Position="Left" ss:LineStyle="Continuous"/></Borders></Style></Styles><Worksheet><Table ss:ExpandedColumnCount="2" ss:ExpandedRowCount="2"><Column ss:Width="75"/><Row ss:Height="30"><Cell ss:StyleID="s1"><Data ss:Type="Number">0.7512345678901234</Data></Cell><Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">1.5024691357802468</Data></Cell></Row><Row><Cell ss:MergeAcross="1"><Data ss:Type="String">001</Data></Cell></Row></Table></Worksheet></Workbook>';
   const pasted=await win.webContents.executeJavaScript('('+readExcelClipboard.toString()+')('+JSON.stringify(excelXml)+',('+createGrid.toString()+')(),4,3)');
   assert.deepEqual(pasted.cells,[['0.7512345678901234','=D5*2'],['001','']]);
@@ -263,7 +266,32 @@ async function verifyTakeoffShell(win,host){
    assert.ok((await call('archiveList')).some(x=>x.id===out.entry.id));
    const second=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});assert.ok(second.ok);
    fs.writeFileSync(managerPath,modified);const next=await call('managerFinish',{id:second.draft.id});assert.ok(next.ok&&next.path!==out.path);assert.deepEqual(fs.readFileSync(out.path),modified);
-  }finally{shell.openPath=savedOpen}
+   // Simulate the index write being interrupted after the archive commit. The
+   // recovered copy must survive, while the stale index is reconciled once.
+   const indexPath=path.join(app.getPath('userData'),'pilot-data','correspondence','external-drafts','index.json');
+   fs.mkdirSync(path.dirname(managerPath),{recursive:true});fs.writeFileSync(managerPath,modified);
+   fs.writeFileSync(indexPath,JSON.stringify([second.draft,...JSON.parse(fs.readFileSync(indexPath,'utf8'))]));
+   const before=(await call('archiveList')).length;const recovered=await call('managerPoll');
+   assert.ok(recovered.ok);assert.equal(recovered.issued.length,0);assert.equal((await call('archiveList')).length,before);
+   assert.ok(!JSON.parse(fs.readFileSync(indexPath,'utf8')).some(d=>d.id===second.draft.id));assert.deepEqual(fs.readFileSync(managerPath),modified);
+   // Excel issuance is tested end to end with deterministic simulated Office locks.
+   const excelStart=await call('managerStart',{templateId:uploadedExcel.id,doc:{...doc,kind:'minutes',subKind:null,fields:{...doc.fields,subject:'آزمون صدور خودکار اکسل'},blocks:[]}});
+   assert.ok(excelStart.ok,JSON.stringify(excelStart));const excelPath=managerPath;assert.ok(excelPath.endsWith('.xlsx'));assert.deepEqual(fs.readFileSync(excelPath),excelTemplate);
+   const edited=Buffer.from(legacyLib('xlsx').buildXlsx({...doc,fields:{...doc.fields,subject:'Edited in Excel'},blocks:[{t:'p',runs:[{text:'Native Excel edit'}]}]}));
+   assert.notDeepEqual(edited,excelTemplate);fs.writeFileSync(excelPath,edited);
+   const hash=crypto.createHash('sha256').update(edited).digest('hex');let state={state:'busy'};
+   managerProbeOverride=file=>file===excelPath?state:officeManager.probe(file);
+   const blocked=await call('managerFinish',{id:excelStart.draft.id});assert.equal(blocked.ok,false);
+   assert.equal((await call('managerPoll')).issued.length,0);
+   state={state:'free',hash};assert.equal((await call('managerPoll')).issued.length,0);
+   state={state:'unknown'};assert.equal((await call('managerPoll')).issued.length,0);
+   state={state:'free',hash};assert.equal((await call('managerPoll')).issued.length,0);
+   const automatic=await call('managerPoll');assert.equal(automatic.issued.length,1);const auto=automatic.issued[0];
+   assert.equal(auto.draftId,excelStart.draft.id);assert.equal(auto.format,'xlsx');assert.equal(auto.title,'آزمون صدور خودکار اکسل');assert.deepEqual(fs.readFileSync(auto.path),edited);
+   const templatePath=path.join(app.getPath('userData'),'pilot-data','correspondence','templates',uploadedExcel.id+'.xlsx');assert.deepEqual(fs.readFileSync(templatePath),excelTemplate);
+   assert.equal((await call('managerPoll')).issued.length,0);assert.ok(!(await call('draftList')).some(d=>d.id===excelStart.draft.id));
+   console.log('INTEGRATION_STAGE managed Excel automatic issuance with simulated Office locks and interrupted index recovery PASS');
+  }finally{managerProbeOverride=null;shell.openPath=savedOpen}
   console.log('INTEGRATION_STAGE Office-first raw copy issuance and archive PASS');
   const templateWordOutput=path.join(root,'filled.docx');dialog.showSaveDialog=async()=>({canceled:false,filePath:templateWordOutput});
   assert.ok((await call('exportRun',{doc,format:'docx',templateId:wordId,forceDialog:true})).ok);
