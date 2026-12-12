@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import m from '../desktop/correspondence-manager.cjs';
+const a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64);
+test('auto issue only after observed Office busy and two identical changed exclusive hashes',()=>{
+ let s=m.nextObservation(null,{state:'free',hash:b},a);assert.equal(s.ready,false);s=m.nextObservation(s,{state:'free',hash:b},a);assert.equal(s.ready,false);
+ s=m.nextObservation(s,{state:'busy'},a);assert.ok(s.seenBusy);
+ s=m.nextObservation(s,{state:'free',hash:a},a);assert.equal(s.ready,false);
+ s=m.nextObservation(s,{state:'free',hash:b},a);assert.equal(s.ready,false);
+ s=m.nextObservation(s,{state:'free',hash:c},a);assert.equal(s.ready,false);
+ s=m.nextObservation(s,{state:'free',hash:c},a);assert.equal(s.ready,true);
+ s=m.nextObservation(s,{state:'busy'},a);assert.equal(s.ready,false);
+ s=m.nextObservation(s,{state:'unknown'},a);assert.equal(s.ready,false);
+});
+test('issued naming never overwrites a previous file, Windows reserved names sanitized',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'dm-issue-'));
+ try{const a=await m.uniqueWrite(dir,'CON','docx',Buffer.from('first')),b=await m.uniqueWrite(dir,'CON','docx',Buffer.from('second'));assert.equal(path.basename(a),'_CON.docx');assert.equal(path.basename(b),'_CON (2).docx');assert.equal(await fs.readFile(a,'utf8'),'first');assert.equal(await fs.readFile(b,'utf8'),'second')}finally{await fs.rm(dir,{recursive:true,force:true})}
+});
+test('native file probe checks Office owner files and treats unverified state as unknown',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'dm-probe-'));try{const file=path.join(dir,'sample.docx');await fs.writeFile(file,'x');await fs.writeFile(path.join(dir,'~$mple.docx'),'owner');let called=false;assert.deepEqual(await m.probe(file,{platform:'win32',execute:()=>{called=true}}),{state:'busy'});assert.equal(called,false);await fs.rm(path.join(dir,'~$mple.docx'));assert.deepEqual(await m.probe(file,{platform:'win32',execute:(exe,args,opts,cb)=>{assert.equal(opts.env.DM_WATCH_FILE,file);cb(null,'FREE '+a+'\r\n')}}),{state:'free',hash:a});assert.deepEqual(await m.probe(file,{platform:'linux'}),{state:'unknown'})}finally{await fs.rm(dir,{recursive:true,force:true})}
+});

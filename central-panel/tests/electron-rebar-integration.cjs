@@ -232,35 +232,45 @@ async function verifyTakeoffShell(win,host){
   assert.equal((await call('archiveList')).length,archiveBefore,'Trial is never archived as correspondence');
   assert.ok(readOfficeZip(fs.readFileSync(trialWord)).find(e=>e.name==='word/document.xml').data.toString('utf8').includes('این متن آزمایشی'));
   assert.deepEqual((await call('tplInspect',{id:staticWord.added[0].id})).source,sourceWord.source);
-  assert.ok(await correspondent.executeJavaScript("(()=>{const b=document.querySelector('.nav-parent[data-view=letter]');const before=b.getAttribute('aria-expanded');b.click();const changed=b.getAttribute('aria-expanded')!==before;b.click();return changed&&b.getAttribute('aria-expanded')===before})()"),'Letter expands and collapses');
-  
-  // Exercise the renderer drop path instead of passing OS paths to IPC.
-  await correspondent.executeJavaScript("document.querySelector('[data-view=templates]').click();document.querySelector('.dm-library-categories [data-category=shared]').click();void 0");
-  await correspondent.executeJavaScript("document.querySelector('#tplTabs [data-kind=xlsx]').click();void 0");
-  await correspondent.executeJavaScript("(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array("+JSON.stringify([...excelTemplate])+ ")],'ci-template.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));document.getElementById('tplDrop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));return true})()");
+  const managerRoot='#dm-correspondence-manager';
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager #dmc-drop')"),'Office-first manager');
+  // Real drag/drop in a category, no PDF or body editor in the new surface.
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  await correspondent.executeJavaScript("(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array("+JSON.stringify([...excelTemplate])+ ")],'ci-template.xlsx'));document.getElementById('dmc-drop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));return true})()");
   const uploadedExcel=await wait(async()=>{const result=await call('tplList');return result.list.find(t=>t.fileName==='ci-template.xlsx')},'Actual Excel template drag and drop');
-  assert.equal(uploadedExcel.hasBody,true);assert.equal(uploadedExcel.category,'shared');
+  assert.equal(uploadedExcel.hasBody,true);assert.equal(uploadedExcel.category,'minutes');
   const categorized=await call('tplSetCategory',{id:wordId,category:'letter'});assert.ok(categorized.ok);
   const tq=await call('tplSetCategory',{id:staticWord.added[0].id,category:'tq'});assert.ok(tq.ok);
   assert.equal((await call('tplSetCategory',{id:wordId,category:'invalid'})).ok,false);
   const wrongKind=await call('exportRun',{doc:{...doc,kind:'tq'},format:'docx',templateId:wordId});assert.equal(wrongKind.ok,false);
-  await correspondent.executeJavaScript("document.querySelector('.dm-library-categories [data-category=tq]').click();document.querySelector('#tplTabs [data-kind=docx]').click();void 0");
-  await wait(()=>correspondent.executeJavaScript("document.getElementById('tplGrid').textContent.includes('without-tokens')&&!document.getElementById('tplGrid').textContent.includes('letter-template')"),'Separate TQ library');
-  await correspondent.executeJavaScript("document.querySelector('#tplGrid .tpl-card .use').click();void 0");
-  await wait(()=>correspondent.executeJavaScript("!document.getElementById('viewEditor').hidden&&document.querySelector('[data-view=tq]').classList.contains('on')&&!document.getElementById('dm-active-template').hidden&&document.getElementById('dm-active-template').textContent.includes('without-tokens')"),'TQ template loads directly in editor');
-  assert.equal(await correspondent.executeJavaScript("document.getElementById('selTemplate').value"),staticWord.added[0].id);
-  await correspondent.executeJavaScript("document.querySelector('[data-view=minutes]').click();void 0");
-  assert.notEqual(await correspondent.executeJavaScript("document.getElementById('selTemplate').value"),staticWord.added[0].id);
-  await correspondent.executeJavaScript("document.querySelector('[data-view=tq]').click();void 0");
-  assert.equal(await correspondent.executeJavaScript("document.getElementById('selTemplate').value"),staticWord.added[0].id,'TQ selection remains separate');
-  await correspondent.executeJavaScript("document.querySelector('[data-view=templates]').click();document.querySelector('.dm-library-categories [data-category=shared]').click();document.querySelector('#tplTabs [data-kind=xlsx]').click();void 0");
-  assert.ok(await correspondent.executeJavaScript("(()=>{const el=document.getElementById('tplDrop');return el.textContent.includes('فرمت خودت را در اینجا بنداز')&&getComputedStyle(el).borderTopStyle==='dashed'&&el.getBoundingClientRect().height>=150})()"),'Upload drop area');
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=library]').click();void 0");
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-key=tq]').click();void 0");
+  await correspondent.executeJavaScript("[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='بازخوانی کتابخانه').click();void 0");
+  await wait(()=>correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager .dmc-grid')?.textContent.includes('without-tokens')&&!document.querySelector('#dm-correspondence-manager .dmc-grid')?.textContent.includes('letter-template')"),'Separate TQ raw templates');
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(staticWord.added[0].id)+"]').click();void 0");
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager .dmc-detail')&&!![...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='ویرایش و صدور جدید')"),'Raw template selected in main workspace');
+  assert.ok(await correspondent.executeJavaScript("!document.querySelector('#dm-correspondence-manager [contenteditable]')&&!document.querySelector('#dm-correspondence-manager textarea')"));
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  assert.ok(await correspondent.executeJavaScript("(()=>{const el=document.getElementById('dmc-drop');return el.textContent.includes('فرمت خودت را در اینجا بنداز')&&getComputedStyle(el).borderTopStyle==='dashed'&&el.getBoundingClientRect().height>=150})()"),'Raw template upload drop area');
+  // Manager issuance uses exactly the raw template, no field injection.
+  const savedOpen=shell.openPath;let managerPath;
+  shell.openPath=async file=>{managerPath=file;return ''};
+  try{
+   const start=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});
+   assert.ok(start.ok&&start.draft.managed&&managerPath.endsWith('.docx'),JSON.stringify(start));assert.deepEqual(fs.readFileSync(managerPath),wordTemplate);
+   const modified=Buffer.from(legacyLib('docx').buildDocx({...doc,blocks:[{t:'p',runs:[{text:'Native editor changed raw copy'}]}]}));fs.writeFileSync(managerPath,modified);
+   const out=await call('managerFinish',{id:start.draft.id});assert.ok(out.ok,JSON.stringify(out));assert.equal(out.entry.title,'موضوع صدور خام');assert.deepEqual(fs.readFileSync(out.path),modified);assert.deepEqual(fs.readFileSync(wordTemplateFile),wordTemplate);
+   assert.ok((await call('archiveList')).some(x=>x.id===out.entry.id));
+   const second=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});assert.ok(second.ok);
+   fs.writeFileSync(managerPath,modified);const next=await call('managerFinish',{id:second.draft.id});assert.ok(next.ok&&next.path!==out.path);assert.deepEqual(fs.readFileSync(out.path),modified);
+  }finally{shell.openPath=savedOpen}
+  console.log('INTEGRATION_STAGE Office-first raw copy issuance and archive PASS');
   const templateWordOutput=path.join(root,'filled.docx');dialog.showSaveDialog=async()=>({canceled:false,filePath:templateWordOutput});
   assert.ok((await call('exportRun',{doc,format:'docx',templateId:wordId,forceDialog:true})).ok);
   const filledWord=readOfficeZip(fs.readFileSync(templateWordOutput)).find(e=>e.name==='word/document.xml').data.toString('utf8');
   assert.ok(filledWord.includes('آزمایش متن فارسی و English 123')&&!filledWord.includes('{{متن}}')&&!filledWord.includes('{{موضوع}}'),'Word template fills actual text and metadata');
-  const templatedPreview=Buffer.from(await call('previewWorkbook',{doc,templateId:uploadedExcel.id})),templateExcelOutput=path.join(root,'filled.xlsx');
-  dialog.showSaveDialog=async()=>({canceled:false,filePath:templateExcelOutput});assert.ok((await call('exportRun',{doc,format:'xlsx',templateId:uploadedExcel.id,forceDialog:true})).ok);
+  const excelDoc={...doc,kind:'minutes',subKind:null};const templatedPreview=Buffer.from(await call('previewWorkbook',{doc:excelDoc,templateId:uploadedExcel.id})),templateExcelOutput=path.join(root,'filled.xlsx');
+  dialog.showSaveDialog=async()=>({canceled:false,filePath:templateExcelOutput});assert.ok((await call('exportRun',{doc:excelDoc,format:'xlsx',templateId:uploadedExcel.id,forceDialog:true})).ok);
   assert.deepEqual(fs.readFileSync(templateExcelOutput),templatedPreview);
   const textXml=readOfficeZip(templatedPreview).filter(e=>e.name==='xl/sharedStrings.xml'||e.name.startsWith('xl/worksheets/')).map(e=>e.data.toString('utf8')).join('');
   assert.ok(textXml.includes('آزمایش متن فارسی و English 123')&&!textXml.includes('{{متن}}'),'Excel template body filled');
@@ -306,9 +316,7 @@ async function verifyTakeoffShell(win,host){
   await assert.rejects(()=>call('exportRun',{doc,format:'pdf',templateId:pdfTemplate.id,forceDialog:true}),/آرشیو/);
   assert.deepEqual(fs.readFileSync(copyPdf),fs.readFileSync(finalPdf),'Existing archived version unchanged');
   if(process.platform==='win32'){const page=await call('previewPage',{id:pdoc.id,page:0});assert.ok(page.ok&&page.dataUrl.startsWith('data:image/png;base64,'));const repeat=await call('previewPage',{id:pdoc.id,page:0});assert.equal(repeat.dataUrl,page.dataUrl);console.log('INTEGRATION_STAGE real PDF preview and exact export PASS');
-   await correspondent.executeJavaScript('loadTemplates()');
-   await correspondent.executeJavaScript("document.querySelector('[data-view=minutes]').click();document.querySelector('#formatSeg [data-fmt=pdf]').click();const sel=document.getElementById('selTemplate');sel.value="+JSON.stringify(pdfTemplate.id)+";sel.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#modeSeg [data-mode=preview]').click();void 0");
-   await wait(()=>correspondent.executeJavaScript("(()=>{const p=document.querySelector('.dm-real-preview img');return !!p&&!p.hidden&&p.naturalWidth>0})()"),'Actual PDF page displayed in main correspondence preview');
+
   }
   // Round-trip a real PDF byte stream through the external-draft review protocol;
   // shell launch is mocked, but actual PDF bytes and stale-review checks are not.
@@ -333,13 +341,16 @@ async function verifyTakeoffShell(win,host){
    console.log('INTEGRATION_STAGE actual Windows PDF renderer crop/rotation pixel check PASS');
   }
   const duplicate=await call('tplDuplicate',{id:wordId});assert.ok(duplicate.ok&&duplicate.list.some(t=>t.id!==wordId&&t.category==='letter'&&t.name.includes('کپی')));
-  assert.ok(await correspondent.executeJavaScript("(()=>{document.querySelector('[data-view=templates]').click();document.querySelector('.dm-library-categories [data-category=letter]').click();document.querySelector('#tplTabs [data-kind=docx]').click();return !!document.querySelector('.dm-schema-sheet')&&!document.querySelector('.tpl-thumb img')&&!Array.from(document.querySelectorAll('button')).some(b=>/تکمیل متن و فیلدهای قالب|نوشتن روی قالب/.test(b.textContent))})()"),'Schematic library and only one writing editor');
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=ai]').click();void 0");
+  assert.ok(await correspondent.executeJavaScript("(()=>{const r=document.querySelector('#dm-correspondence-manager');const a=r.querySelectorAll('.dmc-ai textarea');return a.length===2&&a[1].readOnly&&[...r.querySelectorAll('button')].find(b=>b.textContent==='اصلاح متن').disabled&&!r.querySelector('[data-view=pdf]')})()"),'Separate AI panes with no configured engine and no PDF nav');
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=files]').click();void 0");
+  await wait(()=>correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager').textContent.includes('موضوع صدور خام')"),'Issued files grouped by subject');
+
   const opened=[],revealed=[],originalOpen=shell.openPath,originalReveal=shell.showItemInFolder;shell.openPath=async p=>{opened.push(p);return ''};shell.showItemInFolder=p=>revealed.push(p);
   try{assert.ok((await call('archiveOpen',{id:archived.id})).ok);assert.ok((await call('archiveReveal',{id:archived.id})).ok);assert.equal((await call('openPath',path.join(root,'unregistered.pdf'))).ok,false);assert.equal(opened.length,1);assert.equal(revealed.length,1)}finally{shell.openPath=originalOpen;shell.showItemInFolder=originalReveal}
-  assert.ok(await correspondent.executeJavaScript("document.documentElement.dataset.dmCorrespondence==='1'&&document.getElementById('previewFrame').getAttribute('sandbox')==='allow-same-origin'&&!!document.querySelector('.dm-add-template')"));
-  const checkTheme=async mode=>{assert.equal((await pilots.update({id:'correspondence',rect:{x:0,y:0,width:1400,height:860},theme:mode})).status,'ready');return correspondent.executeJavaScript("(()=>{document.querySelector('[data-view=minutes]').click();return {paper:getComputedStyle(document.getElementById('paper')).backgroundColor,card:getComputedStyle(document.getElementById('fieldsCard')).backgroundColor,theme:document.documentElement.dataset.theme}})()")};
-  const lightCorrespondence=await checkTheme('light'),darkCorrespondence=await checkTheme('dark');assert.notEqual(lightCorrespondence.paper,darkCorrespondence.paper,'Writing surface follows central theme');assert.equal(lightCorrespondence.paper,lightCorrespondence.card);assert.equal(darkCorrespondence.paper,darkCorrespondence.card);assert.notEqual(lightCorrespondence.card,darkCorrespondence.card);
-  console.log('INTEGRATION_STAGE correspondence validated picker, actual Excel drop, filled Office and PDF templates, archive and themes PASS');
+  const checkTheme=async mode=>{assert.equal((await pilots.update({id:'correspondence',rect:{x:0,y:0,width:1400,height:860},theme:mode})).status,'ready');return correspondent.executeJavaScript("(()=>{const r=document.querySelector('#dm-correspondence-manager');return {background:getComputedStyle(r).backgroundColor,card:getComputedStyle(r.querySelector('.dmc-card')).backgroundColor,theme:document.documentElement.dataset.theme}})()")};
+  const lightCorrespondence=await checkTheme('light'),darkCorrespondence=await checkTheme('dark');assert.notEqual(lightCorrespondence.background,darkCorrespondence.background);assert.notEqual(lightCorrespondence.card,darkCorrespondence.card);
+  console.log('INTEGRATION_STAGE correspondence Office-first UI, archive, AI workspace and themes PASS');
   console.log('Real font Office export PASS '+JSON.stringify({font:chosen,correspondenceXlsx:previewXlsx.length,word:fs.statSync(wordFile).size,pdf:fs.statSync(pdfFile).size}));
   console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));
   const previousWindow=win;win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{preload:path.resolve(__dirname,'../desktop/preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true}});pilots.dispose();previousWindow.destroy();pilots=createPilots(win);await verifyTakeoffShell(win,pilots);

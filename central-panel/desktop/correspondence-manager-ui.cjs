@@ -33,7 +33,7 @@ function installManager(){
  const button=(label,fn,primary=false)=>{const b=make('button',label,primary?'dmc-primary':'');b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){text(e.message,true)}finally{b.disabled=false}};return b};
  function requireOk(r){if(!r?.ok)throw Error(r?.error||'عملیات انجام نشد.');return r}
  function title(h,sub){const head=make('header',undefined,'dmc-header'),group=make('div');group.append(make('h1',h),make('p',sub||''));head.append(group);main.append(head);return head}
- function navTo(v){view=v;selected=null;search='';if(labels[v])category=v;render()}
+ function navTo(v){view=v;selected=null;search='';if(labels[v])category=v;render();if(v==='files'||v==='drafts')void refresh().then(()=>{if(view===v&&!selected)render()}).catch(e=>text(e.message,true))}
  for(const [key,label] of [['minutes','صورت‌جلسات'],['letter','نامه‌ها'],['tq','استعلام فنی TQ'],['library','کتابخانه قالب‌ها'],['files','فایل‌های ساخته‌شده'],['drafts','در حال ویرایش'],['ai','اصلاح متن با AI'],['settings','تنظیمات']]){const b=button(label,()=>navTo(key));b.dataset.view=key;buttons.set(key,b);nav.append(b)}
  const input=(placeholder,value='',fn)=>{const n=make('input');n.placeholder=placeholder;n.value=value;n.oninput=()=>fn?.(n.value);return n};
  async function refresh(){const [r,a,d,s]=await Promise.all([api.tplList(),api.archiveList(),api.draftList(),api.getSettings()]);templates=(r.list||[]).filter(t=>formats.includes(t.kind));archive=(a||[]).filter(t=>formats.includes(t.format));drafts=(d||[]).filter(t=>formats.includes(t.format));prefs=s;return r}
