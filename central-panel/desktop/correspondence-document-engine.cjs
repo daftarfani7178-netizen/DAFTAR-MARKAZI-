@@ -93,7 +93,7 @@ function ensurePdfSafe(pdf){
 }
 async function overlayPdf(source,config,values,renderRegion){
  const pdf=await loadPdf(source);ensurePdfSafe(pdf);
- const boxes=regionBoxes(pdf,config);
+ const boxes=regionBoxes(pdf,config);if(String(values['متن']??'').trim()&&!boxes.some(r=>r.field==='متن'))throw Error('محل متن اصلی در قالب تعیین نشده است.');
  for(const r of boxes){
   const value=String(values[r.field]??'');if(!value.trim())continue;
   const overlay=await loadPdf(await renderRegion(r,value));if(overlay.getPageCount()!==1)throw Error('متن در محدوده '+r.field+' جا نمی‌شود.');

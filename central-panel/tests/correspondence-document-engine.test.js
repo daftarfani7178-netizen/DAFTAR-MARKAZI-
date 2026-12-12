@@ -7,7 +7,7 @@ import engine from '../desktop/correspondence-document-engine.cjs';
 import design from '../desktop/correspondence-template-design.cjs';
 const require=createRequire(import.meta.url);
 const {zip}=require('../../8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/zip.js');
-const pack=parts=>zip(Object.entries(parts).map(([name,text])=>({name,data:Buffer.from(text)})));
+const pack=parts=>zip(Object.entries({'[Content_Types].xml':'<Types/>',...parts}).map(([name,text])=>({name,data:Buffer.from(text)})));
 async function fixture(){const pdf=await PDFDocument.create();const font=await pdf.embedFont(StandardFonts.Helvetica);const p=pdf.addPage([612,792]);p.drawText('Original page 1',{x:40,y:750,font});pdf.addPage([450,600]).drawRectangle({x:8,y:8,width:434,height:584,borderColor:rgb(0,0,0),borderWidth:2});return Buffer.from(await pdf.save())}
 test('PDF overlay preserves all page sizes, original source and explicit fields',async()=>{
  const source=await fixture(),before=Buffer.from(source),seen=[];
@@ -35,3 +35,5 @@ test('native Office adapter copies exact bytes, blocks active content and remove
  assert.throws(()=>engine.officeSafety(pack({'word/_rels/document.xml.rels':'<Relationships><Relationship TargetMode="External" Type="http://x/image"/></Relationships>'})),/ارجاع خارجی/);
  await assert.rejects(()=>engine.officePdf(bytes,'docx',{platform:'linux'}),/ویندوز/);
 });
+
+test('PDF with metadata-only regions cannot silently drop the main text',async()=>{const bytes=await fixture();const config=design.settings('pdf',{regions:[{field:'موضوع',page:0,x:.1,y:.1,w:.5,h:.1}]});await assert.rejects(()=>engine.overlayPdf(bytes,config,{'متن':'Actual content'},()=>{}),/محل متن/)});
