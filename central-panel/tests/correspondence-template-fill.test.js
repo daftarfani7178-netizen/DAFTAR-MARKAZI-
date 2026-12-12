@@ -27,3 +27,9 @@ test('Word DM content controls fill in place and preserve control identity and s
  const locked=pack({[part]:'<w:p>'+control('DM_Body','<w:lock w:val="contentLocked"/>','Body')+'</w:p>'});assert.throws(()=>fill.fillOfficeTemplate(locked,'docx',{blocks:[]},{'متن':'a'},zip),/کنترل Word/);
  const single=pack({[part]:'<w:p>'+control('DM_Body','<w:text/>','Body')+'</w:p>'});assert.throws(()=>fill.fillOfficeTemplate(single,'docx',{blocks:[]},{'متن':'a\nb'},zip),/تک‌خطی/);
 });
+
+test('Word body tables are native editable tables, with inherited source font and original surrounding layout',()=>{
+ const part='word/document.xml',source=pack({[part]:'<w:document><w:body><w:p><w:r><w:t>Before</w:t></w:r></w:p><w:p><w:pPr><w:rPr><w:sz w:val="24"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="CompanyFont"/></w:rPr><w:t>{{متن}}</w:t></w:r></w:p><w:p><w:r><w:t>After</w:t></w:r></w:p><w:sectPr/></w:body></w:document>'});
+ const out=fill.fillOfficeTemplate(source,'docx',{blocks:[{t:'table',rows:[[{text:'Header',header:true},{text:'Value'}],[{text:'Persian فارسی'},{text:'123'}]]}]},{'متن':'Header | Value\nPersian فارسی | 123'},zip),x=xml(out,part);
+ assert.match(x,/Before[\s\S]*<w:tbl>[\s\S]*<w:tr>[\s\S]*<w:tc>[\s\S]*CompanyFont[\s\S]*Header[\s\S]*<\/w:tbl>[\s\S]*After/);assert.equal([...x.matchAll(/<w:tc>/g)].length,4);assert.doesNotMatch(x,/Header \| Value/);
+});

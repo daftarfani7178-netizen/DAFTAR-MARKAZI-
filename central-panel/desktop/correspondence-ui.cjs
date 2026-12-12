@@ -222,7 +222,8 @@ function installCorrespondenceUI(){
     const back=dialogAction(review,'قبلی',()=>show(index-1)),forward=dialogAction(review,'بعدی',()=>show(index+1));
     const commit=dialogAction(review,'ثبت نسخه بازبینی‌شده',async()=>{if(!reviewed&&!confirm('پیش‌نمایش داخل برنامه در دسترس نیست. آیا نسخه ذخیره‌شده را در برنامه اصلی بازبینی کرده‌اید؟'))return;const metadata=Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.value]));let r=await window.api.draftFinish({id:d.id,reviewHash:data?.reviewHash,metadata});if(r?.unchanged){if(!confirm('فایل نسبت به نسخه اولیه تغییر نکرده است. همین نسخه ثبت شود؟'))return;r=await window.api.draftFinish({id:d.id,reviewHash:data?.reviewHash,metadata,allowUnchanged:true})}if(r?.canceled)return;if(!r?.ok)throw Error(r?.error||'ثبت ناموفق بود.');renderArchiveList(r.list||[]);status.textContent='فایل ویرایش‌شده ثبت شد: '+r.path;review.close();await refresh()},true);
     commit.disabled=true;nav.append(back,forward,commit,dialogAction(review,'بازگشت',()=>review.close()));review.showModal();
-    try{data=await window.api.draftPreview({id:d.id});if(!data?.ok)throw Error(data?.error||'پیش‌نمایش ناموفق');for(const [k,label] of Object.entries({subject:'موضوع',number:'شماره',date:'تاریخ',project:'پروژه',recipient:'گیرنده'})){const l=make('label',undefined,'fl'),n=make('input');n.maxLength=1000;n.value=data.metadata[k]||'';inputs[k]=n;l.append(make('span',label),n);fields.append(l)}await show(0)}
+    for(const [k,label] of Object.entries({subject:'موضوع',number:'شماره',date:'تاریخ',project:'پروژه',recipient:'گیرنده'})){const l=make('label',undefined,'fl'),n=make('input');n.maxLength=1000;n.value=d.metadata?.[k]||'';inputs[k]=n;l.append(make('span',label),n);fields.append(l)}
+    try{data=await window.api.draftPreview({id:d.id});if(!data?.ok)throw Error(data?.error||'پیش‌نمایش ناموفق');await show(0)}
     catch(e){message.textContent=e.message+' — در صورت بازبینی دستی در برنامه اصلی، ثبت همچنان ممکن است.';back.disabled=forward.disabled=true;commit.disabled=false}
    },true));
    row.append(dialogAction(p,'حذف پیش‌نویس',async()=>{if(!confirm('کپی کاری حذف شود؟ ابتدا برنامه اصلی را ببندید.'))return;const r=await window.api.draftDiscard({id:d.id});if(!r?.ok)throw Error(r?.error||'حذف ناموفق بود.');await refresh()}));list.append(row)}};
@@ -339,7 +340,7 @@ function installCorrespondenceUI(){
  setMode=function(mode){state.mode=mode;const isPreview=mode==='preview';get('paper').hidden=isPreview;get('previewShell').hidden=!isPreview;for(const b of get('modeSeg').querySelectorAll('button'))b.classList.toggle('on',b.dataset.mode===mode);get('toolbar').style.opacity=isPreview?'.55':'1';get('toolbar').style.pointerEvents=isPreview?'none':'auto';if(isPreview)refreshComposition(false);else{previewSerial++;clearTimeout(previewTimer);clearPreview('');reload.disabled=false}};
  document.addEventListener('input',e=>{if(e.target.closest('#fieldsCard')||e.target===editor)markDirty()});
  get('formatSeg').addEventListener('click',()=>{tplPrefsSave();showActiveTemplate();if(state.mode==='preview')refreshComposition(false)});
- get('selTemplate').addEventListener('change',()=>{showActiveTemplate();if(state.mode==='preview')refreshComposition(false)});
+ get('selTemplate').addEventListener('change',()=>{showActiveTemplate();if(currentTemplate()||state.mode==='preview')setMode('preview')});
  controls();
  // Optional local writing aids; no network and no automatic change to existing letters.
  const toolsKey='dm-correspondence-writing-aids-v1';

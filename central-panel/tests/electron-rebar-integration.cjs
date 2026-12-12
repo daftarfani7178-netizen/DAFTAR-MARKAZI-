@@ -289,6 +289,28 @@ async function verifyTakeoffShell(win,host){
    await correspondent.executeJavaScript("document.querySelector('[data-view=minutes]').click();document.querySelector('#formatSeg [data-fmt=pdf]').click();const sel=document.getElementById('selTemplate');sel.value="+JSON.stringify(pdfTemplate.id)+";sel.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#modeSeg [data-mode=preview]').click();void 0");
    await wait(()=>correspondent.executeJavaScript("(()=>{const p=document.querySelector('.dm-real-preview img');return !!p&&!p.hidden&&p.naturalWidth>0})()"),'Actual PDF page displayed in main correspondence preview');
   }
+  // Round-trip a real PDF byte stream through the external-draft review protocol;
+  // shell launch is mocked, but actual PDF bytes and stale-review checks are not.
+  const prevOpen=shell.openPath;let draftPath;
+  shell.openPath=async file=>{draftPath=file;return ''};
+  try{
+   const start=await call('draftStart',{doc,format:'pdf',templateId:pdfTemplate.id});assert.ok(start.ok&&draftPath);
+   const draftId=start.draft.id,review=await call('draftPreview',{id:draftId});assert.ok(review.ok&&review.pages>=1&&review.unchanged);
+   const {PDFDocument,rgb}=require('pdf-lib');const altered=await PDFDocument.load(fs.readFileSync(draftPath));altered.getPages()[0].drawRectangle({x:4,y:4,width:12,height:12,color:rgb(1,0,0)});const edited=Buffer.from(await altered.save());fs.writeFileSync(draftPath,edited);
+   const stale=await call('draftFinish',{id:draftId,reviewHash:review.reviewHash,allowUnchanged:true});assert.equal(stale.ok,false);assert.match(stale.error,/پس از پیش‌نمایش/);assert.ok(fs.existsSync(draftPath));
+   const fresh=await call('draftPreview',{id:draftId});assert.ok(fresh.ok&&!fresh.unchanged);assert.notEqual(fresh.reviewHash,review.reviewHash);
+   const reviewedOutput=path.join(root,'reviewed-draft.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:reviewedOutput});
+   const result=await call('draftFinish',{id:draftId,reviewHash:fresh.reviewHash,metadata:{number:'REVIEW-17',subject:'بازبینی نهایی'}});assert.ok(result.ok);assert.equal(result.entry.number,'REVIEW-17');assert.equal(result.entry.doc.fields.subject,'بازبینی نهایی');assert.deepEqual(fs.readFileSync(reviewedOutput),edited);assert.ok(!fs.existsSync(draftPath));console.log('INTEGRATION_STAGE PDF draft review hash and exact return PASS');
+  }finally{shell.openPath=prevOpen}
+  if(process.platform==='win32'){
+   const {PDFDocument,degrees,rgb}=require('pdf-lib'),engine=require('../desktop/correspondence-document-engine.cjs'),design=require('../desktop/correspondence-template-design.cjs');
+   const original=await PDFDocument.create();
+   for(const angle of [0,90,180,270]){const p=original.addPage([400,600]);p.setCropBox(20,30,300,450);p.setRotation(degrees(angle));p.drawRectangle({x:20,y:30,width:300,height:450,color:rgb(1,1,1)})}
+   const regions=[0,1,2,3].map(page=>({field:'متن',page,x:.12,y:.17,w:.22,h:.24}));
+   const result=await engine.overlayPdf(Buffer.from(await original.save()),design.settings('pdf',{regions}),{'متن':'visual test'},async r=>{const p=await PDFDocument.create();p.addPage([r.width,r.height]).drawRectangle({x:0,y:0,width:r.width,height:r.height,color:rgb(1,0,0)});return Buffer.from(await p.save())});
+   for(let i=0;i<4;i++){const rendered=await engine.pageImage(result,i),img=nativeImage.createFromDataURL(rendered.dataUrl),{width,height}=img.getSize(),pix=img.toBitmap();const pixel=(x,y)=>{const o=(Math.floor(y*height)*width+Math.floor(x*width))*4;return [...pix.subarray(o,o+3)]};const inside=pixel(.23,.29),outside=pixel(.75,.75);assert.ok(Math.max(...inside)>200&&Math.min(...inside)<40&&inside.filter(v=>v<40).length>=2,'Red overlay at correct visual location, rotation '+i*90+': '+inside);assert.ok(outside.every(v=>v>210),'Original white area retained, rotation '+i*90+': '+outside)}
+   console.log('INTEGRATION_STAGE actual Windows PDF renderer crop/rotation pixel check PASS');
+  }
   const duplicate=await call('tplDuplicate',{id:wordId});assert.ok(duplicate.ok&&duplicate.list.some(t=>t.id!==wordId&&t.category==='letter'&&t.name.includes('کپی')));
   assert.ok(await correspondent.executeJavaScript("(()=>{document.querySelector('[data-view=templates]').click();document.querySelector('.dm-library-categories [data-category=letter]').click();document.querySelector('#tplTabs [data-kind=docx]').click();return !!document.querySelector('.dm-schema-sheet')&&!document.querySelector('.tpl-thumb img')&&!Array.from(document.querySelectorAll('button')).some(b=>/تکمیل متن و فیلدهای قالب|نوشتن روی قالب/.test(b.textContent))})()"),'Schematic library and only one writing editor');
   const opened=[],revealed=[],originalOpen=shell.openPath,originalReveal=shell.showItemInFolder;shell.openPath=async p=>{opened.push(p);return ''};shell.showItemInFolder=p=>revealed.push(p);

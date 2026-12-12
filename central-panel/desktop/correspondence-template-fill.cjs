@@ -31,15 +31,16 @@ function fillContainer(xml,tag,values,allowBody=true){
 }
 function richWordParagraph(p,blocks){
  const pOpen=p.slice(0,p.indexOf('>')+1),pPr=p.match(/<w:pPr(?:\s[^>]*)?>[\s\S]*?<\/w:pPr>|<w:pPr\s*\/>/)?.[0]||'';
- const rPr=p.match(/<w:rPr(?:\s[^>]*)?>[\s\S]*?<\/w:rPr>|<w:rPr\s*\/>/)?.[0]||'';
+ const firstRun=p.match(/<w:r(?=\s|>)(?:\s[^>]*)?>[\s\S]*?<\/w:r>/)?.[0]||'';
+ const rPr=firstRun.match(/<w:rPr(?:\s[^>]*)?>[\s\S]*?<\/w:rPr>|<w:rPr\s*\/>/)?.[0]||'';
  function marks(run){
-  const tags=[];if(run.b&&!/<w:b(?:\s|\/|>)/.test(rPr))tags.push('<w:b/><w:bCs/>');if(run.i&&!/<w:i(?:\s|\/|>)/.test(rPr))tags.push('<w:i/><w:iCs/>');if(run.u&&!/<w:u(?:\s|\/|>)/.test(rPr))tags.push('<w:u w:val="single"/>');
+  const tags=[];if(run.b&&!/<w:b(?:\s|\/|>)/.test(rPr))tags.push('<w:b/><w:bCs/>');if(run.i&&!/<w:i(?:\s|\/|>)/.test(rPr))tags.push('<w:i/><w:iCs/>');if(run.u&&!/<w:u(?:\s|\/|>)/.test(rPr))tags.push('<w:u w:val="single"/>');if(run.st&&!/<w:strike(?:\s|\/|>)/.test(rPr))tags.push('<w:strike/>');
   if(!tags.length)return rPr;if(!rPr||/<w:rPr\s*\/>/.test(rPr))return '<w:rPr>'+tags.join('')+'</w:rPr>';return rPr.replace('</w:rPr>',tags.join('')+'</w:rPr>');
  }
  const one=run=>'<w:r>'+marks(run)+'<w:t xml:space="preserve">'+String(run.text??'').split(/\r\n|\r|\n/).map(esc).join('</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>';
  let paragraphCount=0;const paragraph=runs=>(paragraphCount++===0?pOpen:pOpen.replace(/\s+(?:w14:paraId|w14:textId)\s*=\s*(["'])[^"']*\1/g,''))+pPr+(runs||[]).map(one).join('')+'</w:p>';
  const out=[];
- for(const b of blocks||[]){if(!b)continue;if(b.t==='p'||b.t==='h')out.push(paragraph(b.runs));else if(b.t==='ul'||b.t==='ol')for(const [i,item] of (b.items||[]).entries())out.push(paragraph([{text:(b.t==='ol'?(i+1)+'. ':'• ')},...(item.runs||[])]));else if(b.t==='table')for(const row of b.rows||[])out.push(paragraph([{text:row.map(c=>c?.text??'').join(' | ')}]));}
+ for(const b of blocks||[]){if(!b)continue;if(b.t==='p'||b.t==='h')out.push(paragraph(b.runs));else if(b.t==='ul'||b.t==='ol')for(const [i,item] of (b.items||[]).entries())out.push(paragraph([{text:(b.t==='ol'?(i+1)+'. ':'• ')},...(item.runs||[])]));else if(b.t==='table'){const rows=b.rows||[];if(rows.length>30||rows.some(r=>!Array.isArray(r)||r.length>10))throw Error('جدول متن بیش از محدوده مجاز است.');const count=Math.max(0,...rows.map(r=>r.length));if(!count)continue;const borders=['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:color="auto"/>').join('');let table='<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+borders+'</w:tblBorders><w:tblLayout w:type="autofit"/></w:tblPr><w:tblGrid>'+Array.from({length:count},()=>'<w:gridCol/>').join('')+'</w:tblGrid>';for(const row of rows){table+='<w:tr>';for(let c=0;c<count;c++){const v=row[c]||{};table+='<w:tc><w:tcPr><w:tcW w:w="'+Math.floor(5000/count)+'" w:type="pct"/></w:tcPr><w:p>'+one({text:v.text||'',b:!!v.header})+'</w:p></w:tc>'}table+='</w:tr>'}out.push(table+'</w:tbl>',paragraph([]))}}
  return out.join('')||paragraph([]);
 }
 function fillOfficeTemplate(bytes,format,doc,values,zip){
