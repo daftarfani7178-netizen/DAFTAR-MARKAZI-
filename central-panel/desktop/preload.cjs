@@ -2,6 +2,7 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
  totalStorage:(op,value)=>{const r=ipcRenderer.sendSync('panel:total-storage',op,value);if(!r?.ok)throw Error(r?.error||'Storage unavailable');return r.value},
+ totalStructure:()=>ipcRenderer.invoke('panel:total-structure'),
  totalEngineering:request=>ipcRenderer.invoke('panel:total-engineering',request),
  totalGrid:request=>ipcRenderer.invoke('panel:total-grid',request),
  totalCad:request=>ipcRenderer.invoke('panel:total-cad',request),
