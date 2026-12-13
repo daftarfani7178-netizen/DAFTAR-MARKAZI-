@@ -22,10 +22,40 @@ const field='background:var(--dm-surface)!important;color:var(--dm-text)!importa
 const active='background:var(--dm-accent-soft)!important;border-color:var(--dm-accent)!important;color:var(--dm-accent)!important;';
 const primary='background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast)!important;border-color:var(--dm-accent-solid)!important;';
 const outsideSheet=':not(:where(#dm-grid-dialog *, .dm-grid-export *))';
+const checklistDivider='color-mix(in srgb,var(--dm-control-border) 45%,var(--dm-border))';
 const rules={
  'checklists-permit':[
- ['body','background:var(--dm-bg)!important;color:var(--dm-text)!important;'],['.sidebar,.main,.tablewrap,.pinfo,.modal-card,.empty,.preset,.preview',surface],['.sidebar','background:var(--dm-sidebar)!important;'],['.hero,.btn.primary,.logo',primary],['.hero::after','background:none!important;'],['.btn:not(.primary):not(.ghost),.field input,.search input',field],['.sec.active',active],['.chip,thead th,tr.group td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['tr.item.checked td','background:var(--dm-success-soft)!important;'],['tr.item.checked .txt','color:var(--dm-success)!important;']],
- 'checklists-asbuilt-shop':[['.btn.gold,.logo',primary],['.item,.stat,.modal',surface],['.sec.on,.seg button.on',active],['.search input,.note textarea,.field input,.field select,.field textarea',field]],
+ ['body','background:var(--dm-bg)!important;color:var(--dm-text)!important;'],['.sidebar,.main,.tablewrap,.pinfo,.modal-card,.empty,.preset,.preview',surface],['.sidebar','background:var(--dm-sidebar)!important;'],['.hero,.btn.primary,.logo',primary],['.hero::after','background:none!important;'],['.btn:not(.primary):not(.ghost),.field input,.search input',field],
+ ['.sec:not(.active):is(:hover,:focus-visible),.btn.ghost:not(:disabled):is(:hover,:focus-visible),tr.item:not(.checked):is(:hover,:focus-within) td','background:var(--dm-hover)!important;color:var(--dm-text)!important;'],
+ ['.sec.active',active],
+ ['.chip,thead th,tr.group td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],
+ ['.search kbd,.sec-count','background:var(--dm-sidebar)!important;color:var(--dm-muted)!important;'],
+ ['.sec.done .sec-count','background:var(--dm-success-soft)!important;color:var(--dm-success)!important;'],
+ ['.field span,.field input::placeholder,.search input::placeholder,.sec:not(.active) .sec-code,.pinfo-hint,.switch','color:var(--dm-muted)!important;'],
+ ['.crumb b,.chip b,.btn.ghost','color:var(--dm-text)!important;'],
+ ['.list,.scroll','scrollbar-color:var(--dm-control-border) transparent!important;'],
+ ['.tablewrap,.pinfo,.pinfo-head,.preview div,thead th,tbody td','border-color:'+checklistDivider+'!important;'],
+ ['tr.item .txt','color:var(--dm-text)!important;'],
+ ['td.num,tr.group td::before','color:var(--dm-muted)!important;'],
+ ['tr.item.checked td','background:var(--dm-success-soft)!important;'],
+ ['tr.item.checked:is(:hover,:focus-within) td','background:color-mix(in srgb,var(--dm-success-soft) 72%,var(--dm-hover))!important;'],
+ ['tr.item.checked .txt','color:var(--dm-success)!important;'],
+ ['.pill','background:var(--dm-info-soft)!important;color:var(--dm-info)!important;'],
+ ['td.chk input,.switch input','accent-color:var(--dm-accent-solid)!important;']],
+ 'checklists-asbuilt-shop':[
+ ['.btn.gold,.logo',primary],['.item,.stat,.modal',surface],['.sec.on,.seg button.on',active],['.search input,.note textarea,.field input,.field select,.field textarea',field],
+ ['.item,.item .code,.item .chip','border-color:'+checklistDivider+'!important;'],
+ ['.group-h .ln','background:linear-gradient(90deg,transparent,'+checklistDivider+')!important;'],
+ ['.item .itop h3','color:var(--dm-text)!important;'],
+ ['.item .idesc','color:var(--dm-muted)!important;'],
+ ['.item:is(:hover,:focus-within)','background:var(--dm-hover)!important;border-color:var(--dm-control-border)!important;'],
+ ['.item.done,.st.on[data-k=ok]','border-color:var(--dm-success)!important;'],
+ ['.item.warn,.st.on[data-k=warn]','border-color:var(--dm-warning)!important;'],
+ ['.item.bad,.st.on[data-k=bad]','border-color:var(--dm-danger)!important;'],
+ ['.st.on[data-k=ok]','background:var(--dm-success-soft)!important;color:var(--dm-success)!important;'],
+ ['.st.on[data-k=warn]','background:var(--dm-warning-soft)!important;color:var(--dm-warning)!important;'],
+ ['.st.on[data-k=bad]','background:var(--dm-danger-soft)!important;color:var(--dm-danger)!important;'],
+ ['.st.on[data-k=na]','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;']],
  'rebar':[['body','background:var(--dm-bg)!important;'],['.panel,.type-card,.item,.kpi,.sub-panel,.table-wrap,.spacer-calc',surface],['.summary-strip,thead th,tfoot td,.panel-head','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.mini,.btn:not(.warn):not(.ghost),.lap-cell input,.waste-box input',field],['.type-card.active,.mode-btn.active,.chip-btn.on,.kpi.primary',active],['.brand-mark',primary],['tbody tr:hover td'+outsideSheet,'background:var(--dm-hover)!important;']],
  'concrete':[['body','background:var(--dm-bg)!important;'],['.panel,.home-card,.type-card,.item,.kpi,.sub-panel,.modal,.table-wrap',surface],['.panel-head,.summary-strip,thead th,tfoot td','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.mini,.btn:not(.warn):not(.ghost),.cad-actions select',field],['.type-card.active:not(.amber),.mode-btn.active,.kpi.primary:not(.amber)',active],['.brand-mark',primary],['tbody tr:hover td','background:var(--dm-hover)!important;']],
  'correspondence':[['.titlebar,.toolbar,.sidebar,.dock','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.fields-card,.modal,.tpl-card,.arch-row',surface],['.fl input:not([type=checkbox]):not([type=radio]),.fl textarea,.fl select,.tselect,.att-row input,.path-row input,.search-box input',field],['.nav-item.on,.nav-sub-item.on,.seg button.on,.tbtn.on',active],['.btn.primary,.brand-mark',primary],['.fl select option,.tselect option','background:var(--dm-surface)!important;color:var(--dm-text)!important;']]

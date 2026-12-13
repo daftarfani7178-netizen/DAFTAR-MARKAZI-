@@ -68,7 +68,8 @@
   --tool-soft: var(--soft);
   min-width: 0;
   display: grid;
-  align-content: start;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
   gap: 15px;
   padding: 16px 18px;
   border: 1px solid var(--line);
@@ -91,7 +92,7 @@
   background: var(--tool-soft, var(--soft));
   color: var(--tool-ink, var(--accent));
 }
-.takeoff-workflow-modes { display: grid; gap: 8px; margin: 0; }
+.takeoff-workflow-modes { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 8px; margin: 0; }
 .takeoff-workflow-modes div {
   display: grid;
   grid-template-columns: minmax(85px, max-content) 1fr;

@@ -15,12 +15,12 @@ const dashboardCss=String.raw`
  .dm-takeoff-dashboard button{color:var(--dm-text);font:inherit;cursor:pointer}
  button.dm-takeoff-library{border:1px solid var(--dm-border);border-radius:8px;padding:8px 12px;background:var(--dm-surface)}
  .dm-takeoff-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
- .dm-takeoff-metric,button.dm-takeoff-action,.dm-takeoff-recent{min-width:0;border:1px solid var(--dm-border);border-radius:11px;background:var(--dm-surface);padding:13px 16px}
- .dm-takeoff-metric{display:grid;align-content:center;gap:4px;min-block-size:93px}
+ .dm-takeoff-metric,button.dm-takeoff-action,.dm-takeoff-actions,.dm-takeoff-recent{min-width:0;border:1px solid var(--dm-border);border-radius:11px;background:var(--dm-surface);padding:13px 16px}
+ .dm-takeoff-metric{display:grid;grid-row:span 2;grid-template-rows:subgrid;gap:4px;min-block-size:93px}
  .dm-takeoff-metric dt{font-size:13px;font-weight:700}.dm-takeoff-metric dd{margin:0;font-size:27px;line-height:1.35;font-weight:700;color:var(--takeoff-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
  .dm-takeoff-metric small{margin-inline-start:5px;font-size:12px;font-weight:500;color:var(--dm-muted)}
- .dm-takeoff-work{display:grid;grid-template-columns:minmax(245px,.84fr) minmax(0,1.16fr);gap:14px;align-items:start}
- .dm-takeoff-actions{display:grid;gap:8px}
+ .dm-takeoff-work{display:grid;grid-template-columns:minmax(245px,.84fr) minmax(0,1.16fr);gap:14px;align-items:stretch}
+ .dm-takeoff-actions{display:grid;align-content:start;gap:8px}
  .dm-takeoff-actions h3,.dm-takeoff-recent h3{font-size:15px;margin:0 0 5px;color:var(--dm-text)}
  button.dm-takeoff-action{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;text-align:start;align-content:center;min-height:72px}
  .dm-takeoff-action strong{font-size:15px;color:var(--takeoff-ink)}
@@ -31,11 +31,13 @@ const dashboardCss=String.raw`
  .dm-takeoff-recent {min-block-size:182px}
  .dm-takeoff-recent h3{margin-block-end:10px}
  .dm-takeoff-recent ul{padding:0;margin:0;list-style:none}
- .dm-takeoff-recent li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;padding:9px 0;border-block-start:1px solid var(--dm-border);overflow-wrap:anywhere}
+ .dm-takeoff-recent li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:4px 14px;padding:9px 0;border-block-start:1px solid var(--dm-border)}
+ .dm-takeoff-recent li :is(bdi,span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .dm-takeoff-recent li span{text-align:end}
  .dm-takeoff-recent li bdi{text-align:right;font-weight:600}.dm-takeoff-recent span,.dm-takeoff-recent p{font-size:12px;color:var(--dm-muted);margin:0}
  .dm-takeoff-recent p{padding:12px 0;border-block-start:1px solid var(--dm-border)}
  @container (width < 580px){.dm-takeoff-work{grid-template-columns:minmax(0,1fr)}.dm-takeoff-recent{min-block-size:0}}
- @container (width < 390px){.dm-takeoff-metrics{grid-template-columns:minmax(0,1fr)}.dm-takeoff-metric{min-block-size:0}}
+ @container (width < 390px){.dm-takeoff-metrics,.dm-takeoff-recent li{grid-template-columns:minmax(0,1fr)}.dm-takeoff-metric{min-block-size:0}.dm-takeoff-recent li span{text-align:start}}
  }
  @media print{dialog.dm-takeoff-dashboard{display:none!important}}
 `;
@@ -88,7 +90,8 @@ function createTakeoffDashboard({id,title,actions,library,read},css){
   if(data.items.length){
    const list=element('ul');
    for(const item of data.items){
-    const row=element('li');row.append(element('bdi','',item.name),element('span','',item.details));list.append(row)
+    const row=element('li'),label=element('bdi','',item.name),details=element('span','',item.details);
+    label.title=item.name;details.title=item.details;row.append(label,details);list.append(row)
    }
    recent.append(list)
   }else recent.append(element('p','',data.empty));
