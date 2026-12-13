@@ -1,0 +1,38 @@
+'use strict';
+// Native total takeoff uses the existing exact CAD reader and its validation contract.
+// Preview/verify is a one-use transaction; renderer cannot supply document IDs or handles.
+const {randomBytes}=require('node:crypto');
+const error=code=>({status:'error',code});
+function createTotalCadSession(cad){
+ let generation=0,pending=null,running=false;
+ function cancel(){generation++;pending=null;if(running)cad.cancel();return {status:'cancelled'}}
+ async function preview(raw){
+  if(running)return error('BUSY');
+  const {mode,unitless}=raw??{};
+  if(!['length','area'].includes(mode)||(unitless!==undefined&&![.001,.01,1].includes(unitless)))return error('INVALID_REQUEST');
+  pending=null;const epoch=++generation;running=true;
+  try{
+   const r=await cad.read({mode,unitless,...(mode==='length'?{pick:true}:{})});
+   if(epoch!==generation)return {status:'cancelled'};
+   if(r.status!=='done')return r;
+   const list=mode==='length'?r.lines:r.candidates,handles=list?.map(x=>x.handle);
+   if(!Array.isArray(handles)||!handles.length||handles.length>512||new Set(handles).size!==handles.length||handles.some(h=>! /^[A-F0-9]{1,32}$/.test(h))||! /^[A-F0-9]{64}$/.test(r.documentId)||! /^[a-f0-9]{64}$/.test(r.selection)||!Number.isFinite(r.value)||r.value<=0||r.unit!==(mode==='area'?'m²':'m')||typeof r.drawing!=='string')return error('INVALID_RESPONSE');
+   const source={kind:'cad',mode,documentId:r.documentId,drawing:r.drawing,handles,selection:r.selection,unit:r.unit,value:r.value};
+   const token=randomBytes(16).toString('hex');pending={token,mode,unitless,source};
+   return {status:'preview',token,source};
+  }catch{return error('READ_FAILED')}finally{running=false}
+ }
+ async function verify(token){
+  if(running)return error('BUSY');if(!pending||pending.token!==token)return error('STALE_SELECTION');
+  const p=pending;pending=null;const epoch=++generation;running=true;
+  try{
+   const {mode,unitless,source:s}=p;const r=await cad.read({mode,unitless,selection:s.selection,...(mode==='length'?{selected:{documentId:s.documentId,handles:s.handles}}:{})});
+   if(epoch!==generation)return {status:'cancelled'};
+   if(r.status!=='done')return r;
+   if(r.documentId!==s.documentId||r.selection!==s.selection||r.unit!==s.unit||r.value!==s.value)return error('SELECTION_CHANGED');
+   return {status:'ready',source:s};
+  }catch{return error('READ_FAILED')}finally{running=false}
+ }
+ return {preview,verify,cancel,get engaged(){return running||pending!==null}};
+}
+module.exports={createTotalCadSession};

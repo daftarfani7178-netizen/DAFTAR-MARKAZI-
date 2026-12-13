@@ -28,12 +28,13 @@ const {correspondenceRendererScript}=require('./correspondence-manager-ui.cjs');
 const {createLegacyPreview,printPreviewScript}=require('./pdf-preview.cjs');
 const {createExactReportHandler}=require('./exact-report.cjs');
 const {createExactCad}=require('./exact-cad.cjs');
+const {createTotalCadSession}=require('./total-cad-session.cjs');
 function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')}
 async function verifyFile(file,expected,archive=false){const bytes=archive?await originalFs.promises.readFile(file):await readFile(file);if(gitHash(bytes)===expected)return;if(!archive){const lf=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8'),crlf=Buffer.from(lf.toString('utf8').replace(/\n/g,'\r\n'),'utf8');if([lf,crlf].some(b=>gitHash(b)===expected))return}throw Error('Legacy source differs from baseline')}
 const repoRoot=path.resolve(__dirname,'..','..');
 function createPilots(win,options={}){
  async function notifyOpen(file){const error=await openProduced(file);if(error&&!win.isDestroyed())await dialog.showMessageBox(win,{type:'warning',title:'فایل ذخیره شد',message:'فایل ذخیره شد؛ باز شدن خودکار ناموفق بود.',detail:error,buttons:['تأیید']}).catch(()=>{});}
- const entries=new Map(), exactCad=createExactCad();let sequence=0,active=null,requestedId=null,cadEpoch=0,disposed=false;
+ const entries=new Map(), exactCad=createExactCad(),totalCad=createTotalCadSession(exactCad);let sequence=0,active=null,requestedId=null,cadEpoch=0,disposed=false;
  const storage=createGridStorage(path.join(app.getPath('userData'),'rebar-grid-store'));
  const gridStorageListener=(e,p)=>{try{const item=entries.get('rebar');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted grid storage');e.returnValue={ok:true,value:storage.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:grid-storage',gridStorageListener);
@@ -51,7 +52,7 @@ function createPilots(win,options={}){
   return result;
  });
  function hideViews(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
- function hide(){sequence++;cadEpoch++;exactCad.cancel();requestedId=null;active=null;hideViews()}
+ function hide(){sequence++;cadEpoch++;if(active!==null||requestedId!==null||!totalCad.engaged)exactCad.cancel();requestedId=null;active=null;hideViews()}
  function signal(id,status){if(!disposed&&!win.isDestroyed())win.webContents.send('panel:pilot-status',{id,status})}
  async function init(id){
   const module=lookup(id);if(!module)throw Error('Unknown pilot');
@@ -133,6 +134,7 @@ function createPilots(win,options={}){
  }
  async function update(payload){
   const nextId=payload?.id??null;
+  if(nextId!==null)totalCad.cancel();
   if(requestedId!==nextId){cadEpoch++;exactCad.cancel();requestedId=nextId;}
   if(payload===null){hide();return {status:'hidden'};}
   const ticket=++sequence;
@@ -162,6 +164,10 @@ function createPilots(win,options={}){
   }
  }
  function dispose(){ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
- return {update,hide,dispose,refreshFonts};
+ return {update,hide,dispose,refreshFonts,
+  totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
+  totalCadVerify:token=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token),
+  totalCadCancel:()=>totalCad.cancel()
+ };
 }
 module.exports={createPilots};

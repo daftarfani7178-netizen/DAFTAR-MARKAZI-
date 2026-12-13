@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import service from '../desktop/total-cad-session.cjs';
+const {createTotalCadSession}=service;
+const raw={status:'done',mode:'length',documentId:'A'.repeat(64),drawing:'sample.dwg',selection:'a'.repeat(64),unit:'m',value:12,lines:[{handle:'AB'}]};
+test('CAD preview is one use; verification uses internal handles, not renderer data',async()=>{const calls=[];const s=createTotalCadSession({read:async x=>{calls.push(x);return raw},cancel(){}});const p=await s.preview({mode:'length'});assert.equal(p.status,'preview');assert.equal(s.engaged,true);assert.equal(calls[0].pick,true);const v=await s.verify(p.token);assert.equal(v.status,'ready');assert.deepEqual(calls[1].selected,{documentId:raw.documentId,handles:['AB']});assert.equal(calls[1].selection,raw.selection);assert.equal(s.engaged,false);assert.equal((await s.verify(p.token)).code,'STALE_SELECTION')});
+test('changed CAD selection and unsupported requests cannot be committed',async()=>{let n=0;const s=createTotalCadSession({read:async()=>({...raw,value:++n===1?12:13}),cancel(){}});assert.equal((await s.preview({mode:'bad'})).code,'INVALID_REQUEST');const p=await s.preview({mode:'length'});assert.equal((await s.verify(p.token)).code,'SELECTION_CHANGED')});
+test('cancel invalidates pending asynchronous read',async()=>{let finish,cancels=0;const s=createTotalCadSession({read:()=>new Promise(resolve=>{finish=resolve}),cancel(){cancels++}});const p=s.preview({mode:'length'});assert.equal((await s.preview({mode:'length'})).code,'BUSY');s.cancel();finish(raw);assert.equal((await p).status,'cancelled');assert.equal(cancels,1);assert.equal(s.engaged,false)});
