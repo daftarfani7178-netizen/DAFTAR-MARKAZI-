@@ -2,21 +2,21 @@ import registry from '../../shared/pilot-registry.json';
 import {CHECKLIST_SECTIONS,isChecklist,TAKEOFF_GROUP,isTakeoff} from './registry.js';
 export const isPilot=id=>registry.some(m=>m.id===id);
 export function createPilotHost({workspace,getRoute,isObscured,notify,navigate}){
- const enabled=new Set(),hosts=new Map();let frame=0,request=0,disposed=false,libraryToken=0,pendingLibrary=null;
+ const enabled=new Set(),hosts=new Map();let frame=0,request=0,disposed=false,entryToken=0,pendingEntry=null;
  const api=window.centralPanel;
- function hide(){request++;pendingLibrary=null;if(api?.pilot)api.pilot(null).catch(()=>{})}
+ function hide(){request++;if(api?.pilot)api.pilot(null).catch(()=>{})}
  function sync(){
   cancelAnimationFrame(frame);frame=requestAnimationFrame(async()=>{
    if(disposed)return;
    const id=getRoute(),host=hosts.get(id),token=++request;
    if(!api?.pilot||!enabled.has(id)||!host||isObscured()){hide();return}
    const r=host.slot.getBoundingClientRect();
-   const library=id==='rebar'?pendingLibrary:null;const payload={id,theme:document.documentElement.dataset.theme,rect:{x:r.x,y:r.y,width:r.width,height:r.height},...(library?{entry:'library',entryToken:library}:{})};
+   const intent=pendingEntry?.id===id?pendingEntry:null;const payload={id,theme:document.documentElement.dataset.theme,rect:{x:r.x,y:r.y,width:r.width,height:r.height},...(intent?{entry:intent.entry,entryToken:intent.token}:{})};
    try{
     const result=await api.pilot(payload);
     if(token!==request||getRoute()!==id)return;
-    if(result.status==='ready'){host.status.textContent=result.entryBlocked?'ابتدا پنجره فرعی باز را ببندید و دوباره کتابخانه را انتخاب کنید.':'نسخه آزمایشی · داده مستقل از برنامه اصلی';if(library&&pendingLibrary===library)pendingLibrary=null}
-    else if(result.status==='failed'||result.status==='rejected'){if(library&&pendingLibrary===library)pendingLibrary=null;host.status.textContent='بارگذاری انجام نشد؛ نسخه مرجع یا محیط اجرا را بررسی کنید.';}
+    if(result.status==='ready'){host.status.textContent=result.entryBlocked?'ابتدا پنجره فرعی باز را ببندید و دوباره کتابخانه را انتخاب کنید.':'نسخه آزمایشی · داده مستقل از برنامه اصلی';if(intent&&pendingEntry===intent)pendingEntry=null}
+    else if(result.status==='failed'||result.status==='rejected'){if(intent&&pendingEntry===intent)pendingEntry=null;host.status.textContent='بارگذاری انجام نشد؛ نسخه مرجع یا محیط اجرا را بررسی کنید.';}
    }catch{if(token===request)host.status.textContent='ارتباط با میزبان داخلی برقرار نشد.'}
   });
  }
@@ -53,11 +53,12 @@ export function createPilotHost({workspace,getRoute,isObscured,notify,navigate})
    bar.append(sections)
   }
   page.append(bar,slot);hosts.set(m.id,{slot,status,open});observer.observe(slot);
-  if(isTakeoff(m.id)&&api?.pilot)open.click();
+  if((isTakeoff(m.id)||m.id==='correspondence')&&api?.pilot)open.click();
   return page
  }
  const observer=new ResizeObserver(sync);observer.observe(workspace);window.addEventListener('resize',sync);
  const unsubscribe=api?.onPilotStatus?.(({id,status})=>{const host=hosts.get(id);if(!host)return;if(status==='failed')host.status.textContent='خطا در اجرای نسخه آزمایشی؛ برنامه را ببندید و دوباره باز کنید.';if(status==='download-error')notify('ذخیره خروجی انجام نشد.')});
- function openLibrary(){const host=hosts.get('rebar');if(getRoute()!=='rebar'||!api?.pilot||!host)return;pendingLibrary=++libraryToken;host.open.click();sync()}
- return {create,sync,hide,openLibrary,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',sync);unsubscribe?.();hide()}};
+ function openEntry(id,entry='home'){const host=hosts.get(id);if(getRoute()!==id||!api?.pilot||!host)return;pendingEntry={id,entry,token:++entryToken};if(!enabled.has(id)&&(isTakeoff(id)||id==='correspondence'||entry==='resume'))host.open.click();sync()}
+ function openLibrary(){openEntry('rebar','library')}
+ return {create,sync,hide,openLibrary,openEntry,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',sync);unsubscribe?.();hide()}};
 }
