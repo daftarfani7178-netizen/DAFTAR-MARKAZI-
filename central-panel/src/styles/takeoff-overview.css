@@ -132,3 +132,24 @@
   .takeoff-overview-library { flex-wrap: wrap; }
   .takeoff-overview-library > div { flex-basis: 68%; }
 }
+
+/* Reuse the concrete home-card dimensions and hierarchy, with central theme tokens. */
+.takeoff-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+button.takeoff-category-card{position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:start;gap:12px;min-width:0;min-height:268px;padding:24px 24px 22px;border:1px solid var(--dm-border);border-radius:20px;background:var(--dm-surface);color:var(--text);font:inherit;overflow:hidden;cursor:pointer;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.takeoff-category-card:hover{transform:translateY(-3px);border-color:var(--dm-accent);box-shadow:var(--dm-shadow)}
+.takeoff-category-card:active{transform:translateY(-1px)}
+.takeoff-category-card:focus-visible{outline:2px solid var(--dm-accent);outline-offset:2px}
+.takeoff-category-icon{display:grid;place-items:center;width:62px;height:62px;border-radius:18px;background:var(--dm-accent-soft);color:var(--dm-accent);border:1px solid var(--dm-border)}
+.takeoff-category-icon svg{width:32px;height:32px}
+.takeoff-category-card h3{font-size:19px;line-height:1.5;font-weight:700;margin:0}
+.takeoff-category-card p{font-size:12px;line-height:1.85;color:var(--muted);margin:0}
+.takeoff-category-list{display:flex;flex-direction:column;gap:7px;margin-top:auto;font-size:12px;color:var(--muted)}
+.takeoff-category-list>span::before{content:'•';color:var(--dm-accent);margin-inline-end:6px}
+.takeoff-category-go{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--dm-accent);margin-top:4px}
+.takeoff-category-go svg{width:14px;height:14px}
+.route-back{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.route-back svg{width:16px;height:16px}.route-back[hidden]{display:none}
+#app :is(button,h1,h2,h3,h4,.brand,.nav-heading,.nav-label,.page-head,.metric,.tag,.notice,.footnote){user-select:none}
+#app :is(input,textarea,[contenteditable=true],td,th){user-select:text}
+@media(max-width:1120px){.takeoff-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.takeoff-category-grid{grid-template-columns:1fr}button.takeoff-category-card{min-height:0}}
+@media(prefers-reduced-motion:reduce){.takeoff-category-card{transition:none}}
