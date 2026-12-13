@@ -61,6 +61,9 @@ const rules={
  'correspondence':[['.titlebar,.toolbar,.sidebar,.dock','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;'],['.fields-card,.modal,.tpl-card,.arch-row',surface],['.fl input:not([type=checkbox]):not([type=radio]),.fl textarea,.fl select,.tselect,.att-row input,.path-row input,.search-box input',field],['.nav-item.on,.nav-sub-item.on,.seg button.on,.tbtn.on',active],['.btn.primary,.brand-mark',primary],['.fl select option,.tselect option','background:var(--dm-surface)!important;color:var(--dm-text)!important;']]
 };
 const sharedRules=[
+ ['button,h1,h2,h3,h4,h5,label,nav,.brand-mark,.brand-text,.field-label,.type-card,.home-card,.kpi-label,.mode-switch,.toolbar','user-select:none;'],
+ ['input,textarea,[contenteditable=true],td,th,.dm-file-info strong,.dmc-pattern-preview','user-select:text;'],
+
  ['body','background:var(--dm-bg)!important;color:var(--dm-text)!important;font-family:var(--dm-font)!important;font-size:var(--dm-fs-body)!important;'],
  ['button,input,select,textarea:not(:where(#dm-grid-dialog td.dm-editing textarea))','font-family:var(--dm-font)!important;'],
  ['button:focus-visible:not(:where(#dm-grid-dialog .dm-sheet-tabs button)),input:focus-visible:not(:where(#dm-grid-dialog .dm-tab-renaming input)),select:focus-visible,textarea:focus-visible:not(:where(#dm-grid-dialog td.dm-editing textarea))','outline:2px solid var(--dm-accent)!important;outline-offset:2px;'],
