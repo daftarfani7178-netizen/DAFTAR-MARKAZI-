@@ -139,7 +139,8 @@ function createPilots(win,options={}){
   if(active!==nextId){hideViews();active=null;}
   const id=payload?.id;
   if(!lookup(id))return {status:'rejected'};
-  if(payload.entry!==undefined&&(id!=='rebar'||payload.entry!=='library'||!Number.isSafeInteger(payload.entryToken)||payload.entryToken<1))return {status:'rejected'};
+  const allowedEntries=id==='rebar'?['home','library','resume']:id==='concrete'?['home','surface','volume','saft','tigh','nazok','resume']:['home','resume'];
+  if(payload.entry!==undefined&&(!allowedEntries.includes(payload.entry)||!Number.isSafeInteger(payload.entryToken)||payload.entryToken<1))return {status:'rejected'};
   const bounds=safeBounds(payload.rect,win.getContentBounds());
   if(!bounds){hide();return {status:'hidden'};}
   try{
@@ -147,10 +148,19 @@ function createPilots(win,options={}){
    if(disposed||ticket!==sequence)return {status:'stale'};
    if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};
    let entryBlocked=false;
-   if(payload.entry==='library'&&item.libraryToken!==payload.entryToken){
-    // A fixed allowlisted destination; never execute renderer-supplied code or paths.
-    const opened=await item.view.webContents.executeJavaScript(`(()=>{const target=document.getElementById('dm-rebar-library-open');if(!target)return false;if(document.querySelector('#dm-library-dialog[open]'))return true;if(document.querySelector('.dm-grid-export[open]'))return false;document.getElementById('dm-exact-open')?.click();target.click();return !!document.querySelector('#dm-library-dialog[open]')})()`);
-    if(!opened)entryBlocked=true;else item.libraryToken=payload.entryToken;
+   if(payload.entry!==undefined&&item.entryTokens?.get(payload.entry)!==payload.entryToken){
+    // All entry scripts are fixed and allowlisted; no renderer-supplied code or path.
+    let script=null;
+    if(id==='rebar'&&payload.entry==='library')script=`(()=>{const target=document.getElementById('dm-rebar-library-open');if(!target)return false;if(document.querySelector('#dm-library-dialog[open]'))return true;if(document.querySelector('.dm-grid-export[open],.dm-report-preview[open]'))return false;document.getElementById('dm-exact-open')?.click();target.click();return !!document.querySelector('#dm-library-dialog[open]')})()`;
+    if(id==='rebar'&&payload.entry==='home')script=`(()=>{if(document.querySelector('.dm-grid-export[open],.dm-report-preview[open]'))return false;document.getElementById('dm-exact-open')?.click();return !!document.querySelector('#dm-rebar-landing[open]')})()`;
+    if(id==='correspondence'&&payload.entry==='home')script=`(()=>{if(document.querySelector('#dm-correspondence-manager dialog[open]'))return false;document.querySelector('#dm-correspondence-manager [data-view=home]')?.click();return !!document.querySelector('#dm-correspondence-manager [data-dashboard=home]')})()`;
+    if(id==='concrete'&&payload.entry==='home')script=`(()=>{if(document.querySelector('#overlay:not(.hidden),dialog:not(#dm-concrete-landing):not(#dm-exact-dialog)[open]'))return false;document.getElementById('dm-exact-dialog')?.close();if(typeof goHome==='function')goHome();document.getElementById('dm-concrete-dashboard-open')?.click();return !!document.querySelector('#dm-concrete-landing[open]')})()`;
+    if(id==='concrete'&&['surface','volume','saft','tigh','nazok'].includes(payload.entry)){
+     const route={surface:['saze','sf'],volume:['saze','vol'],saft:['saft','saft'],tigh:['saft','tigh'],nazok:['nazok','nazok']}[payload.entry];
+     script=`(()=>{if(document.querySelector('#overlay:not(.hidden),dialog:not(#dm-concrete-landing):not(#dm-exact-dialog)[open]'))return false;document.getElementById('dm-exact-dialog')?.close();document.getElementById('dm-concrete-landing')?.close();goSection(${JSON.stringify(route[0])});goModule(${JSON.stringify(route[1])});return true})()`;
+    }
+    const opened=script?await item.view.webContents.executeJavaScript(script):true;
+    if(!opened)entryBlocked=true;else{item.entryTokens??=new Map();item.entryTokens.set(payload.entry,payload.entryToken)}
     if(disposed||ticket!==sequence)return {status:'stale'};
    }
    if(!item.bounds||Object.keys(bounds).some(k=>item.bounds[k]!==bounds[k])){item.view.setBounds(bounds);item.bounds=bounds;}
