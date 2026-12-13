@@ -25,7 +25,7 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  let chosenFolder=null,queue=Promise.resolve(),thumbnailQueue=Promise.resolve(),preparedWorkbook=null,preparedDocument=null;const observations=new Map();
  function enqueue(fn){const job=queue.then(fn);queue=job.catch(()=>{});return job}
  async function read(file,fallback){try{const v=JSON.parse(await fs.readFile(file,'utf8'));return v??fallback}catch(e){if(e.code==='ENOENT')return fallback;throw e}}
- async function write(file,value){await fs.mkdir(path.dirname(file),{recursive:true});const tmp=file+'.'+id()+'.tmp';try{await fs.writeFile(tmp,JSON.stringify(value,null,2),'utf8');await fs.rename(tmp,file)}finally{await fs.rm(tmp,{force:true}).catch(()=>{})}}
+ async function write(file,value){await fs.mkdir(path.dirname(file),{recursive:true});const tmp=file+'.'+id()+'.tmp';try{await fs.writeFile(tmp,JSON.stringify(value,null,2),'utf8');for(let attempt=0;;attempt++){try{await fs.rename(tmp,file);break}catch(e){if(attempt>=7||!['EPERM','EBUSY','EACCES'].includes(e.code))throw e;await new Promise(resolve=>setTimeout(resolve,25*(attempt+1)))}}}finally{await fs.rm(tmp,{force:true}).catch(()=>{})}}
  async function list(file){const v=await read(file,[]);if(!Array.isArray(v))throw Error('Invalid pilot data');return v}
  async function settings(){const v=await read(settingsFile,{});return {...DEFAULT_SETTINGS,...v,namePatterns:{...DEFAULT_NAME_PATTERNS,...v.namePatterns},nameSeparators:Object.fromEntries(Object.entries(v.nameSeparators||{}).filter(([k,v])=>has(DEFAULT_NAME_PATTERNS,k)&&validSeparator(v))) }}
  async function folder(){await fs.mkdir(output,{recursive:true});return chosenFolder||output}
@@ -320,6 +320,7 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
   return {ok:true,path:actual,entry,list:[entry,...items]};
  }
  async function archiveRemove({id:entryId,deleteFile=false}={}){
+  await activeDrafts(); // reconcile previously issued drafts before removing their archive entries
   const items=await list(archiveFile),index=items.findIndex(t=>t.id===entryId);if(index<0)return error('سابقه فایل یافت نشد.');const item=items[index];
   if(deleteFile===true){
    if(typeof item.path!=='string'||!path.isAbsolute(item.path))return error('مسیر فایل معتبر نیست.');
