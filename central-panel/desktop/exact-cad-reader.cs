@@ -30,7 +30,7 @@ internal static class ExactCadReader
         var interactive = operation == "length-pick" || operation == "table-pick" || operation == "shapes-pick";
         var tableVerify = operation == "table-verify";
         var verify = operation == "length-verify" || tableVerify;
-        if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status" && operation != "attributes") return 2;
+        if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status" && operation != "attributes" && operation != "total-blocks" && operation != "total-polygons" && operation != "total-routes") return 2;
         var mode = operation == "shapes-pick" ? "shapes" : operation == "table-pick" || tableVerify ? "table" : interactive || verify ? "length" : operation;
         var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string[] previousHandles = null;
@@ -161,6 +161,47 @@ internal static class ExactCadReader
                    Convert.ToInt32((object)check.GetVariable("INSUNITS"),Invariant)!=insunits) return Reply("DRAWING_CHANGED");
                 Json.MaxJsonLength=4*1024*1024;
                 Console.WriteLine(Json.Serialize(new {version=1,requestId=args[0],mode,documentId,drawing=(string)document.Name,insunits,secureLoad,status=shapes.Count==0?"empty":"done",shapes,rejected}));
+                return 0;
+            }
+            if (mode == "total-blocks" || mode == "total-polygons" || mode == "total-routes") {
+                if (selected.Length > 512) return Reply("SELECTION_LIMIT");
+                var items = new List<object>();
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (object obj in selected) {
+                    dynamic entity = obj;
+                    string h = (string)entity.Handle, type = (string)entity.ObjectName;
+                    if (!Regex.IsMatch(h, "^[0-9a-fA-F]{1,32}$")) return Reply("UNSUPPORTED_ENTITY");
+                    h = h.ToUpperInvariant();
+                    if (!seen.Add(h)) continue;
+                    if (mode == "total-blocks") {
+                        if (type != "AcDbBlockReference") return Reply("SELECT_BLOCK");
+                        var attrs = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                        if ((bool)entity.HasAttributes) foreach (var value in (Array)entity.GetAttributes()) {
+                            dynamic att = value; string tag = (string)att.TagString, val = (string)att.TextString;
+                            if (String.IsNullOrWhiteSpace(tag) || tag.Length > 128 || val.Length > 512 || attrs.ContainsKey(tag)) return Reply("INVALID_ATTRIBUTES");
+                            attrs.Add(tag,val);
+                        }
+                        if (attrs.Count > 64) return Reply("INVALID_ATTRIBUTES");
+                        items.Add(new {handle=h, name=BlockDisplayName(obj,cadVersion), attributes=attrs});
+                    } else if (mode == "total-polygons") {
+                        object polygon;
+                        if (type != "AcDbPolyline" || !(bool)entity.Closed || !TryLinearPolygon(obj,h,out polygon)) return Reply("UNSUPPORTED_AREA");
+                        items.Add(polygon);
+                    } else {
+                        if (type != "AcDbLine") return Reply("UNSUPPORTED_LENGTH");
+                        var a = (Array)entity.StartPoint; var b = (Array)entity.EndPoint;
+                        if(a.Length != 3 || b.Length != 3) return Reply("UNSUPPORTED_LENGTH");
+                        var from = new double[3]; var to = new double[3];
+                        for(int j=0;j<3;j++){from[j]=Convert.ToDouble(a.GetValue(j));to[j]=Convert.ToDouble(b.GetValue(j));}
+                        items.Add(new {handle=h,from,to,layer=(string)entity.Layer});
+                    }
+                }
+                dynamic checkedDoc = application.ActiveDocument;
+                if (Identity((string)checkedDoc.FullName, (long)application.HWND, (long)checkedDoc.HWND) != documentId
+                    || Convert.ToInt32((object)checkedDoc.GetVariable("INSUNITS"), Invariant) != insunits
+                    || ReadSecureLoad((object)checkedDoc,cadVersion) != secureLoad) return Reply("DRAWING_CHANGED");
+                Json.MaxJsonLength = 4 * 1024 * 1024;
+                Console.WriteLine(Json.Serialize(new {version=1, requestId=args[0], mode, documentId, drawing=(string)document.Name, insunits, status=items.Count==0?"empty":"done", items}));
                 return 0;
             }
             int selectionCount = selected.Length;

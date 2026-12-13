@@ -28,7 +28,7 @@ else{
   ipcMain.handle('panel:total-cad',async(e,request)=>{
    if(!trusted(e))throw Error('Untrusted IPC sender');
    if(request?.op==='cancel')return pilots.totalCadCancel();
-   if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-form')"))return {status:'error',code:'NOT_ACTIVE'};
+   if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) :is(.total-form,.total-advanced)')"))return {status:'error',code:'NOT_ACTIVE'};
    if(request?.op==='preview'){const r=await pilots.totalCadPreview({mode:request.mode,unitless:request.unitless});if(win&&!win.isDestroyed()&&request.mode==='length')win.focus();return r}
    if(request?.op==='verify'&&typeof request.token==='string'&&/^[a-f0-9]{32}$/.test(request.token))return pilots.totalCadVerify(request.token);
    return {status:'error',code:'INVALID_REQUEST'};

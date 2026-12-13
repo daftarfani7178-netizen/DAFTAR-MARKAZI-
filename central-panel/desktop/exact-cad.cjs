@@ -98,7 +98,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
     const controller = new AbortController();
     current = { controller, interactive, phase:'connecting', cancelled: false };
     let deadline, timedOut=false, stderr, onData;
-    const tableOperation=operation==='table-pick'||operation==='table-verify'||operation==='shapes-pick';
+    const tableOperation=operation==='table-pick'||operation==='table-verify'||operation==='shapes-pick'||operation.startsWith('total-');
     const extractionLimit=tableOperation?tableExtractionMs:extractionMs;
     const arm=(ms=connectionMs)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},ms);deadline.unref()};
     try {
@@ -159,6 +159,12 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
         const annotations=raw.rejected.filter(item=>item?.reason==='ANNOTATION').length;
         return {status:raw.status,shapes:normalizeCadShapes(raw.shapes),annotations,rejected:raw.rejected.length-annotations};
       }catch{return errorResult('INVALID_RESPONSE')}
+    },
+    async totalSelection(request) {
+      const {mode,unitless}=request??{};
+      if(!['blocks','polygons','routes'].includes(mode)||(unitless!==undefined&&!units.includes(unitless)))return errorResult('INVALID_REQUEST');
+      const {raw,requestId,error}=await query('total-'+mode);if(error)return error;
+      try{return require('./total-selection.cjs').validateTotalSelection(raw,requestId,mode,unitless)}catch{return errorResult('INVALID_RESPONSE')}
     },
     async attributes() {
       const {raw,requestId,error}=await query('attributes');if(error)return error;
