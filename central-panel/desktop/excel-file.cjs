@@ -10,17 +10,17 @@ function excelParts(bytes){
   throw Error('ورود فایل Excel دارای ماکرو یا شیء اجرایی پشتیبانی نمی‌شود.');
  return Object.fromEntries(entries.filter(e=>/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|styles\.xml|sharedStrings\.xml|worksheets\/[\w.-]+\.xml|theme\/theme\d+\.xml)$/.test(e.name)).map(e=>[e.name,e.data.toString('utf8')]));
 }
-function readExcelFile(parts,g){
- const parser=new DOMParser(),get=name=>{const xml=parts[name];if(typeof xml!=='string'||/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('ساختار XML فایل Excel نامعتبر است');const d=parser.parseFromString(xml,'application/xml');if(d.doctype||d.getElementsByTagName('parsererror').length)throw Error('فایل Excel قابل خواندن نیست');return d};
- const all=(p,n)=>Array.from(p?.getElementsByTagNameNS('*',n)||[]),child=(p,n)=>Array.from(p?.children||[]).find(e=>e.localName===n),a=(p,n)=>p?.getAttribute(n),txt=p=>all(p,'t').map(e=>e.textContent).join('');
+function readExcelFile(parts,g,Parser=DOMParser){
+ const parser=new Parser(),get=name=>{const xml=parts[name];if(typeof xml!=='string'||/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('ساختار XML فایل Excel نامعتبر است');const d=parser.parseFromString(xml,'application/xml');if(d.doctype||d.getElementsByTagName('parsererror').length)throw Error('فایل Excel قابل خواندن نیست');return d};
+ const all=(p,n)=>Array.from(p?.getElementsByTagNameNS('*',n)||[]),children=p=>Array.from(p?.childNodes||[]).filter(e=>e.nodeType===1),child=(p,n)=>children(p).find(e=>e.localName===n),a=(p,n)=>p?.getAttribute(n),txt=p=>all(p,'t').map(e=>e.textContent).join('');
  const wb=get('xl/workbook.xml'),rels=get('xl/_rels/workbook.xml.rels'),relations=new Map(all(rels,'Relationship').map(e=>[a(e,'Id'),e]));
  const shared=parts['xl/sharedStrings.xml']?all(get('xl/sharedStrings.xml'),'si').map(txt):[];
- const sx=parts['xl/styles.xml']?get('xl/styles.xml'):null,styles=all(sx,'cellXfs')[0]?.children||[],fonts=all(sx,'fonts')[0]?.children||[],fills=all(sx,'fills')[0]?.children||[],borders=all(sx,'borders')[0]?.children||[];
+ const sx=parts['xl/styles.xml']?get('xl/styles.xml'):null,styles=children(all(sx,'cellXfs')[0]),fonts=children(all(sx,'fonts')[0]),fills=children(all(sx,'fills')[0]),borders=children(all(sx,'borders')[0]);
  const formats=new Map([[1,'0'],[2,'0.00'],[3,'#,##0'],[4,'#,##0.00'],[9,'0%'],[10,'0.00%'],[49,'@']]);
  for(const n of all(sx,'numFmt'))formats.set(Number(a(n,'numFmtId')),a(n,'formatCode'));
  const themeDoc=parts['xl/theme/theme1.xml']?get('xl/theme/theme1.xml'):null,scheme=all(themeDoc,'clrScheme')[0],themeNames=['lt1','dk1','lt2','dk2','accent1','accent2','accent3','accent4','accent5','accent6','hlink','folHlink'];
  const indexed=['000000','FFFFFF','FF0000','00FF00','0000FF','FFFF00','FF00FF','00FFFF','000000','FFFFFF','FF0000','00FF00','0000FF','FFFF00','FF00FF','00FFFF','800000','008000','000080','808000','800080','008080','C0C0C0','808080','9999FF','993366','FFFFCC','CCFFFF','660066','FF8080','0066CC','CCCCFF','000080','FF00FF','FFFF00','00FFFF','800080','800000','008080','0000FF','00CCFF','CCFFFF','CCFFCC','FFFF99','99CCFF','FF99CC','CC99FF','FFCC99','3366FF','33CCCC','99CC00','FFCC00','FF9900','FF6600','666699','969696','003366','339966','003300','333300','993300','993366','333399','333333'];
- function color(n){if(!n)return;let raw=a(n,'rgb');if(!raw&&a(n,'indexed')!==null)raw=indexed[Number(a(n,'indexed'))];if(!raw&&a(n,'theme')!==null){const v=child(scheme,themeNames[Number(a(n,'theme'))])?.firstElementChild;raw=a(v,'val')||a(v,'lastClr')}
+ function color(n){if(!n)return;let raw=a(n,'rgb');if(!raw&&a(n,'indexed')!==null)raw=indexed[Number(a(n,'indexed'))];if(!raw&&a(n,'theme')!==null){const v=children(child(scheme,themeNames[Number(a(n,'theme'))]))[0];raw=a(v,'val')||a(v,'lastClr')}
   if(!/^(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(raw||''))return;raw=raw.slice(-6);const tint=Number(a(n,'tint')||0);if(Number.isFinite(tint)&&Math.abs(tint)<=1&&tint!==0)raw=[0,2,4].map(i=>{const v=parseInt(raw.slice(i,i+2),16);return Math.round(tint<0?v*(1+tint):v+(255-v)*tint).toString(16).padStart(2,'0')}).join('');return '#'+raw}
  const cache=new Map();
  function style(id){if(cache.has(id))return {...cache.get(id)};const x=styles[id],f=fonts[Number(a(x,'fontId'))],fill=fills[Number(a(x,'fillId'))],border=borders[Number(a(x,'borderId'))],align=child(x,'alignment'),out={};

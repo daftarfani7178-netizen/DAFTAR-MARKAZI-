@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
  totalStorage:(op,value)=>{const r=ipcRenderer.sendSync('panel:total-storage',op,value);if(!r?.ok)throw Error(r?.error||'Storage unavailable');return r.value},
  totalStructure:()=>ipcRenderer.invoke('panel:total-structure'),
  totalEngineering:request=>ipcRenderer.invoke('panel:total-engineering',request),
+ totalClipboard:(op,value)=>ipcRenderer.invoke('panel:total-clipboard',op,value),
  totalGrid:request=>ipcRenderer.invoke('panel:total-grid',request),
  totalCad:request=>ipcRenderer.invoke('panel:total-cad',request),
  totalExport:rows=>ipcRenderer.invoke('panel:total-export',rows),
