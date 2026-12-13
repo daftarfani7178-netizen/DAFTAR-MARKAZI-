@@ -42,8 +42,19 @@ function toggleTakeoff(){
 function head(t,desc){const h=node('div','page-head');h.append(node('span','muted','دفتر مرکزی / محیط کار'),node('h1','',t),node('p','muted',desc));return h}
 function card(m){const n=node('article','module-card'),top=node('div','card-top'),symbol=node('div','symbol');symbol.innerHTML=ico(m.icon);const star=button('','icon star',()=>{state=favorite(state,m.id,ROUTES);persist();renderNav();refreshDashboard();refreshTakeoff();notify(state.favorites.includes(m.id)?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});star.innerHTML=ico('star');star.setAttribute('aria-label','علاقه‌مندی: '+m.label);star.setAttribute('aria-pressed',String(state.favorites.includes(m.id)));star.classList.toggle('selected',state.favorites.includes(m.id));top.append(symbol,star);
  const open=button('','open-module',()=>go(m.id));open.append(node('strong','',m.label),node('span','muted',m.description));const bottom=node('div','card-bottom');bottom.append(node('span','tag',m.kind==='group'?'۳ دسته متره و برآورد':m.kind==='library'?'کتابخانه میلگرد فعال':isPilot(m.id)?'اجرای آزمایشی داخلی':'در انتظار انتقال · فاز '+fa(m.phase)));const a=node('span','arrow');a.innerHTML=ico('arrow');bottom.append(a);open.append(bottom);n.append(top,open);return n}
+function continuation(){
+ const section=node('section','section');section.append(node('h2','','ادامه کار'));
+ const row=node('div','recent');section.append(row);section.hidden=true;
+ if(window.centralPanel?.workItems)window.centralPanel.workItems().then(items=>{
+  if(!Array.isArray(items)||!items.length)return;
+  for(const item of items){if(!['rebar','correspondence'].includes(item.module)||!['exact','drafts'].includes(item.entry))continue;
+   const b=button('','takeoff-resume',()=>go(item.module,item.entry));b.dataset.workId=item.id;b.append(node('strong','',item.title),node('small','muted',item.kind));row.append(b)}
+  section.hidden=!row.children.length;
+ }).catch(()=>{});
+ return section;
+}
 function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));const metrics=node('div','metrics');for(const [label,value,detail] of [['گروه‌های نرم‌افزاری',fa(new Set(MODULES.map(m=>m.group)).size),'ساختار موجود'],['فضاهای کاری',fa(MODULES.length),'ثبت‌شده در پوسته'],['ماژول عملیاتی','—','اتصال در فازهای بعد']]){const n=node('div','metric');n.append(node('span','muted',label),node('strong','value',value),node('small','muted',detail));metrics.append(n)}v.append(metrics);
- const notice=node('div','notice');notice.append(node('strong','','هسته یکپارچه دفتر مرکزی'),node('p','muted','پنج فضای کاری فاز سه در حالت آزمایشی داخلی در دسترس‌اند؛ اطلاعات عملیاتی قبلی هنوز منتقل نشده‌اند.'));v.append(notice);
+ const notice=node('div','notice');notice.append(node('strong','','هسته یکپارچه دفتر مرکزی'),node('p','muted','پنج فضای کاری فاز سه در حالت آزمایشی داخلی در دسترس‌اند؛ اطلاعات عملیاتی قبلی هنوز منتقل نشده‌اند.'));v.append(notice,continuation());
  if(state.recent.length){const recent=node('section','section');recent.append(node('h2','','آخرین فضاهای بازشده'));const row=node('div','recent');for(const m of state.recent.map(findModule).filter(Boolean))row.append(nav(m));recent.append(row);v.append(recent)}
  const section=node('section','section');section.append(node('h2','','سامانه‌های دفتر فنی'));const grid=node('div','grid');for(const m of TOP_LEVEL_MODULES)grid.append(card(m));section.append(grid);v.append(section);
  const analytics=node('section','section');analytics.append(node('h2','','نمای مدیریتی'));const empty=node('div','empty');empty.append(node('strong','','داده‌های مدیریتی هنوز متصل نیستند'),node('p','muted','نمودارهای واقعی در فاز شش، پس از اتصال منابع و تأیید شاخص‌ها نمایش داده می‌شوند.'));analytics.append(empty);v.append(analytics);return v}
@@ -69,7 +80,7 @@ function takeoffHome(){
  const library=node('section','takeoff-overview-library'),libraryInfo=node('div'),folder=node('span','takeoff-workflow-icon');folder.innerHTML=ico('folder');
  libraryInfo.append(node('h2','','کتابخانه متره و برآورد'),node('p','','دسترسی به کتابخانه‌های موجود بر اساس دسته'));
  const openLibrary=button('باز کردن کتابخانه','btn',()=>go(TAKEOFF_LIBRARY.id));openLibrary.dataset.takeoffLibrary='';
- library.append(folder,libraryInfo,openLibrary);overview.append(hero,tools,library);v.append(overview);return v
+ library.append(folder,libraryInfo,openLibrary);overview.append(hero,continuation(),tools,library);v.append(overview);return v
 }
 function takeoffCategory(module){
  const v=node('section','page takeoff-category-page'),overview=node('div','takeoff-overview');
