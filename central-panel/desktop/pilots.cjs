@@ -139,7 +139,7 @@ function createPilots(win,options={}){
   if(active!==nextId){hideViews();active=null;}
   const id=payload?.id;
   if(!lookup(id))return {status:'rejected'};
-  const allowedEntries=id==='rebar'?['home','library','resume']:id==='concrete'?['home','surface','volume','saft','tigh','nazok','resume']:['home','resume'];
+  const allowedEntries=id==='rebar'?['home','library','resume','exact']:id==='concrete'?['home','surface','volume','saft','tigh','nazok','resume']:id==='correspondence'?['home','resume','drafts']:['home','resume'];
   if(payload.entry!==undefined&&(!allowedEntries.includes(payload.entry)||!Number.isSafeInteger(payload.entryToken)||payload.entryToken<1))return {status:'rejected'};
   const bounds=safeBounds(payload.rect,win.getContentBounds());
   if(!bounds){hide();return {status:'hidden'};}
