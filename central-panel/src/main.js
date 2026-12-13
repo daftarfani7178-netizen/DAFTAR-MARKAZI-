@@ -6,6 +6,7 @@ import './styles/tokens.css';
 import './styles/shell.css';
 import './styles/design-system.css';
 import './styles/pilot.css';
+import './styles/takeoff-overview.css';
 import {isPilot,createPilotHost} from './modules/pilot-host.js';
 import {iconMarkup as ico} from './design-system/icons.js';
 import {createDesignSystem} from './design-system/gallery.js';
@@ -30,7 +31,14 @@ function nav(m,child=false,action=()=>go(m.id)){const b=button('', 'nav-item'+(c
 function navGroup(parent,label,items){if(!items.length)return;if(label)parent.append(node('p','nav-heading',label));for(const m of items)parent.append(nav(m))}
 function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES){const b=m.id===TAKEOFF_GROUP.id?nav(m,false,()=>toggleTakeoff()):nav(m);n.append(b);if(m.id===TAKEOFF_GROUP.id){b.setAttribute('aria-expanded',String(isTakeoff(state.route)&&takeoffExpanded));const caret=node('span','nav-group-caret');caret.innerHTML=ico('chevron');b.append(caret);if(isTakeoff(state.route)){const sub=node('div','nav-subgroup'),inner=node('div','nav-subgroup-content');sub.setAttribute('role','group');sub.setAttribute('aria-label',TAKEOFF_GROUP.label);for(const child of [...TAKEOFF_SECTIONS,TAKEOFF_LIBRARY])inner.append(nav(child,true));sub.append(inner);n.append(sub);setTakeoffExpanded(takeoffExpanded)}}}$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
 function setTakeoffExpanded(expanded){takeoffExpanded=expanded;const nav=document.querySelector('#nav [data-route=takeoff][aria-expanded]'),sub=document.querySelector('#nav .nav-subgroup');nav?.setAttribute('aria-expanded',String(expanded));if(sub){sub.classList.toggle('expanded',expanded);sub.inert=!expanded;sub.setAttribute('aria-hidden',String(!expanded))}}
-function toggleTakeoff(){if(!isTakeoff(state.route)){go(TAKEOFF_GROUP.id);setTakeoffExpanded(false);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(isTakeoff(state.route))setTakeoffExpanded(true)}));return}setTakeoffExpanded(!takeoffExpanded)}
+function toggleTakeoff(){
+ if(state.route===TAKEOFF_GROUP.id){setTakeoffExpanded(!takeoffExpanded);return}
+ const entering=!isTakeoff(state.route);
+ go(TAKEOFF_GROUP.id);
+ if(!entering){setTakeoffExpanded(true);return}
+ setTakeoffExpanded(false);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{if(isTakeoff(state.route))setTakeoffExpanded(true)}))
+}
 function head(t,desc){const h=node('div','page-head');h.append(node('span','muted','دفتر مرکزی / محیط کار'),node('h1','',t),node('p','muted',desc));return h}
 function card(m){const n=node('article','module-card'),top=node('div','card-top'),symbol=node('div','symbol');symbol.innerHTML=ico(m.icon);const star=button('','icon star',()=>{state=favorite(state,m.id,ROUTES);persist();renderNav();refreshDashboard();refreshTakeoff();notify(state.favorites.includes(m.id)?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});star.innerHTML=ico('star');star.setAttribute('aria-label','علاقه‌مندی: '+m.label);star.setAttribute('aria-pressed',String(state.favorites.includes(m.id)));star.classList.toggle('selected',state.favorites.includes(m.id));top.append(symbol,star);
  const open=button('','open-module',()=>go(m.id));open.append(node('strong','',m.label),node('span','muted',m.description));const bottom=node('div','card-bottom');bottom.append(node('span','tag',m.kind==='group'?'۲ ابزار تخصصی متصل':m.kind==='library'?'کتابخانه میلگرد فعال':isPilot(m.id)?'اجرای آزمایشی داخلی':'در انتظار انتقال · فاز '+fa(m.phase)));const a=node('span','arrow');a.innerHTML=ico('arrow');bottom.append(a);open.append(bottom);n.append(top,open);return n}
@@ -40,9 +48,45 @@ function dashboard(){const v=node('section','page');v.append(head('داشبور�
  const section=node('section','section');section.append(node('h2','','سامانه‌های دفتر فنی'));const grid=node('div','grid');for(const m of TOP_LEVEL_MODULES)grid.append(card(m));section.append(grid);v.append(section);
  const analytics=node('section','section');analytics.append(node('h2','','نمای مدیریتی'));const empty=node('div','empty');empty.append(node('strong','','داده‌های مدیریتی هنوز متصل نیستند'),node('p','muted','نمودارهای واقعی در فاز شش، پس از اتصال منابع و تأیید شاخص‌ها نمایش داده می‌شوند.'));analytics.append(empty);v.append(analytics);return v}
 function takeoffHome(){
- const v=node('section','page takeoff-page');v.append(head(TAKEOFF_GROUP.label,'محیط مشترک ابزارهای متره؛ هر ابزار محاسبات و داده‌های خود را حفظ می‌کند.'));
- const tools=node('section','section');tools.append(node('h2','','ابزارهای تخصصی'));const grid=node('div','grid takeoff-grid');for(const m of TAKEOFF_SECTIONS)grid.append(card(m));tools.append(grid);v.append(tools);
- const lib=node('section','section');lib.append(node('h2','','متره‌های ثبت‌شده'));const list=node('div','grid takeoff-grid');list.append(card(TAKEOFF_LIBRARY));lib.append(list);v.append(lib);return v;
+ const v=node('section','page takeoff-page'),overview=node('div','takeoff-overview');
+ const hero=node('header','takeoff-overview-hero'),heading=node('div');
+ heading.append(node('h1','','داشبورد متره و برآورد'),node('p','','محاسبات میلگرد، حجم بتن و سطوح پروژه'));
+ hero.append(heading);
+ const last=state.recent.map(findModule).find(module=>TAKEOFF_SECTIONS.includes(module));
+ if(last){
+  const resume=button('','takeoff-resume',()=>go(last.id));
+  resume.dataset.resume=last.id;
+  const label=node('span','takeoff-resume-label'),arrow=node('span','takeoff-route-arrow');
+  label.append(node('small','','ادامهٔ کار'),node('strong','',last.label));arrow.innerHTML=ico('arrow');
+  resume.append(label,arrow);hero.append(resume)
+ }
+ const tools=node('section','takeoff-overview-tools'),grid=node('div','takeoff-overview-grid');
+ const workflows={
+  rebar:[['برآورد سرانگشتی','میلگرد سقف و فونداسیون'],['متره دقیق','لیستوفر، Excel و برداشت جدول از AutoCAD']],
+  concrete:[['برآورد سریع','حجم بتن، سطح نمایان و قالب‌بندی'],['متره دقیق','اقلام نقشه و جمع جداگانهٔ سطح و حجم']]
+ };
+ tools.append(node('h2','','ابزارهای متره'),grid);
+ for(const module of TAKEOFF_SECTIONS){
+  const panel=node('article','takeoff-workflow'),top=node('div','takeoff-workflow-header');
+  panel.dataset.takeoffTool=module.id;
+  const symbol=node('span','takeoff-workflow-icon');symbol.innerHTML=ico(module.icon);
+  top.append(symbol,node('h3','',module.label));
+  const modes=node('dl','takeoff-workflow-modes');
+  for(const [label,description] of workflows[module.id]){
+   const mode=node('div');mode.append(node('dt','',label),node('dd','',description));modes.append(mode)
+  }
+  const open=button('','takeoff-workflow-link',()=>go(module.id));
+  open.dataset.openTakeoff=module.id;open.append(node('span','','باز کردن '+module.label));
+  const arrow=node('span','takeoff-route-arrow');arrow.innerHTML=ico('arrow');open.append(arrow);
+  panel.append(top,modes,open);grid.append(panel)
+ }
+ const library=node('section','takeoff-overview-library'),libraryInfo=node('div'),folder=node('span','takeoff-workflow-icon');
+ folder.innerHTML=ico(TAKEOFF_LIBRARY.icon);
+ libraryInfo.append(node('h2','','کتابخانهٔ متره‌ها'),node('p','','نسخه‌ها و گزارش‌های ثبت‌شدهٔ مترهٔ دقیق و سرانگشتی میلگرد'));
+ const openLibrary=button('باز کردن کتابخانه میلگرد','btn',()=>go('rebar','library'));
+ openLibrary.dataset.takeoffLibrary='';
+ library.append(folder,libraryInfo,openLibrary);
+ overview.append(hero,tools,library);v.append(overview);return v
 }
 function takeoffLibrary(){
  const v=node('section','page takeoff-library-page');v.append(head(TAKEOFF_LIBRARY.label,'دسترسی به سوابق ثبت‌شده بر اساس نوع متره.'));

@@ -37,7 +37,10 @@ async function quickWorkflow(expectedFont){
  const titleCell=[...preview.querySelectorAll('td')].find(td=>td.textContent.startsWith('دفتر فنی |'));
  assert(titleCell&&getComputedStyle(titleCell).backgroundColor==='rgb(75, 91, 214)','Preview title fill: '+getComputedStyle(titleCell).backgroundColor);assert(getComputedStyle(titleCell).fontFamily.includes(expectedFont),'Preview selected font');
  click(preview,'بازگشت');await tick();
- document.getElementById('dm-exact-open').click();assert(landing.querySelectorAll('.dm-rebar-card').length===2,'Only two estimator cards');document.getElementById('dm-rebar-library-open').click();
+ document.getElementById('dm-exact-open').click();
+ assert(landing.querySelectorAll('.dm-takeoff-action').length===2,'Only two estimator cards');
+ assert(landing.querySelector('[data-metric=quick] dd').textContent==='۱'&&landing.textContent.includes('CI سرانگشتی'),'Dashboard shows the registered quick takeoff and its current count');
+ landing.querySelector('[data-takeoff-entry=library]').click();
  progress('library');const library=document.querySelector('#dm-library-dialog');assert(library.open,'Library not open');click(library,'Excel');
  const saved=await wait(()=>document.querySelector('dialog.dm-grid-export[open]'),'Library report');
  assert(saved.textContent.includes('CI سرانگشتی')&&!saved.textContent.includes('خلاصه وزن میلگرد بر اساس قطر'),'Library report format');click(saved,'بازگشت');await tick();
@@ -98,14 +101,47 @@ async function verifyTakeoffShell(win,host){
   await wait(()=>run("!!document.querySelector('#nav [data-route=takeoff]')"),'Takeoff group nav');
   assert.ok(await run("document.querySelectorAll('#nav [data-route=takeoff]').length===1&&!document.querySelector('#nav [data-route=rebar]')&&!document.querySelector('#nav [data-route=concrete]')"),'One takeoff entry before opening');
   await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");
-  assert.ok(await run("document.querySelector('.takeoff-page:not([hidden]) .takeoff-grid').children.length===2&&document.querySelector('#nav [data-route=rebar]')&&document.querySelector('#nav [data-route=concrete]')&&document.querySelector('#nav [data-route=takeoff-library]')"),'Expandable takeoff navigation');
+  assert.ok(await run("document.querySelector('.takeoff-page:not([hidden]) .takeoff-overview-grid').children.length===2&&document.querySelector('.takeoff-page:not([hidden]) [data-takeoff-library]')&&document.querySelector('#nav [data-route=rebar]')&&document.querySelector('#nav [data-route=concrete]')&&document.querySelector('#nav [data-route=takeoff-library]')"),'Takeoff dashboard and expandable navigation');
   assert.equal(calls.filter(x=>x).length,0,'Overview must not load either legacy renderer');await wait(()=>run("document.querySelector('#nav .nav-subgroup').classList.contains('expanded')"),'Expanded group');await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");assert.ok(await run("document.querySelector('#nav .nav-subgroup').inert&&!document.querySelector('#nav .nav-subgroup').classList.contains('expanded')"),'Collapse on second click');await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");assert.ok(await run("!document.querySelector('#nav .nav-subgroup').inert"),'Expand on third click');
-  await run("document.querySelector('#nav [data-route=concrete]').click();void 0");
+  await run("document.querySelector('[data-open-takeoff=concrete]').click();void 0");
   assert.ok(await run("document.querySelector('.pilot-page:not([hidden]) .pilot-bar').textContent.includes('حجم بتن')&&document.querySelector('#nav [data-route=takeoff]').classList.contains('active-parent')"),'Existing concrete route');
-  assert.equal(calls.filter(x=>x).length,0,'Concrete stays lazy until user opens it');
+  await wait(()=>run("document.querySelector('.pilot-page:not([hidden]) .pilot-status').textContent.includes('نسخه آزمایشی')"),'Concrete opens on selection');
+  const concreteUrl=pathToFileURL(path.resolve(__dirname,'../..',lookup('concrete').path)).href;
+  const concrete=webContents.getAllWebContents().find(c=>c.getURL()===concreteUrl);
+  assert.ok(concrete,'Concrete renderer reached');
+  const concreteFlow=await concrete.executeJavaScript(`(()=>{
+   const landing=document.querySelector('#dm-concrete-landing'),exact=document.querySelector('#dm-exact-dialog');
+   const initial=landing.open&&landing.querySelector('[data-metric=volume] dd').textContent==='—';
+   landing.querySelector('[data-takeoff-entry=quick]').click();
+   const quick=!landing.open&&!exact.open;
+   document.querySelector('#dm-concrete-dashboard-open').click();
+   landing.querySelector('[data-takeoff-entry=exact]').click();
+   const inExact=exact.open&&!landing.open;
+   const field=key=>exact.querySelector('[data-exact-control='+key+']');
+   const click=label=>[...exact.querySelectorAll('button')].find(b=>b.textContent===label).click();
+   field('name').value='پروژه داشبورد';
+   for(const [label,unit,value] of [['بتن کف','m³','6.25'],['بدنه','m²','12.5'],['بتن تیر','m³','1.5']]){
+    field('label').value=label;field('reference').value='QA-01';
+    const method=field('method');method.value='manual';method.dispatchEvent(new Event('change'));
+    field('unit').value=unit;field('waste').value='10';
+    exact.querySelector('[data-exact-field=quantity]').value=value;click('افزودن قلم');
+   }
+   click('بستن');
+   return {initial,quick,inExact}
+  })()`);
+  assert.deepEqual(concreteFlow,{initial:true,quick:true,inExact:true},'Dashboard hands off to the existing quick and exact tools');
+  const concreteMetrics=await wait(()=>concrete.executeJavaScript("(()=>{const p=document.querySelector('#dm-concrete-landing[open]');return p&&{values:[...p.querySelectorAll('.dm-takeoff-metric dd')].map(n=>n.firstChild.textContent),recent:p.querySelector('.dm-takeoff-recent li bdi')?.textContent,project:p.querySelector('.dm-takeoff-context').textContent}})()"),'Concrete dashboard returns after exact editing');
+  assert.deepEqual(concreteMetrics,{values:['۳','۷٫۷۵','۱۲٫۵'],recent:'بتن تیر',project:'پروژه داشبورد'},'Dashboard separates net surface and volume using the saved project');
+  await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");
+  assert.ok(await run("!!document.querySelector('.takeoff-page:not([hidden]) [data-resume=concrete]')"),'Parent route returns to the overview and remembers the open tool');
+  await run("document.querySelector('[data-resume=concrete]').click();void 0");
+  await wait(()=>run("document.querySelector('.pilot-page:not([hidden]) .pilot-status').textContent.includes('نسخه آزمایشی')"),'Resume returns to concrete');
+  await run("document.querySelector('.pilot-page:not([hidden]) [data-takeoff-overview]').click();void 0");
+  assert.ok(await run("!!document.querySelector('.takeoff-page:not([hidden]) h1')"),'Tool toolbar returns to the overview');
   await run("document.querySelector('#nav [data-route=takeoff-library]').click();void 0");
   assert.ok(await run("document.querySelector('.takeoff-library-page:not([hidden]) .open-module').textContent.includes('کتابخانه متره میلگرد')"),'Library gateway');
-  await run("document.querySelector('.takeoff-library-page:not([hidden]) .open-module').click();void 0");
+  await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");
+  await run("document.querySelector('.takeoff-page:not([hidden]) [data-takeoff-library]').click();void 0");
   await wait(()=>run("document.querySelector('.pilot-page:not([hidden]) .pilot-status').textContent.includes('نسخه آزمایشی')"),'Direct shell library ready');
   const rebar=webContents.getAllWebContents().find(c=>c!==wc&&c.getURL().includes('app.asar')&&c.getURL().endsWith('index.html'));
   assert.ok(rebar&&await rebar.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'Actual library reached from shell');

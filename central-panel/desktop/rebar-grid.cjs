@@ -6,10 +6,11 @@ const {bindFlyout}=require('./grouped-actions.cjs');
 const {readExcelClipboard}=require('./excel-clipboard.cjs');
 const {readExcelFile}=require('./excel-file.cjs');
 const {createShapeLibrary}=require('../shared/shape-library.cjs');
+const {createTakeoffDashboard,dashboardCss}=require('./takeoff-dashboard.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const css=readFileSync(path.join(__dirname,'../src/styles/rebar-grid.css'),'utf8');
-function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel,readFileExcel,createShapes){
+function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel,readFileExcel,createShapes,createDashboard,overviewCss){
  if(document.getElementById('dm-exact-open'))return;
  const g=createGrid(),lib=createLibrary(g),reports=createReports(g),key='dm-grid-rebar-v1',libraryKey='dm-takeoff-library-rebar-v1',legacy='dm-exact-v1:rebar';
  const el=(t,txt,attrs={})=>{const n=document.createElement(t);if(txt!==undefined)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};
@@ -30,7 +31,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const ask=async(label,value='')=>(await askFields(label,[{key:'v',label,value}]))?.v??null;
  const style=el('style',css);document.head.append(style);
  // A backdrop double-click dismisses only the topmost secondary modal, never the workspace itself.
- document.addEventListener('dblclick',e=>{const p=e.target;if(!(p instanceof HTMLDialogElement)||!p.open||!p.matches('.dm-grid-export,#dm-library-dialog,#dm-rebar-landing')||!p.matches(':modal'))return;const r=p.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;e.preventDefault();e.stopPropagation();if(p.id==='dm-library-dialog')showLanding();else p.close()},true);
+ document.addEventListener('dblclick',e=>{const p=e.target;if(!(p instanceof HTMLDialogElement)||!p.open||!p.matches('.dm-grid-export,#dm-library-dialog')||!p.matches(':modal'))return;const r=p.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;e.preventDefault();e.stopPropagation();if(p.id==='dm-library-dialog')showLanding();else p.close()},true);
  let libraryStatus=null,exactReturn='landing';
  const d=el('dialog',undefined,{id:'dm-grid-dialog','aria-label':'متره دقیق میلگرد'}),status=el('footer','',{role:'status'}),message=t=>{status.textContent=t;if(libraryStatus)libraryStatus.textContent=t;if(!d.open&&!document.querySelector('#dm-library-dialog[open]')&&!document.querySelector('#dm-rebar-landing[open]')){if(typeof toast==='function')toast(String(t));else window.alert(String(t));}};
  const storage=(()=>{const cached=new Map(),call=(op,key,value)=>{const r=window.api.gridStorage({op,key,value});if(!r?.ok)throw Error(r?.error||'ذخیره محلی ناموفق');return r.value};return {getItem(key){if(!window.api?.gridStorage)return localStorage.getItem(key);if(!cached.has(key)){const disk=call('get',key);cached.set(key,disk===null?localStorage.getItem(key):disk)}return cached.get(key)},setItem(key,value){if(!window.api?.gridStorage)return localStorage.setItem(key,value);call('set',key,value);cached.set(key,value);try{if(value.length<=1024*1024)localStorage.setItem(key,value);else localStorage.removeItem(key)}catch{}},removeItem(key){if(!window.api?.gridStorage)return localStorage.removeItem(key);call('remove',key);cached.set(key,null);localStorage.removeItem(key)}}})();
@@ -618,21 +619,51 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const pasteBtn=btn('ورود فایل Excel',()=>filePicker.click());
  for(const b of fileButtons)if(b.textContent==='تکثیر شیت')b.remove();
  files.append(flyout('ورود داده','file',[...pick(['خواندن جدول از AutoCAD']),pasteBtn]),flyout('خروجی','export',pick(['Excel','PDF'])),flyout('مدیریت','save',pick(['ذخیره','جدول جدید','ثبت نسخه در کتابخانه'])));
-  const landing=el('dialog',undefined,{id:'dm-rebar-landing','aria-label':'انتخاب بخش متره میلگرد'});const intro=el('div',undefined,{class:'dm-rebar-intro'});intro.append(el('small','دفتر فنی / متره و برآورد'),el('h2','متره میلگرد'),el('p','محیط کاری موردنظر را انتخاب کنید.'));
- const cards=el('div',undefined,{class:'dm-rebar-cards'});
- function card(label,desc,icon,fn){const b=btn('',fn);b.className='dm-rebar-card';b.setAttribute('aria-label',label);b.append(makeIcon(icon),el('strong',label),el('small',desc));return b}
- function showLanding(){if(d.open)d.close();if(libraryDialog.open)libraryDialog.close();if(!landing.open)landing.showModal()}
+ const dashboard=createDashboard({
+  id:'dm-rebar-landing',title:'داشبورد متره میلگرد',
+  actions:[
+   {key:'quick',label:'متره سرانگشتی',note:'برآورد میلگرد سقف و فونداسیون',open:()=>landing.close()},
+   {key:'exact',label:'متره دقیق',note:'جدول لیستوفر، ورود Excel و برداشت از AutoCAD',open:()=>showExact()}
+  ],
+  library:{key:'library',label:'کتابخانه میلگرد',open:showLibrary},
+  read(){
+   // Each saved revision belongs to one takeoff; only the newest revision is listed.
+   const latest=new Map();
+   for(const record of records){
+    const previous=latest.get(record.id);
+    if(!previous||record.revision>previous.revision)latest.set(record.id,record)
+   }
+   const takeoffs=[...latest.values()].sort((a,b)=>b.created.localeCompare(a.created));
+   const count=kind=>libraryCorrupt?null:takeoffs.filter(r=>r.kind===kind).length;
+   const format=new Intl.NumberFormat('fa-IR');
+   return {
+    context:[w.project,w.title].filter(Boolean).join(' · ')||'جدول دقیق فعال هنوز نام‌گذاری نشده است.',
+    metrics:[
+     {key:'exact',label:'متره‌های دقیق ثبت‌شده',value:count('exact')},
+     {key:'quick',label:'متره‌های سرانگشتی ثبت‌شده',value:count('quick')},
+     {key:'versions',label:'نسخه‌های کتابخانه',value:libraryCorrupt?null:records.length}
+    ],
+    recentTitle:'آخرین متره‌های کتابخانه',
+    empty:libraryCorrupt?'کتابخانه قابل خواندن نیست.':'هنوز متره‌ای در کتابخانه ثبت نشده است.',
+    items:takeoffs.slice(0,5).map(r=>({
+     name:r.workbook.title,
+     details:[r.workbook.project,r.kind==='exact'?'دقیق':'سرانگشتی','نسخه '+format.format(r.revision),r.summaryPending?'خلاصه در انتظار تشخیص':''].filter(Boolean).join(' · ')
+    }))
+   }
+  }
+ },overviewCss);
+ const landing=dashboard.dialog;
+ function showLanding(){if(d.open)d.close();if(libraryDialog.open)libraryDialog.close();dashboard.show()}
  function showLibrary(){if(d.open)d.close();if(landing.open)landing.close();renderLibrary();if(!libraryDialog.open)libraryDialog.showModal()}
  function backFromExact(){if(exactReturn==='library')showLibrary();else showLanding()}
- const qCard=card('متره سرانگشتی','محاسبات سقف و فونداسیون','calculator',()=>landing.close()),eCard=card('متره دقیق','جدول سلولی و برداشت از اتوکد','grid',showExact);cards.append(qCard,eCard);landing.append(intro,cards);document.body.append(landing);const libraryEntry=btn('',showLibrary);libraryEntry.id='dm-rebar-library-open';libraryEntry.hidden=true;document.body.append(libraryEntry);
+ const libraryEntry=btn('',showLibrary);libraryEntry.id='dm-rebar-library-open';libraryEntry.hidden=true;document.body.append(libraryEntry);
  const libraryHeader=el('header');libraryHeader.append(el('h2','کتابخانه میلگرد'),btn('بازگشت',showLanding));libraryDialog.append(libraryHeader,libraryPanel,libraryStatus);document.body.append(libraryDialog);
- const open=btn('بازگشت به انتخاب متره',showLanding);open.id='dm-exact-open';open.className='btn no-print';host.append(open);
+ const open=btn('داشبورد متره',showLanding);open.id='dm-exact-open';open.className='btn no-print';host.append(open);
  header.lastElementChild.onclick=backFromExact;header.lastElementChild.textContent='بازگشت';
  libraryDialog.addEventListener('cancel',e=>{e.preventDefault();showLanding()});d.addEventListener('cancel',e=>{e.preventDefault();backFromExact()});
- landing.addEventListener('cancel',e=>e.preventDefault());
  // Technical recovery remains available only in the library, pending the user's deletion decision.
  const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryDialog.insertBefore(backup,libraryStatus);
  showLanding();
 }
-function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+','+readExcelFile.toString()+','+createShapeLibrary.toString()+');'}
+function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+','+readExcelFile.toString()+','+createShapeLibrary.toString()+','+createTakeoffDashboard.toString()+','+JSON.stringify(dashboardCss)+');'}
 module.exports={gridRendererScript,installRebarGrid};
