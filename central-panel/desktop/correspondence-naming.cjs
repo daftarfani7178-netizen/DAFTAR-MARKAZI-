@@ -77,6 +77,7 @@ function buildBaseName(doc, meta, patternsOverride) {
     .replace(/[ \t\u00a0]+/g, ' ')
     // collapse separators that became empty: "a - - b" -> "a - b"
     .replace(/(\s[-–—_]\s*)+/g, ' - ')
+    .replace(/(?:\s[-–—_]){2,}(?=\s|$)/g, ' -')
     .replace(/^[\s\-–—_]+/, '')
     .replace(/[\s\-–—_]+$/, '')
     .replace(/\s+/g, ' ')
