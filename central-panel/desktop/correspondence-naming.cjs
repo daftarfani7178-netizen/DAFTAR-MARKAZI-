@@ -43,6 +43,13 @@ function nameTokens(doc, meta) {
     'شرکت': f.org || '',
     'امضا': f.sender || '',
     'اولویت': f.priority || '',
+    'مرجع نقشه': f.drawingRef || '',
+    'شماره مرجع': f.reference || '',
+    'رئیس جلسه': f.chairman || '',
+    'دبیر جلسه': f.secretary || '',
+    'ساعت شروع': f.timeStart || '',
+    'ساعت پایان': f.timeEnd || '',
+    'سمت': f.senderTitle || '',
     'ساعت': fa(pad(now.getHours()) + '-' + pad(now.getMinutes())),
   };
 }
