@@ -34,8 +34,9 @@ function installManager(){
  .dmc-dashboard-details{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
  .dmc-dashboard-stat{display:flex;flex-direction:column;gap:7px}.dmc-dashboard-stat dt{font-weight:700;font-size:13px}.dmc-dashboard-stat dd{margin:0}
  .dmc-dashboard-count{font-size:30px;line-height:1.25;font-weight:700;color:var(--dm-accent);font-variant-numeric:tabular-nums}
+ .dmc-dashboard-formats{display:flex;flex-wrap:wrap;gap:0 12px}
  .dmc-dashboard-details h2{font-size:15px;margin:0 0 12px}.dmc-dashboard-list{list-style:none;margin:0;padding:0}
- .dmc-dashboard-list li{display:grid;gap:3px;padding:10px 0;border-top:1px solid var(--dm-border);overflow-wrap:anywhere}.dmc-dashboard-list bdi{font-size:13px;font-weight:600}
+ .dmc-dashboard-list li{display:grid;gap:3px;padding:10px 0;border-top:1px solid var(--dm-border);overflow-wrap:anywhere}.dmc-dashboard-list bdi{font-size:13px;font-weight:600;text-align:right}
  .dmc-dashboard-empty{margin:0;padding:10px 0}.dmc-dashboard-more{margin:10px 0 0}
  .dmc-primary{background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast,#fff)!important;border-color:transparent!important;font-weight:700}
  .dmc-muted{color:var(--dm-muted);font-size:12px;line-height:1.7}.dmc-status{min-height:25px;font-size:13px;color:var(--dm-muted);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.dmc-status.err{color:var(--dm-danger)}
@@ -91,15 +92,19 @@ function installManager(){
   const dashboard=make('div',undefined,'dmc-dashboard');
   const summary=make('dl',undefined,'dmc-dashboard-summary');
   function metric(key,label,count,description){
-   const card=make('div',undefined,'dmc-card dmc-dashboard-stat'),value=make('dd',faNumber.format(count),'dmc-dashboard-count');
+   const card=make('div',undefined,'dmc-card dmc-dashboard-stat'),value=make('dd',faNumber.format(count),'dmc-dashboard-count'),note=make('dd',undefined,'dmc-muted');
    card.dataset.metric=key;
-   card.append(make('dt',label),value,make('dd',description,'dmc-muted'));
+   note.append(description);card.append(make('dt',label),value,note);
    summary.append(card)
   }
   function countBy(items,field,value){return faNumber.format(items.filter(item=>item[field]===value).length)}
   const archiveCounts=[['letter','نامه'],['minutes','صورت‌جلسه'],['tq','استعلام فنی']].map(([kind,label])=>countBy(archive,'kind',kind)+' '+label);
   metric('archive','مکاتبات بایگانی‌شده',archive.length,archiveCounts.join(' · '));
-  metric('templates','فرمت‌های ثبت‌شده',templates.length,countBy(templates,'kind','docx')+' Word · '+countBy(templates,'kind','xlsx')+' Excel');
+  const templateCounts=make('span',undefined,'dmc-dashboard-formats');
+  for(const [kind,label] of [['docx','Word'],['xlsx','Excel']]){
+   const count=make('bdi',label+' '+countBy(templates,'kind',kind));count.dir='ltr';templateCounts.append(count)
+  }
+  metric('templates','فرمت‌های ثبت‌شده',templates.length,templateCounts);
   metric('drafts','مکاتبات در حال تکمیل',drafts.length,faNumber.format(pendingLetters.length)+' نامهٔ نیازمند تکمیل');
   const details=make('div',undefined,'dmc-dashboard-details');
   function recent(key,label,items,empty,describe){
