@@ -10,12 +10,12 @@ import './styles/takeoff-overview.css';
 import {isPilot,createPilotHost} from './modules/pilot-host.js';
 import {iconMarkup as ico} from './design-system/icons.js';
 import {createDesignSystem} from './design-system/gallery.js';
-import {MODULES,TOP_LEVEL_MODULES,ROUTES,findModule,isChecklist,TAKEOFF_GROUP,TAKEOFF_LIBRARY,TAKEOFF_SECTIONS,isTakeoff,SEARCH_MODULES} from './modules/registry.js';
+import {MODULES,TOP_LEVEL_MODULES,ROUTES,findModule,isChecklist,TAKEOFF_GROUP,TAKEOFF_LIBRARY,TAKEOFF_SECTIONS,TAKEOFF_CATEGORIES,TAKEOFF_LIBRARY_CATEGORIES,isTakeoff,SEARCH_MODULES} from './modules/registry.js';
 import {normalizeState,navigate,favorite,searchModules} from './core/state.js';
 import {readPreferences,writePreferences} from './core/storage.js';
 const app=document.querySelector('#app');
 let state=readPreferences(localStorage,ROUTES),timer;
-const views=new Map();let takeoffExpanded=isTakeoff(state.route);
+const views=new Map(),routeHistory=[];let currentEntry='home',takeoffExpanded=isTakeoff(state.route);
 const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 function button(text,cls,action){const b=node('button',cls,text);b.type='button';b.addEventListener('click',action);return b}
@@ -29,7 +29,7 @@ function persist(){if(!writePreferences(localStorage,state))notify('ذخیره �
 function applyTheme(){const dark=state.theme==='dark'||state.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.density=state.density;app.classList.toggle('collapsed',state.collapsed);$('collapse').setAttribute('aria-expanded',String(!state.collapsed));pilots.sync()}
 function nav(m,child=false,action=()=>go(m.id)){const b=button('', 'nav-item'+(child?' nav-child':''),action);b.dataset.route=m.id;b.title=m.label;b.innerHTML=ico(m.icon);b.append(node('span','nav-label',m.label));if(state.route===m.id||(m.id==='checklists-permit'&&isChecklist(state.route))){b.classList.add('active');b.setAttribute('aria-current','page')}else if(m.id===TAKEOFF_GROUP.id&&isTakeoff(state.route))b.classList.add('active-parent');return b}
 function navGroup(parent,label,items){if(!items.length)return;if(label)parent.append(node('p','nav-heading',label));for(const m of items)parent.append(nav(m))}
-function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES){const b=m.id===TAKEOFF_GROUP.id?nav(m,false,()=>toggleTakeoff()):nav(m);n.append(b);if(m.id===TAKEOFF_GROUP.id){b.setAttribute('aria-expanded',String(isTakeoff(state.route)&&takeoffExpanded));const caret=node('span','nav-group-caret');caret.innerHTML=ico('chevron');b.append(caret);if(isTakeoff(state.route)){const sub=node('div','nav-subgroup'),inner=node('div','nav-subgroup-content');sub.setAttribute('role','group');sub.setAttribute('aria-label',TAKEOFF_GROUP.label);for(const child of [...TAKEOFF_SECTIONS,TAKEOFF_LIBRARY])inner.append(nav(child,true));sub.append(inner);n.append(sub);setTakeoffExpanded(takeoffExpanded)}}}$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
+function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES){const b=m.id===TAKEOFF_GROUP.id?nav(m,false,()=>toggleTakeoff()):nav(m);n.append(b);if(m.id===TAKEOFF_GROUP.id){b.setAttribute('aria-expanded',String(isTakeoff(state.route)&&takeoffExpanded));const caret=node('span','nav-group-caret');caret.innerHTML=ico('chevron');b.append(caret);if(isTakeoff(state.route)){const sub=node('div','nav-subgroup'),inner=node('div','nav-subgroup-content');sub.setAttribute('role','group');sub.setAttribute('aria-label',TAKEOFF_GROUP.label);for(const child of [...TAKEOFF_CATEGORIES,TAKEOFF_LIBRARY])inner.append(nav(child,true));sub.append(inner);n.append(sub);setTakeoffExpanded(takeoffExpanded)}}}$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
 function setTakeoffExpanded(expanded){takeoffExpanded=expanded;const nav=document.querySelector('#nav [data-route=takeoff][aria-expanded]'),sub=document.querySelector('#nav .nav-subgroup');nav?.setAttribute('aria-expanded',String(expanded));if(sub){sub.classList.toggle('expanded',expanded);sub.inert=!expanded;sub.setAttribute('aria-hidden',String(!expanded))}}
 function toggleTakeoff(){
  if(state.route===TAKEOFF_GROUP.id){setTakeoffExpanded(!takeoffExpanded);return}
@@ -41,60 +41,65 @@ function toggleTakeoff(){
 }
 function head(t,desc){const h=node('div','page-head');h.append(node('span','muted','دفتر مرکزی / محیط کار'),node('h1','',t),node('p','muted',desc));return h}
 function card(m){const n=node('article','module-card'),top=node('div','card-top'),symbol=node('div','symbol');symbol.innerHTML=ico(m.icon);const star=button('','icon star',()=>{state=favorite(state,m.id,ROUTES);persist();renderNav();refreshDashboard();refreshTakeoff();notify(state.favorites.includes(m.id)?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});star.innerHTML=ico('star');star.setAttribute('aria-label','علاقه‌مندی: '+m.label);star.setAttribute('aria-pressed',String(state.favorites.includes(m.id)));star.classList.toggle('selected',state.favorites.includes(m.id));top.append(symbol,star);
- const open=button('','open-module',()=>go(m.id));open.append(node('strong','',m.label),node('span','muted',m.description));const bottom=node('div','card-bottom');bottom.append(node('span','tag',m.kind==='group'?'۲ ابزار تخصصی متصل':m.kind==='library'?'کتابخانه میلگرد فعال':isPilot(m.id)?'اجرای آزمایشی داخلی':'در انتظار انتقال · فاز '+fa(m.phase)));const a=node('span','arrow');a.innerHTML=ico('arrow');bottom.append(a);open.append(bottom);n.append(top,open);return n}
+ const open=button('','open-module',()=>go(m.id));open.append(node('strong','',m.label),node('span','muted',m.description));const bottom=node('div','card-bottom');bottom.append(node('span','tag',m.kind==='group'?'۳ دسته متره و برآورد':m.kind==='library'?'کتابخانه میلگرد فعال':isPilot(m.id)?'اجرای آزمایشی داخلی':'در انتظار انتقال · فاز '+fa(m.phase)));const a=node('span','arrow');a.innerHTML=ico('arrow');bottom.append(a);open.append(bottom);n.append(top,open);return n}
 function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));const metrics=node('div','metrics');for(const [label,value,detail] of [['گروه‌های نرم‌افزاری',fa(new Set(MODULES.map(m=>m.group)).size),'ساختار موجود'],['فضاهای کاری',fa(MODULES.length),'ثبت‌شده در پوسته'],['ماژول عملیاتی','—','اتصال در فازهای بعد']]){const n=node('div','metric');n.append(node('span','muted',label),node('strong','value',value),node('small','muted',detail));metrics.append(n)}v.append(metrics);
  const notice=node('div','notice');notice.append(node('strong','','هسته یکپارچه دفتر مرکزی'),node('p','muted','پنج فضای کاری فاز سه در حالت آزمایشی داخلی در دسترس‌اند؛ اطلاعات عملیاتی قبلی هنوز منتقل نشده‌اند.'));v.append(notice);
  if(state.recent.length){const recent=node('section','section');recent.append(node('h2','','آخرین فضاهای بازشده'));const row=node('div','recent');for(const m of state.recent.map(findModule).filter(Boolean))row.append(nav(m));recent.append(row);v.append(recent)}
  const section=node('section','section');section.append(node('h2','','سامانه‌های دفتر فنی'));const grid=node('div','grid');for(const m of TOP_LEVEL_MODULES)grid.append(card(m));section.append(grid);v.append(section);
  const analytics=node('section','section');analytics.append(node('h2','','نمای مدیریتی'));const empty=node('div','empty');empty.append(node('strong','','داده‌های مدیریتی هنوز متصل نیستند'),node('p','muted','نمودارهای واقعی در فاز شش، پس از اتصال منابع و تأیید شاخص‌ها نمایش داده می‌شوند.'));analytics.append(empty);v.append(analytics);return v}
+function backButton(){const b=button('بازگشت','btn route-back',goBack);b.setAttribute('aria-label','بازگشت به مرحله قبل');b.innerHTML=ico('arrow')+'<span>بازگشت</span>';return b}
+function categoryCard(module,action,description=module.description,items=[]){
+ const card=button('','takeoff-category-card',action);card.dataset.category=module.id;card.dataset.accent=module.accent||'cyan';
+ const symbol=node('span','takeoff-category-icon');symbol.innerHTML=ico(module.icon);
+ const list=node('span','takeoff-category-list');for(const item of items)list.append(node('span','',item));
+ const enter=node('span','takeoff-category-go','ورود به بخش');enter.insertAdjacentHTML('beforeend',ico('arrow'));
+ card.append(symbol,node('h3','',module.label),node('p','',description),list,enter);return card
+}
 function takeoffHome(){
- const v=node('section','page takeoff-page'),overview=node('div','takeoff-overview');
- const hero=node('header','takeoff-overview-hero'),heading=node('div');
- heading.append(node('h1','','داشبورد متره و برآورد'),node('p','','محاسبات میلگرد، حجم بتن و سطوح پروژه'));
- hero.append(heading);
+ const v=node('section','page takeoff-page'),overview=node('div','takeoff-overview'),hero=node('header','takeoff-overview-hero'),heading=node('div');
+ heading.append(node('h1','','متره و برآورد'),node('p','','دسترسی دسته‌بندی‌شده به ابزارهای مهندسی موجود'));hero.append(heading);
  const last=state.recent.map(findModule).find(module=>TAKEOFF_SECTIONS.includes(module));
  if(last){
-  const resume=button('','takeoff-resume',()=>go(last.id));
-  resume.dataset.resume=last.id;
-  const label=node('span','takeoff-resume-label'),arrow=node('span','takeoff-route-arrow');
-  label.append(node('small','','ادامهٔ کار'),node('strong','',last.label));arrow.innerHTML=ico('arrow');
-  resume.append(label,arrow);hero.append(resume)
+  const recent=button('','takeoff-resume',()=>go(last.id,'resume'));recent.dataset.resume=last.id;const label=node('span','takeoff-resume-label'),arrow=node('span','takeoff-route-arrow');label.append(node('small','','آخرین ابزار بازشده'),node('strong','',last.label));arrow.innerHTML=ico('arrow');recent.append(label,arrow);hero.append(recent)
  }
- const tools=node('section','takeoff-overview-tools'),grid=node('div','takeoff-overview-grid');
- const workflows={
-  rebar:[['برآورد سرانگشتی','میلگرد سقف و فونداسیون'],['متره دقیق','لیستوفر، Excel و برداشت جدول از AutoCAD']],
-  concrete:[['برآورد سریع','حجم بتن، سطح نمایان و قالب‌بندی'],['متره دقیق','اقلام نقشه و جمع جداگانهٔ سطح و حجم']]
- };
- tools.append(node('h2','','ابزارهای متره'),grid);
- for(const module of TAKEOFF_SECTIONS){
-  const panel=node('article','takeoff-workflow'),top=node('div','takeoff-workflow-header');
-  panel.dataset.takeoffTool=module.id;
-  const symbol=node('span','takeoff-workflow-icon');symbol.innerHTML=ico(module.icon);
-  top.append(symbol,node('h3','',module.label));
-  const modes=node('dl','takeoff-workflow-modes');
-  for(const [label,description] of workflows[module.id]){
-   const mode=node('div');mode.append(node('dt','',label),node('dd','',description));modes.append(mode)
-  }
-  const open=button('','takeoff-workflow-link',()=>go(module.id));
-  open.dataset.openTakeoff=module.id;open.append(node('span','','باز کردن '+module.label));
-  const arrow=node('span','takeoff-route-arrow');arrow.innerHTML=ico('arrow');open.append(arrow);
-  panel.append(top,modes,open);grid.append(panel)
- }
- const library=node('section','takeoff-overview-library'),libraryInfo=node('div'),folder=node('span','takeoff-workflow-icon');
- folder.innerHTML=ico(TAKEOFF_LIBRARY.icon);
- libraryInfo.append(node('h2','','کتابخانهٔ متره‌ها'),node('p','','نسخه‌ها و گزارش‌های ثبت‌شدهٔ مترهٔ دقیق و سرانگشتی میلگرد'));
- const openLibrary=button('باز کردن کتابخانه میلگرد','btn',()=>go('rebar','library'));
- openLibrary.dataset.takeoffLibrary='';
- library.append(folder,libraryInfo,openLibrary);
- overview.append(hero,tools,library);v.append(overview);return v
+ const tools=node('section','takeoff-overview-tools'),grid=node('div','takeoff-category-grid takeoff-overview-grid');
+ const lists=[['متره میلگرد','سطح و سطوح سازه','حجم بتن'],['سفت‌کاری','تیغه‌چینی'],['نازک‌کاری']];
+ for(const [index,module] of TAKEOFF_CATEGORIES.entries())grid.append(categoryCard(module,()=>go(module.id),module.description,lists[index]));
+ tools.append(grid);
+ const library=node('section','takeoff-overview-library'),libraryInfo=node('div'),folder=node('span','takeoff-workflow-icon');folder.innerHTML=ico('folder');
+ libraryInfo.append(node('h2','','کتابخانه متره و برآورد'),node('p','','دسترسی به کتابخانه‌های موجود بر اساس دسته'));
+ const openLibrary=button('باز کردن کتابخانه','btn',()=>go(TAKEOFF_LIBRARY.id));openLibrary.dataset.takeoffLibrary='';
+ library.append(folder,libraryInfo,openLibrary);overview.append(hero,tools,library);v.append(overview);return v
 }
-function takeoffLibrary(){
- const v=node('section','page takeoff-library-page');v.append(head(TAKEOFF_LIBRARY.label,'دسترسی به سوابق ثبت‌شده بر اساس نوع متره.'));
- const row=node('section','section'),grid=node('div','grid takeoff-grid'),entry=node('article','module-card');
- const symbol=node('div','symbol');symbol.innerHTML=ico('folder');entry.append(symbol);
- const open=button('','open-module',()=>go('rebar','library'));open.append(node('strong','','کتابخانه متره میلگرد'),node('span','muted','متره دقیق و سرانگشتی، جستجو، نسخه‌ها و گزارش‌های ذخیره‌شده'));const bottom=node('div','card-bottom');bottom.append(node('span','tag','کتابخانه فعال'),node('span','arrow'));bottom.lastChild.innerHTML=ico('arrow');open.append(bottom);entry.append(open);grid.append(entry);row.append(grid);v.append(row);
- v.append(node('p','footnote','کتابخانه بتن و سایر انواع متره هنوز به این سامانه متصل نشده‌اند؛ هیچ رکوردی از منابع دیگر ساخته یا منتقل نمی‌شود.'));
- v.append(button('بازگشت به متره و برآورد','btn',()=>go(TAKEOFF_GROUP.id)));return v;
+function takeoffCategory(module){
+ const v=node('section','page takeoff-category-page'),overview=node('div','takeoff-overview');
+ const header=head(module.label,module.description);overview.append(header);
+ const tools={
+  'takeoff-saze':[
+   {id:'rebar',label:'متره میلگرد',description:'متره سرانگشتی و متره دقیق، لیستوفر',icon:'ruler',entry:'home'},
+   {id:'concrete',label:'متره سطح و سطوح سازه',description:'سطح نمایان قالب و بتن',icon:'cube',entry:'surface'},
+   {id:'concrete',label:'حجم بتن',description:'محاسبه حجم و سفارش بتن',icon:'cube',entry:'volume'}
+  ],
+  'takeoff-saft':[
+   {id:'concrete',label:'سفت‌کاری',description:'قابلیت موجود زیرکار، بلوکاژ، عایق و کفسازی',icon:'box',entry:'saft'},
+   {id:'concrete',label:'تیغه‌چینی',description:'قابلیت موجود تیغه‌ها و پارتیشن‌ها',icon:'box',entry:'tigh'}
+  ],
+  'takeoff-nazok':[{id:'concrete',label:'نازک‌کاری',description:'ابزار موجود اندود و پوشش',icon:'ruler',entry:'nazok'}]
+ }[module.id];
+ const grid=node('div','takeoff-category-grid');
+ for(const tool of tools){const c=categoryCard({...tool,accent:module.accent},()=>go(tool.id,tool.entry),tool.description);c.dataset.openTakeoff=tool.id;c.dataset.takeoffEntry=tool.entry;grid.append(c)}
+ overview.append(grid);v.append(overview);return v
+}
+function takeoffLibrary(module=TAKEOFF_LIBRARY){
+ const v=node('section','page takeoff-library-page');v.append(head(module.label,'دسترسی به سوابق ثبت‌شده بر اساس نوع متره.'));
+ const grid=node('div','takeoff-category-grid');
+ if(module.id===TAKEOFF_LIBRARY.id){for(const group of TAKEOFF_LIBRARY_CATEGORIES)grid.append(categoryCard(group,()=>go(group.id),'کتابخانه‌های مربوط به '+group.label.replace('کتابخانه ','')))}
+ else if(module.id==='takeoff-library-saze'){
+  const entry=categoryCard({id:'rebar-library',label:'کتابخانه متره میلگرد',description:'متره دقیق و سرانگشتی، جستجو، نسخه‌ها و گزارش‌های ذخیره‌شده',icon:'folder',accent:'cyan'},()=>go('rebar','library'));
+  entry.classList.add('open-module');entry.dataset.openRebarLibrary='';grid.append(entry);
+  for(const label of ['کتابخانه متره سطح و سطوح سازه','کتابخانه حجم بتن']){const card=node('article','module-card');card.append(node('h3','',label),node('p','muted','زیرساخت کتابخانه مستقل هنوز متصل نشده است.'));grid.append(card)}
+ }else v.append(node('p','footnote','برای این دسته هنوز زیرساخت کتابخانه مستقل وجود ندارد؛ هیچ داده یا رکورد صوری ایجاد نشده است.'));
+ v.append(grid);return v
 }
 function refreshTakeoff(){const old=views.get(TAKEOFF_GROUP.id);if(!old)return;const next=takeoffHome(),scroll=old.scrollTop;next.hidden=state.route!==TAKEOFF_GROUP.id;old.replaceWith(next);views.set(TAKEOFF_GROUP.id,next);next.scrollTop=scroll}
 function refreshDashboard(){if(!views.has('dashboard'))return;const old=views.get('dashboard'),next=dashboard(),scroll=old.scrollTop;next.hidden=state.route!=='dashboard';old.replaceWith(next);views.set('dashboard',next);next.scrollTop=scroll}
@@ -110,9 +115,11 @@ function fontSettings(){
  return section;
 }
 function settings(){const v=node('section','page');v.append(head('تنظیمات پنل','فقط تنظیمات پوسته مرکزی'));const box=node('div','settings');box.append(node('h2','','ظاهر'));for(const [key,label,options] of [['theme','تم پنل',[['light','روشن'],['dark','تاریک'],['system','مطابق سیستم']]],['density','تراکم نمایش',[['normal','معمولی'],['compact','متراکم']]]]){const row=node('label','setting-row');row.append(node('span','',label));const select=node('select','');for(const [value,name] of options){const opt=node('option','',name);opt.value=value;opt.selected=state[key]===value;select.append(opt)}select.addEventListener('change',()=>{state={...state,[key]:select.value};applyTheme();persist();notify('تنظیمات پوسته ذخیره شد.')});row.append(select);box.append(row)}const output=node('label','setting-row');output.append(node('span','','پس از ساخت فایل خروجی (Excel، PDF، سایر فایل‌ها) باز شود'));const open=node('input','');open.id='output-open-after';open.type='checkbox';open.disabled=true;output.append(open);box.append(node('h2','','خروجی فایل'),output);if(window.centralPanel?.outputSetting){window.centralPanel.outputSetting().then(v=>{open.checked=v;open.disabled=false}).catch(()=>notify('تنظیم خروجی در دسترس نیست'));open.onchange=async()=>{open.disabled=true;try{await window.centralPanel.outputSetting(open.checked);notify('تنظیم باز کردن خروجی ذخیره شد.')}catch{open.checked=!open.checked;notify('ذخیره تنظیم ناموفق بود.')}finally{open.disabled=false}}}box.append(fontSettings());box.append(button('بازنشانی تنظیمات پنل','btn',()=>{dialog.returnValue='';dialog.showModal()}));v.append(box);return v}
-function show(){if(!views.has(state.route)){const v=state.route==='dashboard'?dashboard():state.route===TAKEOFF_GROUP.id?takeoffHome():state.route===TAKEOFF_LIBRARY.id?takeoffLibrary():state.route==='settings'?settings():state.route==='design-system'?createDesignSystem({notify}):isPilot(state.route)?pilots.create(findModule(state.route)):placeholder(findModule(state.route));views.set(state.route,v);workspace.append(v)}if(state.route==='settings'&&window.centralPanel?.outputSetting){const box=document.getElementById('output-open-after');if(box)window.centralPanel.outputSetting().then(v=>box.checked=v).catch(()=>{})}for(const [id,v] of views)v.hidden=id!==state.route;pilots.sync()}
+function show(){if(!views.has(state.route)){const v=state.route==='dashboard'?dashboard():state.route===TAKEOFF_GROUP.id?takeoffHome():state.route===TAKEOFF_LIBRARY.id?takeoffLibrary():TAKEOFF_CATEGORIES.some(m=>m.id===state.route)?takeoffCategory(findModule(state.route)):TAKEOFF_LIBRARY_CATEGORIES.some(m=>m.id===state.route)?takeoffLibrary(findModule(state.route)):state.route==='settings'?settings():state.route==='design-system'?createDesignSystem({notify}):isPilot(state.route)?pilots.create(findModule(state.route)):placeholder(findModule(state.route));views.set(state.route,v);workspace.append(v)}if(state.route==='settings'&&window.centralPanel?.outputSetting){const box=document.getElementById('output-open-after');if(box)window.centralPanel.outputSetting().then(v=>box.checked=v).catch(()=>{})}for(const [id,v] of views)v.hidden=id!==state.route;pilots.sync()}
 function closeSearch(){input.value='';results.hidden=true;input.setAttribute('aria-expanded','false');pilots.sync()}
-function go(id,entry){if(!ROUTES.includes(id))return;if(isTakeoff(id)&&(!isTakeoff(state.route)||id!==TAKEOFF_GROUP.id))takeoffExpanded=true;else if(!isTakeoff(id))takeoffExpanded=false;pilots.hide();state=navigate(state,id,ROUTES);persist();closeSearch();renderNav();refreshDashboard();refreshTakeoff();show();if(id==='rebar'&&entry==='library')pilots.openLibrary();workspace.focus({preventScroll:true})}
+function go(id,entry='home',back=false){if(!ROUTES.includes(id))return;if(!back&&(id!==state.route||entry!==currentEntry)){routeHistory.push({id:state.route,entry:currentEntry});if(routeHistory.length>60)routeHistory.shift()}currentEntry=entry;if(isTakeoff(id)&&(!isTakeoff(state.route)||id!==TAKEOFF_GROUP.id))takeoffExpanded=true;else if(!isTakeoff(id))takeoffExpanded=false;pilots.hide();state=navigate(state,id,ROUTES);persist();closeSearch();renderNav();refreshDashboard();refreshTakeoff();show();if(isPilot(id))pilots.openEntry(id,entry);workspace.focus({preventScroll:true});renderBack()}
+function goBack(){const previous=routeHistory.pop();if(previous)go(previous.id,previous.entry,true)}
+function renderBack(){let b=document.getElementById('shell-back');if(!b){b=backButton();b.id='shell-back';document.querySelector('.crumb').prepend(b)}b.hidden=!routeHistory.length}
 function renderSearch(){results.replaceChildren();const matches=searchModules(SEARCH_MODULES,input.value);if(!matches.length)results.append(node('p','muted','ابزاری پیدا نشد.'));for(const m of matches)results.append(nav(m));results.hidden=false;input.setAttribute('aria-expanded','true');pilots.hide()}
 input.addEventListener('input',renderSearch);input.addEventListener('focus',renderSearch);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const m=searchModules(SEARCH_MODULES,input.value)[0];if(m)go(m.id)}if(e.key==='Escape'){closeSearch();input.blur()}});
 document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))closeSearch()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open){e.preventDefault();input.focus();input.select()}if(e.key==='Escape'&&!dialog.open)closeSearch()});
@@ -120,6 +127,6 @@ $('collapse').addEventListener('click',()=>{state={...state,collapsed:!state.col
 $('theme').addEventListener('click',()=>{state={...state,theme:document.documentElement.dataset.theme==='dark'?'light':'dark'};applyTheme();persist();if(views.has('settings')){const old=views.get('settings'),v=settings();v.hidden=state.route!=='settings';old.replaceWith(v);views.set('settings',v)}});
 const resetScrollLock=()=>{workspace.style.overflow=dialog.open?'hidden':'';workspace.style.overscrollBehavior=dialog.open?'none':''};new MutationObserver(resetScrollLock).observe(dialog,{attributes:true,attributeFilter:['open']});
 dialog.addEventListener('close',()=>{resetScrollLock();if(dialog.returnValue!=='confirm')return;state=normalizeState(null,ROUTES);for(const [id,v] of views)if(!isPilot(id)){v.remove();views.delete(id)}applyTheme();go('dashboard');notify('تنظیمات پوسته بازنشانی شد.')});
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.theme==='system')applyTheme()});applyTheme();renderNav();show();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.theme==='system')applyTheme()});applyTheme();renderNav();show();renderBack();
 if(window.centralPanel?.info)window.centralPanel.info().then(info=>{$('runtime').textContent='نسخه '+info.version+' · '+info.platform}).catch(()=>{$('runtime').textContent='اطلاعات نسخه در دسترس نیست'});
 else $('runtime').textContent='پیش‌نمایش مرورگر · فقط پوسته';
