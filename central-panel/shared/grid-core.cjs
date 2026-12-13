@@ -199,6 +199,10 @@ function createGrid(){
   }
   return validateSheet({...b,cells,styles,figures,merges});
  }
+ // A sheet is empty when it has no working cell values or CAD geometry.
+ // Preallocated cells, styles, dimensions and blank merges are not working data.
+ function hasWorkingData(sh){return sh.cells.some(row=>row.some(v=>v!==''))||Object.values(sh.figures||{}).some(list=>Array.isArray(list)&&list.length>0)}
+ function cadImportOrigin(sh,selection){return hasWorkingData(sh)?selection.slice():[0,0]}
  // Remove only unused trailing padding from imported sheets. Never relocate cell addresses,
  // discard explicit formatting/dimensions, or remove cells referenced by a formula.
  function compactImportedSheet(raw){
@@ -222,6 +226,6 @@ function createGrid(){
   right=Math.min(w-1,Math.max(right,s.freezeCols-1));bottom=Math.min(h-1,Math.max(bottom,s.freezeRows-1));
   return validateSheet({...s,importedTable:true,cells:s.cells.slice(0,bottom+1).map(row=>row.slice(0,right+1))});
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,mergePlan,toggleMerge,paste,evaluate,summary,num,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry};
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,mergePlan,toggleMerge,paste,evaluate,summary,num,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry,hasWorkingData,cadImportOrigin};
 }
 module.exports={createGrid};
