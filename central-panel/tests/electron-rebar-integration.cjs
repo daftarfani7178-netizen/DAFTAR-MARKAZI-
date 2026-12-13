@@ -310,7 +310,7 @@ async function verifyTakeoffShell(win,host){
   assert.ok(readOfficeZip(fs.readFileSync(trialWord)).find(e=>e.name==='word/document.xml').data.toString('utf8').includes('این متن آزمایشی'));
   assert.deepEqual((await call('tplInspect',{id:staticWord.added[0].id})).source,sourceWord.source);
   const managerRoot='#dm-correspondence-manager';
-  const openDashboard=()=>correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=correspondence]').click();void 0");
+  const openDashboard=()=>correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=home]').click();void 0");
   const clickDestination=key=>correspondent.executeJavaScript("document.querySelector("+JSON.stringify(managerRoot+' [data-destination='+key+']')+").click();void 0");
   const openMinutesLibrary=async()=>{
    await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
@@ -517,7 +517,7 @@ async function verifyTakeoffShell(win,host){
   assert.ok(await js(()=>{const root=document.querySelector('#dm-correspondence-manager'),parent=root.querySelector('[data-view=correspondence]'),minutes=root.querySelector('[data-view=minutes]'),tq=root.querySelector('[data-view=tq]'),letter=root.querySelector('[data-view=letter]');return [minutes,tq,letter].every(b=>b.closest('.dmc-nav-group')===parent.nextElementSibling)}));
   await js(()=>{const parent=document.querySelector('#dm-correspondence-manager [data-view=correspondence]');if(parent.getAttribute('aria-expanded')==='false')parent.click()});
   await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=correspondence]').click()});
-  assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-view=correspondence]').getAttribute('aria-expanded')),'false');
+  assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-view=correspondence]').getAttribute('aria-expanded')),'false');assert.ok(await js(()=>!!document.querySelector('[data-dashboard=home]')),'Toggling correspondence does not navigate');
   await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=correspondence]').click();const letter=document.querySelector('#dm-correspondence-manager [data-view=letter]');if(letter.getAttribute('aria-expanded')==='false')letter.click();document.querySelector('#dm-correspondence-manager [data-letter-kind=contractor]').click()});
   assert.deepEqual(await js(()=>[...document.querySelectorAll('#dm-correspondence-manager [data-destination]')].map(b=>b.dataset.destination)),['library','files']);
   assert.ok(await js(()=>!document.querySelector('#dm-correspondence-manager #dmc-drop')));
@@ -539,6 +539,7 @@ async function verifyTakeoffShell(win,host){
   assert.ok(await js(()=>{const r=document.querySelector('#dm-correspondence-manager');return !!r.querySelector('[data-field=drawingRef]')&&!!r.querySelector('[data-field=discipline]')&&!r.querySelector('[data-field=chairman]')}));
   console.log('INTEGRATION_STAGE contextual metadata fields PASS');
   const originalSettings=await call('getSettings');
+  await openDashboard();await wait(()=>js(()=>!!document.querySelector('#dm-correspondence-manager [data-view=settings]')),'Dashboard management action');
   await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=settings]').click()});
   const patternBounds=await js(()=>{
    const p=document.querySelector('#dm-correspondence-manager [data-pattern=tq]');
@@ -584,7 +585,37 @@ async function verifyTakeoffShell(win,host){
   await wait(async()=> (await call('getSettings')).namePatterns.tq.startsWith('{مرجع نقشه}'),'Reordered naming fields persisted');
   const example=await call('previewName',{doc:{kind:'tq',subKind:null,fields:{subject:'آزمایش',number:'12',date:'۱۴۰۵',drawingRef:'S-102'},blocks:[]}});
   assert.ok(example.name.startsWith('S-102'),'Filename uses reordered metadata');
-  await call('saveSettings',{namePatterns:originalSettings.namePatterns});
+  assert.ok(await js(()=>![...document.querySelectorAll('#dm-correspondence-manager .dmc-pattern-item button')].some(b=>['→','←'].includes(b.textContent))),'No reorder arrows');
+  await js(()=>{const select=document.querySelector('[data-separator-kind=tq]');select.value='underscore';select.dispatchEvent(new Event('change'));});
+  await wait(()=>js(()=>document.querySelector('[data-pattern=tq] .dmc-pattern-preview').textContent.includes('S-102_')),'Live underscore preview');
+  await js(()=>{[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='ذخیره تنظیمات').click()});
+  await wait(async()=> (await call('getSettings')).nameSeparators.tq==='_','Separator persisted');
+  const changedName=await call('previewName',{doc:{kind:'tq',fields:{drawingRef:'S-102',number:'12',date:'1405'},blocks:[]}});
+  assert.ok(changedName.name.startsWith('S-102_')&&!changedName.name.includes('__'));
+  await call('saveSettings',{namePatterns:originalSettings.namePatterns,nameSeparators:{minutes:originalSettings.nameSeparators?.minutes??null,letter:originalSettings.nameSeparators?.letter??null,tq:originalSettings.nameSeparators?.tq??null}});
+  // Destination metadata is optional for legacy templates; reject cross-destination issuance.
+  const uploadedDedicated=await correspondent.executeJavaScript("window.api.tplAddBytes({kind:'docx',category:'letter',subKind:'consultant',files:[{name:'consultant-only.docx',bytes:new Uint8Array("+JSON.stringify([...wordTemplate])+")}]}).then(r=>r.added[0])");
+  assert.equal(uploadedDedicated.subKind,'consultant');
+  assert.equal((await call('managerStart',{templateId:uploadedDedicated.id,doc:{...doc,kind:'letter',subKind:'contractor'}})).ok,false);
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=library]').click()});
+  assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-key=letter]').getAttribute('aria-expanded')),'false');
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-key=letter]').click();document.querySelector('#dm-correspondence-manager [data-library-letter-kind=consultant]').click()});
+  await js(()=>{[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='بازخوانی کتابخانه').click()});
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('[data-template="+JSON.stringify(uploadedDedicated.id)+"]')"),'Destination-specific template visible');
+  assert.equal(await correspondent.executeJavaScript("!!document.querySelector('[data-template="+JSON.stringify(wordId)+"]')"),false);
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-letter-kind=consultant]').click()});await clickDestination('library');
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('[data-template="+JSON.stringify(uploadedDedicated.id)+"]')&&!!document.querySelector('[data-template="+JSON.stringify(wordId)+"]')"),'Issuance includes destination and common letter templates');
+  const archiveBeforeRemoval=await call('archiveList'),removal=archiveBeforeRemoval.find(a=>a.managed);
+  assert.ok(removal&&fs.existsSync(removal.path));
+  await openDashboard();await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=files]').click()});
+  const removeLabel='حذف '+removal.fileName;
+  await wait(()=>correspondent.executeJavaScript("!![...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.getAttribute('aria-label')==="+JSON.stringify(removeLabel)+")"),'Archive delete button visible');
+  await correspondent.executeJavaScript("[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.getAttribute('aria-label')==="+JSON.stringify(removeLabel)+").click();void 0");
+  await js(()=>{[...document.querySelectorAll('.dmc-delete-dialog button')].find(b=>b.textContent==='انصراف').click()});
+  assert.equal((await call('archiveList')).length,archiveBeforeRemoval.length);
+  assert.ok((await call('archiveRemove',{id:removal.id,deleteFile:false})).ok);
+  assert.ok(fs.existsSync(removal.path));assert.equal((await call('archiveList')).length,archiveBeforeRemoval.length-1);
+  console.log('INTEGRATION_STAGE destination templates, filename separator and archive history removal PASS');
   console.log('INTEGRATION_STAGE nested correspondence navigation, contextual fields and draggable naming PASS');
 
   console.log('INTEGRATION_STAGE correspondence Office-first UI, archive, AI workspace and themes PASS');
