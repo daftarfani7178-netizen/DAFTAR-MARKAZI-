@@ -1,6 +1,8 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
+ totalStorage:(op,value)=>{const r=ipcRenderer.sendSync('panel:total-storage',op,value);if(!r?.ok)throw Error(r?.error||'Storage unavailable');return r.value},
+ totalGrid:request=>ipcRenderer.invoke('panel:total-grid',request),
  totalCad:request=>ipcRenderer.invoke('panel:total-cad',request),
  totalExport:rows=>ipcRenderer.invoke('panel:total-export',rows),
  totalPdf:()=>ipcRenderer.invoke('panel:total-pdf'),

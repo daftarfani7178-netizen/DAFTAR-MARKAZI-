@@ -21,11 +21,14 @@ else{
   let fontKey;async function refreshFonts(){const lib=fontLibrary(),key=await win.webContents.insertCSS(await lib.css([],true),{cssOrigin:'user'});if(fontKey)await win.webContents.removeInsertedCSS(fontKey);fontKey=key;await pilots.refreshFonts();}
   ipcMain.handle('panel:fonts',async(e,operation,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const lib=fontLibrary();if(operation==='list')return lib.get();if(operation==='import'){const r=await lib.importFont();if(r.status==='done')await refreshFonts();return r}if(operation==='default'){const r=await lib.setDefault(value);await refreshFonts();return r}throw Error('Invalid font operation')});
   ipcMain.handle('panel:output-setting',(e,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return require('./output-preferences.cjs').setting(value)});
+  const totalStorage=require('./grid-storage.cjs').createGridStorage(path.join(app.getPath('userData'),'total-takeoff-store'));
+  ipcMain.on('panel:total-storage',(e,operation,value)=>{try{if(!trusted(e)||!['get','set'].includes(operation))throw Error('Invalid storage request');e.returnValue={ok:true,value:totalStorage.handle({op:operation,key:'dm-total-takeoff-v1',value})}}catch(error){e.returnValue={ok:false,error:error.message}}});
+  ipcMain.handle('panel:total-grid',async(e,request)=>{if(!trusted(e))throw Error('Untrusted IPC sender');if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-batch')"))throw Error('Grid not active');return require('./total-grid.cjs').totalGrid(request)});
   ipcMain.handle('panel:total-cad',async(e,request)=>{
    if(!trusted(e))throw Error('Untrusted IPC sender');
    if(request?.op==='cancel')return pilots.totalCadCancel();
    if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-form')"))return {status:'error',code:'NOT_ACTIVE'};
-   if(request?.op==='preview'){const r=await pilots.totalCadPreview({mode:request.mode,unitless:request.unitless});if(!win.isDestroyed()&&request.mode==='length')win.focus();return r}
+   if(request?.op==='preview'){const r=await pilots.totalCadPreview({mode:request.mode,unitless:request.unitless});if(win&&!win.isDestroyed()&&request.mode==='length')win.focus();return r}
    if(request?.op==='verify'&&typeof request.token==='string'&&/^[a-f0-9]{32}$/.test(request.token))return pilots.totalCadVerify(request.token);
    return {status:'error',code:'INVALID_REQUEST'};
   });
