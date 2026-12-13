@@ -236,9 +236,16 @@ async function verifyTakeoffShell(win,host){
   assert.ok(readOfficeZip(fs.readFileSync(trialWord)).find(e=>e.name==='word/document.xml').data.toString('utf8').includes('این متن آزمایشی'));
   assert.deepEqual((await call('tplInspect',{id:staticWord.added[0].id})).source,sourceWord.source);
   const managerRoot='#dm-correspondence-manager';
-  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager #dmc-drop')"),'Office-first manager');
+  const openDashboard=()=>correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=correspondence]').click();void 0");
+  const clickDestination=key=>correspondent.executeJavaScript("document.querySelector("+JSON.stringify(managerRoot+' [data-destination='+key+']')+").click();void 0");
+  const openMinutesLibrary=async()=>{
+   await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+   await clickDestination('library');
+  };
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager .dmc-dashboard')"),'Correspondence dashboard');
+  assert.ok(await correspondent.executeJavaScript("!document.querySelector('#dm-correspondence-manager .dmc-main button')"),'Top-level dashboard shows status instead of destination buttons');
   // Real drag/drop in a category, no PDF or body editor in the new surface.
-  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  await openMinutesLibrary();
   await correspondent.executeJavaScript("(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array("+JSON.stringify([...excelTemplate])+ ")],'ci-template.xlsx'));document.getElementById('dmc-drop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));return true})()");
   const uploadedExcel=await wait(async()=>{const result=await call('tplList');return result.list.find(t=>t.fileName==='ci-template.xlsx')},'Actual Excel template drag and drop');
   assert.equal(uploadedExcel.hasBody,true);assert.equal(uploadedExcel.category,'minutes');
@@ -253,7 +260,7 @@ async function verifyTakeoffShell(win,host){
   await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(staticWord.added[0].id)+"]').click();void 0");
   await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager .dmc-detail')&&!![...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='ویرایش و صدور جدید')"),'Raw template selected in main workspace');
   assert.ok(await correspondent.executeJavaScript("!document.querySelector('#dm-correspondence-manager [contenteditable]')&&!document.querySelector('#dm-correspondence-manager textarea')"));
-  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  await openMinutesLibrary();
   assert.ok(await correspondent.executeJavaScript("(()=>{const el=document.getElementById('dmc-drop');return el.textContent.includes('فرمت خودت را در اینجا بنداز')&&getComputedStyle(el).borderTopStyle==='dashed'&&el.getBoundingClientRect().height>=150})()"),'Raw template upload drop area');
   // Manager issuance uses exactly the raw template, no field injection.
   const savedOpen=shell.openPath;let managerPath;
@@ -261,9 +268,15 @@ async function verifyTakeoffShell(win,host){
   try{
    const start=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});
    assert.ok(start.ok&&start.draft.managed&&managerPath.endsWith('.docx'),JSON.stringify(start));assert.deepEqual(fs.readFileSync(managerPath),wordTemplate);
+   await openDashboard();
+   await wait(()=>correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-overview=pending] li bdi')?.textContent==='موضوع صدور خام'"),'Draft letter appears on the dashboard');
+   assert.ok(await correspondent.executeJavaScript("document.querySelector('[data-metric=drafts] .dmc-dashboard-count').textContent===new Intl.NumberFormat('fa-IR').format(1)"));
+   assert.ok(await correspondent.executeJavaScript("document.querySelector('[data-overview=templates]').textContent.includes('ci-template')"),'Newly registered template appears on the dashboard');
    const modified=Buffer.from(legacyLib('docx').buildDocx({...doc,blocks:[{t:'p',runs:[{text:'Native editor changed raw copy'}]}]}));fs.writeFileSync(managerPath,modified);
    const out=await call('managerFinish',{id:start.draft.id});assert.ok(out.ok,JSON.stringify(out));assert.equal(out.entry.title,'موضوع صدور خام');assert.deepEqual(fs.readFileSync(out.path),modified);assert.deepEqual(fs.readFileSync(wordTemplateFile),wordTemplate);
    assert.ok((await call('archiveList')).some(x=>x.id===out.entry.id));
+   await openDashboard();
+   await wait(()=>correspondent.executeJavaScript("document.querySelector('[data-overview=issued]')?.textContent.includes('موضوع صدور خام')&&!document.querySelector('[data-overview=pending] li')"),'Issued letter replaces its draft on the dashboard');
    const second=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});assert.ok(second.ok);
    fs.writeFileSync(managerPath,modified);const next=await call('managerFinish',{id:second.draft.id});assert.ok(next.ok&&next.path!==out.path);assert.deepEqual(fs.readFileSync(out.path),modified);
    // Simulate the index write being interrupted after the archive commit. The
@@ -396,7 +409,7 @@ async function verifyTakeoffShell(win,host){
     assert.deepEqual(next,{ok:true,dataUrl:thumbImage,cached:true});
    }
   }finally{engine.officeTemplatePdf=originalPdf;engine.pageImage=originalPageImage}
-  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  await openMinutesLibrary();
   await correspondent.executeJavaScript("[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='بازخوانی کتابخانه').click();void 0");
   const previewFrames=JSON.stringify(thumbTemplates.map(template=>template.id));
   const aligned=await wait(()=>correspondent.executeJavaScript("(()=>{const cards="+previewFrames+".map(id=>document.querySelector('#dm-correspondence-manager [data-template=\"'+id+'\"]')); if(cards.some(el=>!el?.querySelector('img')))return null;return cards.map(el=>{const bounds=el.getBoundingClientRect();return {offset:bounds.top-el.closest('article').getBoundingClientRect().top,height:bounds.height}})})()"),'First-page images on both template types');
@@ -414,23 +427,66 @@ async function verifyTakeoffShell(win,host){
   await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=correspondence]').click()});
   assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-view=correspondence]').getAttribute('aria-expanded')),'false');
   await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=correspondence]').click();document.querySelector('#dm-correspondence-manager [data-view=letter]').click();document.querySelector('#dm-correspondence-manager [data-letter-kind=contractor]').click()});
+  assert.deepEqual(await js(()=>[...document.querySelectorAll('#dm-correspondence-manager [data-destination]')].map(b=>b.dataset.destination)),['library','files']);
+  assert.ok(await js(()=>!document.querySelector('#dm-correspondence-manager #dmc-drop')));
+  await clickDestination('files');
+  assert.ok(await js(()=>{const active=[...document.querySelectorAll('#dm-correspondence-manager .dmc-tabs button.on')];return active.map(b=>b.dataset.key).join('/')==='letter/contractor'}),'Archive opens with the selected letter category');
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-letter-kind=contractor]').click()});
+  await clickDestination('library');
   await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(wordId)+"]')"),'Contractor template visible');
   await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(wordId)+"]').click();void 0");
   assert.ok(await js(()=>{const root=document.querySelector('#dm-correspondence-manager');return root.querySelector('[data-field=subKind]').value==='contractor'&&root.querySelector('[data-field=recipient]').placeholder==='نام شرکت پیمانکار'&&root.querySelector('[data-field=subject]').placeholder.includes('موضوع نامه')&&!root.querySelector('[data-field=chairman]')}));
   await js(()=>{const n=document.querySelector('#dm-correspondence-manager [data-field=subKind]');n.value='consultant';n.dispatchEvent(new Event('change'))});
   assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-field=recipient]').placeholder),'نام مهندسین مشاور');
-  await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=minutes]').click()});
+  await openMinutesLibrary();
   await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(thumbTemplates[0].id)+"]').click();void 0");
   assert.ok(await js(()=>{const r=document.querySelector('#dm-correspondence-manager');return !!r.querySelector('[data-field=chairman]')&&!!r.querySelector('[data-field=timeStart]')&&!r.querySelector('[data-field=subKind]')}));
   await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=tq]').click()});
+  await clickDestination('library');
   await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(staticWord.added[0].id)+"]').click();void 0");
   assert.ok(await js(()=>{const r=document.querySelector('#dm-correspondence-manager');return !!r.querySelector('[data-field=drawingRef]')&&!!r.querySelector('[data-field=discipline]')&&!r.querySelector('[data-field=chairman]')}));
   console.log('INTEGRATION_STAGE contextual metadata fields PASS');
   const originalSettings=await call('getSettings');
   await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=settings]').click()});
-  const dragResult=await js(()=>{const p=document.querySelector('#dm-correspondence-manager [data-pattern=tq]'),palette=p.querySelector('[data-palette-token="مرجع نقشه"]'),row=p.querySelector('.dmc-pattern-row'),dt=new DataTransfer();palette.dispatchEvent(new DragEvent('dragstart',{dataTransfer:dt,bubbles:true}));row.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));return !!row.querySelector('[data-token="مرجع نقشه"]')});
-  assert.ok(dragResult,'Drag metadata button into naming row');
-  await js(()=>{const row=document.querySelector('#dm-correspondence-manager [data-pattern=tq] .dmc-pattern-row'),last=row.querySelector('[data-token="مرجع نقشه"]'),first=row.querySelector('[data-token]'),dt=new DataTransfer();last.dispatchEvent(new DragEvent('dragstart',{dataTransfer:dt,bubbles:true}));first.closest('.dmc-pattern-item').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));return true});
+  const patternBounds=await js(()=>{
+   const p=document.querySelector('#dm-correspondence-manager [data-pattern=tq]');
+   p.scrollIntoView({block:'center'});
+   const point=(el,fx=.5)=>{const r=el.getBoundingClientRect();return {x:r.left+r.width*fx,y:r.top+r.height/2}};
+   const first=p.querySelector('.dmc-pattern-item');
+   return {source:point(p.querySelector('[data-palette-token="مرجع نقشه"]')),end:point(p.querySelector('.dmc-pattern-row'),.03),first:point(first,.9),firstOffset:first.offsetLeft};
+  });
+  correspondent.debugger.attach();
+  const pointer=(type,point)=>correspondent.debugger.sendCommand('Input.dispatchMouseEvent',{type,...point,button:type==='mouseMoved'?'none':'left',buttons:type==='mouseReleased'?0:1,clickCount:type==='mouseMoved'?0:1});
+  try{
+   await pointer('mousePressed',patternBounds.source);
+   await pointer('mouseMoved',patternBounds.first);
+   const hover=await wait(()=>js(()=>{
+    const ghost=document.querySelector('.dmc-pattern-ghost'),slot=document.querySelector('[data-pattern=tq] .dmc-pattern-slot:first-child');
+    return ghost&&slot?{x:ghost.getBoundingClientRect().left,y:ghost.getBoundingClientRect().top,next:slot.nextElementSibling?.dataset.index,offset:slot.nextElementSibling?.offsetLeft}:null
+   }),'Pointer-driven drag ghost and a gap before the first button');
+   assert.equal(hover.next,'0');
+   assert.ok(hover.offset<patternBounds.firstOffset,'Existing buttons make room before release');
+   await pointer('mouseMoved',patternBounds.end);
+   await wait(()=>js(()=>document.querySelector('[data-pattern=tq] .dmc-pattern-slot:last-child')&&document.querySelector('.dmc-pattern-ghost').getBoundingClientRect().left!==0),'Gap follows the mouse to the end');
+   const moved=await js(()=>{const r=document.querySelector('.dmc-pattern-ghost').getBoundingClientRect();return {x:r.left,y:r.top}});
+   assert.notDeepEqual(moved,{x:hover.x,y:hover.y});
+   await pointer('mouseReleased',patternBounds.end);
+   const reorder=await wait(()=>js(()=>{
+    const el=document.querySelector('[data-pattern=tq] [data-token="مرجع نقشه"]');
+    if(!el)return null;
+    const r=el.getBoundingClientRect();
+    return {x:r.left+r.width/2,y:r.top+r.height/2}
+   }),'Metadata button added to the naming row');
+   await pointer('mousePressed',reorder);
+   await pointer('mouseMoved',patternBounds.first);
+   await pointer('mouseReleased',patternBounds.first);
+   await pointer('mousePressed',patternBounds.source);
+   await pointer('mouseMoved',patternBounds.end);
+   await pointer('mouseMoved',patternBounds.source);
+   await pointer('mouseReleased',patternBounds.source);
+   assert.equal(await js(()=>document.querySelectorAll('[data-pattern=tq] .dmc-pattern-row [data-token="مرجع نقشه"]').length),1,'Dropping back outside the row adds no duplicate');
+   assert.ok(await js(()=>!document.querySelector('.dmc-pattern-ghost, .dmc-pattern-slot')));
+  }finally{correspondent.debugger.detach()}
   assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-pattern=tq] .dmc-pattern-row [data-token]').dataset.token),'مرجع نقشه');
   await js(()=>{[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='ذخیره تنظیمات').click()});
   await wait(async()=> (await call('getSettings')).namePatterns.tq.startsWith('{مرجع نقشه}'),'Reordered naming fields persisted');
