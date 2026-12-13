@@ -19,7 +19,8 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  const lib=name=>require(path.join(root,'lib',name));
  const base=path.join(app.getPath('userData'),'pilot-data','correspondence'),templates=path.join(base,'templates'),output=path.join(base,'exports');
  const settingsFile=path.join(base,'settings.json'),archiveFile=path.join(base,'archive.json'),tplFile=path.join(templates,'index.json'),draftRoot=path.join(base,'external-drafts'),draftIndex=path.join(draftRoot,'index.json');
- let chosenFolder=null,queue=Promise.resolve(),preparedWorkbook=null,preparedDocument=null;const observations=new Map();
+ let chosenFolder=null,queue=Promise.resolve(),thumbnailQueue=Promise.resolve(),preparedWorkbook=null,preparedDocument=null;const observations=new Map();
+ function enqueue(fn){const job=queue.then(fn);queue=job.catch(()=>{});return job}
  async function read(file,fallback){try{const v=JSON.parse(await fs.readFile(file,'utf8'));return v??fallback}catch(e){if(e.code==='ENOENT')return fallback;throw e}}
  async function write(file,value){await fs.mkdir(path.dirname(file),{recursive:true});const tmp=file+'.'+id()+'.tmp';try{await fs.writeFile(tmp,JSON.stringify(value,null,2),'utf8');await fs.rename(tmp,file)}finally{await fs.rm(tmp,{force:true}).catch(()=>{})}}
  async function list(file){const v=await read(file,[]);if(!Array.isArray(v))throw Error('Invalid pilot data');return v}
@@ -218,10 +219,28 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  // Manager path: metadata is exclusively for naming/indexing, never merged into source content.
  async function managerThumb({id:key}={}){
   const t=await findTemplate(key);if(!t||!manager.allowed.includes(t.kind))return error('قالب Office یافت نشد.');
-  if(t.nativeOnly)return error('برای نمایش تصویری این فرمت، یک نسخه بدون ماکرو DOCX یا XLSX وارد کنید.');
-  const bytes=await officeSource(t),hash=digest(bytes),cache=path.join(templates,t.id+'-'+hash+'.thumb.png');
+  const bytes=await readLimited(tplPath(t));
+  const hash=digest(bytes),cache=path.join(templates,t.id+'-'+hash+'.thumb.png');
   try{const saved=await readLimited(cache);validateTemplate(saved,'pdf','png',nativeImage);return {ok:true,dataUrl:'data:image/png;base64,'+saved.toString('base64'),cached:true}}catch(e){if(e.code!=='ENOENT')await fs.rm(cache,{force:true}).catch(()=>{})}
-  try{const pdf=await documentEngine.officePdf(bytes,t.kind),page=await documentEngine.pageImage(pdf,0),png=Buffer.from(page.dataUrl.split(',')[1],'base64');validateTemplate(png,'pdf','png',nativeImage);await fs.writeFile(cache,png,{flag:'wx'}).catch(e=>{if(e.code!=='EEXIST')throw e});return {ok:true,dataUrl:page.dataUrl,cached:false}}catch(e){return error(e.message)}
+  try{
+   let png;
+   try{
+    const pdf=await documentEngine.officeTemplatePdf(bytes,t.kind,t.ext,{zip:lib('zip').zip});
+    const page=await documentEngine.pageImage(pdf,0);
+    png=Buffer.from(page.dataUrl.split(',')[1],'base64');
+   }catch(e){
+    const embedded=documentEngine.embeddedTemplateImage(bytes,t.ext);
+    if(!embedded)throw e;
+    validateTemplate(embedded.bytes,'pdf',embedded.ext,nativeImage);
+    png=nativeImage.createFromBuffer(embedded.bytes).toPNG();
+   }
+   validateTemplate(png,'pdf','png',nativeImage);
+   return await enqueue(async()=>{
+    if(!await findTemplate(key))return error('قالب Office یافت نشد.');
+    await fs.writeFile(cache,png,{flag:'wx'}).catch(e=>{if(e.code!=='EEXIST')throw e});
+    return {ok:true,dataUrl:'data:image/png;base64,'+png.toString('base64'),cached:false};
+   });
+  }catch(e){return {...error(e.message),retryable:e.code==='OFFICE_BUSY'}}
  }
  async function managerStart({templateId,doc}={}){
   if(!docOk(doc)||!String(doc.fields.subject||'').trim())return error('موضوع مکاتبه را برای نام‌گذاری و دسته‌بندی وارد کنید.');
@@ -338,8 +357,13 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  ['tpl:trial',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');const doc={kind:categoryOf(t)==='shared'?'letter':categoryOf(t),subKind:categoryOf(t)==='shared'||categoryOf(t)==='letter'?'internal':null,fields:{org:'شرکت نمونه',subject:'آزمایش قالب',number:'TEST-01',date:'۱۴۰۵/۰۹/۱۹',recipient:'گیرنده نمونه',sender:'امضا نمونه',project:'پروژه نمونه'},blocks:[{t:'p',runs:[{text:'این متن آزمایشی برای کنترل محل اطلاعات و چیدمان قالب است.'}]}]};return exportRun({doc,format:t.kind,templateId:t.id,forceDialog:true,trial:true})}],
  ['export:run',exportRun],['export:preview-workbook',previewWorkbook],['tpl:list',async()=>({list:await list(tplFile),limit:100,capabilities})],['tpl:pick',pickTemplates],['tpl:addBytes',addTemplateBytes],['tpl:addPaths',unavailable],['tpl:remove',p=>mutateTemplate(p,'remove')],['tpl:rename',p=>mutateTemplate(p,'rename')],['tpl:setPad',p=>mutateTemplate(p,'pad')],['tpl:open',unavailable],['tpl:thumb',async ({id:key}={})=>{try{const t=await findTemplate(key),dataUrl=t?.kind==='pdf'?await background(t):null;return dataUrl?{ok:true,dataUrl}:{ok:false}}catch(e){return error(e.message)}}]
  ]);
- // Serialize mutating operations; no parallel JSON writes or multiple PDF workers.
- const wrapped=new Map([...handlers].map(([key,fn])=>[key,payload=>{const job=queue.then(()=>fn(payload));queue=job.catch(()=>{});return job}]));
+ // Slow previews must not hold up the library or mutate it after deletion.
+ const wrapped=new Map([...handlers].map(([key,fn])=>[key,payload=>{
+  if(key!=='manager:thumb')return enqueue(()=>fn(payload));
+  const job=thumbnailQueue.then(()=>fn(payload));
+  thumbnailQueue=job.catch(()=>{});
+  return job;
+ }]));
  let pending=false,stopped=false;const timer=watch&&process.platform==='win32'?setInterval(()=>{if(stopped||pending||win.isDestroyed())return;pending=true;const job=queue.then(async()=>{if(stopped)return;const r=await managerPoll();notices.push(...r.issued);if(notices.length>100)notices.splice(0,notices.length-100)});queue=job.catch(()=>{});job.catch(()=>{}).finally(()=>{pending=false})},3000):null;timer?.unref();wrapped.dispose=()=>{stopped=true;if(timer)clearInterval(timer)};return wrapped;
 }
 module.exports={correspondenceHandlers,docOk};

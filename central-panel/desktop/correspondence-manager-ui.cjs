@@ -16,8 +16,9 @@ function installManager(){
  .dmc-bar,.dmc-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}.dmc-card{background:var(--dm-surface);border:1px solid var(--dm-border);border-radius:12px;padding:16px;min-width:0}.dmc-card h3{margin:0 0 8px;font-size:15px}
  .dmc-primary{background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast,#fff)!important;border-color:transparent!important;font-weight:700}
  .dmc-muted{color:var(--dm-muted);font-size:12px;line-height:1.7}.dmc-status{min-height:25px;font-size:13px;color:var(--dm-muted);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.dmc-status.err{color:var(--dm-danger)}
- .dmc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}.dmc-template{display:flex;flex-direction:column;gap:8px}.dmc-template h3{overflow-wrap:anywhere}
- .dmc-thumb{height:190px;display:grid;place-items:center;overflow:hidden;background:var(--dm-bg);border:1px solid var(--dm-border);border-radius:8px;cursor:pointer}.dmc-thumb img{width:100%;height:100%;object-fit:contain;background:#fff}.dmc-thumb span{font-size:12px;color:var(--dm-muted);padding:12px;text-align:center}
+ .dmc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}.dmc-template{display:flex;flex-direction:column;gap:8px}.dmc-template h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25;overflow:hidden;overflow-wrap:anywhere;margin:0}
+ .dmc-template-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex:0 0 58px;overflow:hidden}.dmc-template-head>div{min-width:0}.dmc-template-head .dmc-muted{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dmc .dmc-remove{color:var(--dm-danger);padding:5px 8px;flex-shrink:0}
+ .dmc-thumb{height:190px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden;background:var(--dm-bg);border:1px solid var(--dm-border);border-radius:8px;cursor:pointer}.dmc-thumb img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;background:#fff}.dmc-template>.dmc-thumb{flex:0 0 190px}.dmc-template>.dmc-thumb img{object-position:center top}.dmc-thumb span{font-size:12px;color:var(--dm-muted);padding:12px;text-align:center;overflow-wrap:anywhere}
  .dmc-drop{border:2px dashed var(--dm-control-border,var(--dm-border));border-radius:12px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:15px;margin:12px 0}.dmc-drop.over{background:var(--dm-accent-soft)}
  .dmc-detail{display:grid;grid-template-columns:minmax(220px,1fr) minmax(260px,1.1fr);gap:16px}.dmc-detail-preview{min-height:380px;height:min(68vh,650px)}.dmc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dmc-fields label,.dmc-settings label{display:flex;flex-direction:column;gap:5px;font-size:12px}.dmc-wide{grid-column:1/-1}
  .dmc-file{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--dm-border)}.dmc-file strong{display:block;overflow-wrap:anywhere}.dmc-file-info{flex:1;min-width:180px}
@@ -28,7 +29,7 @@ function installManager(){
  const nav=make('aside',undefined,'dmc-nav'),main=make('section',undefined,'dmc-main');root.append(nav,main);
  nav.append(make('h2','مکاتبه‌گر'),make('p','دستیار مدیریت مکاتبات'));
  let view='minutes',category='minutes',selected=null,templates=[],archive=[],drafts=[],prefs=null,search='',fileCategory='all',templateFormat='all',archiveSearch='',epoch=0,thumbEpoch=0,working=false,polling=false,aiInput='',aiOutput='';
- const thumbs=new Map(),metadata=new Map(),buttons=new Map(),status=make('div','','dmc-status');
+ const thumbs=new Map(),pendingThumbs=new Map(),thumbRetries=new Map(),metadata=new Map(),buttons=new Map(),status=make('div','','dmc-status');
  const text=(s,err=false)=>{status.textContent=String(s||'');status.classList.toggle('err',err)};
  const button=(label,fn,primary=false)=>{const b=make('button',label,primary?'dmc-primary':'');b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){text(e.message,true)}finally{b.disabled=false}};return b};
  function requireOk(r){if(!r?.ok)throw Error(r?.error||'عملیات انجام نشد.');return r}
@@ -47,9 +48,78 @@ function installManager(){
  }
  function dropArea(){const d=make('div',undefined,'dmc-drop');d.id='dmc-drop';d.append(make('strong','فرمت خودت را در اینجا بنداز'),make('span','Word و Excel · قالب خام، بدون نیاز به نشانه‌گذاری','dmc-muted'));const bar=make('div',undefined,'dmc-bar');bar.append(button('انتخاب Word',()=>upload('docx')),button('انتخاب Excel',()=>upload('xlsx')));d.append(bar);d.ondragover=e=>{e.preventDefault();d.classList.add('over')};d.ondragleave=()=>d.classList.remove('over');d.ondrop=e=>{e.preventDefault();e.stopPropagation();d.classList.remove('over');upload(null,[...e.dataTransfer.files]).catch(e=>text(e.message,true))};return d}
  function putThumb(box,result){box.replaceChildren();if(result?.ok){const img=make('img');img.alt='تصویر واقعی صفحه اول قالب';img.src=result.dataUrl;box.append(img)}else box.append(make('span',result?.error||'در انتظار پیش‌نمایش واقعی Office'))}
- async function thumbOne(t,box,force=false){if(!force&&thumbs.has(t.id)){putThumb(box,thumbs.get(t.id));return}box.replaceChildren(make('span','در حال ساخت تصویر صفحه اول…'));let r;try{r=await api.managerThumb({id:t.id})}catch(e){r={ok:false,error:e.message}}thumbs.set(t.id,r);if(box.isConnected)putThumb(box,r)}
+ async function thumbOne(t,box,force=false){
+  if(!force&&thumbs.has(t.id)){putThumb(box,thumbs.get(t.id));return}
+  box.replaceChildren(make('span','در حال ساخت تصویر صفحه اول…'));
+  let pending=pendingThumbs.get(t.id);
+  if(!pending){
+   pending=api.managerThumb({id:t.id}).catch(e=>({ok:false,error:e.message})).finally(()=>pendingThumbs.delete(t.id));
+   pendingThumbs.set(t.id,pending);
+  }
+  const result=await pending;
+  if(templates.some(template=>template.id===t.id))thumbs.set(t.id,result);
+  if(!result?.retryable)thumbRetries.delete(t.id);
+  if(box.isConnected)putThumb(box,result);
+ }
+ async function retryThumbnails(immediate=false){
+  if(document.hidden)return;
+  for(const box of main.querySelectorAll('.dmc-thumb[data-template]')){
+   const id=box.dataset.template;
+   if(!box.isConnected||!thumbs.get(id)?.retryable||pendingThumbs.has(id))continue;
+   const retry=thumbRetries.get(id)||{count:0,next:0};
+   if(!immediate&&(retry.count>=3||retry.next>Date.now()))continue;
+   const template=templates.find(t=>t.id===id);
+   if(template){
+    const count=retry.count+1;
+    thumbRetries.set(id,{count,next:Date.now()+4000*count});
+    await thumbOne(template,box,true);
+   }
+  }
+ }
  function selectTemplate(t){selected=t;view=t.category==='shared'?(labels[category]&&category!=='shared'?category:'minutes'):t.category;category=view;render()}
- function cards(){const grid=make('div',undefined,'dmc-grid'),jobs=[];for(const t of filtered()){const card=make('article',undefined,'dmc-card dmc-template'),pic=make('div',undefined,'dmc-thumb');pic.dataset.template=t.id;pic.onclick=()=>selectTemplate(t);pic.tabIndex=0;pic.setAttribute('role','button');pic.setAttribute('aria-label','انتخاب '+t.name);pic.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectTemplate(t)}};putThumb(pic,thumbs.get(t.id));if(!thumbs.has(t.id))jobs.push([t,pic]);card.append(pic,make('h3',t.name),make('span',t.ext.toUpperCase()+' · '+labels[t.category||'shared'],'dmc-muted'),button('انتخاب قالب',()=>selectTemplate(t),true));if(view==='library'){const bar=make('div',undefined,'dmc-bar');bar.append(button('تکثیر',async()=>{requireOk(await api.tplDuplicate({id:t.id}));await refresh();render()}),button('تغییر نام',async()=>{const existing=card.querySelector('.dmc-rename');if(existing){existing.remove();return}const form=make('div',undefined,'dmc-rename dmc-bar'),name=input('نام قالب',t.name);form.append(name,button('ذخیره نام',async()=>{if(!name.value.trim())return;requireOk(await api.tplRename({id:t.id,name:name.value.trim()}));await refresh();render()},true),button('انصراف',()=>form.remove()));card.append(form);name.focus()}),button('حذف',async()=>{if(confirm('قالب خام از کتابخانه حذف شود؟ فایل‌های صادرشده باقی می‌مانند.')){requireOk(await api.tplRemove({id:t.id}));thumbs.delete(t.id);await refresh();render()}}));card.append(bar)}grid.append(card)}if(!grid.children.length)grid.append(make('p','قالبی در این بخش وجود ندارد.','dmc-muted'));main.append(grid);
+ function removeButton(template){
+  const remove=button('حذف',async()=>{
+   if(!confirm('قالب «'+template.name+'» از کتابخانه حذف شود؟ فایل اصلی و نسخه‌های صادرشده محفوظ می‌مانند.'))return;
+   requireOk(await api.tplRemove({id:template.id}));
+   thumbs.delete(template.id);
+   thumbRetries.delete(template.id);
+   await refresh();
+   render();
+   text('قالب «'+template.name+'» از کتابخانه حذف شد.');
+  });
+  remove.classList.add('dmc-remove');
+  remove.setAttribute('aria-label','حذف قالب '+template.name);
+  return remove;
+ }
+ function cards(){
+  const grid=make('div',undefined,'dmc-grid'),jobs=[];
+  for(const t of filtered()){
+   const card=make('article',undefined,'dmc-card dmc-template'),pic=make('div',undefined,'dmc-thumb');
+   const head=make('div',undefined,'dmc-template-head'),info=make('div');
+   const name=make('h3',t.name);name.title=t.name;
+   info.append(name,make('span',t.ext.toUpperCase()+' · '+labels[t.category||'shared'],'dmc-muted'));
+   head.append(info,removeButton(t));
+   pic.dataset.template=t.id;pic.onclick=()=>selectTemplate(t);pic.tabIndex=0;
+   pic.setAttribute('role','button');pic.setAttribute('aria-label','انتخاب '+t.name);
+   pic.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectTemplate(t)}};
+   putThumb(pic,thumbs.get(t.id));
+   if(!thumbs.has(t.id))jobs.push([t,pic]);
+   card.append(head,pic,button('انتخاب قالب',()=>selectTemplate(t),true));
+   if(view==='library'){
+    const bar=make('div',undefined,'dmc-bar');
+    bar.append(button('تکثیر',async()=>{requireOk(await api.tplDuplicate({id:t.id}));await refresh();render()}),button('تغییر نام',async()=>{
+     const existing=card.querySelector('.dmc-rename');
+     if(existing){existing.remove();return}
+     const form=make('div',undefined,'dmc-rename dmc-bar'),name=input('نام قالب',t.name);
+     form.append(name,button('ذخیره نام',async()=>{if(!name.value.trim())return;requireOk(await api.tplRename({id:t.id,name:name.value.trim()}));await refresh();render()},true),button('انصراف',()=>form.remove()));
+     card.append(form);name.focus();
+    }));
+    card.append(bar);
+   }
+   grid.append(card);
+  }
+  if(!grid.children.length)grid.append(make('p','قالبی در این بخش وجود ندارد.','dmc-muted'));
+  main.append(grid);
   const ticket=++thumbEpoch;void(async()=>{for(const [t,box] of jobs){if(ticket!==thumbEpoch||!box.isConnected)break;await thumbOne(t,box)}})();
  }
  function documentMeta(t){const k=category+':'+t.id;if(!metadata.has(k))metadata.set(k,{subject:'',number:'',date:new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),project:'',recipient:'',discipline:'',place:'',org:prefs?.org||'',sender:prefs?.sender||'',recipientAttn:'',priority:'',subKind:'internal'});return metadata.get(k)}
@@ -64,7 +134,7 @@ function installManager(){
  document.addEventListener('dragover',e=>{if(e.dataTransfer?.types?.includes('Files'))e.preventDefault()},true);
  document.addEventListener('drop',e=>{if(e.dataTransfer?.files?.length&&!root.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}},true);
  const poll=async()=>{if(polling||working||!drafts.some(d=>d.managed))return;polling=true;try{const r=await api.managerPoll();if(r?.issued?.length){await refresh();if(view==='drafts'||view==='files')render();text(r.issued.length+' فایل به‌صورت خودکار صادر و بایگانی شد.')}else if(view==='drafts'&&r?.status?.some(s=>s.error))text(r.status.find(s=>s.error).error,true)}catch(e){if(view==='drafts')text(e.message,true)}finally{polling=false}};
- setInterval(poll,3000);window.addEventListener('focus',poll);
+ setInterval(()=>{void poll();void retryThumbnails()},3000);window.addEventListener('focus',poll);window.addEventListener('focus',()=>retryThumbnails(true));
  render();void refresh().then(()=>render()).catch(e=>text(e.message,true));
 }
 function correspondenceRendererScript(){return '('+installManager.toString()+')();'}

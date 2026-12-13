@@ -5,6 +5,7 @@ import {createRequire} from 'node:module';
 import {PDFDocument,StandardFonts,rgb,degrees} from 'pdf-lib';
 import engine from '../desktop/correspondence-document-engine.cjs';
 import design from '../desktop/correspondence-template-design.cjs';
+import {readOfficeZip} from '../desktop/office-font.cjs';
 const require=createRequire(import.meta.url);
 const {zip}=require('../../8-مکاتبه گر/مکاتبه گر (ویندوز)/resources/app/lib/zip.js');
 const pack=parts=>zip(Object.entries({'[Content_Types].xml':'<Types/>',...parts}).map(([name,text])=>({name,data:Buffer.from(text)})));
@@ -33,6 +34,77 @@ test('native Office adapter copies exact bytes, blocks active content and remove
  assert.throws(()=>engine.officeSafety(pack({'word/document.xml':'<doc/>','word/vbaProject.bin':'x'})),/فعال|ماکرو/);
  assert.throws(()=>engine.officeSafety(pack({'word/_rels/document.xml.rels':'<Relationships><Relationship TargetMode="External" Type="http://x/image"/></Relationships>'})),/ارجاع خارجی/);
  await assert.rejects(()=>engine.officePdf(bytes,'docx',{platform:'linux'}),/ویندوز/);
+});
+
+test('Office preview verifies a new process before touching Word or Excel when nearby documents are open',async()=>{
+ const bytes=pack({'xl/workbook.xml':'<workbook/>'}),pdf=await fixture();
+ await engine.officePdf(bytes,'xlsx',{platform:'win32',execute:async(_exe,args,{env})=>{
+  const script=Buffer.from(args.at(-1),'base64').toString('utf16le');
+  assert.match(script,/\$before=@\(SessionOfficeIds\)/);
+  assert.match(script,/GetWindowThreadProcessId/);
+  assert.match(script,/ConfirmNewOffice \$fresh \$seed\.ActiveWindow\.Hwnd/);
+  assert.match(script,/ConfirmNewOffice \$fresh \$a\.Hwnd/);
+  assert.match(script,/\$remaining -eq 0 -and !\$a\.Visible -and !\$a\.UserControl/);
+  assert.doesNotMatch(script,/Stop-Process|GetActiveObject/);
+  await fs.writeFile(env.DM_OFFICE_OUTPUT,pdf);
+ }});
+});
+
+test('legacy DOC uses the isolated converter and never renders the converted macro part',async()=>{
+ const original=Buffer.alloc(512);
+ Buffer.from('d0cf11e0a1b11ae1','hex').copy(original);
+ Buffer.from('WordDocument\0','utf16le').copy(original,128);
+ const pdf=await fixture();
+ for(const active of [false,true]){
+  const parts={'word/document.xml':'<document/>'};
+  if(active)parts['word/vbaProject.bin']='unsafe';
+  const docx=pack(parts);
+  const inputs=[];
+  const output=await engine.officeTemplatePdf(original,'docx','doc',{
+   zip,
+   platform:'win32',
+   locate:async()=>'/installed/Word/WINWORD.EXE',
+   execute:async(exe,args,options)=>{
+    if(exe.endsWith('Wordconv.exe')){
+     assert.deepEqual(args.slice(0,2),['-oice','-nme']);
+     inputs.push(args[2]);
+     assert.deepEqual(await fs.readFile(args[2]),original);
+     await fs.writeFile(args[3],docx);
+    }else{
+     inputs.push(options.env.DM_OFFICE_INPUT);
+     const rendered=await fs.readFile(options.env.DM_OFFICE_INPUT);
+     if(!active)assert.deepEqual(rendered,docx);
+     assert.ok(!readOfficeZip(rendered).some(part=>part.name.endsWith('vbaProject.bin')));
+     await fs.writeFile(options.env.DM_OFFICE_OUTPUT,pdf);
+    }
+   }
+  });
+  assert.deepEqual(output,pdf);
+  assert.equal(inputs.length,2);
+  for(const file of inputs)await assert.rejects(fs.stat(file),{code:'ENOENT'});
+ }
+});
+
+test('linked XLSX preserves the cached values, print area and layout in a passive preview copy',async()=>{
+ const bytes=pack({
+  'xl/workbook.xml':'<workbook><definedNames><definedName name="_xlnm.Print_Area">Sheet1!$A$1:$F$20</definedName><definedName name="unsafe">[1]Other!A1</definedName></definedNames><externalReferences/></workbook>',
+  'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId7" Type="http://example.test/externalLink" Target="externalLinks/externalLink1.xml"/></Relationships>',
+  'xl/externalLinks/externalLink1.xml':'<externalLink/>',
+  'xl/embeddings/oleObject1.bin':'fixture, not executable',
+  'xl/worksheets/sheet1.xml':'<worksheet><sheetData><row r="1"><c r="A1" s="1"><f>[1]Data!B5</f><v>42</v></c></row></sheetData><mergeCells><mergeCell ref="A2:C2"/></mergeCells><oleObjects/></worksheet>'
+ });
+ const original=Buffer.from(bytes),pdf=await fixture();
+ await engine.officeTemplatePdf(bytes,'xlsx','xlsx',{platform:'win32',zip,execute:async(_exe,_args,{env})=>{
+  const copy=await fs.readFile(env.DM_OFFICE_INPUT),parts=new Map(readOfficeZip(copy).map(part=>[part.name,part.data.toString()]));
+  assert.ok(![...parts.keys()].some(name=>/externalLinks|embeddings/.test(name)));
+  assert.match(parts.get('xl/workbook.xml'),/Print_Area/);
+  assert.doesNotMatch(parts.get('xl/workbook.xml'),/externalReferences|name="unsafe"/);
+  assert.match(parts.get('xl/worksheets/sheet1.xml'),/<c r="A1" s="1"><v>42<\/v><\/c>/);
+  assert.match(parts.get('xl/worksheets/sheet1.xml'),/ref="A2:C2"/);
+  assert.doesNotMatch(parts.get('xl/worksheets/sheet1.xml'),/<f>|oleObjects/);
+  await fs.writeFile(env.DM_OFFICE_OUTPUT,pdf);
+ }});
+ assert.deepEqual(bytes,original);
 });
 
 test('PDF with metadata-only regions cannot silently drop the main text',async()=>{const bytes=await fixture();const config=design.settings('pdf',{regions:[{field:'موضوع',page:0,x:.1,y:.1,w:.5,h:.1}]});await assert.rejects(()=>engine.overlayPdf(bytes,config,{'متن':'Actual content'},()=>{}),/محل متن/)});

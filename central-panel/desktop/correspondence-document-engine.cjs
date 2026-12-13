@@ -2,8 +2,13 @@
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),{execFile}=require('node:child_process');
 const {readOfficeZip}=require('./office-font.cjs');
 const {PDFDocument,PDFName}=require('pdf-lib');
-const {rasterizePdf}=require('./correspondence-templates.cjs');
+const {rasterizePdf,validateTemplate,normalizeOfficeTemplate}=require('./correspondence-templates.cjs');
+const {locateOffice}=require('./correspondence-manager.cjs');
+const {previewCopy,checkPassiveOffice,legacyWordTemplateCopy}=require('./correspondence-preview-copy.cjs');
 const MAX=32*1024*1024,MAX_PAGES=200;
+const packageExtensions=new Set(['docx','dotx','docm','dotm','xlsx','xltx','xlsm','xltm']);
+const passiveExtensions=new Set(['rtf','odt','ott','ods','ots']);
+const officeJobs=new Map();
 function officeSafety(bytes){
  const entries=readOfficeZip(bytes);
  for(const e of entries){
@@ -15,29 +20,69 @@ function officeSafety(bytes){
 const ps=String.raw`
 $ErrorActionPreference='Stop'
 $kind=$env:DM_OFFICE_KIND
+$firstPage=$env:DM_OFFICE_FIRST_PAGE -eq '1'
 $proc=if($kind -eq 'docx'){'WINWORD'}else{'EXCEL'}
 $sid=[Diagnostics.Process]::GetCurrentProcess().SessionId
-if(@(Get-Process -Name $proc -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid}).Count -gt 0){throw 'OFFICE_BUSY: close the application before automatic preview'}
-$a=$null;$d=$null;$owned=$false
+function SessionOfficeIds {
+ Get-Process -Name $proc -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid} | Select-Object -ExpandProperty Id
+}
+$before=@(SessionOfficeIds)
+if($before.Count){
+ Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class PreviewOfficeWindow {
+ [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+}
+'@
+}
+function ConfirmNewOffice([int[]]$fresh,[int]$handle){
+ [uint32]$owner=0
+ [void][PreviewOfficeWindow]::GetWindowThreadProcessId([IntPtr]$handle,[ref]$owner)
+ if(!$owner -or $owner -notin $fresh){throw 'OFFICE_BUSY: cannot verify separate preview process'}
+}
+$a=$null;$d=$null;$seed=$null;$owned=$false
 try {
+ $a=if($kind -eq 'docx'){New-Object -ComObject Word.Application}else{New-Object -ComObject Excel.Application}
+ $count=if($kind -eq 'docx'){$a.Documents.Count}else{$a.Workbooks.Count}
+ if($a.Visible -or $a.UserControl -or $count -ne 0 -or $a.ProtectedViewWindows.Count -ne 0){throw 'OFFICE_BUSY: existing Office session'}
+ $fresh=@(SessionOfficeIds | Where-Object {$_ -notin $before})
+ if($fresh.Count -ne 1){throw 'OFFICE_BUSY: cannot identify a new preview process'}
+ if($before.Count -and $kind -eq 'docx'){
+  # Word exposes a document window handle rather than Application.Hwnd.
+  # Open only an application-owned, plain RTF to identify the COM instance.
+  $seedPath=[IO.Path]::Combine([IO.Path]::GetDirectoryName($env:DM_OFFICE_INPUT),'owner-check.rtf')
+  [IO.File]::WriteAllText($seedPath,'{\rtf1\ansi Preview}')
+  $seed=$a.Documents.Open($seedPath,$false,$true,$false)
+  ConfirmNewOffice $fresh $seed.ActiveWindow.Hwnd
+  $seed.Close(0)
+  [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($seed)
+  $seed=$null
+ }elseif($before.Count){
+  ConfirmNewOffice $fresh $a.Hwnd
+ }
+ $owned=$true
  if($kind -eq 'docx'){
-  $a=New-Object -ComObject Word.Application
-  if($a.Documents.Count -ne 0){throw 'OFFICE_BUSY: existing documents'}
-  $owned=$true
   $a.AutomationSecurity=3;$a.DisplayAlerts=0;$a.Visible=$false
   $d=$a.Documents.Open($env:DM_OFFICE_INPUT,$false,$true,$false)
-  $d.ExportAsFixedFormat($env:DM_OFFICE_OUTPUT,17,$false,0)
+  if($firstPage){$d.ExportAsFixedFormat($env:DM_OFFICE_OUTPUT,17,$false,0,3,1,1)}
+  else{$d.ExportAsFixedFormat($env:DM_OFFICE_OUTPUT,17,$false,0)}
  }else{
-  $a=New-Object -ComObject Excel.Application
-  if($a.Workbooks.Count -ne 0){throw 'OFFICE_BUSY: existing workbooks'}
-  $owned=$true
   $a.AutomationSecurity=3;$a.DisplayAlerts=$false;$a.EnableEvents=$false;$a.Visible=$false
   $d=$a.Workbooks.Open($env:DM_OFFICE_INPUT,0,$true)
-  $d.ExportAsFixedFormat(0,$env:DM_OFFICE_OUTPUT,0,$true,$false)
+  if($firstPage){$d.ExportAsFixedFormat(0,$env:DM_OFFICE_OUTPUT,0,$true,$false,1,1,$false)}
+  else{$d.ExportAsFixedFormat(0,$env:DM_OFFICE_OUTPUT,0,$true,$false)}
  }
 }finally{
+ if($seed){try{$seed.Close(0)}catch{};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($seed)}catch{}}
  if($d){try{if($kind -eq 'docx'){$d.Close(0)}else{$d.Close($false)}}catch{};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($d)}catch{}}
- if($a){if($owned){try{$a.Quit()}catch{}};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($a)}catch{}}
+ if($a){
+  if($owned){try{
+   $remaining=if($kind -eq 'docx'){$a.Documents.Count}else{$a.Workbooks.Count}
+   if($remaining -eq 0 -and !$a.Visible -and !$a.UserControl -and $a.ProtectedViewWindows.Count -eq 0){$a.Quit()}
+  }catch{}}
+  try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($a)}catch{}
+ }
  [GC]::Collect();[GC]::WaitForPendingFinalizers()
 }
 `;
@@ -48,18 +93,81 @@ async function loadPdf(bytes){
  const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});if(doc.getPageCount()<1||doc.getPageCount()>MAX_PAGES)throw Error('پیش‌نمایش حداکثر ۲۰۰ صفحه را پشتیبانی می‌کند.');
  return doc;
 }
-async function officePdf(bytes,format,{platform=process.platform,execute=run}={}){
+async function officePdf(bytes,format,{platform=process.platform,execute=run,firstPage=false}={}){
  if(!['docx','xlsx'].includes(format))throw Error('نوع سند نامعتبر.');
  if(platform!=='win32')throw Error('پیش‌نمایش واقعی Office به Word یا Excel نصب‌شده در ویندوز نیاز دارد.');
  officeSafety(bytes);
+ return nativePdf(bytes,format,format,execute,firstPage);
+}
+function nativePdf(bytes,format,ext,execute,firstPage){
+ const render=()=>renderNativePdf(bytes,format,ext,execute,firstPage);
+ const job=(officeJobs.get(format)||Promise.resolve()).then(render);
+ const settled=job.catch(()=>{});
+ officeJobs.set(format,settled);
+ void settled.then(()=>{if(officeJobs.get(format)===settled)officeJobs.delete(format)});
+ return job;
+}
+async function renderNativePdf(bytes,format,ext,execute,firstPage){
  return withTemp(async dir=>{
-  const input=path.join(dir,'document.'+format),output=path.join(dir,'preview.pdf');await fs.writeFile(input,bytes,{flag:'wx'});
+  const input=path.join(dir,'document.'+ext),output=path.join(dir,'preview.pdf');await fs.writeFile(input,bytes,{flag:'wx'});
   const exe=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-  try{await execute(exe,['-NoLogo','-NoProfile','-NonInteractive','-STA','-EncodedCommand',Buffer.from(ps,'utf16le').toString('base64')],{windowsHide:true,timeout:60000,maxBuffer:128*1024,env:{...process.env,DM_OFFICE_KIND:format,DM_OFFICE_INPUT:input,DM_OFFICE_OUTPUT:output}})}
-  catch(e){throw Error(/OFFICE_BUSY/.test(e.message)?'برای پیش‌نمایش واقعی، ابتدا برنامه Word یا Excel مربوطه را ببندید.':'تولید پیش‌نمایش توسط Office ناموفق بود. نصب، فعال بودن و دسترسی برنامه را بررسی کنید. ('+e.message.slice(0,160)+')')}
+  try{await execute(exe,['-NoLogo','-NoProfile','-NonInteractive','-STA','-EncodedCommand',Buffer.from(ps,'utf16le').toString('base64')],{windowsHide:true,timeout:60000,maxBuffer:128*1024,env:{...process.env,DM_OFFICE_KIND:format,DM_OFFICE_INPUT:input,DM_OFFICE_OUTPUT:output,DM_OFFICE_FIRST_PAGE:firstPage?'1':'0'}})}
+  catch(e){
+   if(/OFFICE_BUSY/.test(e.message))throw Object.assign(Error('نمونهٔ جداگانهٔ Office برای ساخت تصویر آماده نشد. دوباره تلاش کنید.'),{code:'OFFICE_BUSY'});
+   throw Error('تولید پیش‌نمایش توسط Office ناموفق بود. نصب، فعال بودن و دسترسی برنامه را بررسی کنید. ('+e.message.slice(0,160)+')');
+  }
   const stat=await fs.stat(output);if(!stat.isFile()||stat.size>MAX)throw Error('حجم پیش‌نمایش بیش از حد مجاز است.');
   const pdf=await fs.readFile(output);await loadPdf(pdf);return pdf;
  });
+}
+async function convertOffice(bytes,kind,ext,{locate,execute}){
+ const office=await locate(kind);
+ const word=kind==='docx';
+ const converter=path.join(path.dirname(office),word?'Wordconv.exe':'excelcnv.exe');
+ const flags=word?['-oice','-nme']:['-nme','-oice'];
+ const binaryDocument=ext==='dot'?legacyWordTemplateCopy(bytes):null;
+ return withTemp(async dir=>{
+  const input=path.join(dir,'template.'+(binaryDocument?'doc':ext)),converted=path.join(dir,'converted.'+kind);
+  await fs.writeFile(input,binaryDocument||bytes,{flag:'wx'});
+  try{
+   await execute(converter,[...flags,input,converted],{windowsHide:true,timeout:30000,maxBuffer:64*1024});
+   const stat=await fs.stat(converted);
+   if(!stat.isFile()||!stat.size||stat.size>MAX)throw Error('Invalid converted package');
+   const copy=await fs.readFile(converted);
+   validateTemplate(copy,kind,kind);
+   return copy;
+  }catch{
+   throw Error('نسخه نصب‌شده Office نتوانست برای '+ext.toUpperCase()+' تصویر صفحهٔ اول بسازد.');
+  }
+ });
+}
+async function officeTemplatePdf(bytes,kind,ext,{zip,platform=process.platform,locate=locateOffice,execute=run}={}){
+ if(!['docx','xlsx'].includes(kind))throw Error('نوع قالب Office نامعتبر است.');
+ if(platform!=='win32')throw Error('پیش‌نمایش واقعی Office به Word یا Excel نصب‌شده در ویندوز نیاز دارد.');
+ const template=validateTemplate(bytes,kind,ext);
+ if(passiveExtensions.has(ext)){
+  checkPassiveOffice(bytes,ext);
+  return nativePdf(bytes,kind,ext,execute,true);
+ }
+ const isPackage=packageExtensions.has(ext);
+ let copy=isPackage?bytes:await convertOffice(bytes,kind,ext,{locate,execute});
+ let requiresSnapshot=isPackage&&ext!==kind;
+ if(requiresSnapshot&&!template.nativeOnly&&['dotx','xltx'].includes(ext)){
+  copy=normalizeOfficeTemplate(bytes,kind,ext,zip);
+  requiresSnapshot=false;
+ }
+ if(!requiresSnapshot){try{officeSafety(copy)}catch{requiresSnapshot=true}}
+ if(requiresSnapshot)copy=previewCopy(copy,kind,zip);
+ return officePdf(copy,kind,{platform,execute,firstPage:true});
+}
+function embeddedTemplateImage(bytes,ext){
+ try{
+  const openDocument=['odt','ott','ods','ots'].includes(ext);
+  const entries=readOfficeZip(bytes,{opaque:true,openDocument});
+  const part=entries.find(entry=>/^(?:docProps\/thumbnail|Thumbnails\/thumbnail)\.(?:png|jpe?g)$/i.test(entry.name));
+  if(part)return {bytes:part.data,ext:part.name.toLowerCase().endsWith('.png')?'png':'jpeg'};
+ }catch{}
+ return null;
 }
 async function pageImage(bytes,index){
  const pdf=await loadPdf(bytes);if(!Number.isInteger(index)||index<0||index>=pdf.getPageCount())throw Error('صفحه نامعتبر.');
@@ -114,4 +222,4 @@ async function overlayPdf(source,config,values,renderRegion){
  }
  const bytes=Buffer.from(await pdf.save({updateFieldAppearances:false}));if(bytes.length>MAX)throw Error('حجم PDF خروجی بیش از حد مجاز است.');return bytes;
 }
-module.exports={officeSafety,officePdf,loadPdf,pageImage,overlayPdf,regionBoxes,pageBox,MAX_PAGES};
+module.exports={officeSafety,officePdf,officeTemplatePdf,embeddedTemplateImage,loadPdf,pageImage,overlayPdf,regionBoxes,pageBox,MAX_PAGES};

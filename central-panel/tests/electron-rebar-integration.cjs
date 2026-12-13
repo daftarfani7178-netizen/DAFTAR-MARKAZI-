@@ -195,7 +195,7 @@ async function verifyTakeoffShell(win,host){
   dialog.showOpenDialog=async()=>({canceled:false,filePaths:[wordTemplateFile]});
   const addedWord=await call('tplPick',{kind:'docx'});assert.equal(addedWord.added.length,1,JSON.stringify(addedWord.errors));assert.equal(addedWord.added[0].hasBody,true);
   const wordId=addedWord.added[0].id;
-  const addBytes=(kind,name,bytes)=>correspondent.executeJavaScript('window.api.tplAddBytes({kind:'+JSON.stringify(kind)+',files:[{name:'+JSON.stringify(name)+',bytes:new Uint8Array('+JSON.stringify([...bytes])+')}]})');
+  const addBytes=(kind,name,bytes,category='shared')=>correspondent.executeJavaScript('window.api.tplAddBytes({kind:'+JSON.stringify(kind)+',category:'+JSON.stringify(category)+',files:[{name:'+JSON.stringify(name)+',bytes:new Uint8Array('+JSON.stringify([...bytes])+')}]})');
   const makeTemplate=(bytes,format)=>{const e=readOfficeZip(bytes),manifest=e.find(x=>x.name==='[Content_Types].xml'),before=format==='docx'?'wordprocessingml.document.main+xml':'spreadsheetml.sheet.main+xml',after=format==='docx'?'wordprocessingml.template.main+xml':'spreadsheetml.template.main+xml';assert.ok(manifest.data.toString().includes(before));manifest.data=Buffer.from(manifest.data.toString().replace(before,after));return Buffer.from(legacyLib('zip').zip(e))};
   const dotx=makeTemplate(wordTemplate,'docx'),xltx=makeTemplate(excelTemplate,'xlsx');
   const dotxFile=path.join(root,'layout.DOTX');fs.writeFileSync(dotxFile,dotx);
@@ -378,6 +378,37 @@ async function verifyTakeoffShell(win,host){
   try{assert.ok((await call('archiveOpen',{id:archived.id})).ok);assert.ok((await call('archiveReveal',{id:archived.id})).ok);assert.equal((await call('openPath',path.join(root,'unregistered.pdf'))).ok,false);assert.equal(opened.length,1);assert.equal(revealed.length,1)}finally{shell.openPath=originalOpen;shell.showItemInFolder=originalReveal}
   const checkTheme=async mode=>{assert.equal((await pilots.update({id:'correspondence',rect:{x:0,y:0,width:1400,height:860},theme:mode})).status,'ready');return correspondent.executeJavaScript("(()=>{const r=document.querySelector('#dm-correspondence-manager');return {background:getComputedStyle(r).backgroundColor,card:getComputedStyle(r.querySelector('.dmc-card')).backgroundColor,theme:document.documentElement.dataset.theme}})()")};
   const lightCorrespondence=await checkTheme('light'),darkCorrespondence=await checkTheme('dark');assert.notEqual(lightCorrespondence.background,darkCorrespondence.background);assert.notEqual(lightCorrespondence.card,darkCorrespondence.card);
+  const thumbUploads=await Promise.all([
+   addBytes('docx','short-card.docx',wordTemplate,'minutes'),
+   addBytes('xlsx','a-template-with-a-long-title-'.repeat(5)+'.xlsx',excelTemplate,'minutes')
+  ]);assert.ok(thumbUploads.every(r=>r.ok&&r.added.length===1));
+  const thumbTemplates=thumbUploads.flatMap(r=>r.added);
+  const engine=require('../desktop/correspondence-document-engine.cjs');
+  const originalPdf=engine.officeTemplatePdf,originalPageImage=engine.pageImage;
+  const thumbImage=nativeImage.createFromBitmap(Buffer.from([20,40,60,255]),{width:1,height:1}).toDataURL();
+  try{
+   engine.officeTemplatePdf=async()=>Buffer.from('fixture');
+   engine.pageImage=async()=>({dataUrl:thumbImage});
+   for(const template of thumbTemplates){
+    const first=await call('managerThumb',{id:template.id});
+    assert.deepEqual(first,{ok:true,dataUrl:thumbImage,cached:false});
+    const next=await call('managerThumb',{id:template.id});
+    assert.deepEqual(next,{ok:true,dataUrl:thumbImage,cached:true});
+   }
+  }finally{engine.officeTemplatePdf=originalPdf;engine.pageImage=originalPageImage}
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  await correspondent.executeJavaScript("[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='بازخوانی کتابخانه').click();void 0");
+  const previewFrames=JSON.stringify(thumbTemplates.map(template=>template.id));
+  const aligned=await wait(()=>correspondent.executeJavaScript("(()=>{const cards="+previewFrames+".map(id=>document.querySelector('#dm-correspondence-manager [data-template=\"'+id+'\"]')); if(cards.some(el=>!el?.querySelector('img')))return null;return cards.map(el=>{const bounds=el.getBoundingClientRect();return {offset:bounds.top-el.closest('article').getBoundingClientRect().top,height:bounds.height}})})()"),'First-page images on both template types');
+  assert.deepEqual(aligned[0],aligned[1],'Long and short names keep thumbnail frames aligned');
+  const removeUpload="document.querySelector('#dm-correspondence-manager button[aria-label=\"حذف قالب ci-template\"]')";
+  await wait(()=>correspondent.executeJavaScript("!!"+removeUpload),'Delete on uploaded template card in the category view');
+  const savedIssuedFiles=await call('archiveList');
+  await correspondent.executeJavaScript("(()=>{const confirm=window.confirm;try{window.confirm=()=>true;"+removeUpload+".click()}finally{window.confirm=confirm}})()");
+  await wait(async()=>!(await call('tplList')).list.some(t=>t.id===uploadedExcel.id),'Uploaded template removed from library');
+  assert.deepEqual(await call('archiveList'),savedIssuedFiles);
+  assert.ok(savedIssuedFiles.every(item=>fs.existsSync(item.path)));
+  console.log('INTEGRATION_STAGE fresh thumbnails, aligned cards and template deletion PASS');
   console.log('INTEGRATION_STAGE correspondence Office-first UI, archive, AI workspace and themes PASS');
   console.log('Real font Office export PASS '+JSON.stringify({font:chosen,correspondenceXlsx:previewXlsx.length,word:fs.statSync(wordFile).size,pdf:fs.statSync(pdfFile).size}));
   console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));
