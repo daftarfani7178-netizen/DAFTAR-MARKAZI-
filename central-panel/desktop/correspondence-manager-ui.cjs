@@ -32,6 +32,7 @@ function installManager(){
  .dmc-pattern.dragging,.dmc-pattern.dragging *{cursor:grabbing!important;user-select:none}
  .dmc .dmc-pattern-ghost{position:fixed;z-index:10;inset:0 auto auto 0;pointer-events:none;display:grid;place-items:center;white-space:nowrap;padding:0;background:var(--dm-accent-soft);color:var(--dm-accent);border-color:var(--dm-accent);font-size:12px;font-weight:700;box-shadow:0 5px 14px #0003}
  @media(prefers-reduced-motion:reduce){.dmc-nav-group,.dmc-nav-toggle::after{transition:none}}
+ .dmc-library-letter-group .dmc-nav-group-inner{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;min-height:0}.dmc-delete-dialog{background:var(--dm-surface);color:var(--dm-text);border:1px solid var(--dm-border);border-radius:12px;max-width:560px;padding:20px;direction:rtl}.dmc-delete-dialog::backdrop{background:#0006}.dmc h2>button[data-view=home]{font-weight:700;padding:4px 6px}.dmc button,.dmc h1,.dmc h2,.dmc h3,.dmc label,.dmc-nav,.dmc-muted{user-select:none}.dmc input,.dmc textarea,.dmc [contenteditable],.dmc-file-info strong,.dmc-pattern-preview{user-select:text}
  .dmc-main{min-width:0;overflow:auto;padding:22px 26px 32px}.dmc-header{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}.dmc-header h1{margin:0;font-size:24px}.dmc-header p{margin:5px 0;color:var(--dm-muted);font-size:13px}
  .dmc-bar,.dmc-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}.dmc-card{background:var(--dm-surface);border:1px solid var(--dm-border);border-radius:12px;padding:16px;min-width:0}.dmc-card h3{margin:0 0 8px;font-size:15px}
  .dmc-dashboard{--dash-ink:var(--dm-accent);--dash-soft:var(--dm-accent-soft);display:grid;gap:16px;container-type:inline-size}
@@ -78,7 +79,7 @@ function installManager(){
  document.head.append(style);document.body.append(root);
  const nav=make('aside',undefined,'dmc-nav'),main=make('section',undefined,'dmc-main');root.append(nav,main);
  nav.append(make('h2','مکاتبه‌گر'),make('p','دستیار مدیریت مکاتبات'));
- let view='home',section=null,category='minutes',letterKind='internal',letterFilter='all',correspondenceExpanded=true,lettersExpanded=false,detailOrigin=null,selected=null,templates=[],archive=[],drafts=[],prefs=null,search='',fileCategory='all',templateFormat='all',archiveSearch='',epoch=0,thumbEpoch=0,working=false,polling=false,aiInput='',aiOutput='',cancelPatternDrag=null,dashboardState='loading';
+ let view='home',section=null,category='minutes',libraryLetterExpanded=false,libraryLetterKind=null,letterKind='internal',letterFilter='all',correspondenceExpanded=true,lettersExpanded=false,detailOrigin=null,selected=null,templates=[],archive=[],drafts=[],prefs=null,search='',fileCategory='all',templateFormat='all',archiveSearch='',epoch=0,thumbEpoch=0,working=false,polling=false,aiInput='',aiOutput='',cancelPatternDrag=null,dashboardState='loading';
  const faNumber=new Intl.NumberFormat('fa-IR');
  const thumbs=new Map(),pendingThumbs=new Map(),thumbRetries=new Map(),metadata=new Map(),buttons=new Map(),status=make('div','','dmc-status');
  const text=(s,err=false)=>{status.textContent=String(s||'');status.classList.toggle('err',err)};
@@ -89,7 +90,7 @@ function installManager(){
   view=v;section=context;selected=null;detailOrigin=null;search='';
   if(context){category=context.category;if(context.subKind)letterKind=context.subKind}
   if(v==='files'){fileCategory=context?.category||'all';letterFilter=context?.subKind||'all';archiveSearch=''}
-  if(v==='library'||v==='templates')templateFormat='all';
+  if(v==='library'||v==='templates')templateFormat='all';if(v==='library'){libraryLetterExpanded=false;libraryLetterKind=null;if(category==='letter')category='minutes'}
   render();main.scrollTop=0;
   if(['home','overview','section','files','drafts'].includes(v))refreshView()
  }
@@ -102,8 +103,12 @@ function installManager(){
  function matchesSection(item,context){
   return !context||item.kind===context.category&&(!context.subKind||(item.subKind||item.doc?.subKind)===context.subKind)
  }
- function inTemplateCategory(template,kind,includeShared){
-  return template.category===kind||includeShared&&template.category==='shared'
+ function inTemplateCategory(template,kind,includeShared,subKind=null){
+  if(template.category==='shared')return includeShared||kind==='shared';
+  if(template.category!==kind)return false;
+  if(kind!=='letter')return true;
+  if(includeShared)return !template.subKind||!subKind||template.subKind===subKind;
+  return (template.subKind||null)===subKind
  }
  function dashboardButton(label,description,action,cls){
   const entry=button('',action),arrow=make('span','←','dmc-dashboard-arrow');
@@ -116,13 +121,13 @@ function installManager(){
   const dashboard=make('div',undefined,'dmc-dashboard');
   dashboard.dataset.kind=context?.category||'all';dashboard.dataset.dashboard=view;
   const hero=make('header',undefined,'dmc-dashboard-hero'),heading=make('div');
-  const name=context?'داشبورد '+sectionTitle(context):view==='home'?'داشبورد مکاتبه‌گر':'داشبورد مکاتبات';
+  const name=context?'داشبورد '+sectionTitle(context):'مکاتبه‌گر';
   const description=context?.subKind?'سوابق و پیش‌نویس‌های '+sectionTitle(context):
    context?sectionNotes[context.category]:view==='home'?'نمای کلی فرمت‌ها، پیش‌نویس‌ها و بایگانی':'وضعیت صورت‌جلسات، استعلام‌های فنی و نامه‌ها';
   heading.append(make('h1',name),make('p',description,'dmc-muted'));hero.append(heading);
   if(view==='home'&&dashboardState==='ready'){
    const management=make('div',undefined,'dmc-dashboard-hero-actions');
-   management.append(button('مدیریت پیش‌نویس‌ها',()=>navTo('drafts')),button('تنظیمات نام‌گذاری',()=>navTo('settings')));
+   const draftsLink=button('مدیریت پیش‌نویس‌ها',()=>navTo('drafts')),settingsLink=button('تنظیمات نام‌گذاری',()=>navTo('settings'));draftsLink.dataset.view='drafts';settingsLink.dataset.view='settings';management.append(draftsLink,settingsLink);
    hero.append(management)
   }
   dashboard.append(hero);main.append(dashboard);
@@ -132,7 +137,7 @@ function installManager(){
   }
   const pending=drafts.filter(d=>matchesSection(d,context));
   const issued=archive.filter(a=>matchesSection(a,context));
-  const available=context?templates.filter(t=>inTemplateCategory(t,context.category,true)):templates;
+  const available=context?templates.filter(t=>inTemplateCategory(t,context.category,true,context.subKind)):templates;
   const summary=make('dl',undefined,'dmc-dashboard-summary');
   function metric(key,label,count,description){
    const card=make('div',undefined,'dmc-card dmc-dashboard-stat'),value=make('dd',faNumber.format(count),'dmc-dashboard-count'),note=make('dd',undefined,'dmc-muted');
@@ -209,15 +214,15 @@ function installManager(){
  function group(){const outer=make('div',undefined,'dmc-nav-group'),inner=make('div',undefined,'dmc-nav-group-inner');outer.append(inner);return {outer,inner}}
  const correspondenceGroup=group(),letterGroup=group();letterGroup.outer.classList.add('dmc-letter-group');
  function navButton(key,label,target,fn=()=>navTo(key)){const b=button(label,fn);b.dataset.view=key;buttons.set(key,b);target.append(b);return b}
- navButton('home','داشبورد مکاتبه‌گر',nav);
- const correspondenceToggle=button('مکاتبات',()=>{correspondenceExpanded=!correspondenceExpanded;navTo('overview')});correspondenceToggle.classList.add('dmc-nav-toggle');correspondenceToggle.dataset.view='correspondence';nav.append(correspondenceToggle,correspondenceGroup.outer);
+ const homeLink=nav.querySelector('h2');homeLink.replaceChildren(button('مکاتبه‌گر',()=>navTo('home')));homeLink.firstElementChild.dataset.view='home';homeLink.firstElementChild.title='بازگشت به صفحه اصلی مکاتبه‌گر';
+ const correspondenceToggle=button('مکاتبات',()=>{correspondenceExpanded=!correspondenceExpanded;syncNav()});correspondenceToggle.classList.add('dmc-nav-toggle');correspondenceToggle.dataset.view='correspondence';nav.append(correspondenceToggle,correspondenceGroup.outer);
  navButton('minutes',labels.minutes,correspondenceGroup.inner,()=>openSection('minutes'));
  navButton('tq',labels.tq,correspondenceGroup.inner,()=>openSection('tq'));
- const letterToggle=navButton('letter',labels.letter,correspondenceGroup.inner,()=>{lettersExpanded=!lettersExpanded;openSection('letter')});letterToggle.classList.add('dmc-nav-toggle');
+ const letterToggle=navButton('letter',labels.letter,correspondenceGroup.inner,()=>{lettersExpanded=!lettersExpanded;syncNav()});letterToggle.classList.add('dmc-nav-toggle');
  correspondenceGroup.inner.append(letterGroup.outer);
  const letterButtons=new Map();
  for(const [key,label] of Object.entries(letterKinds)){const b=button(label,()=>openSection('letter',key));b.dataset.letterKind=key;letterButtons.set(key,b);letterGroup.inner.append(b)}
- for(const [key,label] of [['library','کتابخانه قالب‌ها'],['files','فایل‌های ساخته‌شده'],['drafts','در حال ویرایش'],['ai','اصلاح متن با AI'],['settings','تنظیمات']])navButton(key,label,nav);
+ for(const [key,label] of [['library','کتابخانه قالب‌ها'],['files','فایل‌های ساخته‌شده'],['ai','اصلاح متن با AI']])navButton(key,label,nav);
  function syncNav(){
   const activeCategory=selected?category:section?.category;
   correspondenceToggle.classList.toggle('on',view==='overview'||!!activeCategory);
@@ -239,11 +244,11 @@ function installManager(){
    text(e.message,true)
   })
  }
- function filtered(){return templates.filter(t=>inTemplateCategory(t,category,view!=='library')&&(templateFormat==='all'||t.kind===templateFormat)&&(!search||(t.name+' '+t.fileName).toLowerCase().includes(search.toLowerCase())))}
+ function filtered(){return templates.filter(t=>inTemplateCategory(t,category,view!=='library',view==='library'?libraryLetterKind:section?.subKind||null)&&(templateFormat==='all'||t.kind===templateFormat)&&(!search||(t.name+' '+t.fileName).toLowerCase().includes(search.toLowerCase())))}
  function tabs(items,value,fn){const row=make('div',undefined,'dmc-tabs');for(const [k,v] of items){const b=button(v,()=>fn(k));b.classList.toggle('on',k===value);b.dataset.key=k;row.append(b)}return row}
  async function upload(kind=null,files=null){
   if(working)return;working=true;
-  try{let r;if(files){if(files.length>10||files.some(f=>!f.size||f.size>16*1024*1024)||files.reduce((a,f)=>a+f.size,0)>32*1024*1024)throw Error('حداکثر ۱۰ فایل، هر فایل ۱۶ مگابایت و مجموع ۳۲ مگابایت.');const allowed=new Set(['docx','dotx','doc','dot','docm','dotm','rtf','odt','ott','xlsx','xltx','xls','xlt','xlsm','xltm','xlsb','ods','ots']);if(files.some(f=>!allowed.has(f.name.split('.').pop().toLowerCase())))throw Error('فقط فایل Word یا Excel وارد کنید.');r=await api.tplAddBytes({kind:null,category,files:await Promise.all(files.map(async f=>({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())})))})}else r=await api.tplPick({kind,category,officeOnly:true});
+  try{let r;if(files){if(files.length>10||files.some(f=>!f.size||f.size>16*1024*1024)||files.reduce((a,f)=>a+f.size,0)>32*1024*1024)throw Error('حداکثر ۱۰ فایل، هر فایل ۱۶ مگابایت و مجموع ۳۲ مگابایت.');const allowed=new Set(['docx','dotx','doc','dot','docm','dotm','rtf','odt','ott','xlsx','xltx','xls','xlt','xlsm','xltm','xlsb','ods','ots']);if(files.some(f=>!allowed.has(f.name.split('.').pop().toLowerCase())))throw Error('فقط فایل Word یا Excel وارد کنید.');r=await api.tplAddBytes({kind:null,category,subKind:category==='letter'?(view==='library'?libraryLetterKind:section?.subKind||null):null,files:await Promise.all(files.map(async f=>({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())})))})}else r=await api.tplPick({kind,category,subKind:category==='letter'?(view==='library'?libraryLetterKind:section?.subKind||null):null,officeOnly:true});
    if(r?.canceled)return;requireOk(r);await refresh();render();text((r.added||[]).length+' قالب اضافه شد.'+(r.errors?.length?' '+r.errors.map(e=>e.file+': '+e.error).join(' | '):''),!!r.errors?.length)
   }finally{working=false}
  }
@@ -277,7 +282,7 @@ function installManager(){
    }
   }
  }
- function selectTemplate(t){detailOrigin={view,category};selected=t;category=t.category==='shared'?(labels[category]&&category!=='shared'?category:'minutes'):t.category;correspondenceExpanded=true;if(category==='letter')lettersExpanded=true;render()}
+ function selectTemplate(t){detailOrigin={view,category,letterKind};selected=t;category=t.category==='shared'?(labels[category]&&category!=='shared'?category:'minutes'):t.category;correspondenceExpanded=true;if(category==='letter'){lettersExpanded=true;letterKind=t.subKind||section?.subKind||libraryLetterKind||letterKind}render()}
  function removeButton(template){
   const remove=button('حذف',async()=>{
    if(!confirm('قالب «'+template.name+'» از کتابخانه حذف شود؟ فایل اصلی و نسخه‌های صادرشده محفوظ می‌مانند.'))return;
@@ -298,7 +303,7 @@ function installManager(){
    const card=make('article',undefined,'dmc-card dmc-template'),pic=make('div',undefined,'dmc-thumb');
    const head=make('div',undefined,'dmc-template-head'),info=make('div');
    const name=make('h3',t.name);name.title=t.name;
-   info.append(name,make('span',t.ext.toUpperCase()+' · '+labels[t.category||'shared'],'dmc-muted'));
+   info.append(name,make('span',t.ext.toUpperCase()+' · '+(t.category==='letter'?(letterKinds[t.subKind]||'نامه / مشترکات'):labels[t.category||'shared']),'dmc-muted'));
    head.append(info,removeButton(t));
    pic.dataset.template=t.id;pic.onclick=()=>selectTemplate(t);pic.tabIndex=0;
    pic.setAttribute('role','button');pic.setAttribute('aria-label','انتخاب '+t.name);
@@ -326,8 +331,9 @@ function installManager(){
  function documentMeta(t){const k=category+':'+(category==='letter'?letterKind+':':'')+t.id;if(!metadata.has(k))metadata.set(k,{...Object.fromEntries(Object.keys(fieldSchemas[category]).map(key=>[key,''])),date:new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),org:prefs?.org||'',sender:prefs?.sender||'',senderTitle:prefs?.senderTitle||''});return metadata.get(k)}
  function docFor(t){return {kind:category,subKind:category==='letter'?letterKind:null,fields:{...documentMeta(t)},blocks:[]}}
  function fieldLabel(key){if(category==='letter'&&key==='recipient')return ({contractor:'نام شرکت پیمانکار',employer:'نام کارفرما / دستگاه اجرایی',consultant:'نام مهندسین مشاور',internal:'واحد یا شخص گیرنده',external:'نام سازمان / شخص گیرنده'})[letterKind];return fieldSchemas[category][key]}
- function detail(t){title(t.name,'قالب خام · همه ویرایش‌ها در '+(t.kind==='docx'?'Word':'Excel'));const back=button('بازگشت به قالب‌ها',()=>{selected=null;if(detailOrigin){({view,category}=detailOrigin);detailOrigin=null}render()});main.append(back);const layout=make('div',undefined,'dmc-detail'),left=make('section',undefined,'dmc-card'),right=make('section',undefined,'dmc-card');left.append(make('h3','صفحه اول فایل اصلی'));const pic=make('div',undefined,'dmc-thumb dmc-detail-preview');putThumb(pic,thumbs.get(t.id));left.append(pic,button('به‌روزرسانی تصویر',()=>thumbOne(t,pic,true)),button('نمای بزرگ',()=>{const r=thumbs.get(t.id);if(!r?.ok)throw Error('ابتدا تصویر واقعی قالب را تولید کنید.');const pane=make('dialog');pane.style.cssText='max-width:90vw;max-height:90vh;background:var(--dm-surface);border:1px solid var(--dm-border);border-radius:12px;color:var(--dm-text);padding:12px';const img=make('img');img.src=r.dataUrl;img.alt='صفحه اول قالب';img.style.cssText='display:block;max-width:85vw;max-height:75vh;object-fit:contain;background:white';pane.append(img,button('بازگشت',()=>pane.close()));root.append(pane);pane.addEventListener('close',()=>pane.remove(),{once:true});pane.showModal()}));if(!thumbs.has(t.id))void thumbOne(t,pic);right.append(make('h3','مشخصات صدور و نام‌گذاری'),make('p','این اطلاعات فقط برای نام فایل و آرشیو هستند؛ محتوای خام قالب تغییر نمی‌کند.','dmc-muted'));const m=documentMeta(t),fields=make('div',undefined,'dmc-fields'),namePreview=make('p','','dmc-muted');let serial=0;const updateName=async()=>{const seq=++serial;try{const r=await api.previewName({doc:docFor(t)});if(seq===serial)namePreview.textContent='نام پیشنهادی: '+(r.name||'')+'.'+(t.nativeOnly?t.ext:t.kind)}catch{}};if(category==='letter'){const l=make('label','مسیر ارسال نامه','dmc-wide'),s=make('select');s.dataset.field='subKind';for(const [k,v] of Object.entries(letterKinds)){const o=make('option',v);o.value=k;s.append(o)}s.value=letterKind;s.onchange=()=>{const previous=documentMeta(t);letterKind=s.value;const next=documentMeta(t);for(const k of ['subject','number','date','project','org','sender','senderTitle'])if(!next[k]||k==='date')next[k]=previous[k];render()};l.append(s);fields.append(l)}for(const k of Object.keys(fieldSchemas[category])){const label=fieldLabel(k)+(k==='subject'?' *':''),l=make('label',label),n=input(label,m[k]||'',v=>{m[k]=v;void updateName()});n.dataset.field=k;n.maxLength=500;if(k==='subject'||k==='recipient')l.className='dmc-wide';l.append(n);fields.append(l)}right.append(fields,namePreview,button('ویرایش و صدور جدید',async()=>{const r=await api.managerStart({templateId:t.id,doc:docFor(t)});if(!r?.ok){if(r?.draft){await refresh();view='drafts';selected=null;render()}throw Error(r?.error||'بازکردن Office ناموفق بود.')}await refresh();view='drafts';selected=null;render();text('کپی کاری آماده است. در Office ذخیره و ببندید؛ پس از تشخیص بسته‌شدن، فایل با نام تعیین‌شده بایگانی می‌شود.')},true));layout.append(left,right);main.append(layout);void updateName()}
- function showFiles(){title('فایل‌های ساخته‌شده','جستجو و دسترسی به مکاتبات بر اساس نوع و موضوع');main.append(tabs([['all','همه'],...Object.entries(labels).filter(([k])=>k!=='shared')],fileCategory,k=>{fileCategory=k;letterFilter='all';render()}));if(fileCategory==='letter')main.append(tabs([['all','همه نامه‌ها'],...Object.entries(letterKinds)],letterFilter,k=>{letterFilter=k;render()}));const q=input('جستجوی موضوع، شماره، پروژه یا گیرنده',archiveSearch,v=>{archiveSearch=v;draw()});main.append(q);const list=make('div',undefined,'dmc-card');main.append(list);function draw(){list.replaceChildren();const rows=archive.filter(a=>(fileCategory==='all'||a.kind===fileCategory)&&(fileCategory!=='letter'||letterFilter==='all'||(a.subKind||a.doc?.subKind)===letterFilter)&&(!archiveSearch||[a.title,a.doc?.fields?.subject,a.number,a.fileName,a.doc?.fields?.project,a.doc?.fields?.recipient,letterKinds[a.subKind||a.doc?.subKind]].join(' ').toLowerCase().includes(archiveSearch.toLowerCase())));const groups=new Map();for(const a of rows){const subject=a.doc?.fields?.subject||a.title||'بدون موضوع',k=a.kind+' | '+(a.kind==='letter'?(letterKinds[a.subKind||a.doc?.subKind]||'نامه')+' / ':'')+subject;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a)}for(const [k,items] of groups){const group=make('section');group.append(make('h3',labels[items[0].kind]+' / '+k.split(' | ').slice(1).join(' | ')));for(const a of items){const row=make('div',undefined,'dmc-file'),info=make('div',undefined,'dmc-file-info');info.append(make('strong',a.fileName),make('span',(a.ext||a.format).toUpperCase()+' · '+(a.date||'')+' · '+(a.number||''),'dmc-muted'));row.append(info,button('باز کردن',async()=>requireOk(await api.archiveOpen({id:a.id}))),button('نمایش در پوشه',async()=>requireOk(await api.archiveReveal({id:a.id}))));group.append(row)}list.append(group)}if(!rows.length)list.append(make('p','فایل ساخته‌شده‌ای یافت نشد.','dmc-muted'))}draw()}
+ function detail(t){title(t.name,'قالب خام · همه ویرایش‌ها در '+(t.kind==='docx'?'Word':'Excel'));const back=button('بازگشت به قالب‌ها',()=>{selected=null;if(detailOrigin){({view,category,letterKind}=detailOrigin);detailOrigin=null}render()});main.append(back);const layout=make('div',undefined,'dmc-detail'),left=make('section',undefined,'dmc-card'),right=make('section',undefined,'dmc-card');left.append(make('h3','صفحه اول فایل اصلی'));const pic=make('div',undefined,'dmc-thumb dmc-detail-preview');putThumb(pic,thumbs.get(t.id));left.append(pic,button('به‌روزرسانی تصویر',()=>thumbOne(t,pic,true)),button('نمای بزرگ',()=>{const r=thumbs.get(t.id);if(!r?.ok)throw Error('ابتدا تصویر واقعی قالب را تولید کنید.');const pane=make('dialog');pane.style.cssText='max-width:90vw;max-height:90vh;background:var(--dm-surface);border:1px solid var(--dm-border);border-radius:12px;color:var(--dm-text);padding:12px';const img=make('img');img.src=r.dataUrl;img.alt='صفحه اول قالب';img.style.cssText='display:block;max-width:85vw;max-height:75vh;object-fit:contain;background:white';pane.append(img,button('بازگشت',()=>pane.close()));root.append(pane);pane.addEventListener('close',()=>pane.remove(),{once:true});pane.showModal()}));if(!thumbs.has(t.id))void thumbOne(t,pic);right.append(make('h3','مشخصات صدور و نام‌گذاری'),make('p','این اطلاعات فقط برای نام فایل و آرشیو هستند؛ محتوای خام قالب تغییر نمی‌کند.','dmc-muted'));const m=documentMeta(t),fields=make('div',undefined,'dmc-fields'),namePreview=make('p','','dmc-muted');let serial=0;const updateName=async()=>{const seq=++serial;try{const r=await api.previewName({doc:docFor(t)});if(seq===serial)namePreview.textContent='نام پیشنهادی: '+(r.name||'')+'.'+(t.nativeOnly?t.ext:t.kind)}catch{}};if(category==='letter'){const l=make('label','مسیر ارسال نامه','dmc-wide'),s=make('select');s.dataset.field='subKind';for(const [k,v] of Object.entries(letterKinds)){const o=make('option',v);o.value=k;s.append(o)}s.value=letterKind;s.disabled=!!t.subKind;s.onchange=()=>{const previous=documentMeta(t);letterKind=s.value;const next=documentMeta(t);for(const k of ['subject','number','date','project','org','sender','senderTitle'])if(!next[k]||k==='date')next[k]=previous[k];render()};l.append(s);fields.append(l)}for(const k of Object.keys(fieldSchemas[category])){const label=fieldLabel(k)+(k==='subject'?' *':''),l=make('label',label),n=input(label,m[k]||'',v=>{m[k]=v;void updateName()});n.dataset.field=k;n.maxLength=500;if(k==='subject'||k==='recipient')l.className='dmc-wide';l.append(n);fields.append(l)}right.append(fields,namePreview,button('ویرایش و صدور جدید',async()=>{const r=await api.managerStart({templateId:t.id,doc:docFor(t)});if(!r?.ok){if(r?.draft){await refresh();view='drafts';selected=null;render()}throw Error(r?.error||'بازکردن Office ناموفق بود.')}await refresh();view='drafts';selected=null;render();text('کپی کاری آماده است. در Office ذخیره و ببندید؛ پس از تشخیص بسته‌شدن، فایل با نام تعیین‌شده بایگانی می‌شود.')},true));layout.append(left,right);main.append(layout);void updateName()}
+ function archiveDeleteButton(a){const b=button('🗑',()=>{const pane=make('dialog',undefined,'dmc-delete-dialog');pane.append(make('h3','حذف «'+a.fileName+'»'),make('p','فقط سابقه را حذف کنید یا فایل را نیز به سطل بازیافت منتقل کنید. قالب خام و سایر مکاتبات محفوظ می‌مانند.','dmc-muted'));const perform=async deleteFile=>{requireOk(await api.archiveRemove({id:a.id,deleteFile}));pane.close();await refresh();render();text(deleteFile?'فایل و سابقه حذف شدند.':'فقط سابقه حذف شد؛ فایل روی دیسک محفوظ است.')};const actions=make('div',undefined,'dmc-bar');actions.append(button('حذف فقط سابقه',()=>perform(false)),button('حذف فایل و سابقه',()=>perform(true)),button('انصراف',()=>pane.close()));pane.append(actions);root.append(pane);pane.addEventListener('close',()=>pane.remove(),{once:true});pane.showModal()});b.classList.add('dmc-remove');b.title='حذف فایل یا سابقه';b.setAttribute('aria-label','حذف '+a.fileName);return b}
+ function showFiles(){title('فایل‌های ساخته‌شده','جستجو و دسترسی به مکاتبات بر اساس نوع و موضوع');main.append(tabs([['all','همه'],...Object.entries(labels).filter(([k])=>k!=='shared')],fileCategory,k=>{fileCategory=k;letterFilter='all';render()}));if(fileCategory==='letter')main.append(tabs([['all','همه نامه‌ها'],...Object.entries(letterKinds)],letterFilter,k=>{letterFilter=k;render()}));const q=input('جستجوی موضوع، شماره، پروژه یا گیرنده',archiveSearch,v=>{archiveSearch=v;draw()});main.append(q);const list=make('div',undefined,'dmc-card');main.append(list);function draw(){list.replaceChildren();const rows=archive.filter(a=>(fileCategory==='all'||a.kind===fileCategory)&&(fileCategory!=='letter'||letterFilter==='all'||(a.subKind||a.doc?.subKind)===letterFilter)&&(!archiveSearch||[a.title,a.doc?.fields?.subject,a.number,a.fileName,a.doc?.fields?.project,a.doc?.fields?.recipient,letterKinds[a.subKind||a.doc?.subKind]].join(' ').toLowerCase().includes(archiveSearch.toLowerCase())));const groups=new Map();for(const a of rows){const subject=a.doc?.fields?.subject||a.title||'بدون موضوع',k=a.kind+' | '+(a.kind==='letter'?(letterKinds[a.subKind||a.doc?.subKind]||'نامه')+' / ':'')+subject;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a)}for(const [k,items] of groups){const group=make('section');group.append(make('h3',labels[items[0].kind]+' / '+k.split(' | ').slice(1).join(' | ')));for(const a of items){const row=make('div',undefined,'dmc-file'),info=make('div',undefined,'dmc-file-info');info.append(make('strong',a.fileName),make('span',(a.ext||a.format).toUpperCase()+' · '+(a.date||'')+' · '+(a.number||''),'dmc-muted'));row.append(info,button('باز کردن',async()=>requireOk(await api.archiveOpen({id:a.id}))),button('نمایش در پوشه',async()=>requireOk(await api.archiveReveal({id:a.id}))),archiveDeleteButton(a));group.append(row)}list.append(group)}if(!rows.length)list.append(make('p','فایل ساخته‌شده‌ای یافت نشد.','dmc-muted'))}draw()}
  function showDrafts(){
   title(section?'در حال ویرایش · '+sectionTitle():'در حال ویرایش','پس از ذخیره و بستن فایل در Office، صدور خودکار انجام می‌شود. اگر بسته‌شدن تشخیص داده نشد، ثبت دستی را بزنید.');
   const box=make('div',undefined,'dmc-card'),visible=drafts.filter(d=>matchesSection(d,section));
@@ -502,7 +508,13 @@ function installManager(){
  function showSettings(){title('تنظیمات','قواعد نام‌گذاری و مسیر ذخیره فایل‌ها');const box=make('div',undefined,'dmc-card dmc-settings'),editors={};for(const k of ['minutes','letter','tq']){editors[k]=patternEditor(k,prefs?.namePatterns?.[k]||defaultPatterns[k]);box.append(editors[k].panel)}const dir=make('p',prefs?.outputDir||'پوشه پیش‌فرض دفتر مرکزی','dmc-muted');box.append(dir,button('انتخاب پوشه خروجی',async()=>{const r=await api.pickFolder();if(r)dir.textContent=r}),button('ذخیره تنظیمات',async()=>{const namePatterns=Object.fromEntries(Object.entries(editors).map(([k,v])=>[k,v.value()]));if(Object.values(namePatterns).some(v=>!v.trim()))throw Error('چیدمان نام‌گذاری نباید خالی باشد.');prefs=await api.saveSettings({namePatterns});text('تنظیمات ذخیره شد.')},true));main.append(box)}
  function showTemplates(){
   title('کتابخانه فرمت‌ها',section?sectionTitle():'قالب مورد نظر را برای ویرایش در Word یا Excel انتخاب کنید.');
-  if(view==='library')main.append(tabs(Object.entries(labels),category,k=>{category=k;search='';render()}));
+  if(view==='library'){
+   const navigation=make('div',undefined,'dmc-tabs'),letterMenu=group();letterMenu.outer.classList.add('dmc-library-letter-group');
+   for(const k of ['minutes','tq','shared']){const b=button(labels[k],()=>{category=k;search='';render()});b.dataset.key=k;b.classList.toggle('on',category===k);navigation.append(b)}
+   const letter=button('نامه‌ها',()=>{libraryLetterExpanded=!libraryLetterExpanded;letterMenu.outer.classList.toggle('expanded',libraryLetterExpanded);letterMenu.inner.inert=!libraryLetterExpanded;letter.setAttribute('aria-expanded',String(libraryLetterExpanded))});letter.dataset.key='letter';letter.classList.add('dmc-nav-toggle');letter.classList.toggle('on',category==='letter');letter.setAttribute('aria-expanded',String(libraryLetterExpanded));navigation.append(letter);
+   for(const [k,label] of [['common','مشترکات'],...Object.entries(letterKinds)]){const b=button(label,()=>{category='letter';libraryLetterKind=k==='common'?null:k;search='';render()});b.dataset.libraryLetterKind=k;b.classList.toggle('on',category==='letter'&&(libraryLetterKind||'common')===k);letterMenu.inner.append(b)}
+   letterMenu.outer.classList.toggle('expanded',libraryLetterExpanded);letterMenu.inner.inert=!libraryLetterExpanded;main.append(navigation,letterMenu.outer)
+  }
   const bar=make('div',undefined,'dmc-bar');
   bar.append(tabs([['all','همه'],['docx','Word'],['xlsx','Excel']],templateFormat,k=>{templateFormat=k;render()}),input('جستجوی قالب',search,v=>{search=v;main.querySelector('.dmc-grid')?.remove();cards()}),button('بازخوانی کتابخانه',async()=>{await refresh();thumbs.clear();render()}));
   main.append(bar,dropArea());cards()
