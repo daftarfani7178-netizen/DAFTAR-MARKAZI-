@@ -5,6 +5,7 @@ on:
     branches:
       - feature/unified-central-panel
       - fix/cad-lisp-compatibility-2000-2027
+      - fix/correspondence-navigation-naming
     paths:
       - 'central-panel/**'
       - '3-att maker/source/**'
