@@ -15,6 +15,14 @@ const DEFAULT_SETTINGS = {
   askEveryTime: true,
   namePatterns: { ...DEFAULT_NAME_PATTERNS },
 };
+// null preserves the pre-existing free-form pattern. Empty string is a valid separator.
+function validSeparator(value) {
+  return value===null||typeof value==='string'&&value.length<=12&&!/[\\/:*?"<>|{}\x00-\x1f]/.test(value);
+}
+function cleanComponent(value) {
+  return String(value||'').replace(/[\\/]/g,'-').replace(/[:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim();
+}
+
 function sanitize(name) {
   return String(name || '')
     .replace(/[\\/]/g, '-')
@@ -59,7 +67,7 @@ function nameTokens(doc, meta) {
  * Empty tokens are removed together with the separator they leave behind,
  * so "نامه - {موضوع} - {تاریخ}" never turns into "نامه -  - ۱۴۰۵/۰۹/۱۰".
  */
-function buildBaseName(doc, meta, patternsOverride) {
+function buildBaseName(doc, meta, patternsOverride, separators) {
   const patterns = patternsOverride || DEFAULT_NAME_PATTERNS;
   const kind = doc && doc.kind;
   let pattern = (patterns && patterns[kind]) || DEFAULT_NAME_PATTERNS[kind] || '{نوع} - {تاریخ}';
@@ -67,6 +75,13 @@ function buildBaseName(doc, meta, patternsOverride) {
   if (!pattern) pattern = DEFAULT_NAME_PATTERNS[kind] || '{نوع} - {تاریخ}';
 
   const tokens = nameTokens(doc || {}, meta || {});
+  const separator=separators?.[kind];
+  if(typeof separator==='string'&&validSeparator(separator)){
+    const chunks=pattern.match(/\{[^{}]*\}|[^{}]+|[{}]/g)||[];
+    const parts=chunks.map(raw=>/^\{[^{}]*\}$/.test(raw)?cleanComponent(tokens[raw.slice(1,-1).trim()]):cleanComponent(raw)).filter(Boolean);
+    return sanitize(parts.join(separator)).replace(/[. ]+$/g,'')||sanitize(meta?.kindLabel)||'سند';
+  }
+
 
   let out = pattern.replace(/\{([^{}]*)\}/g, (_m, rawKey) => {
     const key = String(rawKey).trim();
@@ -85,4 +100,4 @@ function buildBaseName(doc, meta, patternsOverride) {
 
   return sanitize(out) || sanitize(meta && meta.kindLabel) || 'سند';
 }
-module.exports={DEFAULT_SETTINGS,DEFAULT_NAME_PATTERNS,buildBaseName};
+module.exports={DEFAULT_SETTINGS,DEFAULT_NAME_PATTERNS,buildBaseName,validSeparator};
