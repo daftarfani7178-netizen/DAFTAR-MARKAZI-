@@ -161,6 +161,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    try{await window.api.exactCadCancel();}finally{read.disabled=false;recalculate.disabled=false}
   });
   stop.disabled=true;d.addEventListener('close',()=>{if(!stop.disabled)stop.click()});
+  d.addEventListener('cancel',e=>{e.preventDefault();if(!stop.disabled)stop.click()});
   cadActions.append(read,stop,recalculate,apply,button('ورود اندازه‌گیری CAD (JSON آفلاین)',()=>cadFile.click()),cadFile);
   cadControls.append(el('h3','برداشت از AutoCAD'),options,cadRoles,cadActions);
  }
