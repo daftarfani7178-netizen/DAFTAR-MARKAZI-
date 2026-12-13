@@ -10,7 +10,10 @@ const documentEngine=require('./correspondence-document-engine.cjs');
 const manager=require('./correspondence-manager.cjs');
 const categories=['shared','letter','minutes','tq'];
 const categoryOf=t=>categories.includes(t?.category)?t.category:'shared';
-const usable=(t,doc)=>categoryOf(t)==='shared'||categoryOf(t)===doc.kind;
+const letterKinds=['contractor','employer','consultant','internal','external'];
+const destinationOf=(category,subKind)=>category==='letter'&&letterKinds.includes(subKind)?subKind:null;
+const validDestination=(category,subKind)=>subKind==null||subKind===''||destinationOf(category,subKind)!==null;
+const usable=(t,doc)=>categoryOf(t)==='shared'||categoryOf(t)===doc.kind&&(!t.subKind||doc.kind==='letter'&&t.subKind===doc.subKind);
 const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const error=message=>({ok:false,error:message});
 const id=()=>crypto.randomUUID();
@@ -39,8 +42,8 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  const templateExtensions=kind=>kinds[kind].filter(ext=>ext!=='pdf'||capabilities.nativePdf);
  async function readLimited(file){const stat=await fs.stat(file);if(!stat.isFile()||!stat.size||stat.size>MAX)throw Error('حداکثر حجم قالب ۱۶ مگابایت است.');const bytes=await fs.readFile(file);if(!bytes.length||bytes.length>MAX)throw Error('حجم قالب نامعتبر است.');return bytes}
  const pngPath=t=>{tplPath(t);return path.join(templates,t.id+'.bg.png')};
- async function addTemplates(inputs,requestedKind,category='shared'){
-  if(!categories.includes(category))return error('دسته کتابخانه معتبر نیست.');
+ async function addTemplates(inputs,requestedKind,category='shared',subKind=null){
+  if(!categories.includes(category)||!validDestination(category,subKind))return error('دسته یا مقصد کتابخانه معتبر نیست.');
   if(requestedKind!=null&&!has(kinds,requestedKind))return error('نوع قالب معتبر نیست.');
   const items=await list(tplFile),added=[],errors=[];let total=0;await fs.mkdir(templates,{recursive:true});
   for(const input of inputs){
@@ -52,7 +55,7 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
     if(items.filter(t=>t.kind===kind).length>=100)throw Error('limit');
     const bytes=await input.read();total+=bytes.length;if(total>32*1024*1024)throw Error('حجم مجموع فایل‌ها در هر بار ورود حداکثر ۳۲ مگابایت است.');
     const details=validateTemplate(bytes,kind,ext,nativeImage);if(['dotx','xltx'].includes(ext)&&!details.nativeOnly)normalizeOfficeTemplate(bytes,kind,ext,lib('zip').zip);
-    entry={id:id(),kind,category,name:path.basename(file,path.extname(file)),fileName:file,ext,size:bytes.length,createdAt:new Date().toISOString(),padTop:kind==='pdf'?1:.72,...details};
+    entry={id:id(),kind,category,subKind:destinationOf(category,subKind),name:path.basename(file,path.extname(file)),fileName:file,ext,size:bytes.length,createdAt:new Date().toISOString(),padTop:kind==='pdf'?1:.72,...details};
     await fs.writeFile(tplPath(entry),bytes,{flag:'wx'});
     if(ext==='pdf')await rasterizePdf(tplPath(entry),pngPath(entry));
     items.unshift(entry);added.push(entry);
@@ -61,21 +64,21 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
   try{if(added.length)await write(tplFile,items)}catch(e){for(const entry of added){await fs.rm(tplPath(entry),{force:true}).catch(()=>{});await fs.rm(pngPath(entry),{force:true}).catch(()=>{})}throw e}
   return {ok:true,added,errors,list:items,capabilities};
  }
- async function pickTemplates({kind,category='shared',officeOnly=false}={}){
+ async function pickTemplates({kind,category='shared',subKind=null,officeOnly=false}={}){
   if(!has(kinds,kind))return error('نوع قالب معتبر نیست.');
   const res=await dialog.showOpenDialog(win,{title:'انتخاب فایل قالب',properties:['openFile','multiSelections'],filters:[{name:'قالب '+kind.toUpperCase(),extensions:templateExtensions(kind)},{name:'همه قالب‌های پشتیبانی‌شده',extensions:(officeOnly?manager.allowed:Object.keys(kinds)).flatMap(templateExtensions)}]});
   if(res.canceled||!res.filePaths.length)return {ok:false,canceled:true};
   if(res.filePaths.length>10)return error('در هر بار حداکثر ۱۰ فایل وارد کنید.');
   if(officeOnly&&res.filePaths.some(f=>!manager.allowed.includes(kindOf(path.extname(f).slice(1).toLowerCase()))))return error('فقط قالب Word و Excel مجاز است.');
-  return addTemplates(res.filePaths.map(source=>({name:path.basename(source),read:()=>readLimited(source)})),null,category);
+  return addTemplates(res.filePaths.map(source=>({name:path.basename(source),read:()=>readLimited(source)})),null,category,subKind);
  }
- async function addTemplateBytes({kind,files,category='shared'}={}){
+ async function addTemplateBytes({kind,files,category='shared',subKind=null}={}){
   if(!Array.isArray(files)||!files.length||files.length>10||files.some(f=>!f||typeof f.name!=='string'||!(f.bytes instanceof Uint8Array)||!f.bytes.byteLength||f.bytes.byteLength>MAX)||files.reduce((a,f)=>a+f.bytes.byteLength,0)>32*1024*1024)return error('در هر بار حداکثر ۱۰ فایل، هر فایل ۱۶ مگابایت و مجموعاً ۳۲ مگابایت وارد کنید.');
-  return addTemplates(files.map(f=>({name:f.name,read:async()=>Buffer.from(f.bytes)})),kind,category);
+  return addTemplates(files.map(f=>({name:f.name,read:async()=>Buffer.from(f.bytes)})),kind,category,subKind);
  }
  async function mutateTemplate(payload,action){const items=await list(tplFile),i=items.findIndex(t=>t.id===payload?.id);if(i<0)return {ok:false,list:items};const item=items[i];if(action==='remove'){items.splice(i,1);await write(tplFile,items);await fs.rm(tplPath(item),{force:true});if(item.ext==='pdf')await fs.rm(pngPath(item),{force:true});for(const f of await fs.readdir(templates))if(f.startsWith(item.id+'-')&&f.endsWith('.thumb.png'))await fs.rm(path.join(templates,f),{force:true}).catch(()=>{});return {ok:true,list:items}}
  if(action==='duplicate'){if(items.filter(t=>t.kind===item.kind).length>=100)return error('سقف قالب‌ها پر شده است.');const copy={...item,id:id(),name:(item.name+' - کپی').slice(0,80),createdAt:new Date().toISOString()};try{await fs.copyFile(tplPath(item),tplPath(copy),require('node:fs').constants.COPYFILE_EXCL);if(copy.ext==='pdf')await fs.copyFile(pngPath(item),pngPath(copy),require('node:fs').constants.COPYFILE_EXCL);items.unshift(copy);await write(tplFile,items);return {ok:true,list:items}}catch(e){await fs.rm(tplPath(copy),{force:true}).catch(()=>{});await fs.rm(pngPath(copy),{force:true}).catch(()=>{});throw e}}
- if(action==='category'){if(!categories.includes(payload.category))return error('دسته کتابخانه معتبر نیست.');item.category=payload.category}
+ if(action==='category'){if(!categories.includes(payload.category)||!validDestination(payload.category,payload.subKind))return error('دسته یا مقصد کتابخانه معتبر نیست.');item.category=payload.category;item.subKind=destinationOf(item.category,payload.subKind)}
  if(action==='rename')item.name=String(payload.name||'').trim().slice(0,80)||item.name;
  if(action==='pad'){const v=Number(payload.padTop);item.padTop=Number.isFinite(v)?Math.min(3,Math.max(.3,v)):1;if(item.design?.margins)item.design.margins.top=item.padTop}
  if(action==='design'){if(item.nativeOnly)return error(nativeOnlyMessage);const config=design.settings(item.kind,payload.design,item.padTop||1);if(item.ext==='pdf')documentEngine.regionBoxes(await documentEngine.loadPdf(await readLimited(tplPath(item))),config);if(item.kind!=='pdf')design.applyMappings(await officeSource(item),item.kind,config,lib('zip').zip);item.design=config;if(config.margins)item.padTop=config.margins.top;}
@@ -315,12 +318,21 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
   await write(draftIndex,drafts.filter(x=>x.id!==d.id));await fs.rm(draftPath(d),{force:true}).catch(()=>{});
   return {ok:true,path:actual,entry,list:[entry,...items]};
  }
- async function archiveRemove({id:entryId,deleteFile}={}){
-  const items=await list(archiveFile),index=items.findIndex(t=>t.id===entryId);if(index<0)return {ok:false,list:items};const item=items[index];
-  if(deleteFile){const p=path.resolve(item.path||''),rel=path.relative(output,p);if(!rel||rel.startsWith('..')||path.isAbsolute(rel))return error('حذف فایل بیرون پوشه آزمایشی غیرفعال است.');
-   const actual=await fs.realpath(p).catch(()=>null),actualOutput=await fs.realpath(output);if(actual&&path.dirname(actual)!==actualOutput)return error('مسیر فایل نامعتبر است.');
-   await fs.rm(p,{force:true})}
-  items.splice(index,1);await write(archiveFile,items);return {ok:true,list:items}
+ async function archiveRemove({id:entryId,deleteFile=false}={}){
+  const items=await list(archiveFile),index=items.findIndex(t=>t.id===entryId);if(index<0)return error('سابقه فایل یافت نشد.');const item=items[index];
+  if(deleteFile===true){
+   if(typeof item.path!=='string'||!path.isAbsolute(item.path))return error('مسیر فایل معتبر نیست.');
+   const p=path.resolve(item.path),rel=path.relative(output,p);
+   if(!rel||rel.startsWith('..')||path.isAbsolute(rel)||path.dirname(p)!==path.resolve(output))return error('حذف فیزیکی فقط در پوشه خروجی تحت مدیریت دفتر مرکزی مجاز است؛ برای مسیر دیگر فقط سابقه را حذف کنید.');
+   if(items.some((x,i)=>i!==index&&typeof x.path==='string'&&path.resolve(x.path).toLowerCase()===p.toLowerCase()))return error('این فایل به سابقه دیگری نیز وابسته است.');
+   try{
+    const stat=await fs.lstat(p);if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1)return error('فایل مستقل و معتبر نیست.');
+    const actual=await fs.realpath(p),actualOutput=await fs.realpath(output);if(path.dirname(actual)!==actualOutput||path.extname(actual).toLowerCase()!=='.'+(item.ext||item.format))return error('مسیر فایل نامعتبر است.');
+    if(process.platform==='win32'&&manager.allowed.includes(item.format)){const state=await probe(p);if(state.state!=='free')return error('ابتدا فایل را در Office ببندید و دوباره تلاش کنید.');}
+    await shell.trashItem(p);
+   }catch(e){return error(e.code==='ENOENT'?'فایل پیدا نشد؛ فقط سابقه را حذف کنید.':'انتقال فایل به سطل بازیافت ناموفق بود: '+e.message)}
+  }
+  items.splice(index,1);await write(archiveFile,items);return {ok:true,list:items,deletedFile:deleteFile===true}
  }
  async function archiveAction(payload,mode){
   const items=await list(archiveFile),item=mode==='path'?items.find(t=>t.path===payload):items.find(t=>t.id===payload?.id);
