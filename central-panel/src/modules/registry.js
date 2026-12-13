@@ -40,6 +40,15 @@ export const MODULES=Object.freeze([
     "phase": 3
   },
   {
+    "id": "total-takeoff",
+    "group": "total-takeoff",
+    "label": "متره کل",
+    "description": "سفت‌کاری، نازک‌کاری، تأسیسات مکانیکی و برقی",
+    "icon": "calculator",
+    "phase": 3,
+    "kind": "native"
+  },
+  {
     "id": "coupler",
     "group": "coupler",
     "label": "کوپلر",

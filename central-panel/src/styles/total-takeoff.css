@@ -1,0 +1,8 @@
+
+.total-takeoff .total-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block:16px}
+.total-takeoff .total-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.total-takeoff .dm-panel{margin-block:16px}
+.total-takeoff .dm-input{border:1px solid var(--line)}
+.total-takeoff .total-print{overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px}
+.total-takeoff .total-print td,.total-takeoff .total-print th{white-space:normal;overflow-wrap:anywhere}
+@media print{body:has(.total-takeoff:not([hidden]) .total-print),body:has(.total-takeoff:not([hidden]) .total-print) #app,body:has(.total-takeoff:not([hidden]) .total-print) .shell,body:has(.total-takeoff:not([hidden]) .total-print) #workspace{display:block;height:auto;overflow:visible;background:white;color:black}body:has(.total-takeoff:not([hidden]) .total-print) .sidebar,body:has(.total-takeoff:not([hidden]) .total-print) header,body:has(.total-takeoff:not([hidden]) .total-print) footer,body:has(.total-takeoff:not([hidden]) .total-print) #toast,.total-takeoff:has(.total-print)>:not(.total-print){display:none!important}.total-takeoff:has(.total-print),.total-takeoff .total-print{height:auto;max-width:none;overflow:visible;padding:0;border:0;background:white;color:black}.total-print .dm-table{font-size:9pt;width:100%;table-layout:fixed}.total-print .dm-table td,.total-print .dm-table th{color:black!important;background:white!important;border:1px solid #777;padding:3px}.total-print thead{display:table-header-group}.total-print tr{break-inside:avoid}@page{size:A4 landscape;margin:10mm}}

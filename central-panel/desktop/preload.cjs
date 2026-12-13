@@ -1,6 +1,8 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
+ totalExport:rows=>ipcRenderer.invoke('panel:total-export',rows),
+ totalPdf:()=>ipcRenderer.invoke('panel:total-pdf'),
  fonts:(operation,value)=>ipcRenderer.invoke('panel:fonts',operation,value),
  outputSetting:value=>ipcRenderer.invoke('panel:output-setting',value),
  info:()=>ipcRenderer.invoke('panel:info'),

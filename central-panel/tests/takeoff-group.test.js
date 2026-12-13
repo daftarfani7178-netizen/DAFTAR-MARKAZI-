@@ -7,7 +7,7 @@ test('takeoff overview replaces duplicate top-level entries without changing pil
  assert.equal(TOP_LEVEL_MODULES.filter(x=>x.group==='takeoff').length,1);
  assert.equal(TOP_LEVEL_MODULES.find(x=>x.group==='takeoff'),TAKEOFF_GROUP);
  assert.deepEqual(TAKEOFF_SECTIONS.map(x=>x.id),['rebar','concrete']);
- assert.equal(MODULES.length,9);assert.equal(new Set(ROUTES).size,ROUTES.length);
+ assert.equal(MODULES.length,10);assert.equal(new Set(ROUTES).size,ROUTES.length);
  for(const id of ['takeoff','takeoff-library','rebar','concrete']){assert.ok(ROUTES.includes(id));assert.ok(isTakeoff(id));assert.equal(findModule(id).id,id)}
  assert.ok(policy.lookup('rebar'));assert.ok(policy.lookup('concrete'));assert.equal(policy.lookup('takeoff'),undefined);assert.equal(policy.lookup('takeoff-library'),undefined);
 });
