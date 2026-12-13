@@ -23,6 +23,7 @@ else{
   ipcMain.handle('panel:output-setting',(e,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return require('./output-preferences.cjs').setting(value)});
   const totalStorage=require('./grid-storage.cjs').createGridStorage(path.join(app.getPath('userData'),'total-takeoff-store'));
   ipcMain.on('panel:total-storage',(e,operation,value)=>{try{if(!trusted(e)||!['get','set'].includes(operation))throw Error('Invalid storage request');e.returnValue={ok:true,value:totalStorage.handle({op:operation,key:'dm-total-takeoff-v1',value})}}catch(error){e.returnValue={ok:false,error:error.message}}});
+  ipcMain.handle('panel:total-engineering',(e,request)=>{if(!trusted(e))throw Error('Untrusted IPC sender');if(!request||JSON.stringify(request).length>2000000)throw Error('Invalid engineering input');return require('../shared/total-engineering.cjs').calculateGeometry(request)});
   ipcMain.handle('panel:total-grid',async(e,request)=>{if(!trusted(e))throw Error('Untrusted IPC sender');if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-batch')"))throw Error('Grid not active');return require('./total-grid.cjs').totalGrid(request)});
   ipcMain.handle('panel:total-cad',async(e,request)=>{
    if(!trusted(e))throw Error('Untrusted IPC sender');
