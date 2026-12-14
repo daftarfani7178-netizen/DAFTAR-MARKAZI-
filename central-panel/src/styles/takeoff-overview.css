@@ -155,6 +155,6 @@ button.takeoff-category-card{position:relative;display:flex;flex-direction:colum
 @media(prefers-reduced-motion:reduce){.takeoff-category-card{transition:none}}
 
 /* Existing cards share the same non-layout-changing interaction. Permit-specific UI is excluded. */
-#workspace .module-card:not(:has([data-route=checklists-permit])){transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
-#workspace .module-card:not(:has([data-route=checklists-permit])):hover{transform:translateY(-3px);border-color:var(--dm-accent);box-shadow:var(--dm-shadow)}
+#workspace .module-card:not([data-module=checklists-permit]){transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+#workspace .module-card:not([data-module=checklists-permit]):hover{transform:translateY(-3px);border-color:var(--dm-accent);box-shadow:var(--dm-shadow)}
 @media(prefers-reduced-motion:reduce){.takeoff-category-card,#workspace .module-card{transition:none!important;transform:none!important}}

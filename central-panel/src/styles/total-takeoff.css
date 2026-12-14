@@ -83,3 +83,5 @@
 }
 
 .dt-family-card.takeoff-category-card{min-height:150px;padding:18px;justify-content:space-between}.dt-catalog:has(.dt-family-card){grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}.dt-tool{transition:box-shadow .2s,transform .2s}.dt-tool:hover{transform:translateY(-2px);box-shadow:var(--dm-shadow)}.total-fields [data-cad-target] .dm-button{align-self:flex-start;margin-top:6px}@media(prefers-reduced-motion:reduce){.dt-tool,.dt-family-card{transition:none!important;transform:none!important}}
+
+.dt-component{margin:8px 0!important;padding:12px}.dt-component .total-fields{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}.total-fields [data-cad-target] .dm-button{font-size:11px;min-height:28px;padding:3px 8px}
