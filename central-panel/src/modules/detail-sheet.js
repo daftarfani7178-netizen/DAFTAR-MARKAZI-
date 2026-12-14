@@ -165,9 +165,9 @@ export function detailWorkspace({root,notify,go,cad,records,archiveOnly=false}){
   const by=locationKeys.slice(0,depth);
   if(archiveOnly&&mode==='archive'){
    root.append(el('p','muted','این سابقه فقط خواندنی است. داده‌های خام و نسخه‌های قبلی بدون تغییر حفظ شده‌اند.'));
-   const last=Math.max(0,Math.ceil(list.length/45)-1);page=Math.min(last,page);
+   const visible=only?list.filter(r=>only.has(r.id)):list;const last=Math.max(0,Math.ceil(visible.length/45)-1);page=Math.min(last,page);if(only)root.append(btn('همه سوابق',()=>{only=null;page=0;draw()}));
    root.append(bar(btn('صفحه قبل',()=>{page=Math.max(0,page-1);draw()}),el('span','',fmt(page+1)+' / '+fmt(last+1)),btn('صفحه بعد',()=>{page=Math.min(last,page+1);draw()})));
-   for(const [i,r] of list.slice(page*45,page*45+45).entries()){
+   for(const [i,r] of visible.slice(page*45,page*45+45).entries()){
     const card=el('details','dm-panel total-extra');let result='';try{const m=measure(r);result=' · '+fmt(m.net)+' '+m.unit}catch{result=' · نیازمند بررسی'}
     card.append(el('summary','',fmt(page*45+i+1)+' · '+[r.code,r.desc,r.block,r.floor,r.unit,r.space].filter(Boolean).join(' / ')+result),el('pre','total-raw',JSON.stringify(r,null,2)));root.append(card);
    }return;
@@ -371,7 +371,7 @@ export function detailWorkspace({root,notify,go,cad,records,archiveOnly=false}){
   paint();highlight();sc.append(table);root.append(controls,tools,formula,sc);sc.scrollLeft=left;sc.scrollTop=top;
  }
  function back(){
-  if(archiveOnly){if(project&&mode!=='archive'){mode='archive';page=0;only=null;draw();return true}if(project){project=rev=null;reset();draw();return true}return false}
+  if(archiveOnly){if(project&&mode!=='archive'){mode='archive';page=0;only=null;draw();return true}if(project&&only){only=null;page=0;draw();return true}if(project){project=rev=null;reset();draw();return true}return false}
   if(mode!=='grid'){mode='grid';page=0;draw();return true}
   if(only){only=null;draw();return true}
   if(project){flush();project=rev=null;reset();draw();return true}
