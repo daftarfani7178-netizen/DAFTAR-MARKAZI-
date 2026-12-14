@@ -1,4 +1,4 @@
-import {catalog} from './takeoff-catalog.js';
+import {catalog,family} from './takeoff-catalog.js';
 import {detailWorkspace} from './detail-sheet.js';
 
 import {element as el,button,field,panel,alertBox,dataTable,stateView,overlay} from '../design-system/components.js';
@@ -23,7 +23,7 @@ export function createTotalTakeoff({notify,navigate,storage=storageAdapter()}){
  const cancelCad=()=>{cadEpoch++;if(cadActive){cadActive=false;window.centralPanel?.totalCad?.({op:'cancel'}).catch(()=>{})}};
  let origin='home',locationContext={};
  const go=(next,g)=>{cancelCad();if(next==='library'&&['group','family','home'].includes(screen))origin=screen;if(next==='detail')detail.load();if(next==='batch'&&screen!=='batch'){batchUndo=[];batchRedo=[];batchFocus=[0,0];batchAnchor=[0,0]}screen=next;if(g){group=g;if(next==='group')familyName=null}render();root.scrollTop=0};
- const start=(id,record)=>{group=itemOf(id).group;form=cleanDraft(record?{...record,editId:record.id}:{item:id,...locationContext,project:projectFilter||locationContext.project||'',inputs:{}});save({...state,draft:form});go('form')};
+ const start=(id,record)=>{group=itemOf(id).group;familyName=family(itemOf(id));form=cleanDraft(record?{...record,editId:record.id}:{item:id,...locationContext,project:projectFilter||locationContext.project||'',inputs:{}});save({...state,draft:form});go('form')};
  const recordList=()=>state.records.filter(r=>(!projectFilter||r.project===projectFilter)&&(!filter||[r.project,r.floor,r.space,itemOf(r.item).label,r.reference].join(' ').includes(filter)));
  const detail=detailWorkspace({root,notify,go,records:()=>state.records,cad:async(dest,unit)=>{
   if(!dest){cancelCad();return}
@@ -216,5 +216,5 @@ export function createTotalTakeoff({notify,navigate,storage=storageAdapter()}){
   if(screen==='detail'&&detail.back())return true;
   if(screen==='family'){familyName=null;go('group');return true}go(({summary:'library',report:'library',library:origin,form:familyName?'family':'group',batch:familyName?'family':'group'})[screen]||'home');return true;
  };
- root.leave=()=>{cancelCad();detail.flush();flush()};root.resetHome=()=>{cancelCad();screen='home';form=null;render();root.scrollTop=0};render();return root;
+ root.leave=()=>{cancelCad();detail.flush();flush()};root.resetHome=()=>{cancelCad();screen='home';familyName=null;form=null;render();root.scrollTop=0};render();return root;
 }

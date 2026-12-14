@@ -62,6 +62,11 @@ jobs:
       - name: Real legacy pilot and shared report integration
         if: runner.os == 'Linux'
         run: xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-rebar-integration.cjs
+      - name: Detailed UI revision and print regression
+        if: runner.os == 'Linux'
+        run: |
+          command -v pdftotext >/dev/null || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-total-print.cjs
       - name: Windows Electron UI smoke
         if: runner.os == 'Windows'
         run: npx --no-install electron --disable-gpu tests/electron-phase3-smoke.cjs
