@@ -176,7 +176,16 @@ function createPilots(win,options={}){
   }
  }
  function dispose(){ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
- return {update,hide,dispose,refreshFonts,
+ async function back(id,entry){
+  if(!active||active!==id||!['correspondence','rebar','concrete'].includes(id))return false;
+  const wc=entries.get(id)?.view.webContents;
+  if(!wc||wc.isDestroyed())return false;
+  const code=id==='correspondence'?'window.dmCorrespondenceBack?.()':id==='rebar'?
+    (entry==='library'?'window.dmRebarBack?.(true)':'window.dmRebarBack?.(false)'):
+    "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";
+  return !!await wc.executeJavaScript(code);
+ }
+ return {update,hide,dispose,refreshFonts,back,
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
   totalCadVerify:token=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token),
   totalCadCancel:()=>totalCad.cancel()

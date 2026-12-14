@@ -14,3 +14,53 @@
 .total-raw{max-height:40vh;overflow:auto;direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font:12px monospace}
 
 .total-grid .total-selected-cell{background:var(--dm-accent-soft)}.total-grid input.total-selected{background:var(--dm-accent-soft)}.total-grid th:first-child{cursor:pointer}.total-grid .total-selected:focus{box-shadow:inset 0 0 0 1px var(--accent)}
+
+.dt-hero,.dt-heading{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.dt-hero{background:linear-gradient(115deg,var(--surface),var(--soft));border:1px solid var(--line);border-inline-start:4px solid var(--accent);padding:18px 22px;border-radius:12px;margin-bottom:16px}
+.dt-hero>div,.dt-heading h1{flex:1;min-width:200px;overflow-wrap:anywhere}
+.dt-hero h2,.dt-hero p,.dt-heading h1,.dt-catalog h3{margin:0}
+.dt-hero p{margin-top:6px}
+.dt-heading strong,.dt-formula{background:var(--soft);color:var(--text);padding:8px 12px;border-radius:8px}
+.dt-disciplines.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.dt-disciplines .module-card{display:grid;align-content:start;grid-template-rows:42px 1fr;border-top:3px solid var(--accent)}
+.dt-disciplines [data-group=finish]{border-color:var(--line);border-top-color:#248b83}
+.dt-disciplines [data-group=mechanical]{border-top-color:#397fb1}
+.dt-disciplines [data-group=electrical]{border-top-color:#bf8a25}
+.dt-disciplines .open-module{display:flex;flex-direction:column;justify-content:space-between;align-items:start}
+.dt-catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(390px,100%),1fr));gap:14px;align-items:start;margin-block:14px}
+.dt-catalog .dm-panel{margin:0;padding:16px}
+.dt-tool{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}
+.dt-tool .dm-button{background:transparent;border:0;text-align:right;justify-content:start;white-space:normal;height:auto}
+.dt-tool .dm-button:hover{background:var(--soft)}
+.dt-tool .dm-button:last-child{color:var(--accent);font-size:12px}
+.total-actions{align-items:center}.total-actions .dm-input{width:auto;max-width:100%}
+.dt-scroll{overflow:auto;max-height:58vh;border:1px solid var(--line);border-radius:8px;margin-top:10px;isolation:isolate}
+.dt-table{border-spacing:0;table-layout:fixed;width:max-content;font-size:13px;color:var(--text)}
+.dt-table th,.dt-table td{padding:0;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface);text-align:center;white-space:nowrap}
+.dt-table th{position:sticky;top:0;z-index:2;padding:9px 4px;background:var(--sidebar)}
+.dt-table :is(td,th):first-child{position:sticky;inset-inline-start:0;z-index:1;background:var(--sidebar);width:245px;min-width:245px}
+.dt-table th:first-child{z-index:3}
+.dt-grip{position:absolute;inset-block:0;inset-inline-end:0;width:7px;cursor:col-resize;touch-action:none}
+.dt-grip:hover{background:var(--accent)}
+.dt-table .dm-input{width:100%;min-width:0;background:transparent;color:inherit;border:0;border-radius:0;padding:5px;height:36px}
+.dt-table .dm-input:disabled{opacity:1}
+.dt-table .dm-button{padding:2px 6px;min-height:26px;height:26px;margin-inline:2px;font-size:12px}
+.dt-table .dt-child td{background:var(--bg);color:var(--muted)}
+.dt-table .dt-invalid td:first-child{border-inline-start:3px solid #d47a34}
+.dt-table td.dt-range,.dt-table td:focus-within{background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.dt-table option{background:var(--surface);color:var(--text)}
+@media(max-width:1150px){.dt-disciplines.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.dt-disciplines.grid,.dt-tool{grid-template-columns:1fr}}
+
+.dt-table input[type=checkbox].dm-input{width:16px;height:16px;padding:0;vertical-align:middle;accent-color:var(--dm-accent-solid);margin:0 5px}
+.dt-table tr>td:first-child{box-shadow:-1px 0 var(--line)}
+.dt-table th:first-child{padding-block:10px}
+.dt-table td:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
+.dt-table .dm-input:focus{outline:none}
+.dt-scroll{scroll-padding-inline-start:250px;scroll-padding-block-start:42px}
+.dt-scroll .dt-table td:has(input[type=checkbox]){text-align:start}
+.dt-heading h1{font-size:22px}
+.dt-heading + .total-actions{border-bottom:1px solid var(--line);padding-bottom:12px}
+.dt-catalog:empty{display:none}
+.dt-hero .dm-button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.dt-search{margin-block-end:14px}

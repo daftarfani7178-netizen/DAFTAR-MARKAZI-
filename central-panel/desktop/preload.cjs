@@ -1,7 +1,8 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
- totalStorage:(op,value)=>{const r=ipcRenderer.sendSync('panel:total-storage',op,value);if(!r?.ok)throw Error(r?.error||'Storage unavailable');return r.value},
+ pilotBack:(id,entry)=>ipcRenderer.invoke('panel:back',id,entry),
+ totalStorage:(op,value,detail=false)=>{const r=ipcRenderer.sendSync('panel:total-storage',op,value,detail);if(!r?.ok)throw Error(r?.error||'Storage unavailable');return r.value},
  totalStructure:()=>ipcRenderer.invoke('panel:total-structure'),
  totalEngineering:request=>ipcRenderer.invoke('panel:total-engineering',request),
  totalClipboard:(op,value)=>ipcRenderer.invoke('panel:total-clipboard',op,value),

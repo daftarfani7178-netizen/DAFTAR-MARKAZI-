@@ -82,7 +82,7 @@ async function quickWorkflow(expectedFont){
   result.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:0,clientY:0}));await tick();assert(!result.open,'Outside double-click dismisses summary');
  };
  await pickerTotal([0],20);await pickerTotal([1],11);await pickerTotal([0,1],31);
- click(d.querySelector('header'),'بازگشت');assert(landing.open&&!library.open,'Direct exact returns to estimator landing');document.getElementById('dm-rebar-library-open').click();await tick();const exactCard=[...library.querySelectorAll('.dm-library-record')].find(x=>x.textContent.includes('CI دقیق'));assert(exactCard,'Saved exact record');click(exactCard,'بازکردن');await tick();assert(d.open&&!library.open,'Library opens exact record');click(d.querySelector('header'),'بازگشت');await tick();assert(library.open&&!d.open&&!landing.open,'Exact record returns to originating library');click(library.querySelector('header'),'بازگشت');click(landing,'متره دقیق');await tick();d.dispatchEvent(new Event('cancel',{cancelable:true}));await tick();assert(d.open&&!landing.open&&!library.open,'Escape with no active operation keeps the exact workspace');click(d,'واگرد');await tick();assert(d.open&&d.querySelectorAll('.dm-sheet-tabs [role=tab]').length===2,'Restore two-sheet test fixture after library navigation');
+ window.dmRebarBack();assert(landing.open&&!library.open,'Direct exact returns to estimator landing');document.getElementById('dm-rebar-library-open').click();await tick();const exactCard=[...library.querySelectorAll('.dm-library-record')].find(x=>x.textContent.includes('CI دقیق'));assert(exactCard,'Saved exact record');click(exactCard,'بازکردن');await tick();assert(d.open&&!library.open,'Library opens exact record');window.dmRebarBack();await tick();assert(library.open&&!d.open&&!landing.open,'Exact record returns to originating library');window.dmRebarBack();click(landing,'متره دقیق');await tick();d.dispatchEvent(new Event('cancel',{cancelable:true}));await tick();assert(d.open&&!landing.open&&!library.open,'Escape with no active operation keeps the exact workspace');click(d,'واگرد');await tick();assert(d.open&&d.querySelectorAll('.dm-sheet-tabs [role=tab]').length===2,'Restore two-sheet test fixture after library navigation');
  return {quick:q,exact:ex,verified:['real quick registration','hidden CSV','quick preview back','library shared report','manual exact grid','live summary','exact registration','sheet right click rename','selected sheet totals (20, 11, 31)','inside and outside summary double-click']};
 }
 async function verifyEditor(wc,theme){
@@ -100,6 +100,7 @@ async function verifyTakeoffShell(win,host){
  const wc=win.webContents,entry=pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href;
  const calls=[];ipcMain.handle('panel:pilot',(e,payload)=>{assert.equal(e.sender,wc);assert.equal(e.senderFrame,wc.mainFrame);assert.equal(e.senderFrame.url,entry);calls.push(payload);return host.update(payload)});
  ipcMain.handle('panel:info',()=>({version:'0.3.1',platform:process.platform,phase:3}));
+ ipcMain.handle('panel:back',(e,id,entry)=>host.back(id,entry));
  ipcMain.handle('panel:work-items',()=>[]);
  ipcMain.on('panel:total-storage',(event,op)=>{
   assert.equal(op,'get');
@@ -169,7 +170,7 @@ async function verifyTakeoffShell(win,host){
   assert.ok(await rebar.executeJavaScript("document.querySelector('#dm-library-dialog').textContent.includes('CI پروژه')"),'Existing records preserved through group entry');
   assert.ok(calls.some(x=>x?.id==='rebar'&&x.entry==='library'),'Bounded library entry requested');
   await run("document.querySelector('#shell-back').click();void 0");
-  assert.ok(await run("!!document.querySelector('.takeoff-library-page:not([hidden]) [data-open-rebar-library]')"),'Back returns to actual library origin');
+  await wait(()=>run("!!document.querySelector('.takeoff-library-page:not([hidden]) [data-open-rebar-library]')"),'Back returns to actual library origin');
   await run("document.querySelector('#nav [data-route=takeoff-saze]').click();void 0");
   await run("document.querySelector('.takeoff-category-page:not([hidden]) [data-open-takeoff=rebar]').click();void 0");
   await wait(()=>rebar.executeJavaScript("!!document.querySelector('#dm-rebar-landing[open]')&&!document.querySelector('#dm-library-dialog[open]')"),'Normal entry resets dashboard after library');
@@ -230,7 +231,7 @@ async function verifyTakeoffShell(win,host){
   assert.match(dark.background,darkRgb);assert.match(dark.summaryColor,darkRgb);await verifyEditor(wc,'dark');
   const direct={id:'rebar',rect:{x:0,y:0,width:1400,height:860},theme:'dark',entry:'library',entryToken:1};
   assert.equal((await pilots.update(direct)).status,'ready');assert.ok(await wc.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'Direct library entry');
-  await wc.executeJavaScript("[...document.querySelectorAll('#dm-library-dialog header button')].find(b=>b.textContent==='بازگشت').click();void 0");
+  await wc.executeJavaScript("window.dmRebarBack();void 0");
   assert.equal((await pilots.update(direct)).status,'ready');assert.ok(await wc.executeJavaScript("!document.querySelector('#dm-library-dialog[open]')"),'Resize must not reopen library');
   assert.equal((await pilots.update({...direct,entryToken:2})).status,'ready');assert.ok(await wc.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'New explicit entry opens library');
   assert.equal((await pilots.update({...direct,id:'concrete'})).status,'rejected','Library entry restricted to rebar');

@@ -684,9 +684,17 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const libraryEntry=btn('',showLibrary);libraryEntry.id='dm-rebar-library-open';libraryEntry.hidden=true;document.body.append(libraryEntry);
  const libraryFrame=el('div',undefined,{class:'dm-takeoff-frame'}),libraryHeader=el('header',undefined,{class:'dm-takeoff-hero'}),libraryHeading=el('div');
  libraryHeading.append(el('h2','داشبورد کتابخانه میلگرد'),el('p','سوابق متره، نسخه‌ها و فایل‌های گزارش',{class:'dm-takeoff-context'}));
- libraryHeader.append(libraryHeading,btn('بازگشت',showLanding));libraryFrame.append(libraryHeader,libraryMetrics,libraryPanel,libraryStatus);libraryDialog.append(libraryFrame);document.body.append(libraryDialog);
+ libraryHeader.append(libraryHeading);libraryFrame.append(libraryHeader,libraryMetrics,libraryPanel,libraryStatus);libraryDialog.append(libraryFrame);document.body.append(libraryDialog);
  const open=btn('داشبورد متره',showLanding);open.id='dm-exact-open';open.className='btn no-print';host.append(open);
- header.lastElementChild.onclick=backFromExact;header.lastElementChild.textContent='بازگشت';
+ header.lastElementChild.remove();
+ window.dmRebarBack=(fromLibrary=false)=>{
+  const popup=document.querySelector('dialog[open]:not(#dm-grid-dialog):not(#dm-library-dialog):not(#dm-rebar-landing)');
+  if(popup){popup.close('cancel');return true}
+  if(d.open){backFromExact();return true}
+  if(libraryDialog.open){if(fromLibrary)return false;showLanding();return true}
+  if(!dashboard.dialog.open){showLanding();return true}
+  return false;
+ };
  libraryDialog.addEventListener('cancel',e=>{e.preventDefault()});d.addEventListener('cancel',e=>{e.preventDefault();if(cadBusy){window.api.exactCadCancel().catch(()=>{});return}if(drag){stopDrag();return}if(!cellMenu.hidden){hideCellMenu();return}if(!sheetMenu.hidden){hideSheetMenu();return}if(extraRanges.length||selectionAxis||anchor.join(',')!==active.join(',')){extraRanges=[];selectionAxis=null;anchor=active.slice();paint()}});
  // Technical recovery remains available only in the library, pending the user's deletion decision.
  const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryFrame.insertBefore(backup,libraryStatus);

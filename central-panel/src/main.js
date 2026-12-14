@@ -116,7 +116,7 @@ function takeoffLibrary(module=TAKEOFF_LIBRARY){
 }
 function refreshTakeoff(){const old=views.get(TAKEOFF_GROUP.id);if(!old)return;const next=takeoffHome(),scroll=old.scrollTop;next.hidden=state.route!==TAKEOFF_GROUP.id;old.replaceWith(next);views.set(TAKEOFF_GROUP.id,next);next.scrollTop=scroll}
 function refreshDashboard(){if(!views.has('dashboard'))return;const old=views.get('dashboard'),next=dashboard(),scroll=old.scrollTop;next.hidden=state.route!=='dashboard';old.replaceWith(next);views.set('dashboard',next);next.scrollTop=scroll}
-function placeholder(m){const v=node('section','page');v.append(head(m.label,m.description));const box=node('div','placeholder'),symbol=node('div','symbol large');symbol.innerHTML=ico(m.icon);box.append(symbol,node('h2','','فضای کاری '+m.label),node('p','muted','رابط و موتور اصلی در فاز '+fa(m.phase)+' منتقل خواهند شد.'),node('span','tag','هنوز به برنامه اصلی متصل نیست'),button('بازگشت به داشبورد','btn',()=>go('dashboard')));v.append(box,node('p','footnote','هیچ فیلد، تب، متن، محاسبه یا داده‌ای از برنامه اصلی تغییر نکرده است.'));return v}
+function placeholder(m){const v=node('section','page');v.append(head(m.label,m.description));const box=node('div','placeholder'),symbol=node('div','symbol large');symbol.innerHTML=ico(m.icon);box.append(symbol,node('h2','','فضای کاری '+m.label),node('p','muted','رابط و موتور اصلی در فاز '+fa(m.phase)+' منتقل خواهند شد.'),node('span','tag','هنوز به برنامه اصلی متصل نیست'));v.append(box,node('p','footnote','هیچ فیلد، تب، متن، محاسبه یا داده‌ای از برنامه اصلی تغییر نکرده است.'));return v}
 function fontSettings(){
  const section=node('section','font-settings');section.append(node('h2','','مدیریت فونت‌ها'));
  const note=node('p','muted','فونت‌های محلی فقط در این سیستم نگهداری می‌شوند. برای نمایش صحیح در Microsoft Office، خانواده انتخاب‌شده باید در ویندوز نیز نصب شده باشد.');section.append(note);
@@ -131,8 +131,22 @@ function settings(){const v=node('section','page');v.append(head('تنظیمات
 function show(){if(!views.has(state.route)){const v=state.route==='dashboard'?dashboard():state.route===TAKEOFF_GROUP.id?takeoffHome():state.route===TAKEOFF_LIBRARY.id?takeoffLibrary():TAKEOFF_CATEGORIES.some(m=>m.id===state.route)?takeoffCategory(findModule(state.route)):TAKEOFF_LIBRARY_CATEGORIES.some(m=>m.id===state.route)?takeoffLibrary(findModule(state.route)):state.route==='total-takeoff'?createTotalTakeoff({notify,navigate:go}):state.route==='settings'?settings():state.route==='design-system'?createDesignSystem({notify}):isPilot(state.route)?pilots.create(findModule(state.route)):placeholder(findModule(state.route));views.set(state.route,v);workspace.append(v)}if(state.route==='settings'&&window.centralPanel?.outputSetting){const box=document.getElementById('output-open-after');if(box)window.centralPanel.outputSetting().then(v=>box.checked=v).catch(()=>{})}for(const [id,v] of views)v.hidden=id!==state.route;pilots.sync()}
 function closeSearch(){input.value='';results.hidden=true;input.setAttribute('aria-expanded','false');pilots.sync()}
 function go(id,entry='home',back=false){if(!ROUTES.includes(id))return;if(state.route==='total-takeoff')views.get(state.route)?.leave?.();if(!back&&(id!==state.route||entry!==currentEntry)){routeHistory.push({id:state.route,entry:currentEntry});if(routeHistory.length>60)routeHistory.shift()}currentEntry=entry;if(isTakeoff(id)&&(!isTakeoff(state.route)||id!==TAKEOFF_GROUP.id))takeoffExpanded=true;else if(!isTakeoff(id))takeoffExpanded=false;pilots.hide();state=navigate(state,id,ROUTES);persist();closeSearch();renderNav();refreshDashboard();refreshTakeoff();show();if(id==='total-takeoff')views.get(id)?.resetHome();if(isPilot(id))pilots.openEntry(id,entry);workspace.focus({preventScroll:true});renderBack()}
-function goBack(){const previous=routeHistory.pop();if(previous)go(previous.id,previous.entry,true)}
-function renderBack(){let b=document.getElementById('shell-back');if(!b){b=backButton();b.id='shell-back';document.querySelector('.crumb').prepend(b)}b.hidden=!routeHistory.length}
+let returning=false;
+async function goBack(){
+ if(returning)return;
+ returning=true;
+ const id=state.route;
+ try{
+  if(views.get(id)?.back?.())return;
+  if(isPilot(id)&&window.centralPanel?.pilotBack&&await window.centralPanel.pilotBack(id,currentEntry))return;
+  if(id!==state.route)return;
+  const previous=routeHistory.pop();
+  if(previous)go(previous.id,previous.entry,true);
+  else if(id!=='dashboard')go('dashboard','home',true);
+ }catch(e){notify('بازگشت انجام نشد · '+e.message)}
+ finally{returning=false}
+}
+function renderBack(){let b=document.getElementById('shell-back');if(!b){b=backButton();b.id='shell-back';document.querySelector('.crumb').prepend(b)}b.hidden=!routeHistory.length&&state.route==='dashboard'}
 function renderSearch(){results.replaceChildren();const matches=searchModules(SEARCH_MODULES,input.value);if(!matches.length)results.append(node('p','muted','ابزاری پیدا نشد.'));for(const m of matches)results.append(nav(m));results.hidden=false;input.setAttribute('aria-expanded','true');pilots.hide()}
 input.addEventListener('input',renderSearch);input.addEventListener('focus',renderSearch);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const m=searchModules(SEARCH_MODULES,input.value)[0];if(m)go(m.id)}if(e.key==='Escape'){closeSearch();input.blur()}});
 document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))closeSearch()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open){e.preventDefault();input.focus();input.select()}if(e.key==='Escape'&&!dialog.open)closeSearch()});
