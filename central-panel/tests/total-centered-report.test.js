@@ -15,3 +15,5 @@ test('total report centers every physical cell including text, blanks, whole and
  }
 });
 test('legacy report keeps its original numeric and title alignment',()=>{const {styles,sheet}=parse(xlsx.buildExactXlsx([{name:'Legacy',report:true,rows:[['text','number'],['x',3.6]]}]));const cell=Array.from(sheet.getElementsByTagName('c')).find(c=>c.getAttribute('r')==='B4');assert.equal(styles[Number(cell.getAttribute('s'))].getElementsByTagName('alignment')[0].getAttribute('horizontal'),'right')});
+
+test('total workbook fits all columns including late rows and wraps long text without fixed tall rows',()=>{const rows=[Array(12).fill('عنوان'),Array(12).fill('کوتاه'),...Array.from({length:105},()=>Array(12).fill('x')),Array.from({length:12},(_,i)=>i===5?'متن '.repeat(80):i===6?'a'.repeat(30):'x')];const {sheet}=parse(total.buildTotalReport(rows));const cols=Array.from(sheet.getElementsByTagName('col')).map(c=>Number(c.getAttribute('width')));assert.ok(cols[5]>cols[6]&&cols[6]>cols[0]);const rr=Array.from(sheet.getElementsByTagName('row'));assert.ok(Number(rr.at(-1).getAttribute('ht'))>Number(rr[3].getAttribute('ht')));assert.ok(Number(rr[3].getAttribute('ht'))<=24)});

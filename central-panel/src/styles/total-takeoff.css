@@ -167,3 +167,30 @@
 .total-breakdown{border:1px solid var(--line);border-radius:6px;padding:8px;font-size:12px}.total-breakdown>summary{cursor:pointer}.total-breakdown>.total-analysis-table-wrap{margin-top:8px}
 @media(max-width:950px){.total-takeoff .total-side-layout{grid-template-columns:minmax(0,1fr)}} 
 @media(max-width:520px){.total-location{flex-wrap:wrap}.total-location-dialog{grid-template-columns:1fr}}
+
+/* One CAD column on the right, two compact numeric columns beside it. */
+.total-takeoff .total-side-layout .total-measurement-columns{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:10px;container-type:inline-size}
+.total-takeoff .total-side-layout .total-measurement-columns:not(:has(.total-cad-measurements)){grid-template-columns:minmax(0,1fr)}
+.total-takeoff .total-side-layout .total-cad-measurements{display:grid;grid-template-columns:1fr;gap:10px;margin:0;width:212px}
+.total-takeoff .total-side-layout .total-measurements{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),148px));gap:10px;align-content:start}
+.total-takeoff .total-side-layout .total-measurement-columns:has(.total-cad-measurements) .total-measurements{grid-template-columns:repeat(2,minmax(0,1fr))}
+.total-takeoff .total-side-layout :is(.total-cad-measurements,.total-measurements)>.dm-field{grid-row:auto;grid-template-rows:22px 32px;gap:4px;max-width:none;align-self:start;padding:0}
+.total-takeoff .total-side-layout :is(.total-cad-measurements,.total-measurements)>.dm-field>.dm-label{font-size:11px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;align-self:center}
+.total-takeoff .total-side-layout :is(.total-cad-measurements,.total-measurements)>.dm-field>.dm-caption[hidden],.total-takeoff .total-side-layout :is(.total-cad-measurements,.total-measurements)>.dm-field>.dm-field-error[hidden]{display:none}
+.total-takeoff .total-side-layout :is(.total-cad-measurements,.total-measurements)>.dm-field>.dm-input{height:32px;min-height:32px;min-block-size:32px;padding:3px 5px}
+.total-takeoff .total-side-layout .total-cad-measurements>.dm-field.total-has-cad{grid-template-columns:minmax(64px,1fr) max-content;gap:4px 5px}
+.total-takeoff .total-side-layout .total-cad-measurements>.dm-field>.total-cad-buttons{grid-template-columns:max-content 30px;gap:3px}
+.total-takeoff .total-side-layout .total-cad-measurements .total-cad-buttons>.dm-button,.total-takeoff .total-side-layout .total-cad-measurements .total-cad-buttons>.dm-icon-button{height:32px!important;min-height:32px!important;max-height:32px;padding:0 5px}
+.total-takeoff .total-side-layout .total-cad-measurements .total-cad-buttons>.dm-icon-button{width:30px;min-width:30px;padding:0}
+.total-takeoff .total-side-layout .total-cad-measurements .total-auto-measure svg{width:14px;height:14px}
+.total-form-top>.total-actions{flex:none;align-items:center;gap:6px;margin:0}.total-form-top [data-action=add-type]{width:36px;height:36px;color:var(--dm-accent);border:1px solid var(--dm-control-border)}
+.total-saved-types{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.total-saved-types>.dm-button{max-width:100%;min-height:29px;font-size:11px;white-space:normal}.total-saved-types>.muted{font-size:11px}
+.total-cad-status>.dm-button{align-self:center;white-space:nowrap}.total-cad-help summary{cursor:pointer;font-size:11px;color:var(--dm-muted)}
+@container (max-width:500px){.total-takeoff .total-side-layout .total-measurement-columns:has(.total-cad-measurements) .total-measurements{grid-template-columns:1fr}}
+@media(max-width:560px){.total-takeoff .total-side-layout .total-measurement-columns{grid-template-columns:minmax(0,1fr)}.total-takeoff .total-side-layout .total-cad-measurements{width:min(100%,212px)}.total-form-top>.total-actions{flex-wrap:wrap}}
+/* Print/preview: content-sized normal columns, wrapped text and centered cells. */
+.total-takeoff .total-print .dm-table td,.total-takeoff .total-print .dm-table th{text-align:center;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+.total-takeoff .total-print[data-total-report="normal"] .dm-table{width:100%;table-layout:auto}
+.total-takeoff .total-print[data-total-report="normal"] .dm-table :is(td,th){height:auto;block-size:auto;padding:5px 6px;line-height:1.5}
+.total-takeoff .total-print[data-total-report="normal"] .dm-table td:nth-child(11){white-space:nowrap}
+@media print{.total-takeoff .total-print[data-total-report="normal"] .dm-table{table-layout:auto!important}.total-takeoff .total-print[data-total-report="normal"] .dm-table :is(td,th){padding:3px 4px;line-height:1.35}.total-takeoff .total-print .dm-table :is(td,th){text-align:center!important;vertical-align:middle!important}}

@@ -63,7 +63,10 @@ function buildExactXlsx(sheets,{fontFamily='Tahoma'}={}){
   const data=offset?[[s.title||s.name],[s.subtitle||'دفتر فنی | گزارش متره'],...s.rows]:s.rows;
   const width=matrixWidth(data),last=col(width)+Math.max(1,data.length),header=offset+1;
   if(width>16384||data.length>1048576)throw Error('Worksheet dimensions exceed XLSX limits');
-  const widths=Array.from({length:width},(_,k)=>Math.max(10,Math.min(42,Number(s.widths?.[k])||Math.max(13,...s.rows.slice(0,100).map(r=>Math.min(42,typeof r[k]==='number'?String(Number(r[k].toFixed(2))).length+5:String(r[k]??'').length+3))))));
+  const reportText=v=>typeof v==='number'?String(Number(v.toFixed(2))).replace(/\B(?=(\d{3})+(?!\d))/g,','):String(v??'');
+  const fitted=s.fitReport===true&&report&&!grid?Array(width).fill(7):null;
+  if(fitted)for(const r of s.rows)for(let k=0;k<width;k++){if(fitted[k]>=64)continue;const text=reportText(r[k]);let longest=0;for(const line of text.split(/\r?\n/))longest=Math.max(longest,line.length);fitted[k]=Math.min(64,Math.max(fitted[k],Math.ceil(longest*1.08)+3))}
+  const widths=fitted||Array.from({length:width},(_,k)=>Math.max(10,Math.min(42,Number(s.widths?.[k])||Math.max(13,...s.rows.slice(0,100).map(r=>Math.min(42,typeof r[k]==='number'?String(Number(r[k].toFixed(2))).length+5:String(r[k]??'').length+3))))));
   const rowPx=grid?Array.from({length:data.length},(_,r)=>Math.max(20,Math.min(300,s.heights?.[r]||30))):[];
   const colPx=c=>Math.max(42,Math.min(602,s.widths?.[c]||120));
   const prepared=drawings[i].map(([key,list])=>{
@@ -87,7 +90,7 @@ function buildExactXlsx(sheets,{fontFamily='Tahoma'}={}){
   const rowChunks=[];let chunk='',chunkLength=0;
   for(let j=0;j<data.length;j++){const r=data[j];
    const row=j+1;
-   const height=grid?rowPx[j]*.75:report?(offset&&j===0?32:offset&&j===1?24:j===offset?34:Math.min(180,Math.max(23,...r.map((v,k)=>Math.ceil(String(v??'').length/Math.max(8,widths[k]-3))*16)))):0;
+   const height=grid?rowPx[j]*.75:report?(offset&&j===0?32:offset&&j===1?24:fitted?Math.min(409,Math.max(19,...r.map((v,k)=>reportText(v).split(/\r?\n/).reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/Math.max(1,(widths[k]-3)/1.08))),0)*15+5))):j===offset?34:Math.min(180,Math.max(23,...r.map((v,k)=>Math.ceil(String(v??'').length/Math.max(8,widths[k]-3))*16)))):0;
    const rowXml='<row r="'+row+'"'+(height?' ht="'+height+'" customHeight="1"':'')+'>'+r.map((v,k)=>{
     const cell=col(k+1)+row,numeric=typeof v==='number'&&Number.isFinite(v);
     const cellStyle=grid?(pictureCells.get(j+','+k)?.textPx?{...s.styles?.[j+','+k],vertical:'top',wrap:true}:s.styles?.[j+','+k]):undefined;

@@ -5,6 +5,6 @@ function validateRows(rows){
 }
 function buildTotalReport(rows,fontFamily='Tahoma'){
  validateRows(rows);const detail=rows[0].length===33;
- return buildExactXlsx([{name:'متره کل',report:true,centerReport:true,reportTitles:!detail,title:'متره کل',rows,widths:detail?rows[0].map((_,i)=>[9,12,13,30,32].includes(i)?38:15):[20,12,18,30,23,24,10,16,32,10,16,38]}],{fontFamily});
+ return buildExactXlsx([{name:'متره کل',report:true,centerReport:true,reportTitles:!detail,title:'متره کل',rows,fitReport:true}],{fontFamily});
 }
 module.exports={validateRows,buildTotalReport};
