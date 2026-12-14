@@ -32,3 +32,24 @@ test('installed Word/Excel executable lookup and launch never use shell interpol
  assert.equal(invoked.exe,expected);assert.deepEqual(invoked.args,['C:\\working\\نامه & موضوع.docx']);assert.equal(invoked.opts.shell,false);
  await assert.rejects(()=>m.launchOffice('sample.xlsx','xlsx',{platform:'linux'}),/Windows/);
 });
+
+test('contextual naming tokens retain metadata and omit separators around empty optional fields',async()=>{
+ const {buildBaseName}= (await import('../desktop/correspondence-naming.cjs')).default;
+ const tq={kind:'tq',fields:{drawingRef:'S-102',number:'TQ-12',date:'1405/09/22',reference:'REF-01'}};
+ const pattern={tq:'{مرجع نقشه} - {شماره} - {شماره مرجع} - {تاریخ}'};
+ assert.equal(buildBaseName(tq,{},pattern),'S-102 - TQ-12 - REF-01 - 1405-09-22');
+ assert.equal(buildBaseName({...tq,fields:{number:'TQ-12',date:'1405/09/22'}},{},pattern),'TQ-12 - 1405-09-22');
+ assert.equal(buildBaseName({kind:'minutes',fields:{chairman:'رئیس',secretary:'دبیر',number:'12'}},{},{minutes:'{رئیس جلسه} - {دبیر جلسه} - {شماره}'}),'رئیس - دبیر - 12');
+ assert.equal(buildBaseName({kind:'letter',fields:{recipient:'مشاور',subject:'تأیید نقشه',senderTitle:'مدیر پروژه'}},{},{letter:'{گیرنده} - {موضوع} - {سمت}'}),'مشاور - تأیید نقشه - مدیر پروژه');
+});
+
+test('explicit separators join only nonempty fields and reject unsafe Windows characters',async()=>{
+ const {buildBaseName,validSeparator}= (await import('../desktop/correspondence-naming.cjs')).default;
+ const doc={kind:'tq',fields:{drawingRef:'S-102',number:'TQ-12'}},patterns={tq:'{مرجع نقشه}{شماره مرجع}{شماره}'};
+ for(const sep of ['.','-','_',' ',' - ',' _ ','','++']){
+  assert.equal(validSeparator(sep),true);
+  assert.equal(buildBaseName(doc,{},patterns,{tq:sep}),['S-102','TQ-12'].join(sep));
+ }
+ for(const sep of ['/', '\\', ':','*','?','"','<','>','|','{','\n','x'.repeat(13)])assert.equal(validSeparator(sep),false);
+ assert.equal(buildBaseName(doc,{}, {tq:'{مرجع نقشه} - {شماره}'}, {tq:null}),'S-102 - TQ-12');
+});

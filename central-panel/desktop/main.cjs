@@ -17,6 +17,7 @@ else{
   win.setMenuBarVisibility(false);
   pilots=createPilots(win);
   const trusted=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
+  ipcMain.handle('panel:work-items',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return require('./work-items.cjs').listWork(app.getPath('userData'))});
   ipcMain.handle('panel:pilot', (e,payload)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.update(payload)});
   let fontKey;async function refreshFonts(){const lib=fontLibrary(),key=await win.webContents.insertCSS(await lib.css([],true),{cssOrigin:'user'});if(fontKey)await win.webContents.removeInsertedCSS(fontKey);fontKey=key;await pilots.refreshFonts();}
   ipcMain.handle('panel:fonts',async(e,operation,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const lib=fontLibrary();if(operation==='list')return lib.get();if(operation==='import'){const r=await lib.importFont();if(r.status==='done')await refreshFonts();return r}if(operation==='default'){const r=await lib.setDefault(value);await refreshFonts();return r}throw Error('Invalid font operation')});

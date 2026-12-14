@@ -37,8 +37,16 @@ async function quickWorkflow(expectedFont){
  const titleCell=[...preview.querySelectorAll('td')].find(td=>td.textContent.startsWith('دفتر فنی |'));
  assert(titleCell&&getComputedStyle(titleCell).backgroundColor==='rgb(75, 91, 214)','Preview title fill: '+getComputedStyle(titleCell).backgroundColor);assert(getComputedStyle(titleCell).fontFamily.includes(expectedFont),'Preview selected font');
  click(preview,'بازگشت');await tick();
- document.getElementById('dm-exact-open').click();assert(landing.querySelectorAll('.dm-rebar-card').length===2,'Only two estimator cards');document.getElementById('dm-rebar-library-open').click();
- progress('library');const library=document.querySelector('#dm-library-dialog');assert(library.open,'Library not open');click(library,'Excel');
+ document.getElementById('dm-exact-open').click();
+ assert(landing.querySelectorAll('.dm-takeoff-action').length===2,'Only two estimator cards');
+ assert(landing.querySelector('[data-metric=quick] dd').textContent==='۱'&&landing.textContent.includes('CI سرانگشتی'),'Dashboard shows the registered quick takeoff and its current count');
+ landing.querySelector('[data-takeoff-entry=library]').click();
+ progress('library');const library=document.querySelector('#dm-library-dialog');assert(library.open,'Library not open');
+ assert(library.querySelector('[data-metric=versions] dd').textContent==='۱'&&library.querySelector('[data-metric=exact] dd').textContent==='۰','Library dashboard shows existing records');
+ const libraryFilter=library.querySelector('.dm-library-filters input');
+ libraryFilter.value='متره ناموجود';libraryFilter.dispatchEvent(new Event('input',{bubbles:true}));
+ assert(!library.querySelector('.dm-library-record')&&library.querySelector('[data-metric=versions] dd').textContent==='۱','Search does not reset dashboard totals');
+ libraryFilter.value='';libraryFilter.dispatchEvent(new Event('input',{bubbles:true}));click(library,'Excel');
  const saved=await wait(()=>document.querySelector('dialog.dm-grid-export[open]'),'Library report');
  assert(saved.textContent.includes('CI سرانگشتی')&&!saved.textContent.includes('خلاصه وزن میلگرد بر اساس قطر'),'Library report format');click(saved,'بازگشت');await tick();
  window.confirm=()=>true;const storedArea=q.workbook.quickSnapshot.formState.totalArea;document.getElementById('totalArea').value=String(storedArea+50);document.getElementById('totalArea').dispatchEvent(new Event('input',{bubbles:true}));click(library,'بازکردن');await tick();assert(!library.open&&!document.querySelector('#dm-grid-dialog').open&&Number(document.getElementById('totalArea').value)===storedArea,'Quick record restores its original form');document.getElementById('dm-exact-open').click();click(landing,'متره دقیق');
@@ -74,7 +82,7 @@ async function quickWorkflow(expectedFont){
   result.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:0,clientY:0}));await tick();assert(!result.open,'Outside double-click dismisses summary');
  };
  await pickerTotal([0],20);await pickerTotal([1],11);await pickerTotal([0,1],31);
- click(d.querySelector('header'),'بازگشت');assert(landing.open&&!library.open,'Direct exact returns to estimator landing');document.getElementById('dm-rebar-library-open').click();await tick();const exactCard=[...library.querySelectorAll('.dm-library-record')].find(x=>x.textContent.includes('CI دقیق'));assert(exactCard,'Saved exact record');click(exactCard,'بازکردن');await tick();assert(d.open&&!library.open,'Library opens exact record');click(d.querySelector('header'),'بازگشت');await tick();assert(library.open&&!d.open&&!landing.open,'Exact record returns to originating library');click(library.querySelector('header'),'بازگشت');click(landing,'متره دقیق');await tick();d.dispatchEvent(new Event('cancel',{cancelable:true}));await tick();assert(landing.open&&!library.open,'Direct exact Escape returns to estimator landing');click(landing,'متره دقیق');await tick();click(d,'واگرد');await tick();assert(d.open&&d.querySelectorAll('.dm-sheet-tabs [role=tab]').length===2,'Restore two-sheet test fixture after library navigation');
+ click(d.querySelector('header'),'بازگشت');assert(landing.open&&!library.open,'Direct exact returns to estimator landing');document.getElementById('dm-rebar-library-open').click();await tick();const exactCard=[...library.querySelectorAll('.dm-library-record')].find(x=>x.textContent.includes('CI دقیق'));assert(exactCard,'Saved exact record');click(exactCard,'بازکردن');await tick();assert(d.open&&!library.open,'Library opens exact record');click(d.querySelector('header'),'بازگشت');await tick();assert(library.open&&!d.open&&!landing.open,'Exact record returns to originating library');click(library.querySelector('header'),'بازگشت');click(landing,'متره دقیق');await tick();d.dispatchEvent(new Event('cancel',{cancelable:true}));await tick();assert(d.open&&!landing.open&&!library.open,'Escape with no active operation keeps the exact workspace');click(d,'واگرد');await tick();assert(d.open&&d.querySelectorAll('.dm-sheet-tabs [role=tab]').length===2,'Restore two-sheet test fixture after library navigation');
  return {quick:q,exact:ex,verified:['real quick registration','hidden CSV','quick preview back','library shared report','manual exact grid','live summary','exact registration','sheet right click rename','selected sheet totals (20, 11, 31)','inside and outside summary double-click']};
 }
 async function verifyEditor(wc,theme){
@@ -92,25 +100,79 @@ async function verifyTakeoffShell(win,host){
  const wc=win.webContents,entry=pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href;
  const calls=[];ipcMain.handle('panel:pilot',(e,payload)=>{assert.equal(e.sender,wc);assert.equal(e.senderFrame,wc.mainFrame);assert.equal(e.senderFrame.url,entry);calls.push(payload);return host.update(payload)});
  ipcMain.handle('panel:info',()=>({version:'0.3.1',platform:process.platform,phase:3}));
+ ipcMain.handle('panel:work-items',()=>[]);
+ ipcMain.on('panel:total-storage',(event,op)=>{
+  assert.equal(op,'get');
+  event.returnValue={ok:true,value:null};
+ });
  try{
   await win.loadURL(entry);win.show();
   const run=js=>wc.executeJavaScript(js);
   await wait(()=>run("!!document.querySelector('#nav [data-route=takeoff]')"),'Takeoff group nav');
+  await run("document.querySelector('#nav [data-route=total-takeoff]').click();void 0");
+  assert.ok(await run("document.querySelector('.total-takeoff:not([hidden])')?.innerText.includes('بانک مصالح')"),'Independent total takeoff alongside restored dashboards');
   assert.ok(await run("document.querySelectorAll('#nav [data-route=takeoff]').length===1&&!document.querySelector('#nav [data-route=rebar]')&&!document.querySelector('#nav [data-route=concrete]')"),'One takeoff entry before opening');
   await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");
-  assert.ok(await run("document.querySelector('.takeoff-page:not([hidden]) .takeoff-grid').children.length===2&&document.querySelector('#nav [data-route=rebar]')&&document.querySelector('#nav [data-route=concrete]')&&document.querySelector('#nav [data-route=takeoff-library]')"),'Expandable takeoff navigation');
+  assert.ok(await run("document.querySelector('.takeoff-page:not([hidden]) .takeoff-overview-grid').children.length===3&&document.querySelector('.takeoff-page:not([hidden]) [data-takeoff-library]')&&document.querySelector('#nav [data-route=takeoff-saze]')&&document.querySelector('#nav [data-route=takeoff-saft]')&&document.querySelector('#nav [data-route=takeoff-nazok]')&&document.querySelector('#nav [data-route=takeoff-library]')"),'Takeoff dashboard and expandable navigation');
+  assert.ok(await run("(()=>{const [a,b,c]=[...document.querySelectorAll('.takeoff-page:not([hidden]) .takeoff-category-card')].map(n=>n.getBoundingClientRect());return [a,b,c].every(x=>x.width>0&&x.height>0)&&[a,b,c].every((x,i,all)=>all.slice(i+1).every(y=>Math.abs(x.top-y.top)>1||Math.abs(x.bottom-y.bottom)<1))})()"),'Category cards align within each responsive row');
   assert.equal(calls.filter(x=>x).length,0,'Overview must not load either legacy renderer');await wait(()=>run("document.querySelector('#nav .nav-subgroup').classList.contains('expanded')"),'Expanded group');await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");assert.ok(await run("document.querySelector('#nav .nav-subgroup').inert&&!document.querySelector('#nav .nav-subgroup').classList.contains('expanded')"),'Collapse on second click');await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");assert.ok(await run("!document.querySelector('#nav .nav-subgroup').inert"),'Expand on third click');
-  await run("document.querySelector('#nav [data-route=concrete]').click();void 0");
+  await run("document.querySelector('[data-category=takeoff-saze]').click();void 0");
+  assert.ok(await run("document.querySelectorAll('.takeoff-category-page:not([hidden]) [data-takeoff-entry]').length===3"),'Structural tools');
+  await run("document.querySelector('[data-takeoff-entry=volume]').click();void 0");
   assert.ok(await run("document.querySelector('.pilot-page:not([hidden]) .pilot-bar').textContent.includes('حجم بتن')&&document.querySelector('#nav [data-route=takeoff]').classList.contains('active-parent')"),'Existing concrete route');
-  assert.equal(calls.filter(x=>x).length,0,'Concrete stays lazy until user opens it');
+  await wait(()=>run("document.querySelector('.pilot-page:not([hidden]) .pilot-status').textContent.includes('نسخه آزمایشی')"),'Concrete opens on selection');
+  const concreteUrl=pathToFileURL(path.resolve(__dirname,'../..',lookup('concrete').path)).href;
+  const concrete=webContents.getAllWebContents().find(c=>c.getURL()===concreteUrl);
+  assert.ok(concrete,'Concrete renderer reached');
+  await wait(()=>concrete.executeJavaScript("!!document.querySelector('#subTabs [data-module=vol].active')&&!document.querySelector('#dm-concrete-landing[open]')"),'Volume entry targets existing concrete calculation');
+  await concrete.executeJavaScript("document.querySelector('#dm-concrete-dashboard-open').click();void 0");
+  const concreteFlow=await concrete.executeJavaScript(`(()=>{
+   const landing=document.querySelector('#dm-concrete-landing'),exact=document.querySelector('#dm-exact-dialog');
+   const initial=landing.open&&landing.querySelector('[data-metric=volume] dd').textContent==='—';
+   landing.querySelector('[data-takeoff-entry=quick]').click();
+   const quick=!landing.open&&!exact.open;
+   document.querySelector('#dm-concrete-dashboard-open').click();
+   landing.querySelector('[data-takeoff-entry=exact]').click();
+   const inExact=exact.open&&!landing.open;
+   const field=key=>exact.querySelector('[data-exact-control='+key+']');
+   const click=label=>[...exact.querySelectorAll('button')].find(b=>b.textContent===label).click();
+   field('name').value='پروژه داشبورد';
+   for(const [label,unit,value] of [['بتن کف','m³','6.25'],['بدنه','m²','12.5'],['بتن تیر','m³','1.5']]){
+    field('label').value=label;field('reference').value='QA-01';
+    const method=field('method');method.value='manual';method.dispatchEvent(new Event('change'));
+    field('unit').value=unit;field('waste').value='10';
+    exact.querySelector('[data-exact-field=quantity]').value=value;click('افزودن قلم');
+   }
+   click('بستن');
+   return {initial,quick,inExact}
+  })()`);
+  assert.deepEqual(concreteFlow,{initial:true,quick:true,inExact:true},'Dashboard hands off to the existing quick and exact tools');
+  const concreteMetrics=await wait(()=>concrete.executeJavaScript("(()=>{const p=document.querySelector('#dm-concrete-landing[open]');return p&&{values:[...p.querySelectorAll('.dm-takeoff-metric dd')].map(n=>n.firstChild.textContent),recent:p.querySelector('.dm-takeoff-recent li bdi')?.textContent,project:p.querySelector('.dm-takeoff-context').textContent}})()"),'Concrete dashboard returns after exact editing');
+  assert.deepEqual(concreteMetrics,{values:['۳','۷٫۷۵','۱۲٫۵'],recent:'بتن تیر',project:'پروژه داشبورد'},'Dashboard separates net surface and volume using the saved project');
+  await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");
+  assert.ok(await run("!!document.querySelector('.takeoff-page:not([hidden]) [data-resume=concrete]')"),'Parent route returns to the overview and remembers the open tool');
+  await run("document.querySelector('[data-resume=concrete]').click();void 0");
+  await wait(()=>run("document.querySelector('.pilot-page:not([hidden]) .pilot-status').textContent.includes('نسخه آزمایشی')"),'Resume returns to concrete');
+  await run("document.querySelector('.pilot-page:not([hidden]) [data-takeoff-overview]').click();void 0");
+  assert.ok(await run("!!document.querySelector('.takeoff-page:not([hidden]) h1')"),'Tool toolbar returns to the overview');
   await run("document.querySelector('#nav [data-route=takeoff-library]').click();void 0");
-  assert.ok(await run("document.querySelector('.takeoff-library-page:not([hidden]) .open-module').textContent.includes('کتابخانه متره میلگرد')"),'Library gateway');
-  await run("document.querySelector('.takeoff-library-page:not([hidden]) .open-module').click();void 0");
+  assert.ok(await run("document.querySelectorAll('.takeoff-library-page:not([hidden]) .takeoff-category-card').length===3"),'Library categories');
+  await run("document.querySelector('[data-category=takeoff-library-saze]').click();void 0");
+  assert.ok(await run("document.querySelector('.takeoff-library-page:not([hidden]) [data-open-rebar-library]').textContent.includes('کتابخانه متره میلگرد')"),'Existing rebar library gateway');
+  await run("document.querySelector('#nav [data-route=takeoff]').click();void 0");
+  await run("document.querySelector('.takeoff-page:not([hidden]) [data-takeoff-library]').click();void 0");
+  await run("document.querySelector('.takeoff-library-page:not([hidden]) [data-category=takeoff-library-saze]').click();void 0");
+  await run("document.querySelector('.takeoff-library-page:not([hidden]) [data-open-rebar-library]').click();void 0");
   await wait(()=>run("document.querySelector('.pilot-page:not([hidden]) .pilot-status').textContent.includes('نسخه آزمایشی')"),'Direct shell library ready');
   const rebar=webContents.getAllWebContents().find(c=>c!==wc&&c.getURL().includes('app.asar')&&c.getURL().endsWith('index.html'));
   assert.ok(rebar&&await rebar.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'Actual library reached from shell');
   assert.ok(await rebar.executeJavaScript("document.querySelector('#dm-library-dialog').textContent.includes('CI پروژه')"),'Existing records preserved through group entry');
   assert.ok(calls.some(x=>x?.id==='rebar'&&x.entry==='library'),'Bounded library entry requested');
+  await run("document.querySelector('#shell-back').click();void 0");
+  assert.ok(await run("!!document.querySelector('.takeoff-library-page:not([hidden]) [data-open-rebar-library]')"),'Back returns to actual library origin');
+  await run("document.querySelector('#nav [data-route=takeoff-saze]').click();void 0");
+  await run("document.querySelector('.takeoff-category-page:not([hidden]) [data-open-takeoff=rebar]').click();void 0");
+  await wait(()=>rebar.executeJavaScript("!!document.querySelector('#dm-rebar-landing[open]')&&!document.querySelector('#dm-library-dialog[open]')"),'Normal entry resets dashboard after library');
   await run("document.querySelector('#nav [data-route=dashboard]').click();void 0");
   await wait(()=>run("!!document.querySelector('.page:not([hidden]) .metrics')"),'Return dashboard');
   assert.ok(await run("document.querySelector('#nav [data-route=takeoff]')&&!document.querySelector('#nav .nav-subgroup')"),'Group collapses outside takeoff');
@@ -176,6 +238,38 @@ async function verifyTakeoffShell(win,host){
   for(const id of ['concrete','checklists-permit','checklists-asbuilt-shop','correspondence']){
    console.log('INTEGRATION_STAGE pilot '+id);const r=await pilots.update({id,rect:{x:0,y:0,width:1400,height:860},theme:'dark'});assert.equal(r.status,'ready','Pilot startup: '+id);
   }
+  for(const [id,selector,cell,textSelector] of [
+   ['checklists-permit','tr.item:not(.checked)','td','.txt'],
+   ['checklists-asbuilt-shop','.item',null,'.itop h3']
+  ]){
+   const url=pathToFileURL(path.resolve(__dirname,'../..',lookup(id).path)).href;
+   const surface=webContents.getAllWebContents().find(c=>c.getURL().split('#')[0]===url);
+   assert.ok(surface,'Checklist renderer: '+id);
+   for(const theme of ['light','dark']){
+    assert.equal((await pilots.update({id,rect:{x:0,y:0,width:1400,height:860},theme})).status,'ready');
+    const point=await surface.executeJavaScript(`(()=>{
+     const row=document.querySelector(${JSON.stringify(selector)});
+     row.scrollIntoView({block:'center'});
+     const r=row.getBoundingClientRect();
+     return {x:r.left+r.width/2,y:r.top+Math.min(16,r.height/2)}
+    })()`);
+    surface.debugger.attach();
+    try{
+     await surface.debugger.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
+     const state=await wait(()=>surface.executeJavaScript(`(()=>{
+      const row=document.querySelector(${JSON.stringify(selector)});
+      if(!row.matches(':hover'))return null;
+      const cell=${JSON.stringify(cell)}?row.querySelector(${JSON.stringify(cell)}):row;
+      const css=getComputedStyle(cell);
+      return {bg:css.backgroundColor,border:css.borderBottomColor,color:getComputedStyle(row.querySelector(${JSON.stringify(textSelector)})).color};
+     })()`),'Mouse hover on '+id+' in '+theme);
+     assert.equal(state.bg,theme==='dark'?'rgb(41, 43, 48)':'rgb(238, 237, 233)');
+     assert.equal(state.color,theme==='dark'?'rgb(232, 234, 237)':'rgb(29, 28, 26)');
+     assert.notEqual(state.border,'rgb(240, 243, 249)','Checklist separators use the active theme')
+    }finally{surface.debugger.detach()}
+   }
+  }
+  assert.equal((await pilots.update({id:'correspondence',rect:{x:0,y:0,width:1400,height:860},theme:'dark'})).status,'ready');
   const correspondent=webContents.getAllWebContents().find(c=>c!==win.webContents&&c.getURL().endsWith('/renderer/index.html')&&decodeURIComponent(c.getURL()).includes('مکاتبه گر'));assert.ok(correspondent,'Correspondence renderer');
   const doc={kind:'letter',subKind:'internal',fields:{org:'دفتر فنی',subject:'CI فونت',number:'CI-01',recipient:'مهندس پروژه',sender:'آزمایش'},blocks:[{t:'p',runs:[{text:'آزمایش متن فارسی و English 123',b:true}]}]};
   const call=(name,p)=>correspondent.executeJavaScript('window.api.'+name+'('+JSON.stringify(p)+')');
@@ -236,9 +330,17 @@ async function verifyTakeoffShell(win,host){
   assert.ok(readOfficeZip(fs.readFileSync(trialWord)).find(e=>e.name==='word/document.xml').data.toString('utf8').includes('این متن آزمایشی'));
   assert.deepEqual((await call('tplInspect',{id:staticWord.added[0].id})).source,sourceWord.source);
   const managerRoot='#dm-correspondence-manager';
-  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager #dmc-drop')"),'Office-first manager');
+  const openDashboard=()=>correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=home]').click();void 0");
+  const clickDestination=key=>correspondent.executeJavaScript("document.querySelector("+JSON.stringify(managerRoot+' [data-destination='+key+']')+").click();void 0");
+  const openMinutesLibrary=async()=>{
+   await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+   await clickDestination('library');
+  };
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager .dmc-dashboard')"),'Correspondence dashboard');
+  assert.ok(await correspondent.executeJavaScript("document.querySelector('[data-dashboard=home]')&&document.querySelectorAll('[data-dashboard=home] [data-section-link]').length===3&&!document.querySelector('[data-dashboard=home] [data-destination]')"),'Manager dashboard shows all sections without opening the library');
+  assert.ok(await correspondent.executeJavaScript("(()=>{const nodes=[...document.querySelectorAll('.dmc-dashboard-summary .dmc-card')];const bounds=nodes.map(node=>node.getBoundingClientRect());return bounds.length===3&&bounds.every(r=>r.top===bounds[0].top&&r.bottom===bounds[0].bottom)})()"),'All correspondence KPIs have the same horizontal boundaries');
   // Real drag/drop in a category, no PDF or body editor in the new surface.
-  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  await openMinutesLibrary();
   await correspondent.executeJavaScript("(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array("+JSON.stringify([...excelTemplate])+ ")],'ci-template.xlsx'));document.getElementById('dmc-drop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));return true})()");
   const uploadedExcel=await wait(async()=>{const result=await call('tplList');return result.list.find(t=>t.fileName==='ci-template.xlsx')},'Actual Excel template drag and drop');
   assert.equal(uploadedExcel.hasBody,true);assert.equal(uploadedExcel.category,'minutes');
@@ -253,7 +355,7 @@ async function verifyTakeoffShell(win,host){
   await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(staticWord.added[0].id)+"]').click();void 0");
   await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager .dmc-detail')&&!![...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='ویرایش و صدور جدید')"),'Raw template selected in main workspace');
   assert.ok(await correspondent.executeJavaScript("!document.querySelector('#dm-correspondence-manager [contenteditable]')&&!document.querySelector('#dm-correspondence-manager textarea')"));
-  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  await openMinutesLibrary();
   assert.ok(await correspondent.executeJavaScript("(()=>{const el=document.getElementById('dmc-drop');return el.textContent.includes('فرمت خودت را در اینجا بنداز')&&getComputedStyle(el).borderTopStyle==='dashed'&&el.getBoundingClientRect().height>=150})()"),'Raw template upload drop area');
   // Manager issuance uses exactly the raw template, no field injection.
   const savedOpen=shell.openPath;let managerPath;
@@ -261,9 +363,21 @@ async function verifyTakeoffShell(win,host){
   try{
    const start=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});
    assert.ok(start.ok&&start.draft.managed&&managerPath.endsWith('.docx'),JSON.stringify(start));assert.deepEqual(fs.readFileSync(managerPath),wordTemplate);
+   await openDashboard();
+   await wait(()=>correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-overview=pending] li bdi')?.textContent==='موضوع صدور خام'"),'Draft letter appears on the dashboard');
+   assert.ok(await correspondent.executeJavaScript("document.querySelector('[data-metric=drafts] .dmc-dashboard-count').textContent===new Intl.NumberFormat('fa-IR').format(1)"));
+   assert.ok(await correspondent.executeJavaScript("document.querySelector('[data-overview=templates]').textContent.includes('ci-template')"),'Newly registered template appears on the dashboard');
+   await correspondent.executeJavaScript("document.querySelector('[data-section-link=letter]').click();void 0");
+   assert.ok(await correspondent.executeJavaScript("document.querySelectorAll('[data-dashboard=section] [data-section-link]').length===5"),'Letters dashboard covers the five delivery routes');
+   await correspondent.executeJavaScript("document.querySelector('[data-section-link=contractor]').click();void 0");
+   assert.equal(await correspondent.executeJavaScript("document.querySelector('[data-metric=drafts] .dmc-dashboard-count').textContent"),'۰','Contractor dashboard excludes the internal draft');
+   await correspondent.executeJavaScript("document.querySelector('[data-letter-kind=internal]').click();void 0");
+   assert.ok(await correspondent.executeJavaScript("document.querySelector('[data-dashboard=section] [data-overview=pending] li bdi').textContent==='موضوع صدور خام'"),'Internal dashboard shows only the matching draft');
    const modified=Buffer.from(legacyLib('docx').buildDocx({...doc,blocks:[{t:'p',runs:[{text:'Native editor changed raw copy'}]}]}));fs.writeFileSync(managerPath,modified);
    const out=await call('managerFinish',{id:start.draft.id});assert.ok(out.ok,JSON.stringify(out));assert.equal(out.entry.title,'موضوع صدور خام');assert.deepEqual(fs.readFileSync(out.path),modified);assert.deepEqual(fs.readFileSync(wordTemplateFile),wordTemplate);
    assert.ok((await call('archiveList')).some(x=>x.id===out.entry.id));
+   await openDashboard();
+   await wait(()=>correspondent.executeJavaScript("document.querySelector('[data-overview=issued]')?.textContent.includes('موضوع صدور خام')&&!document.querySelector('[data-overview=pending] li')"),'Issued letter replaces its draft on the dashboard');
    const second=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});assert.ok(second.ok);
    fs.writeFileSync(managerPath,modified);const next=await call('managerFinish',{id:second.draft.id});assert.ok(next.ok&&next.path!==out.path);assert.deepEqual(fs.readFileSync(out.path),modified);
    // Simulate the index write being interrupted after the archive commit. The
@@ -396,7 +510,7 @@ async function verifyTakeoffShell(win,host){
     assert.deepEqual(next,{ok:true,dataUrl:thumbImage,cached:true});
    }
   }finally{engine.officeTemplatePdf=originalPdf;engine.pageImage=originalPageImage}
-  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-view=minutes]').click();void 0");
+  await openMinutesLibrary();
   await correspondent.executeJavaScript("[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='بازخوانی کتابخانه').click();void 0");
   const previewFrames=JSON.stringify(thumbTemplates.map(template=>template.id));
   const aligned=await wait(()=>correspondent.executeJavaScript("(()=>{const cards="+previewFrames+".map(id=>document.querySelector('#dm-correspondence-manager [data-template=\"'+id+'\"]')); if(cards.some(el=>!el?.querySelector('img')))return null;return cards.map(el=>{const bounds=el.getBoundingClientRect();return {offset:bounds.top-el.closest('article').getBoundingClientRect().top,height:bounds.height}})})()"),'First-page images on both template types');
@@ -409,6 +523,121 @@ async function verifyTakeoffShell(win,host){
   assert.deepEqual(await call('archiveList'),savedIssuedFiles);
   assert.ok(savedIssuedFiles.every(item=>fs.existsSync(item.path)));
   console.log('INTEGRATION_STAGE fresh thumbnails, aligned cards and template deletion PASS');
+  const js=async fn=>{const result=await correspondent.executeJavaScript('(()=>{try{return {ok:true,value:('+fn.toString()+')()}}catch(e){return {ok:false,error:String(e.stack||e)}}})()');assert.ok(result.ok,result.error+' | '+fn.toString());return result.value};
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=home]').click()});
+  assert.ok(await js(()=>{
+   const root=document.querySelector('#dm-correspondence-manager [data-dashboard=home]');
+   const templates=[...root.querySelectorAll('[data-overview=templates] li bdi')];
+   const longTitle=templates.find(node=>node.textContent.length>80),template=templates[0];
+   const issued=root.querySelector('[data-overview=issued] li bdi');
+   return !!longTitle&&longTitle.title===longTitle.textContent&&longTitle.getBoundingClientRect().height===template.getBoundingClientRect().height&&
+    template.getBoundingClientRect().top===issued.getBoundingClientRect().top&&
+    template.getBoundingClientRect().bottom===issued.getBoundingClientRect().bottom
+  }),'Long template names do not shift the dashboard row and retain their titles');
+  assert.ok(await js(()=>{const root=document.querySelector('#dm-correspondence-manager'),parent=root.querySelector('[data-view=correspondence]'),minutes=root.querySelector('[data-view=minutes]'),tq=root.querySelector('[data-view=tq]'),letter=root.querySelector('[data-view=letter]');return [minutes,tq,letter].every(b=>b.closest('.dmc-nav-group')===parent.nextElementSibling)}));
+  await js(()=>{const parent=document.querySelector('#dm-correspondence-manager [data-view=correspondence]');if(parent.getAttribute('aria-expanded')==='false')parent.click()});
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=correspondence]').click()});
+  assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-view=correspondence]').getAttribute('aria-expanded')),'false');assert.ok(await js(()=>!!document.querySelector('[data-dashboard=home]')),'Toggling correspondence does not navigate');
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=correspondence]').click();const letter=document.querySelector('#dm-correspondence-manager [data-view=letter]');if(letter.getAttribute('aria-expanded')==='false')letter.click();document.querySelector('#dm-correspondence-manager [data-letter-kind=contractor]').click()});
+  assert.deepEqual(await js(()=>[...document.querySelectorAll('#dm-correspondence-manager [data-destination]')].map(b=>b.dataset.destination)),['library','files']);
+  assert.ok(await js(()=>!document.querySelector('#dm-correspondence-manager #dmc-drop')));
+  await clickDestination('files');
+  assert.ok(await js(()=>{const active=[...document.querySelectorAll('#dm-correspondence-manager .dmc-tabs button.on')];return active.map(b=>b.dataset.key).join('/')==='letter/contractor'}),'Archive opens with the selected letter category');
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-letter-kind=contractor]').click()});
+  await clickDestination('library');
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(wordId)+"]')"),'Contractor template visible');
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(wordId)+"]').click();void 0");
+  assert.ok(await js(()=>{const root=document.querySelector('#dm-correspondence-manager');return root.querySelector('[data-field=subKind]').value==='contractor'&&root.querySelector('[data-field=recipient]').placeholder==='نام شرکت پیمانکار'&&root.querySelector('[data-field=subject]').placeholder.includes('موضوع نامه')&&!root.querySelector('[data-field=chairman]')}));
+  await js(()=>{const n=document.querySelector('#dm-correspondence-manager [data-field=subKind]');n.value='consultant';n.dispatchEvent(new Event('change'))});
+  assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-field=recipient]').placeholder),'نام مهندسین مشاور');
+  await openMinutesLibrary();
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(thumbTemplates[0].id)+"]').click();void 0");
+  assert.ok(await js(()=>{const r=document.querySelector('#dm-correspondence-manager');return !!r.querySelector('[data-field=chairman]')&&!!r.querySelector('[data-field=timeStart]')&&!r.querySelector('[data-field=subKind]')}));
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=tq]').click()});
+  await clickDestination('library');
+  await correspondent.executeJavaScript("document.querySelector('#dm-correspondence-manager [data-template="+JSON.stringify(staticWord.added[0].id)+"]').click();void 0");
+  assert.ok(await js(()=>{const r=document.querySelector('#dm-correspondence-manager');return !!r.querySelector('[data-field=drawingRef]')&&!!r.querySelector('[data-field=discipline]')&&!r.querySelector('[data-field=chairman]')}));
+  console.log('INTEGRATION_STAGE contextual metadata fields PASS');
+  const originalSettings=await call('getSettings');
+  await openDashboard();await wait(()=>js(()=>!!document.querySelector('#dm-correspondence-manager [data-view=settings]')),'Dashboard management action');
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=settings]').click()});
+  const patternBounds=await js(()=>{
+   const p=document.querySelector('#dm-correspondence-manager [data-pattern=tq]');
+   p.scrollIntoView({block:'center'});
+   const point=(el,fx=.5)=>{const r=el.getBoundingClientRect();return {x:r.left+r.width*fx,y:r.top+r.height/2}};
+   const first=p.querySelector('.dmc-pattern-item');
+   return {source:point(p.querySelector('[data-palette-token="مرجع نقشه"]')),end:point(p.querySelector('.dmc-pattern-row'),.03),first:point(first,.9),firstOffset:first.offsetLeft};
+  });
+  correspondent.debugger.attach();
+  const pointer=(type,point)=>correspondent.debugger.sendCommand('Input.dispatchMouseEvent',{type,...point,button:type==='mouseMoved'?'none':'left',buttons:type==='mouseReleased'?0:1,clickCount:type==='mouseMoved'?0:1});
+  try{
+   await pointer('mousePressed',patternBounds.source);
+   await pointer('mouseMoved',patternBounds.first);
+   const hover=await wait(()=>js(()=>{
+    const ghost=document.querySelector('.dmc-pattern-ghost'),slot=document.querySelector('[data-pattern=tq] .dmc-pattern-slot:first-child');
+    return ghost&&slot?{x:ghost.getBoundingClientRect().left,y:ghost.getBoundingClientRect().top,next:slot.nextElementSibling?.dataset.index,offset:slot.nextElementSibling?.offsetLeft}:null
+   }),'Pointer-driven drag ghost and a gap before the first button');
+   assert.equal(hover.next,'0');
+   assert.ok(hover.offset<patternBounds.firstOffset,'Existing buttons make room before release');
+   await pointer('mouseMoved',patternBounds.end);
+   await wait(()=>js(()=>document.querySelector('[data-pattern=tq] .dmc-pattern-slot:last-child')&&document.querySelector('.dmc-pattern-ghost').getBoundingClientRect().left!==0),'Gap follows the mouse to the end');
+   const moved=await js(()=>{const r=document.querySelector('.dmc-pattern-ghost').getBoundingClientRect();return {x:r.left,y:r.top}});
+   assert.notDeepEqual(moved,{x:hover.x,y:hover.y});
+   await pointer('mouseReleased',patternBounds.end);
+   const reorder=await wait(()=>js(()=>{
+    const el=document.querySelector('[data-pattern=tq] [data-token="مرجع نقشه"]');
+    if(!el)return null;
+    const r=el.getBoundingClientRect();
+    return {x:r.left+r.width/2,y:r.top+r.height/2}
+   }),'Metadata button added to the naming row');
+   await pointer('mousePressed',reorder);
+   await pointer('mouseMoved',patternBounds.first);
+   await pointer('mouseReleased',patternBounds.first);
+   await pointer('mousePressed',patternBounds.source);
+   await pointer('mouseMoved',patternBounds.end);
+   await pointer('mouseMoved',patternBounds.source);
+   await pointer('mouseReleased',patternBounds.source);
+   assert.equal(await js(()=>document.querySelectorAll('[data-pattern=tq] .dmc-pattern-row [data-token="مرجع نقشه"]').length),1,'Dropping back outside the row adds no duplicate');
+   assert.ok(await js(()=>!document.querySelector('.dmc-pattern-ghost, .dmc-pattern-slot')));
+  }finally{correspondent.debugger.detach()}
+  assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-pattern=tq] .dmc-pattern-row [data-token]').dataset.token),'مرجع نقشه');
+  await js(()=>{[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='ذخیره تنظیمات').click()});
+  await wait(async()=> (await call('getSettings')).namePatterns.tq.startsWith('{مرجع نقشه}'),'Reordered naming fields persisted');
+  const example=await call('previewName',{doc:{kind:'tq',subKind:null,fields:{subject:'آزمایش',number:'12',date:'۱۴۰۵',drawingRef:'S-102'},blocks:[]}});
+  assert.ok(example.name.startsWith('S-102'),'Filename uses reordered metadata');
+  assert.ok(await js(()=>![...document.querySelectorAll('#dm-correspondence-manager .dmc-pattern-item button')].some(b=>['→','←'].includes(b.textContent))),'No reorder arrows');
+  await js(()=>{const select=document.querySelector('[data-separator-kind=tq]');select.value='underscore';select.dispatchEvent(new Event('change'));});
+  await wait(()=>js(()=>document.querySelector('[data-pattern=tq] .dmc-pattern-preview').textContent.includes('S-102_')),'Live underscore preview');
+  await js(()=>{[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='ذخیره تنظیمات').click()});
+  await wait(async()=> (await call('getSettings')).nameSeparators.tq==='_','Separator persisted');
+  const changedName=await call('previewName',{doc:{kind:'tq',fields:{drawingRef:'S-102',number:'12',date:'1405'},blocks:[]}});
+  assert.ok(changedName.name.startsWith('S-102_')&&!changedName.name.includes('__'));
+  await call('saveSettings',{namePatterns:originalSettings.namePatterns,nameSeparators:{minutes:originalSettings.nameSeparators?.minutes??null,letter:originalSettings.nameSeparators?.letter??null,tq:originalSettings.nameSeparators?.tq??null}});
+  // Destination metadata is optional for legacy templates; reject cross-destination issuance.
+  const uploadedDedicated=await correspondent.executeJavaScript("window.api.tplAddBytes({kind:'docx',category:'letter',subKind:'consultant',files:[{name:'consultant-only.docx',bytes:new Uint8Array("+JSON.stringify([...wordTemplate])+")}]}).then(r=>r.added[0])");
+  assert.equal(uploadedDedicated.subKind,'consultant');
+  assert.equal((await call('managerStart',{templateId:uploadedDedicated.id,doc:{...doc,kind:'letter',subKind:'contractor'}})).ok,false);
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=library]').click()});
+  assert.equal(await js(()=>document.querySelector('#dm-correspondence-manager [data-key=letter]').getAttribute('aria-expanded')),'false');
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-key=letter]').click();document.querySelector('#dm-correspondence-manager [data-library-letter-kind=consultant]').click()});
+  await js(()=>{[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.textContent==='بازخوانی کتابخانه').click()});
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('[data-template="+JSON.stringify(uploadedDedicated.id)+"]')"),'Destination-specific template visible');
+  assert.equal(await correspondent.executeJavaScript("!!document.querySelector('[data-template="+JSON.stringify(wordId)+"]')"),false);
+  await js(()=>{document.querySelector('#dm-correspondence-manager [data-letter-kind=consultant]').click()});await clickDestination('library');
+  await wait(()=>correspondent.executeJavaScript("!!document.querySelector('[data-template="+JSON.stringify(uploadedDedicated.id)+"]')&&!!document.querySelector('[data-template="+JSON.stringify(wordId)+"]')"),'Issuance includes destination and common letter templates');
+  const archiveBeforeRemoval=await call('archiveList'),removal=archiveBeforeRemoval.find(a=>a.managed);
+  assert.ok(removal&&fs.existsSync(removal.path));
+  await openDashboard();await js(()=>{document.querySelector('#dm-correspondence-manager [data-view=files]').click()});
+  const removeLabel='حذف '+removal.fileName;
+  await wait(()=>correspondent.executeJavaScript("!![...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.getAttribute('aria-label')==="+JSON.stringify(removeLabel)+")"),'Archive delete button visible');
+  await correspondent.executeJavaScript("[...document.querySelectorAll('#dm-correspondence-manager button')].find(b=>b.getAttribute('aria-label')==="+JSON.stringify(removeLabel)+").click();void 0");
+  await js(()=>{[...document.querySelectorAll('.dmc-delete-dialog button')].find(b=>b.textContent==='انصراف').click()});
+  assert.equal((await call('archiveList')).length,archiveBeforeRemoval.length);
+  assert.ok((await call('archiveRemove',{id:removal.id,deleteFile:false})).ok);
+  assert.ok(fs.existsSync(removal.path));assert.equal((await call('archiveList')).length,archiveBeforeRemoval.length-1);
+  console.log('INTEGRATION_STAGE destination templates, filename separator and archive history removal PASS');
+  console.log('INTEGRATION_STAGE nested correspondence navigation, contextual fields and draggable naming PASS');
+
   console.log('INTEGRATION_STAGE correspondence Office-first UI, archive, AI workspace and themes PASS');
   console.log('Real font Office export PASS '+JSON.stringify({font:chosen,correspondenceXlsx:previewXlsx.length,word:fs.statSync(wordFile).size,pdf:fs.statSync(pdfFile).size}));
   console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));

@@ -5,10 +5,11 @@ const catalog=require('../shared/exact-models.cjs');
 const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
 const {createCadContract}=require('../shared/exact-cad-contract.cjs');
 const {mapAttributeRows}=require('../shared/attribute-import.cjs');
+const {createTakeoffDashboard,dashboardCss}=require('./takeoff-dashboard.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const workspaceCss=readFileSync(path.join(__dirname,'../src/styles/exact-workspace.css'),'utf8');
-function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad,css,mapAttributes){
+function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad,css,mapAttributes,createDashboard,overviewCss){
  if(document.getElementById('dm-exact-open'))return;
  const engine=createEngine(),pt=createTools(engine,models),cad=createCad(),key='dm-exact-v1:'+moduleId,rollbackKey=key+':before-import';
  const el=(tag,text,attrs={})=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);return x};
@@ -160,6 +161,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
    try{await window.api.exactCadCancel();}finally{read.disabled=false;recalculate.disabled=false}
   });
   stop.disabled=true;d.addEventListener('close',()=>{if(!stop.disabled)stop.click()});
+  d.addEventListener('cancel',e=>{e.preventDefault();if(!stop.disabled)stop.click()});
   cadActions.append(read,stop,recalculate,apply,button('ورود اندازه‌گیری CAD (JSON آفلاین)',()=>cadFile.click()),cadFile);
   cadControls.append(el('h3','برداشت از AutoCAD'),options,cadRoles,cadActions);
  }
@@ -204,6 +206,46 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  columns.append(main,side);body.append(columns,section('۳. ریز متره و لیستوفر',filters,tableWrap),section('۴. خلاصه مقادیر',summary));d.append(header,body,status);document.body.append(d);updateModel();render();
  const open=button('متره دقیق / لیستوفر',()=>{if(!d.open)d.showModal()});open.id='dm-exact-open';open.classList.add('no-print');
  const host=document.querySelector('.header-actions')||document.querySelector('.app-header')||document.querySelector('header');if(host)host.append(open);else{open.style.position='fixed';open.style.insetInlineEnd='12px';open.style.bottom='12px';open.style.zIndex='99';document.body.append(open)}
+ if(moduleId==='concrete'){
+  const unitNames={'m':'متر','m²':'مترمربع','m³':'مترمکعب','kg':'کیلوگرم','عدد':'عدد'};
+  const format=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2});
+  const dashboard=createDashboard({
+   id:'dm-concrete-landing',title:'داشبورد حجم بتن و سطح نمایان',
+   actions:[
+    {key:'quick',label:'برآورد سریع',note:'محاسبهٔ حجم، سطح و قالب‌بندی با فرم‌های موجود',open:()=>dashboard.dialog.close()},
+    {key:'exact',label:'متره دقیق',note:'اقلام نقشه، برداشت هندسی و خروجی متره',open(){
+     dashboard.dialog.close();
+     d.addEventListener('close',dashboard.show,{once:true});
+     open.click()
+    }}
+   ],
+   read(){
+    const totals=pt.totals(project.rows);
+    const total=unit=>{
+     const matching=totals.filter(row=>row.unit===unit);
+     return matching.length?matching.reduce((sum,row)=>sum+row.quantity,0):null
+    };
+    return {
+     context:project.name||'پروژهٔ متره دقیق هنوز نام‌گذاری نشده است.',
+     metrics:[
+      {key:'items',label:'اقلام متره دقیق',value:loadError?null:project.rows.length},
+      {key:'volume',label:'جمع خالص اقلام حجمی',value:total('m³'),unit:unitNames['m³']},
+      {key:'area',label:'جمع خالص اقلام سطحی',value:total('m²'),unit:unitNames['m²']}
+     ],
+     recentTitle:'آخرین اقلام پروژهٔ دقیق',
+     empty:loadError?'پروژهٔ ذخیره‌شده به بازیابی نیاز دارد.':'هنوز قلمی در پروژه ثبت نشده است.',
+     items:project.rows.slice(-5).reverse().map(row=>{
+      const result=engine.calculate(row);
+      return {name:row.label,details:[row.member,format.format(result.quantity)+' '+unitNames[result.unit]].filter(Boolean).join(' · ')}
+     })
+    }
+   }
+  },overviewCss);
+  const home=button('داشبورد متره',dashboard.show);
+  home.id='dm-concrete-dashboard-open';home.classList.add('btn','no-print');
+  open.after(home);
+  dashboard.show()
+ }
 }
-function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+','+JSON.stringify(workspaceCss)+','+mapAttributeRows.toString()+');'}
+function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+','+JSON.stringify(workspaceCss)+','+mapAttributeRows.toString()+','+createTakeoffDashboard.toString()+','+JSON.stringify(dashboardCss)+');'}
 module.exports={exactRendererScript,installExactWorkspace};
