@@ -78,7 +78,7 @@ jobs:
           export DM_SCREENSHOT_DIR="$RUNNER_TEMP/total-takeoff-screenshots"
           xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs visual
       - name: Upload total takeoff screenshots
-        if: runner.os == 'Linux'
+        if: always() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: total-takeoff-screenshots

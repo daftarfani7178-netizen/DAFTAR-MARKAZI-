@@ -96,7 +96,7 @@ app.once('browser-window-created',(_,win)=>{
     const openItem=async item=>{
      const search=document.querySelector('.dt-search');search.value=item.label;search.dispatchEvent(new Event('input',{bubbles:true}));
      const card=document.querySelector('[data-item="'+item.id+'"]');if(!card)throw Error('Missing '+item.id);card.click();
-     const dialog=document.querySelector('dialog[open]');if(dialog){const confirm=[...dialog.querySelectorAll('button')].find(b=>b.textContent.trim()==='شروع جدید');if(!confirm)throw Error('Missing draft confirmation');confirm.click()}
+     const dialog=document.querySelector('dialog[open]');if(dialog){const confirm=[...dialog.querySelectorAll('button')].find(b=>b.textContent.trim()==='شروع جدید');if(!confirm)throw Error('Missing draft confirmation');await new Promise(resolve=>{dialog.addEventListener('close',()=>setTimeout(resolve,0),{once:true});confirm.click()})}
      const project=document.querySelector('[data-form-field="project"] input');if(!project)throw Error('No calculator for '+item.id);project.value='پروژه آزمایشی';project.dispatchEvent(new Event('input',{bubbles:true}));
      for(const f of item.fields){const input=document.querySelector('[data-cad-target="'+f.key+'"] input');if(!input)throw Error('Missing '+f.key);input.value=String(f.optional?0:2);if(item.method==='slope'&&f.key==='endThickness')input.value='.1';if(item.method==='roundElbow'&&f.key==='radius')input.value='3';input.dispatchEvent(new Event('input',{bubbles:true}))}
      document.querySelector('.total-takeoff').scrollTop=0;
