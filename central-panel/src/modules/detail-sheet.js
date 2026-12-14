@@ -26,7 +26,7 @@ function storage(op,v){
  if(op==='get')return localStorage.getItem('dm-detail-v1');
  localStorage.setItem('dm-detail-v1',v);
 }
-export function detailWorkspace({root,notify,go,cad,records}){
+export function detailWorkspace({root,notify,go,cad,records,archiveOnly=false}){
  window.__dmPrepareTotalPrint=prepareTotalPrint;window.__dmClearTotalPrint=clearTotalPrint;
  let db,project,rev,mode='grid',selected=new Set(),fold=new Set(),undo=[],redo=[],page=0,query='',order='',anchor,focus,only,depth=3,timer,dirty=false,generation=0;
  const widths={},limit=45;
@@ -46,10 +46,11 @@ export function detailWorkspace({root,notify,go,cad,records}){
  window.addEventListener('beforeunload',()=>safe(flush)());
  const rows=()=>rev?rev.rows:project.draft;
  function reset(){generation++;page=0;only=null;focus=anchor=null;selected.clear();fold.clear();query=order='';mode='grid';undo=[];redo=[]}
- function open(p,v=null){flush();reset();project=p;rev=v;go('detail')}
+ function open(p,v=null){flush();reset();project=p;rev=v;if(archiveOnly)mode='archive';go('detail')}
  function replace(p){commit({...db,projects:db.projects.map(x=>x.id===p.id?p:x)});open(p,p.draft?null:p.history.at(-1))}
  function ask(title,body,fn){overlay({title,body,onConfirm:safe(fn)})}
  function transfer(form){
+  if(archiveOnly)throw Error('آرشیو فقط خواندنی است');
   load();flush();
   const label=form.project.trim(),item=itemOf(form.item);
   if(!label)throw Error('ابتدا نام پروژه را وارد کنید');
@@ -67,14 +68,14 @@ export function detailWorkspace({root,notify,go,cad,records}){
   const name=input('نام پروژه و دفتر متره');
   const create=()=>{const label=name.value.trim();if(!label||db.projects.some(x=>x.name===label))throw Error('نام جدید و یکتا وارد کنید');
    const p={id:uuid(),name:label,history:[],draft:[blank()]};commit({...db,projects:[p,...db.projects]});open(p)};
-  root.append(el('h1','','دفترهای ریزمتره'),bar(name,btn('ایجاد پروژه',create,'primary')));
+  root.append(el('h1','',archiveOnly?'دفترهای بایگانی‌شده':'دفترهای ریزمتره'));if(!archiveOnly)root.append(bar(name,btn('ایجاد پروژه',create,'primary')));
   if(!db.projects.length)root.append(el('p','muted','برای شروع، نام پروژه را وارد کنید. هر دفتر تاریخچه و پیش‌نویس مستقل دارد.'));
   for(const p of db.projects){
    const card=el('section','dm-panel');card.append(el('h2','',p.name));
    const actions=bar();
-   if(p.draft)actions.append(btn('ادامه کار · '+fmt(p.draft.length)+' ردیف',()=>open(p),'primary'));
+   if(p.draft)actions.append(btn((archiveOnly?'پیش‌نویس بایگانی · ':'ادامه کار · ')+fmt(p.draft.length)+' ردیف',()=>open(p),'primary'));
    for(const v of [...p.history].reverse())actions.append(btn('R'+v.revision+' · تأییدشده · '+new Date(v.time).toLocaleDateString('fa-IR'),()=>open(p,v)));
-   if(!p.history.length)actions.append(btn('حذف دفتر',()=>ask('حذف دفتر',p.name,()=>{commit({...db,projects:db.projects.filter(x=>x!==p)});draw()})));
+   if(!archiveOnly&&!p.history.length)actions.append(btn('حذف دفتر',()=>ask('حذف دفتر',p.name,()=>{commit({...db,projects:db.projects.filter(x=>x!==p)});draw()})));
    card.append(actions);root.append(card);
   }
  }
@@ -157,11 +158,20 @@ export function detailWorkspace({root,notify,go,cad,records}){
   const heading=el('div','dt-heading');heading.append(el('h1','',project.name),el('strong','',tag),el('span','muted',fmt(list.length)+' ردیف'));
   const actions=bar();
 
-  if(!rev)actions.append(btn('ذخیره پیش‌نویس',()=>{flush();notify('ذخیره شد')}),btn('بررسی و تأیید نسخه',review,'primary'));
-  else if(!project.draft&&rev===project.history.at(-1))actions.append(btn('ایجاد نسخه جدید',()=>replace({...project,draft:structuredClone(rev.rows)}),'primary'));
+  if(!archiveOnly&&!rev)actions.append(btn('ذخیره پیش‌نویس',()=>{flush();notify('ذخیره شد')}),btn('بررسی و تأیید نسخه',review,'primary'));
+  else if(!archiveOnly&&!project.draft&&rev===project.history.at(-1))actions.append(btn('ایجاد نسخه جدید',()=>replace({...project,draft:structuredClone(rev.rows)}),'primary'));
   actions.append(btn('تجمیع',()=>{validate(list);mode='summary';page=0;draw()}),btn('گزارش',()=>{validate(list);mode='report';page=0;draw()}));
   root.append(heading,actions);
   const by=locationKeys.slice(0,depth);
+  if(archiveOnly&&mode==='archive'){
+   root.append(el('p','muted','این سابقه فقط خواندنی است. داده‌های خام و نسخه‌های قبلی بدون تغییر حفظ شده‌اند.'));
+   const last=Math.max(0,Math.ceil(list.length/45)-1);page=Math.min(last,page);
+   root.append(bar(btn('صفحه قبل',()=>{page=Math.max(0,page-1);draw()}),el('span','',fmt(page+1)+' / '+fmt(last+1)),btn('صفحه بعد',()=>{page=Math.min(last,page+1);draw()})));
+   for(const [i,r] of list.slice(page*45,page*45+45).entries()){
+    const card=el('details','dm-panel total-extra');let result='';try{const m=measure(r);result=' · '+fmt(m.net)+' '+m.unit}catch{result=' · نیازمند بررسی'}
+    card.append(el('summary','',fmt(page*45+i+1)+' · '+[r.code,r.desc,r.block,r.floor,r.unit,r.space].filter(Boolean).join(' / ')+result),el('pre','total-raw',JSON.stringify(r,null,2)));root.append(card);
+   }return;
+  }
   if(mode==='summary'){
    const level=input('تفکیک',depth,['کل پروژه','بلوک','طبقه','واحد','فضا']);level.onchange=()=>{depth=Number(level.value);draw()};
    root.append(bar(el('strong','','تفکیک تا'),level));
@@ -170,7 +180,7 @@ export function detailWorkspace({root,notify,go,cad,records}){
    if(summary.length>100)root.append(bar(btn('صفحه قبل',()=>{page=Math.max(0,groupPage-1);draw()}),el('span','',fmt(groupPage+1)+' / '+fmt(Math.ceil(summary.length/100))),btn('صفحه بعد',()=>{page=groupPage+1;draw()})));
    for(const g of summary.slice(groupPage*100,groupPage*100+100)){
     const r=g.row;
-    root.append(bar(btn([r.code,r.desc,...by.map(k=>r[k]),r.material,r.rule].filter(Boolean).join(' · '),()=>{only=new Set(g.ids);page=0;query='';mode='grid';draw()}),el('strong','',fmt(g.net)+' '+g.unit),el('span','muted',fmt(g.ids.length)+' اندازه')));
+    root.append(bar(btn([r.code,r.desc,...by.map(k=>r[k]),r.material,r.rule].filter(Boolean).join(' · '),()=>{only=new Set(g.ids);page=0;query='';mode=archiveOnly?'archive':'grid';draw()}),el('strong','',fmt(g.net)+' '+g.unit),el('span','muted',fmt(g.ids.length)+' اندازه')));
    }
    return;
   }
@@ -196,7 +206,7 @@ export function detailWorkspace({root,notify,go,cad,records}){
    }
    return;
   }
-  sheet(list,x,y);
+  if(!archiveOnly)sheet(list,x,y);
  }
  function sheet(list,left,top){
   const search=input('جستجوی ردیف‌ها',query),sort=input('مرتب‌سازی',order,{'':'ترتیب ثبت',block:'بلوک',floor:'طبقه',unit:'واحد',code:'کد',desc:'شرح'});
@@ -361,6 +371,7 @@ export function detailWorkspace({root,notify,go,cad,records}){
   paint();highlight();sc.append(table);root.append(controls,tools,formula,sc);sc.scrollLeft=left;sc.scrollTop=top;
  }
  function back(){
+  if(archiveOnly){if(project&&mode!=='archive'){mode='archive';page=0;only=null;draw();return true}if(project){project=rev=null;reset();draw();return true}return false}
   if(mode!=='grid'){mode='grid';page=0;draw();return true}
   if(only){only=null;draw();return true}
   if(project){flush();project=rev=null;reset();draw();return true}
