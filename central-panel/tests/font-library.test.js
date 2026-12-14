@@ -22,3 +22,7 @@ test('same declared family supports regular and bold metadata, while differently
   assert.equal((await fonts.createFontLibrary({root:path.join(root,'library'),picker:async()=>null}).get()).defaultFont,a.family);
  }finally{await fs.rm(root,{recursive:true,force:true})}
 });
+
+test('panel font install passes validated binary faces without data URLs or CSP changes',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'dm-panel-font-'));try{const lib=fonts.createFontLibrary({root,picker:async()=>null});const selected=await lib.selectedFaces();assert.equal(selected.family,'Vazirmatn');assert.equal(selected.faces.length,1);assert.equal(fonts.fontInfo(Buffer.from(selected.faces[0].base64,'base64')).family,'Vazirmatn');let script;await fonts.installPanelFonts({executeJavaScript:async s=>{script=s;return true}},lib);assert.match(script,/new FontFace/);assert.doesNotMatch(script,/data:font|font-src|url\(/);assert.match(script,/Uint8Array/)}finally{await fs.rm(root,{recursive:true,force:true})}
+});

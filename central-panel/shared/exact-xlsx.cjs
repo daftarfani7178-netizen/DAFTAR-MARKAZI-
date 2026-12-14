@@ -1,7 +1,8 @@
 'use strict';
 // Minimal OOXML workbook with uncompressed ZIP entries, typed numeric cells and inline text.
 // Runs in renderer without Node, external services or macros.
-function buildExactXlsx(sheets){
+function matrixWidth(rows){let width=1;for(const row of rows)if(row.length>width)width=row.length;return width}
+function buildExactXlsx(sheets,{fontFamily='Tahoma'}={}){
  const enc=s=>new TextEncoder().encode(s);
  const xml=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const decl='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -19,7 +20,9 @@ function buildExactXlsx(sheets){
  const add=(name,body)=>files.push([enc(name),enc(decl+body)]);
  const col=n=>{let s='';for(;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
  if(!Array.isArray(sheets)||sheets.length<1||sheets.length>9)throw Error('Invalid worksheets');
- const crc=b=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0};
+ const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);return n});
+ const crcParts=parts=>{let c=0xffffffff;for(const b of parts)for(const v of b)c=(c>>>8)^crcTable[(c^v)&255];return (c^0xffffffff)>>>0};
+ const crc=b=>crcParts([b]);
  const concat=parts=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length}return out};
  const be=n=>new Uint8Array([n>>>24,(n>>>16)&255,(n>>>8)&255,n&255]);
  function figurePng(shapes){
@@ -54,11 +57,12 @@ function buildExactXlsx(sheets){
  add('xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+xml(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>');
  add('xl/_rels/workbook.xml.rels','<Relationships xmlns="'+pkg+'">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+(styled?'<Relationship Id="rIdStyles" Type="'+rel+'/styles" Target="styles.xml"/>':'')+'</Relationships>');
  sheets.forEach((s,i)=>{
-  const report=s.report===true, grid=s.grid===true, offset=report?2:0;
-  const data=report?[[s.title||s.name],[s.subtitle||'دفتر فنی | گزارش متره'],...s.rows]:s.rows;
-  const width=Math.max(1,...data.map(r=>r.length)),last=col(width)+Math.max(1,data.length),header=offset+1;
+  const report=s.report===true, grid=s.grid===true, offset=report&&s.reportTitles!==false?2:0;
+  const data=offset?[[s.title||s.name],[s.subtitle||'دفتر فنی | گزارش متره'],...s.rows]:s.rows;
+  const width=matrixWidth(data),last=col(width)+Math.max(1,data.length),header=offset+1;
+  if(width>16384||data.length>1048576)throw Error('Worksheet dimensions exceed XLSX limits');
   const widths=Array.from({length:width},(_,k)=>Math.max(10,Math.min(42,Number(s.widths?.[k])||Math.max(13,...s.rows.slice(0,100).map(r=>Math.min(42,typeof r[k]==='number'?String(Number(r[k].toFixed(2))).length+5:String(r[k]??'').length+3))))));
-  const rowPx=Array.from({length:data.length},(_,r)=>Math.max(20,Math.min(300,s.heights?.[r]||30)));
+  const rowPx=grid?Array.from({length:data.length},(_,r)=>Math.max(20,Math.min(300,s.heights?.[r]||30))):[];
   const colPx=c=>Math.max(42,Math.min(602,s.widths?.[c]||120));
   const prepared=drawings[i].map(([key,list])=>{
    const [r,c]=key.split(',').map(Number);
@@ -78,22 +82,27 @@ function buildExactXlsx(sheets){
   // Keep compact totals on one print page without shrinking tall reports below 80% for height alone.
   const fitHeight=grid&&s.keepTotalsTogether&&rowPx.reduce((sum,height)=>sum+height*.75,0)*.8<=printableHeight?1:0;
   const pictureCells=new Map(prepared.map(p=>[p.r+','+p.c,p]));
-  const rows=data.map((r,j)=>{
+  const rowChunks=[];let chunk='',chunkLength=0;
+  for(let j=0;j<data.length;j++){const r=data[j];
    const row=j+1;
-   const height=grid?rowPx[j]*.75:report?(j===0?32:j===1?24:j===2?34:Math.min(180,Math.max(23,...r.map((v,k)=>Math.ceil(String(v??'').length/Math.max(8,widths[k]-3))*16)))):0;
-   return '<row r="'+row+'"'+(height?' ht="'+height+'" customHeight="1"':'')+'>'+r.map((v,k)=>{
+   const height=grid?rowPx[j]*.75:report?(offset&&j===0?32:offset&&j===1?24:j===offset?34:Math.min(180,Math.max(23,...r.map((v,k)=>Math.ceil(String(v??'').length/Math.max(8,widths[k]-3))*16)))):0;
+   const rowXml='<row r="'+row+'"'+(height?' ht="'+height+'" customHeight="1"':'')+'>'+r.map((v,k)=>{
     const cell=col(k+1)+row,numeric=typeof v==='number'&&Number.isFinite(v);
-    const cellStyle=pictureCells.get(j+','+k)?.textPx?{...s.styles?.[j+','+k],vertical:'top',wrap:true}:s.styles?.[j+','+k];
-    const style=grid?' s="'+gridStyle(cellStyle,s.formulas?.[j+','+k]?undefined:v)+'"':report?' s="'+(j===0?1:j<=2?2:numeric?(whole(v)?7:5)+(j%2):3+(j%2))+'"':'';
+    const cellStyle=grid?(pictureCells.get(j+','+k)?.textPx?{...s.styles?.[j+','+k],vertical:'top',wrap:true}:s.styles?.[j+','+k]):undefined;
+    const style=grid?' s="'+gridStyle(cellStyle,s.formulas?.[j+','+k]?undefined:v)+'"':report?' s="'+(offset&&j===0?1:j<=offset?2:numeric?(whole(v)?7:5)+(j%2):3+(j%2))+'"':'';
     const formula=grid?s.formulas?.[j+','+k]:undefined;
     if(formula)return '<c r="'+cell+'"'+style+(numeric?'':' t="str"')+'><f>'+xml(formula)+'</f><v>'+xml(v)+'</v></c>';
     return numeric?'<c r="'+cell+'"'+style+'><v>'+v+'</v></c>':'<c r="'+cell+'"'+style+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
    }).join('')+'</row>';
-  }).join('');
+   chunk+=rowXml;chunkLength+=rowXml.length;if(chunkLength>=1024*1024){rowChunks.push(enc(chunk));chunk='';chunkLength=0}
+  }
+  if(chunkLength)rowChunks.push(enc(chunk));
   const freezeR=grid?(s.freeze?(s.freezeRows||(!s.freezeCols?1:0)):0):header,freezeC=grid&&s.freeze?s.freezeCols||0:0;
   const pane=freezeR||freezeC?'<pane'+(freezeR?' ySplit="'+freezeR+'"':'')+(freezeC?' xSplit="'+freezeC+'"':'')+' topLeftCell="'+col(freezeC+1)+(freezeR+1)+'" activePane="'+(freezeR?(freezeC?'bottomRight':'bottomLeft'):'topRight')+'" state="frozen"/>':'';
   const cols=grid?Array.from({length:width},(_,k)=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+Math.max(6,Math.min(86,(s.widths?.[k]||120)/7))+'" customWidth="1"/>').join(''):report?widths.map((v,k)=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+v+'" customWidth="1"/>').join(''):'<col min="1" max="'+width+'" width="21" customWidth="1"/>';
-  add('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ns+'"'+(prepared.length?' xmlns:r="'+rel+'"':'')+'>'+((report||grid)?'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>':'')+'<sheetViews><sheetView workbookViewId="0" rightToLeft="'+(grid&&!s.rtl?0:1)+'"'+((report||grid)?' showGridLines="0"':'')+'>'+pane+'</sheetView></sheetViews><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData>'+(grid?'':'<autoFilter ref="A'+header+':'+last+'"/>')+(grid&&s.merges?.length?'<mergeCells count="'+s.merges.length+'">'+s.merges.map(m=>'<mergeCell ref="'+col(m[1]+1)+(m[0]+1)+':'+col(m[3]+1)+(m[2]+1)+'"/>').join('')+'</mergeCells>':report&&width>1?'<mergeCells count="2"><mergeCell ref="A1:'+col(width)+'1"/><mergeCell ref="A2:'+col(width)+'2"/></mergeCells>':'') +((report||grid)?'<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="'+(grid&&s.paper==='A3'?8:9)+'" orientation="'+(grid&&s.orientation==='portrait'?'portrait':'landscape')+'" fitToWidth="1" fitToHeight="'+fitHeight+'"/>':'')+(prepared.length?'<drawing r:id="rIdDrawing"/>':'')+'</worksheet>');
+  const sheetStart=decl+'<worksheet xmlns="'+ns+'"'+(prepared.length?' xmlns:r="'+rel+'"':'')+'>'+((report||grid)?'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>':'')+'<dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="'+(grid&&!s.rtl?0:1)+'"'+((report||grid)?' showGridLines="0"':'')+'>'+pane+'</sheetView></sheetViews><cols>'+cols+'</cols><sheetData>';
+  const sheetEnd='</sheetData>'+(grid?'':'<autoFilter ref="A'+header+':'+last+'"/>')+(grid&&s.merges?.length?'<mergeCells count="'+s.merges.length+'">'+s.merges.map(m=>'<mergeCell ref="'+col(m[1]+1)+(m[0]+1)+':'+col(m[3]+1)+(m[2]+1)+'"/>').join('')+'</mergeCells>':report&&offset&&width>1?'<mergeCells count="2"><mergeCell ref="A1:'+col(width)+'1"/><mergeCell ref="A2:'+col(width)+'2"/></mergeCells>':'') +((report||grid)?'<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="'+(grid&&s.paper==='A3'?8:9)+'" orientation="'+(grid&&s.orientation==='portrait'?'portrait':'landscape')+'" fitToWidth="1" fitToHeight="'+fitHeight+'"/>':'')+(prepared.length?'<drawing r:id="rIdDrawing"/>':'')+'</worksheet>';
+  files.push([enc('xl/worksheets/sheet'+(i+1)+'.xml'),[enc(sheetStart),...rowChunks,enc(sheetEnd)]]);
   if(prepared.length){
    const dn=i+1,anchors=[],relationships=[],emu=v=>Math.max(0,Math.round(v*9525));
    for(const p of prepared){
@@ -112,15 +121,16 @@ function buildExactXlsx(sheets){
   }
 
  });
- if(styled)add('xl/styles.xml','<styleSheet xmlns="'+ns+'"><numFmts count="28"><numFmt numFmtId="164" formatCode="#,##0.##"/>'+Array.from({length:9},(_,i)=>'<numFmt numFmtId="'+(165+i)+'" formatCode="#,##0'+(i?'.'+'0'.repeat(i):'')+'"/><numFmt numFmtId="'+(174+i)+'" formatCode="0'+(i?'.'+'0'.repeat(i):'')+'%"/><numFmt numFmtId="'+(183+i)+'" formatCode="0'+(i?'.'+'0'.repeat(i):'')+'"/>').join('')+'</numFmts><fonts count="'+(3+extraFonts.length)+'"><font><sz val="11"/><name val="Tahoma"/><color rgb="FF1D1C1A"/></font><font><b/><sz val="16"/><name val="Tahoma"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="11"/><name val="Tahoma"/><color rgb="FF1D1C1A"/></font>'+extraFonts.join('')+'</fonts><fills count="'+(5+extraFills.length)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4B5BD6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF0FF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBFAF8"/><bgColor indexed="64"/></patternFill></fill>'+extraFills.join('')+'</fills><borders count="'+(2+extraBorders.length)+'"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFE9E7E2"/></left><right style="thin"><color rgb="FFE9E7E2"/></right><top style="thin"><color rgb="FFE9E7E2"/></top><bottom style="thin"><color rgb="FFE9E7E2"/></bottom><diagonal/></border>'+extraBorders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+(9+extraXfs.length)+'"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="right" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="3" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'+extraXfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+ if(styled)add('xl/styles.xml','<styleSheet xmlns="'+ns+'"><numFmts count="28"><numFmt numFmtId="164" formatCode="#,##0.##"/>'+Array.from({length:9},(_,i)=>'<numFmt numFmtId="'+(165+i)+'" formatCode="#,##0'+(i?'.'+'0'.repeat(i):'')+'"/><numFmt numFmtId="'+(174+i)+'" formatCode="0'+(i?'.'+'0'.repeat(i):'')+'%"/><numFmt numFmtId="'+(183+i)+'" formatCode="0'+(i?'.'+'0'.repeat(i):'')+'"/>').join('')+'</numFmts><fonts count="'+(3+extraFonts.length)+'"><font><sz val="11"/><name val="'+xml(fontFamily)+'"/><color rgb="FF1D1C1A"/></font><font><b/><sz val="16"/><name val="'+xml(fontFamily)+'"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="11"/><name val="'+xml(fontFamily)+'"/><color rgb="FF1D1C1A"/></font>'+extraFonts.join('')+'</fonts><fills count="'+(5+extraFills.length)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4B5BD6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF0FF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBFAF8"/><bgColor indexed="64"/></patternFill></fill>'+extraFills.join('')+'</fills><borders count="'+(2+extraBorders.length)+'"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFE9E7E2"/></left><right style="thin"><color rgb="FFE9E7E2"/></right><top style="thin"><color rgb="FFE9E7E2"/></top><bottom style="thin"><color rgb="FFE9E7E2"/></bottom><diagonal/></border>'+extraBorders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+(9+extraXfs.length)+'"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="right" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="3" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'+extraXfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
  const parts=[],central=[];let offset=0,centralLength=0;
  function header(size){const b=new Uint8Array(size),v=new DataView(b.buffer);return {b,u16:(i,x)=>v.setUint16(i,x,true),u32:(i,x)=>v.setUint32(i,x,true)}}
- for(const [name,data] of files){const c=crc(data),h=header(30),z=header(46);
-  h.u32(0,0x04034b50);h.u16(4,20);h.u16(6,0x800);h.u16(12,0x21);h.u32(14,c);h.u32(18,data.length);h.u32(22,data.length);h.u16(26,name.length);
-  z.u32(0,0x02014b50);z.u16(4,20);z.u16(6,20);z.u16(8,0x800);z.u16(14,0x21);z.u32(16,c);z.u32(20,data.length);z.u32(24,data.length);z.u16(28,name.length);z.u32(42,offset);
-  parts.push(h.b,name,data);central.push(z.b,name);offset+=30+name.length+data.length;centralLength+=46+name.length;
+ for(const [name,data] of files){const chunks=Array.isArray(data)?data:[data],size=chunks.reduce((a,b)=>a+b.length,0),c=crcParts(chunks),h=header(30),z=header(46);
+  if(size>0xffffffff||offset+size+30+name.length>0xffffffff)throw Error('XLSX ZIP32 size limit');
+  h.u32(0,0x04034b50);h.u16(4,20);h.u16(6,0x800);h.u16(12,0x21);h.u32(14,c);h.u32(18,size);h.u32(22,size);h.u16(26,name.length);
+  z.u32(0,0x02014b50);z.u16(4,20);z.u16(6,20);z.u16(8,0x800);z.u16(14,0x21);z.u32(16,c);z.u32(20,size);z.u32(24,size);z.u16(28,name.length);z.u32(42,offset);
+  parts.push(h.b,name);for(const bytes of chunks)parts.push(bytes);central.push(z.b,name);offset+=30+name.length+size;centralLength+=46+name.length;
  }
  const end=header(22);end.u32(0,0x06054b50);end.u16(8,files.length);end.u16(10,files.length);end.u32(12,centralLength);end.u32(16,offset);
  const out=new Uint8Array(offset+centralLength+22);let pos=0;for(const p of [...parts,...central,end.b]){out.set(p,pos);pos+=p.length}return out;
 }
-module.exports={buildExactXlsx};
+module.exports={buildExactXlsx,matrixWidth};

@@ -54,8 +54,24 @@ function createFontLibrary({root,builtinRoot=path.join(__dirname,'../assets/font
   if(global)blocks.push(':root{--dm-font:'+JSON.stringify(x.defaultFont)+',Vazirmatn,Tahoma,Arial,sans-serif!important;}');
   return blocks.join('\n')
  }
- return {get,importFont,setDefault,css};
+ async function selectedFaces(){
+  const x=await load(),family=(await get()).defaultFont,entries=[...builtins.filter(([name,file])=>file&&name===family).map(([name,file])=>({family:name,file:path.join(builtinRoot,file)})),...x.fonts.filter(e=>e.family===family).map(e=>({family:e.family,file:path.join(root,e.file),hash:e.file.split('.')[0]}))];
+  const faces=[];for(const e of entries){try{const st=await fs.stat(e.file);if(!st.isFile()||st.size>LIMIT)continue;const b=await fs.readFile(e.file),info=fontInfo(b);if(info.family.toLowerCase()!==family.toLowerCase()||e.hash&&createHash('sha256').update(b).digest('hex')!==e.hash)continue;faces.push({family,base64:b.toString('base64'),weight:String(info.minWeight===info.maxWeight?info.weight:info.minWeight+' '+info.maxWeight),style:info.italic?'italic':'normal'})}catch{}}
+  return {family,faces};
+ }
+ return {get,importFont,setDefault,css,selectedFaces};
 }
 let instance;
 function fontLibrary(){if(!instance){const {app,dialog,BrowserWindow}=require('electron');instance=createFontLibrary({root:path.join(app.getPath('userData'),'font-library'),picker:async()=>{const options={title:'افزودن فونت محلی',properties:['openFile'],filters:[{name:'TrueType / OpenType',extensions:['ttf','otf']}]};const win=BrowserWindow.getFocusedWindow(),r=win?await dialog.showOpenDialog(win,options):await dialog.showOpenDialog(options);return r.canceled?null:r.filePaths[0]}})}return instance}
-module.exports={createFontLibrary,fontLibrary,fontInfo,validFamily,builtins};
+// FontFace receives validated bytes directly, so the page's font-src 'self' is unchanged.
+async function installPanelFonts(wc,lib){
+ const selected=await lib.selectedFaces();
+ return wc.executeJavaScript('('+async function(payload){
+  const next=[];for(const f of payload.faces){const raw=Uint8Array.from(atob(f.base64),c=>c.charCodeAt(0));const face=new FontFace(f.family,raw,{weight:f.weight,style:f.style});await face.load();next.push(face)}
+  for(const face of globalThis.__dmPanelFontFaces||[])document.fonts.delete(face);
+  for(const face of next)document.fonts.add(face);globalThis.__dmPanelFontFaces=next;
+  document.documentElement.style.setProperty('--dm-font',JSON.stringify(payload.family)+',Vazirmatn,Tahoma,Arial,sans-serif','important');
+  return {family:payload.family,faces:next.length};
+ }.toString()+')('+JSON.stringify(selected)+')');
+}
+module.exports={createFontLibrary,fontLibrary,fontInfo,validFamily,builtins,installPanelFonts};
