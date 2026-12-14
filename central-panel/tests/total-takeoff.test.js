@@ -23,7 +23,14 @@ test('associated materials use documented basis and explicit measured components
 });
 test('contextual CAD maps only supported fields and refuses summed multi-entity dimensions',async()=>{
  const {cadFieldMode,itemOf}=await import('../src/modules/total-takeoff-model.js');
- const item=find('wall'),d={item,project:'P',inputs:{}},s={kind:'cad',mode:'length',documentId:'A'.repeat(64),drawing:'x.dwg',selection:'a'.repeat(64),handles:['A1'],unit:'m',value:3};
+ const item=find('wall'),d={item,project:'P',inputs:{}},s={kind:'cad',mode:'length',documentId:'A'.repeat(64),drawing:'x.dwg',selection:'a'.repeat(64),handles:['A1'],parts:[{type:'LINE',handle:'A1'}],unit:'m',value:3};
  assert.equal(cadFieldMode(itemOf(item),'height'),'length');assert.equal(cadFieldMode(itemOf(item),'waste'),null);assert.equal(cadFieldMode(itemOf(item),'deduct'),'area');
  assert.equal(applyCadSource(d,'height',s).inputs.height,'3');assert.throws(()=>applyCadSource(d,'height',{...s,handles:['A1','A2']}));assert.throws(()=>applyCadSource(d,'waste',s));
+});
+
+test('CAD block counts are literal counts, and curved entities cannot populate width/height',async()=>{
+ const {contextualCadSource,itemOf,cadFieldMode}=await import('../src/modules/total-takeoff-model.js');
+ const item=find('count'),raw={kind:'cad-specialized',mode:'blocks',documentId:'A'.repeat(64),drawing:'count.dwg',selection:'a'.repeat(64),items:[{handle:'A1',name:'Socket'},{handle:'A2',name:'Socket'}]};
+ assert.equal(cadFieldMode(itemOf(item),'count'),'blocks');const d=applyCadSource({item,project:'P',inputs:{}},'count',raw);assert.equal(d.inputs.count,'2');assert.equal(d.sources[0].value,2);assert.equal(d.sources[0].mode,'blocks');
+ const line={kind:'cad',mode:'length',documentId:'A'.repeat(64),drawing:'x.dwg',selection:'a'.repeat(64),handles:['A1'],parts:[{type:'ARC',handle:'A1'}],unit:'m',value:3};assert.throws(()=>contextualCadSource(itemOf(find('wall')),'height',line),/LINE/);
 });

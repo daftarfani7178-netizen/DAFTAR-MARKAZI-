@@ -102,10 +102,22 @@ export function applyProfile(raw,profile){const p=cleanProfile(profile),d=cleanD
 export function cadFieldMode(item,key){
  const f=item.fields.find(x=>x.key===key);if(!f)return null;
  if(f.unit==='m²'&&['area','deduct','wallDeduct'].includes(key))return 'area';
+ if(f.unit==='عدد'&&key==='count'&&item.method==='count')return 'blocks';
  if(f.unit==='m'&&['length','width','height','perimeter','vertical','doorWidth','depth','startWidth','startHeight','endWidth','endHeight'].includes(key))return key==='length'&&item.method==='dowel'?null:'length';
  return null;
 }
-export const singleCadDimension=key=>!['area','deduct','wallDeduct','length','perimeter','vertical','doorWidth'].includes(key);
+export const singleCadDimension=key=>!['area','deduct','wallDeduct','length','perimeter','vertical','doorWidth','count'].includes(key);
+export function contextualCadSource(item,target,raw){
+ const mode=cadFieldMode(item,target);
+ if(!mode||raw?.mode!==mode)throw Error('مرجع CAD نامعتبر است');
+ if(mode==='blocks'){
+  if(raw.kind!=='cad-specialized'||!Array.isArray(raw.items)||raw.items.length<1||raw.items.length>512||raw.items.some(x=>!x||typeof x.handle!=='string'||typeof x.name!=='string'))throw Error('بلوک معتبر برای شمارش انتخاب نشده است');
+  return {...raw,kind:'cad',unit:'عدد',value:raw.items.length,handles:raw.items.map(x=>x.handle),parts:raw.items.map(x=>({type:'BLOCK',handle:x.handle,name:x.name}))};
+ }
+ if(raw.kind!=='cad')throw Error('نوع برداشت CAD معتبر نیست');
+ if(singleCadDimension(target)&&(raw.handles?.length!==1||raw.parts?.length!==1||!['LINE','LINEAR_DIMENSION'].includes(raw.parts[0].type)))throw Error('برای این بعد فقط یک LINE یا اندازه خطی/هم‌راستا انتخاب کنید');
+ return raw;
+}
 export function componentSuggestions(item){
  const map={wall:['ملات بنایی','چسب بلوک','سیمان','ماسه','میلگرد بستر','بست دیوار'],finish:['پرایمر','بتونه','گچ','ملات','چسب کاشی','پودر بندکشی','زیرلایه','رنگ','پیچ و اتصال'],mechanical:['زانو','سه‌راهی','تبدیل','شیر','فلنج','بست','ساپورت','عایق'],electrical:['لوله برق','جعبه تقسیم','گلند','کابلشو','بست','ساپورت','اتصال']};
  return map[item.group]||[];
@@ -146,13 +158,13 @@ function sourcesOf(raw,item,inputs){
   if(!s||!(s.kind==='cad'?cadFieldMode(item,s.target):['area','length'].includes(s.target))||out.some(x=>x.target===s.target)||item.fields.find(f=>f.key===s.target)?.unit!==s.unit||!Number.isFinite(s.value)||s.value<=0||Number(inputs[s.target])!==s.value)continue;
   const base={kind:s.kind,target:s.target,unit:s.unit,value:s.value};
   if(s.kind==='record'&&s.sourceId&&Number.isSafeInteger(s.revision)&&s.revision>0)out.push({...base,sourceId:str(s.sourceId,80),revision:s.revision,label:str(s.label,180)});
-  else if(s.kind==='cad'&&s.mode===cadFieldMode(item,s.target)&&/^[A-F0-9]{64}$/.test(s.documentId)&&/^[a-f0-9]{64}$/.test(s.selection)&&Array.isArray(s.handles)&&s.handles.length>0&&s.handles.length<=512&&(!singleCadDimension(s.target)||s.handles.length===1)&&new Set(s.handles).size===s.handles.length&&s.handles.every(h=>typeof h==='string'&&/^[A-F0-9]{1,32}$/.test(h)))out.push({...base,mode:s.mode,documentId:s.documentId,selection:s.selection,drawing:str(s.drawing,256),handles:[...s.handles]});
+  else if(s.kind==='cad'&&s.mode===cadFieldMode(item,s.target)&&(s.mode!=='blocks'||Number.isSafeInteger(s.value)&&s.value===s.handles?.length)&&/^[A-F0-9]{64}$/.test(s.documentId)&&/^[a-f0-9]{64}$/.test(s.selection)&&Array.isArray(s.handles)&&s.handles.length>0&&s.handles.length<=512&&(!singleCadDimension(s.target)||s.handles.length===1)&&new Set(s.handles).size===s.handles.length&&s.handles.every(h=>typeof h==='string'&&/^[A-F0-9]{1,32}$/.test(h)))out.push({...base,mode:s.mode,documentId:s.documentId,selection:s.selection,drawing:str(s.drawing,256),handles:[...s.handles]});
  }
  return out;
 }
 export function cleanDraft(raw){const item=itemOf(raw.item);const inputs={};for(const f of item.fields)inputs[f.key]=str(raw.inputs?.[f.key],60);return {item:item.id,inputs,project:str(raw.project),block:str(raw.block),floor:str(raw.floor),unit:str(raw.unit),code:str(raw.code),description:str(raw.description),identical:str(raw.identical||'1',60),coefficient:str(raw.coefficient||'1',60),components:cleanComponents(raw.components),space:str(raw.space),specification:str(raw.specification),reference:str(raw.reference),note:str(raw.note,1000),sources:sourcesOf(raw.sources,item,inputs),profile:raw.profile?cleanProfile(raw.profile):null,formulas:Object.fromEntries(item.fields.filter(f=>typeof raw.formulas?.[f.key]==='string'&&raw.formulas[f.key].startsWith('=')).map(f=>[f.key,str(raw.formulas[f.key],1000)])),editId:raw.editId?str(raw.editId,80):null}}
 function useSource(raw,target,s){const d=cleanDraft(raw),field=itemOf(d.item).fields.find(f=>f.key===target);if(!field||field.unit!==s.unit||!Number.isFinite(s.value)||s.value<=0||!(s.kind==='cad'?cadFieldMode(itemOf(d.item),target):['area','length'].includes(target)))throw Error('مرجع هندسی ناسازگار است');d.inputs[target]=String(s.value);delete d.formulas[target];d.sources=d.sources.filter(x=>x.target!==target);d.sources.push({...s,target});const result=cleanDraft(d);if(!result.sources.some(x=>x.target===target))throw Error('اطلاعات مرجع ناقص است');return result}
-export function applyCadSource(raw,target,s){if(s?.kind!=='cad'||s.mode!==cadFieldMode(itemOf(raw.item),target)||singleCadDimension(target)&&s.handles?.length!==1)throw Error('مرجع CAD نامعتبر است؛ برای هر بعد تنها یک شیء انتخاب کنید');const d=useSource(raw,target,s);if(target==='area'&&Object.hasOwn(d.inputs,'deduct'))d.inputs.deduct='0';if(!d.reference)d.reference=s.drawing;return d}
+export function applyCadSource(raw,target,s){s=contextualCadSource(itemOf(raw.item),target,s);const d=useSource(raw,target,s);if(target==='area'&&Object.hasOwn(d.inputs,'deduct'))d.inputs.deduct='0';if(!d.reference)d.reference=s.drawing;return d}
 export function linkGeometry(raw,target,record,index){const d=cleanDraft(raw),q=record?.rows?.[index];if(!q||!['net','geometry'].includes(q.kind)||q.label.includes('کسورات')||record.id===d.editId||(d.project&&d.project!==record.project))throw Error('مرجع ثبت‌شده ناسازگار است');d.project ||= record.project;const linked=useSource(d,target,{kind:'record',sourceId:record.id,revision:record.revision,label:q.label,unit:q.unit,value:q.value});if(target==='area'&&q.kind==='net'&&Object.hasOwn(linked.inputs,'deduct'))linked.inputs.deduct='0';return linked}
 
 export function load(storage){const raw=storage.getItem(STORAGE_KEY);if(!raw)return empty();const s=JSON.parse(raw);if(s.version!==1||!Array.isArray(s.records)||s.records.length>5000)throw Error('ساختار کتابخانه متره کل نامعتبر است');const ids=new Set();for(const r of s.records){if(!r.id||ids.has(r.id)||!Number.isSafeInteger(r.revision)||r.revision<1||!Array.isArray(r.rows)||!r.rows.length||r.rows.some(x=>!Number.isFinite(x.value)||x.value<0||typeof x.label!=='string'||typeof x.unit!=='string'))throw Error('رکورد نامعتبر');ids.add(r.id);itemOf(r.item)}return {version:1,records:s.records,draft:s.draft?cleanDraft(s.draft):null,batchDraft:s.batchDraft?cleanBatch(s.batchDraft):null,profiles:(Array.isArray(s.profiles)?s.profiles:[]).map(cleanProfile),advancedDraft:s.advancedDraft??null,advancedJobs:Array.isArray(s.advancedJobs)?s.advancedJobs:[]}}

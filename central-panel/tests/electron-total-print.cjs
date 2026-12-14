@@ -1,5 +1,5 @@
 // Actual Electron application, isolated synthetic project, real Chromium print.
-const {app}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process'),{PDFDocument}=require('pdf-lib');
+const {app,nativeImage}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process'),{PDFDocument}=require('pdf-lib');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'dm-print-qa-'));app.setPath('userData',profile);
 const draft=Array.from({length:1102},(_,i)=>{
  const id='r'+i,code='G'+String(i%212).padStart(3,'0'),r={id,method:'wall',scale:'m',l:'20',h:'3',n:'1',factor:'1',code,desc:'GROUP '+code,block:'A',floor:'1',unit:'1',space:'P'+String(i).padStart(4,'0')};
@@ -28,7 +28,8 @@ app.once('browser-window-created',(_,win)=>{
      for(const row of page.rows){if(row.kind==='اندازه')parents.add(row.location.match(/P\d{4}/)?.[0]);if(row.kind==='کسری')deductions.add(row.desc)}
     }
     const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true}),doc=await PDFDocument.load(pdf);const file=path.join(profile,'part'+part+'.pdf');fs.writeFileSync(file,pdf);pdfs.push(file);
-    console.log('PRINT_PART',part,'planned',actual.n,'actual',doc.getPageCount(),'rows',actual.source);
+    const raster=path.join(profile,'rendered-'+part);execFileSync('pdftoppm',['-f','1','-l','1','-r','75','-singlefile','-png',file,raster],{timeout:30000});const image=nativeImage.createFromPath(raster+'.png');assert.ok(!image.isEmpty());const bitmap=image.toBitmap();let dark=0;for(let j=0;j<bitmap.length;j+=4)if(bitmap[j]<180&&bitmap[j+1]<180&&bitmap[j+2]<180)dark++;assert.ok(dark>1000,'Printed raster is not blank');
+    console.log('PRINT_PART',part,'planned',actual.n,'actual',doc.getPageCount(),'rows',actual.source,'raster',image.getSize());
     assert.equal(doc.getPageCount(),actual.n,'Physical pages match planned pages');
     const extracted=execFileSync('pdftotext',['-layout',file,'-'],{encoding:'utf8',maxBuffer:32*1024*1024});
     const pp=extracted.split('\f').filter(s=>s.trim());assert.equal(pp.length,actual.n);

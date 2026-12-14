@@ -87,3 +87,5 @@
 .dt-component{margin:8px 0!important;padding:12px}.dt-component .total-fields{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}.total-fields [data-cad-target] .dm-button{font-size:11px;min-height:28px;padding:3px 8px}
 
 @media print{body:has(.total-takeoff:not([hidden]) .total-print) #workspace{padding:0!important;margin:0!important}body:has(.total-takeoff:not([hidden]) .total-print) .total-takeoff{margin:0!important;padding:0!important;max-width:none!important}.total-print-page{margin:0;padding:0}}
+
+.dt-catalog .dm-panel:has(.dt-tool){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}.dt-catalog .dm-panel:has(.dt-tool)>h3{grid-column:1/-1}.dt-tool:has(.dt-calculator-card){display:block;border:0;padding:0}.dt-calculator-card.takeoff-category-card{min-height:150px;width:100%;padding:15px;gap:8px}.dt-tool:has(.dt-calculator-card):hover{transform:none;box-shadow:none}
