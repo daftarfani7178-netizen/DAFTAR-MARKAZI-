@@ -15,3 +15,5 @@ function scale(raw,factor){const text=normalize(raw);if(!text||factor===1)return
 export const inputToCanonical=(value,unit,prefs)=>scale(value,displayUnit(unit,prefs).factor);
 export const inputFromCanonical=(value,unit,prefs)=>scale(value,1/displayUnit(unit,prefs).factor);
 export function quantityDisplay(q,prefs){const d=displayUnit(q.unit,prefs);return {...q,unit:d.unit,value:q.value/d.factor}}
+
+export function formatQuantity(n){return new Intl.NumberFormat('fa-IR',n!==0&&Math.abs(n)<1e-9?{notation:'scientific',maximumFractionDigits:3}:{maximumFractionDigits:n!==0&&Math.abs(n)<.01?9:2}).format(n)}

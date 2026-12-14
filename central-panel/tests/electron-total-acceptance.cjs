@@ -42,7 +42,14 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  release();await sleep(180);assert.equal(await value(),'7');assert.equal(await js("!!document.querySelector('dialog[open]')"),false);assert.equal(await js("!!document.querySelector('.total-cad-status')"),false);
  await cad();await sleep(120);assert.ok(await js("!!document.querySelector('dialog[open]')"));disconnect=true;await click('تأیید');assert.equal(await value(),'7');
  await cad();await sleep(100);assert.equal(await value(),'7');disconnect=false;await cad();await sleep(100);await click('تأیید');assert.equal(await value(),'5');assert.equal(verified,2);
- await js("(()=>{const a=document.querySelector('[data-cad-target=length] .dm-button').getBoundingClientRect(),b=document.querySelector('[data-cad-target=length] .dm-icon-button').getBoundingClientRect();if(Math.abs(a.top-b.top)>1||Math.abs(a.bottom-b.bottom)>1)throw Error('CAD button alignment')})()");
+ await js("(()=>{const a=document.querySelector('[data-cad-target=length] .dm-button').getBoundingClientRect(),b=document.querySelector('[data-cad-target=length] .dm-icon-button').getBoundingClientRect(),c=document.querySelector('[data-cad-target=length] input').getBoundingClientRect();if(Math.abs(a.top-b.top)>1||Math.abs(a.bottom-b.bottom)>1||Math.abs(a.top-c.top)>1||Math.abs(a.bottom-c.bottom)>1)throw Error('CAD/input alignment')})()");
+ await click('تنظیم واحدها');
+ await set('[data-unit-kind=length] select','cm');await set('[data-unit-kind=area] select','cm²');
+ fs.writeFileSync(path.join(out,'total-units.png'),(await wc.capturePage()).toPNG());
+ await click('ذخیره واحدها');
+ assert.equal(Number(await value()),500);assert.equal(Number(await js("document.querySelector('[data-cad-target=deduct] input').value")),20000);
+ assert.ok(await js("document.querySelector('.total-live-results').textContent.includes('cm²')"));
+ await set('[data-cad-target=length] input','500');await click('تنظیم واحدها');await set('[data-unit-kind=length] select','m');await set('[data-unit-kind=area] select','m²');await click('ذخیره واحدها');assert.equal(Number(await value()),5);
  await js("document.querySelector('.total-result').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-results.png'),(await wc.capturePage()).toPNG());
  await click('ثبت در احجام متره');await click('کتابخانه و احجام');await click('پیش‌نمایش گزارش');
  assert.ok(await js("document.querySelector('.total-print[data-total-report=normal]').innerText.includes('۱۵۰')"));
@@ -60,7 +67,7 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  await set('.dt-search','هبلکس');await js("document.querySelector('.dt-calculator-card').click();void 0");await sleep(100);await set('[data-form-field="project"] input','QA SAMPLE');
  for(const [k,v] of Object.entries({length:'8',height:'4',thickness:'.1',blockLength:'.6',blockHeight:'.2',deduct:'0',waste:'0'}))await set('[data-cad-target="'+k+'"] input',v);
  assert.equal(await js("document.querySelectorAll('.total-bar-row').length"),2);assert.equal(await js("document.querySelectorAll('.total-analysis-table tbody tr').length"),2);
- await js("document.querySelector('.total-result').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-two-items.png'),(await wc.capturePage()).toPNG());
+ await js("document.querySelector('.total-result').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-two-items.png'),(await wc.capturePage()).toPNG());await js("document.querySelector('.total-analysis').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-charts.png'),(await wc.capturePage()).toPNG());
  await js("document.querySelector('.total-form').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-inputs.png'),(await wc.capturePage()).toPNG());
  console.log('TOTAL_ACCEPTANCE_FIX_PASS',JSON.stringify({singlePages:1,multiplePages:pages,previewCalls,verified,settleCalls,simulatedCad:true}));clearTimeout(watchdog);win.close();
  }catch(e){console.error(e);app.exit(1)}})});

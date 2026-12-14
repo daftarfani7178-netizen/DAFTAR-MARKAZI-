@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cleanUnits,displayUnit,inputToCanonical,inputFromCanonical,quantityDisplay} from '../src/modules/takeoff-units.js';
+test('measurement dimensions, compound rates and separate CAD units',()=>{
+ const p=cleanUnits({length:'cm',area:'cm²',volume:'L',mass:'g',liquid:'mL',angle:'rad',cad:'.001'});
+ assert.equal(inputToCanonical('۵۰۰','m',p),'5');
+ assert.equal(inputFromCanonical('.2','m',p),'20');
+ assert.equal(inputToCanonical('۲۰۰۰۰','m²',p),'2');
+ assert.equal(inputToCanonical('3600','m³',p),'3.6');
+ assert.equal(inputToCanonical('1000','kg',p),'1');
+ assert.equal(inputToCanonical('2','kg/m²',p),'20');
+ assert.equal(inputToCanonical('2','kg/m',p),'.2'.replace(/^\./,'0.'));
+ assert.equal(inputToCanonical('1','kg/m³',p),'1');
+ assert.equal(inputToCanonical('1000','m²/L',p),'100');
+ assert.equal(inputToCanonical('3','عدد',p),'3');
+ assert.equal(inputToCanonical('5','٪',p),'5');
+ assert.equal(inputToCanonical('','m',p),'');
+ assert.equal(inputToCanonical('abc','m',p),'abc');
+ assert.equal(quantityDisplay({unit:'m²',value:2},p).value,20000);
+ assert.equal(cleanUnits({length:'bad',cad:'9'}).length,'m');assert.equal(cleanUnits({cad:'9'}).cad,'');
+ assert.ok(Math.abs(Number(inputToCanonical(String(Math.PI),'deg',p))-180)<1e-9);
+ assert.equal(displayUnit('kg/m²',p).unit,'g/cm²');
+});

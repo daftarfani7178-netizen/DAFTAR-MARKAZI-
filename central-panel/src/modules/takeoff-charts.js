@@ -1,5 +1,5 @@
 import {element as el} from '../design-system/components.js';
-const fmt=n=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2}).format(n);
+import {formatQuantity as fmt} from './takeoff-units.js';
 export function distributionView(d,unit,metric=''){
  const box=el('div','total-distribution'),bars=el('section','total-chart-card'),ring=el('section','total-chart-card');bars.append(el('h3','',metric+' · مقایسه'));ring.append(el('h3','',metric+' · سهم از کل'));
  const palette=['#8797ef','#91bcd9','#6aa99d','#c2a475','#b59bc9','#8d9fae'];
