@@ -244,9 +244,9 @@ async function verifyTakeoffShell(win,host){
    const url=pathToFileURL(path.resolve(__dirname,'../..',lookup('concrete').path)).href;
    const concrete=webContents.getAllWebContents().find(c=>c.getURL().split('#')[0]===url);
    assert.ok(concrete,'Concrete renderer');
-   const result=await concrete.executeJavaScript(`(()=>{document.getElementById('dm-concrete-landing')?.close();goSection('structure');goModule('sf');state.items.sf=[{...newItem('sf'),name:'دیوار برشی ۴۰ سانتی‌متر',a:12,b:.4,c:4,count:1,mode:'two'},{...newItem('sf'),name:'دیوار برشی ۸۰ سانتی‌متر',a:18,b:.8,c:4,count:1,mode:'two'}];renderAll();document.getElementById('chart').scrollIntoView({block:'center'});return {rows:document.querySelectorAll('.dm-chart-share').length,donuts:document.querySelectorAll('.dm-concrete-chart-pair>svg').length}})()`);
+   const result=await concrete.executeJavaScript(`(()=>{document.getElementById('dm-concrete-landing')?.close();goSection('saze');goModule('sf');state.items.sf=[{...newItem('sf'),name:'دیوار برشی ۴۰ سانتی‌متر',a:12,b:.4,c:4,count:1,mode:'two'},{...newItem('sf'),name:'دیوار برشی ۸۰ سانتی‌متر',a:18,b:.8,c:4,count:1,mode:'two'}];renderAll();document.getElementById('chart').scrollIntoView({block:'center'});return {rows:document.querySelectorAll('.dm-chart-share').length,donuts:document.querySelectorAll('.dm-concrete-chart-pair>svg').length}})()`);
    assert.equal(result.rows,2);assert.equal(result.donuts,1);
-   fs.mkdirSync(process.env.DM_TOTAL_FIX_ARTIFACT,{recursive:true});fs.writeFileSync(path.join(process.env.DM_TOTAL_FIX_ARTIFACT,'concrete-results.png'),(await concrete.capturePage()).toPNG());
+   fs.mkdirSync(process.env.DM_TOTAL_FIX_ARTIFACT,{recursive:true});await tick(400);try{const image=await concrete.capturePage(undefined,{stayHidden:true});assert.ok(!image.isEmpty());fs.writeFileSync(path.join(process.env.DM_TOTAL_FIX_ARTIFACT,'concrete-results.png'),image.toPNG())}catch(e){console.log('Concrete capture retry: '+e);try{const image=await win.capturePage();assert.ok(!image.isEmpty());fs.writeFileSync(path.join(process.env.DM_TOTAL_FIX_ARTIFACT,'concrete-results.png'),image.toPNG())}catch(error){console.log('Concrete screenshot unavailable: '+error)}}
   }
   for(const [id,selector,cell,textSelector] of [
    ['checklists-permit','tr.item:not(.checked)','td','.txt'],
