@@ -42,6 +42,8 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  release();await sleep(180);assert.equal(await value(),'7');assert.equal(await js("!!document.querySelector('dialog[open]')"),false);assert.equal(await js("!!document.querySelector('.total-cad-status')"),false);
  await cad();await sleep(120);assert.ok(await js("!!document.querySelector('dialog[open]')"));disconnect=true;await click('تأیید');assert.equal(await value(),'7');
  await cad();await sleep(100);assert.equal(await value(),'7');disconnect=false;await cad();await sleep(100);await click('تأیید');assert.equal(await value(),'5');assert.equal(verified,2);
+ await js("(()=>{const a=document.querySelector('[data-cad-target=length] .dm-button').getBoundingClientRect(),b=document.querySelector('[data-cad-target=length] .dm-icon-button').getBoundingClientRect();if(Math.abs(a.top-b.top)>1||Math.abs(a.bottom-b.bottom)>1)throw Error('CAD button alignment')})()");
+ await js("document.querySelector('.total-result').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-results.png'),(await wc.capturePage()).toPNG());
  await click('ثبت در احجام متره');await click('کتابخانه و احجام');await click('پیش‌نمایش گزارش');
  assert.ok(await js("document.querySelector('.total-print[data-total-report=normal]').innerText.includes('۱۵۰')"));
  await click('ذخیره Excel');await sleep(350);assert.ok(fs.statSync(path.join(out,'report.xlsx')).size>1000);
@@ -53,6 +55,13 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  const multiple=await PDFDocument.load(fs.readFileSync(previews[1])),pages=multiple.getPageCount();assert.ok(pages>1);checkRaster(previews[1],pages);
  const text=execFileSync('pdftotext',['-layout',previews[1],'-'],{encoding:'utf8'}).split('\f').filter(p=>p.trim());assert.equal(text.length,pages);
  for(const p of text)assert.ok(p.includes('شرح مقدار'),'Missing repeated report header');
+ // Create another independent item after the original PDF/XLSX fixture has been verified.
+ await js("document.getElementById('shell-back').click();void 0");await sleep(100);await js("document.getElementById('shell-back').click();void 0");await sleep(100);
+ await set('.dt-search','هبلکس');await js("document.querySelector('.dt-calculator-card').click();void 0");await sleep(100);await set('[data-form-field="project"] input','QA SAMPLE');
+ for(const [k,v] of Object.entries({length:'8',height:'4',thickness:'.1',blockLength:'.6',blockHeight:'.2',deduct:'0',waste:'0'}))await set('[data-cad-target="'+k+'"] input',v);
+ assert.equal(await js("document.querySelectorAll('.total-bar-row').length"),2);assert.equal(await js("document.querySelectorAll('.total-analysis-table tbody tr').length"),2);
+ await js("document.querySelector('.total-result').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-two-items.png'),(await wc.capturePage()).toPNG());
+ await js("document.querySelector('.total-form').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-inputs.png'),(await wc.capturePage()).toPNG());
  console.log('TOTAL_ACCEPTANCE_FIX_PASS',JSON.stringify({singlePages:1,multiplePages:pages,previewCalls,verified,settleCalls,simulatedCad:true}));clearTimeout(watchdog);win.close();
  }catch(e){console.error(e);app.exit(1)}})});
 require('../desktop/main.cjs');

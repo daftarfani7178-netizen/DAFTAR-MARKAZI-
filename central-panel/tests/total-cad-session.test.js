@@ -21,3 +21,10 @@ test('disconnect consumes old confirmation; failed new pick and reconnect do not
  const old=await s.preview({mode:'length'});assert.equal((await s.verify(old.token)).code,'READ_FAILED');assert.equal((await s.verify(old.token)).code,'STALE_SELECTION');assert.equal((await s.preview({mode:'length'})).code,'NOT_CONNECTED');assert.equal(s.engaged,false);
  const fresh=await s.preview({mode:'length'});assert.notEqual(fresh.token,old.token);assert.equal((await s.verify(fresh.token)).status,'ready');assert.equal((await s.verify(fresh.token)).code,'STALE_SELECTION');
 });
+
+test('AutoMetre-style subset is calculated only after complete original selection verification',async()=>{
+ const input={...raw,value:12,lines:[{handle:'AB',length:5,type:'LINE'},{handle:'AC',length:7,type:'LWPOLYLINE'}]};const calls=[];
+ const s=createTotalCadSession({read:async r=>{calls.push(r);return input},cancel(){}});
+ const p=await s.preview({mode:'length'});const v=await s.verify(p.token,['AC']);assert.equal(v.status,'ready');assert.equal(v.source.value,7);assert.deepEqual(v.source.handles,['AC']);assert.deepEqual(calls[1].selected.handles,['AB','AC']);
+ const q=await s.preview({mode:'length'});assert.equal((await s.verify(q.token,['FF'])).code,'INVALID_REQUEST');assert.equal((await s.verify(q.token,['AB'])).code,'STALE_SELECTION');
+});
