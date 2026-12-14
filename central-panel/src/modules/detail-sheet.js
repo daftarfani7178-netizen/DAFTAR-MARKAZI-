@@ -1,5 +1,5 @@
 import {element as el,button,overlay} from '../design-system/components.js';
-import {blank,duplicate,uuid,methods,scopes,units,measure,totals,groupKey,compare,validate,approve,report} from './detail-model.js';
+import {blank,duplicate,uuid,methods,scopes,units,measure,totals,groupKey,compare,validate,approve,report,wallDetailRow,wallDetailMaterials} from './detail-model.js';
 import {GROUPS,calculate,itemOf} from './total-takeoff-model.js';
 import {prepareTotalPrint,clearTotalPrint} from './total-print-layout.js';
 
@@ -53,15 +53,11 @@ export function detailWorkspace({root,notify,go,cad,records}){
   load();flush();
   const label=form.project.trim(),item=itemOf(form.item);
   if(!label)throw Error('ابتدا نام پروژه را وارد کنید');
-  const calculated=calculate(form.item,form.inputs);
+  const row=wallDetailRow(form);
   const p=db.projects.find(x=>x.name===label)||{name:label,id:uuid(),draft:[],history:[]};
   if(!p.draft)throw Error('ابتدا نسخه جدید این پروژه را در دفتر ریزمتره ایجاد کنید');
   if(p.draft.length>=50000)throw Error('ظرفیت دفتر تکمیل است');
-  const row={...blank(),floor:form.floor,space:form.space,discipline:GROUPS[item.group],category:'دیوار و بلوک',material:item.label,desc:item.label,
-   code:form.specification||item.id,rule:form.reference,note:form.note,l:String(calculated.inputs.length),h:String(calculated.inputs.height),
-   masonry:{item:item.id,inputs:calculated.inputs},cad:form.sources.find(x=>x.kind==='cad')};
-  if(calculated.inputs.deduct)row.cuts.push({...blank(row),desc:'کسری فرم',method:'area',a:String(calculated.inputs.deduct)});
-  if(p.draft.some(r=>r.masonry&&r.code===row.code&&r.floor===row.floor&&r.space===row.space&&r.l===row.l&&r.h===row.h&&r.material===row.material))
+  if(p.draft.some(r=>r.masonry&&r.code===row.code&&r.block===row.block&&r.floor===row.floor&&r.unit===row.unit&&r.space===row.space&&r.l===row.l&&r.h===row.h&&r.material===row.material))
    throw Error('این اندازه قبلاً در این محل وارد شده است. ردیف موجود را بررسی یا تکثیر کنید.');
   const next={...p,draft:[...p.draft,row]};
   commit({...db,projects:[next,...db.projects.filter(x=>x.id!==p.id)]});open(next);
@@ -304,11 +300,11 @@ export function detailWorkspace({root,notify,go,cad,records}){
    const body=el('div');
    for(const r of list.filter(r=>r.masonry)){
     const m=measure(r);if(m.unit!=='m²')throw Error('برای مصالح دیوار اندازه سطح لازم است');
-    const result=calculate(r.masonry.item,{...r.masonry.inputs,length:m.gross,height:1,deduct:m.deducted});
+    const result=wallDetailMaterials(r);
     body.append(el('h3','',[r.floor,r.space,itemOf(r.masonry.item).label].join(' · ')));
     for(const q of result.rows)body.append(el('p','',q.label+' · '+fmt(q.value)+' '+q.unit));
    }
-   overlay({title:'مصالح نظری بر اساس مدول و پرت فرم دیوار',body})
+   body.append(el('p','muted','اجزای با مبنای مقدار مستقیم از فرم اصلی حفظ می‌شوند؛ پس از تغییر هندسه، مقدار برداشت مستقیم را جداگانه بازبینی کنید.'));overlay({title:'مصالح نظری بر اساس مدول و پرت فرم دیوار',body})
   }));
   if(!rev)tools.append(btn('افزودن ردیف',()=>{page=Math.floor(list.length/limit);query=order='';only=null;swap([...list,blank()])},'primary'),
    btn('واگرد',()=>replay(undo,redo,false)),btn('تکرار',()=>replay(redo,undo,true)),

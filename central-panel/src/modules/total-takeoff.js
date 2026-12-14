@@ -3,7 +3,7 @@ import {detailWorkspace} from './detail-sheet.js';
 
 import {element as el,button,field,panel,alertBox,dataTable,stateView,overlay} from '../design-system/components.js';
 import {icon} from '../design-system/icons.js';
-import {GROUPS,CATALOG,itemOf,calculate,load,persist,register,aggregate,reportRows,empty,cleanDraft,cloneRecord,applyCadSource,linkGeometry,batchColumns,newBatch,batchPaste,batchPreview,registerBatch,MAX_BATCH_ROWS,calculateDraft,cleanProfile,putProfile,applyProfile,registerAdvanced,linkStatus,refreshLinks,technicalGuide,supersedeStructure,cadFieldMode,singleCadDimension,contextualCadSource,componentSuggestions} from './total-takeoff-model.js';
+import {GROUPS,CATALOG,itemOf,calculate,load,persist,register,aggregate,reportRows,empty,cleanDraft,cloneRecord,applyCadSource,linkGeometry,batchColumns,newBatch,batchPaste,batchPreview,registerBatch,MAX_BATCH_ROWS,calculateDraft,cleanProfile,putProfile,applyProfile,registerAdvanced,linkStatus,refreshLinks,technicalGuide,supersedeStructure,cadFieldMode,singleCadDimension,contextualCadSource,componentSuggestions,CUT_SCOPES} from './total-takeoff-model.js';
 const byMethod=m=>CATALOG.find(x=>x.method===m).id;
 const fmt=n=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2}).format(n);
 function storageAdapter(){const api=window.centralPanel?.totalStorage;if(!api)return localStorage;return {getItem:key=>api('get')??localStorage.getItem(key),setItem:(_key,value)=>api('set',value)}}
@@ -80,6 +80,22 @@ export function createTotalTakeoff({notify,navigate,storage=storageAdapter()}){
   if(window.centralPanel?.totalCad)transfer.append(el('p','dm-caption','برای سطح، محدوده‌های بسته را از قبل یا پس از زدن دکمه انتخاب کنید و Enter بزنید. در صورت خطای امنیتی تنظیمات CAD را تغییر ندهید.'),btn('لغو برداشت CAD',()=>{cancelCad();notify('در صورت باز بودن انتخاب AutoCAD با Escape خارج شوید')}));
   if(form.sources?.length)for(const s of form.sources)transfer.append(el('p','dm-caption',(s.kind==='cad'?s.drawing+' · '+s.handles.length+' آبجکت':s.label+' · نسخه '+s.revision)+' · '+fmt(s.value)+' '+s.unit));
   p.append(transfer)
+ }
+ if(Object.hasOwn(form.inputs,'deduct')){
+  const cuts=panel('کسورات مستقل سطحی','برای چند بازشو با دامنه متفاوت استفاده کنید؛ در این حالت کسری مستقیم باید صفر باشد. ضریب هر کسری مستقل از ضریب والد است.');
+  const host=el('div','dt-components');cuts.append(host);
+  function drawCuts(){
+   host.replaceChildren();
+   for(const [index,c] of form.scopedCuts.entries()){
+    const card=el('section','dm-panel dt-component'),fields=el('div','total-fields');
+    for(const [key,label,opts] of [['desc','شرح بازشو یا کسری'],['area','مساحت یک کسری (m²)'],['n','تعداد کسری'],['factor','ضریب کسری'],['scope','دامنه',Object.entries(CUT_SCOPES).map(([value,label])=>({value,label}))],['times','تکرار مشمول (دامنه چند تکرار)']]){
+     const f=field({label,value:c[key],...(opts?{type:'select',options:opts}:{})});
+     const change=()=>{form.scopedCuts[index][key]=f.control.value;changed();};f.control.addEventListener('input',change);f.control.addEventListener('change',change);fields.append(f.element);
+    }
+    card.append(fields,btn('حذف کسری',()=>{form.scopedCuts.splice(index,1);changed();drawCuts()},'secondary','trash'));host.append(card);
+   }
+  }
+  cuts.append(btn('افزودن کسری مستقل',()=>{if(form.scopedCuts.length>=500)throw Error('سقف کسورات ۵۰۰ است');form.scopedCuts.push({id:uuid(),desc:'',area:'',n:'1',factor:'1',scope:'once',times:''});changed();drawCuts()}));drawCuts();p.append(cuts);
  }
  const components=panel('مصالح و اجزای وابسته','فقط اقلام لازم برای روش انتخابی را اضافه کنید. نرخ مصرف و مرجع باید مستند باشد؛ هیچ ضریب پیش‌فرضی تحمیل نمی‌شود. «مقدار مستقیم» برای تعداد اتصالات و تجهیزات برداشت‌شده است.');
  const componentHost=el('div','dt-components'),suggestions=componentSuggestions(item);components.append(componentHost);

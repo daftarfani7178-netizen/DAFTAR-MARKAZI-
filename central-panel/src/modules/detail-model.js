@@ -1,4 +1,4 @@
-import {number} from './total-takeoff-model.js';
+import {number,cleanDraft,calculateDraft,itemOf,GROUPS} from './total-takeoff-model.js';
 export const methods={
  wall:['سطح دیوار','m²','lh'],floor:['کف و سقف','m²','lw'],volume:['حجم','m³','lwh'],
  line:['طول','m','l'],count:['تعداد','عدد',''],mass:['وزن طولی','kg','lk'],
@@ -45,6 +45,19 @@ export function measure(row){
  });
  if(deducted>m.gross+Number.EPSILON*8*m.gross)throw Error('کسورات بیش از ناخالص است');
  return {...m,deducted,net:Math.max(0,m.gross-deducted),parts};
+}
+export function wallDetailRow(raw){
+ const form=cleanDraft(raw),item=itemOf(form.item);
+ if(item.method!=='wall')throw Error('انتقال مستقیم فقط برای مدل دیوار است');
+ const calculated=calculateDraft(form),row={...blank(),block:form.block,floor:form.floor,unit:form.unit,space:form.space,discipline:GROUPS[item.group],category:'دیوار و بلوک',material:item.label,desc:form.description||item.label,code:form.code||form.specification||item.id,rule:form.reference,note:form.note,l:String(calculated.inputs.length),h:String(calculated.inputs.height),n:String(number(form.identical,'تعداد مشابه')),factor:String(number(form.coefficient,'ضریب')),masonry:{item:item.id,inputs:calculated.inputs,profile:form.profile,components:form.components},cad:form.sources.find(x=>x.kind==='cad'),sources:form.sources};
+ if(form.scopedCuts.length){
+  for(const c of form.scopedCuts)row.cuts.push({...blank(row),origin:c.id,desc:c.desc,method:'area',a:c.area,n:c.n,factor:c.factor,scope:c.scope,times:c.times});
+ }else if(calculated.inputs.deduct)row.cuts.push({...blank(row),desc:'کسری فرم',method:'area',a:String(calculated.inputs.deduct),scope:'each',factor:row.factor});
+ measure(row);return row;
+}
+export function wallDetailMaterials(row){
+ const m=measure(row);if(m.unit!=='m²'||!row.masonry)throw Error('برای مصالح دیوار اندازه سطح لازم است');
+ return calculateDraft({item:row.masonry.item,inputs:{...row.masonry.inputs,length:m.gross,height:1,deduct:m.deducted},profile:row.masonry.profile,components:row.masonry.components});
 }
 export const groupKey=(r,u)=>JSON.stringify([r.discipline,r.category,r.code,r.desc,r.material,r.rule,r.method,u]);
 export function totals(rows,keys=[],calc=measure){
