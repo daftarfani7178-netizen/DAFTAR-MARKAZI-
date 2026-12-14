@@ -39,7 +39,7 @@ async function run(phase){
   return {initial:Math.round(start-t0-200),render:Math.round(rendered-start),scroll:Math.round(scrolled-rendered),edit:Math.round(edited-scrolled)};
  }
  set('.dt-search','هبلکس');check($('.dt-tool')?.textContent.includes('هبلکس'),'Search');
- $('.dt-disciplines [data-group=finish] button').click();check($('.dt-tool'),'Families');await back();
+ $('.dt-disciplines [data-group=finish] button').click();check($('.dt-family-card'),'Families');$('.dt-family-card').click();check($('.dt-tool'),'Models only after family selection');await back();check($('.dt-family-card'),'Family back');await back();
  await click('دفترهای ریزمتره');
  if(phase==='reopen'){
   const history=[...document.querySelectorAll('.total-takeoff .dm-panel button')];check(history.length===2,'Two revisions');

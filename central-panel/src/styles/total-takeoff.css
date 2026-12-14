@@ -64,3 +64,22 @@
 .dt-catalog:empty{display:none}
 .dt-hero .dm-button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .dt-search{margin-block-end:14px}
+
+/* Print-only, measured at the real paper width, independent of window zoom. */
+.total-takeoff .total-paginated{position:absolute;left:-100000px;top:0;width:277mm;max-width:none;overflow:visible;padding:0;border:0;background:white;color:black;visibility:hidden;font-size:9pt}
+.total-paginated .total-print-page{width:277mm;box-sizing:border-box}
+.total-paginated .total-print-page h2{font-size:12pt;line-height:1.3;margin:0 0 4mm;padding:0}
+.total-paginated .dm-table{font-size:9pt;width:100%;table-layout:fixed;border-collapse:collapse;line-height:1.35}
+.total-paginated .dm-table td,.total-paginated .dm-table th{white-space:normal;overflow-wrap:anywhere;color:black!important;background:white!important;border:1px solid #777;padding:3px}
+.total-paginated .total-continuation{font-weight:700;text-align:start}
+@media print{
+ body:has(.total-takeoff:not([hidden]) .total-print)>.skip{display:none!important}
+ .total-takeoff .total-print-original{display:none!important}
+ .total-takeoff .total-paginated{position:static!important;left:auto;top:auto;visibility:visible!important;width:277mm!important}
+ .total-print-page{break-after:page;page-break-after:always}
+ .total-print-page:last-child{break-after:auto;page-break-after:auto}
+ .total-print-page tbody{break-inside:avoid;page-break-inside:avoid}
+ .total-print-page tbody.total-oversized-row,.total-print-page .total-oversized-row tr{break-inside:auto;page-break-inside:auto}
+}
+
+.dt-family-card.takeoff-category-card{min-height:150px;padding:18px;justify-content:space-between}.dt-catalog:has(.dt-family-card){grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}.dt-tool{transition:box-shadow .2s,transform .2s}.dt-tool:hover{transform:translateY(-2px);box-shadow:var(--dm-shadow)}.total-fields [data-cad-target] .dm-button{align-self:flex-start;margin-top:6px}@media(prefers-reduced-motion:reduce){.dt-tool,.dt-family-card{transition:none!important;transform:none!important}}

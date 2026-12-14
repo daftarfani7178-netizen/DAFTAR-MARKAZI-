@@ -1,6 +1,7 @@
 import {element as el,button,overlay} from '../design-system/components.js';
 import {blank,duplicate,uuid,methods,scopes,units,measure,totals,groupKey,compare,validate,approve,report} from './detail-model.js';
 import {GROUPS,calculate,itemOf} from './total-takeoff-model.js';
+import {prepareTotalPrint,clearTotalPrint} from './total-print-layout.js';
 
 const nf=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:4}),fmt=n=>nf.format(n);
 const locationKeys=['block','floor','unit','space'];
@@ -26,6 +27,7 @@ function storage(op,v){
  localStorage.setItem('dm-detail-v1',v);
 }
 export function detailWorkspace({root,notify,go,cad,records}){
+ window.__dmPrepareTotalPrint=prepareTotalPrint;window.__dmClearTotalPrint=clearTotalPrint;
  let db,project,rev,mode='grid',selected=new Set(),fold=new Set(),undo=[],redo=[],page=0,query='',order='',anchor,focus,only,depth=3,timer,dirty=false,generation=0;
  const widths={},limit=45;
  const safe=fn=>(...args)=>{try{const result=fn(...args);result?.catch?.(e=>notify(e.message))}catch(e){notify(e.message)}};
@@ -179,7 +181,7 @@ export function detailWorkspace({root,notify,go,cad,records}){
   if(mode==='report'){
    const data=report(project.name,tag,list,by),box=el('div','total-print'),table=el('table','dm-table');
    root.append(bar(btn('ذخیره Excel',async()=>{const result=await window.centralPanel.totalExport(data);if(result.status==='saved')notify('ذخیره شد')}),btn('پیش‌نمایش PDF',()=>window.centralPanel.totalPdf())));
-   box.append(el('h2','',project.name+' · '+tag));box.append(table);root.append(box);
+   box.dataset.detailReport='true';box.append(el('h2','',project.name+' · '+tag));box.append(table);root.append(box);
    let parent=0;const numbers=new Map();
    const starts=[1];
    for(let i=1;i<data.length;i++)if(i-starts.at(-1)>=1500&&data[i][14]!=='کسری')starts.push(i);
@@ -194,7 +196,7 @@ export function detailWorkspace({root,notify,go,cad,records}){
     if(a[14]==='اندازه')numbers.set(a[13],++parent);
     const tr=el('tr');const vals=i?[numbers.get(a[12]||a[13])||'',a.slice(2,6).filter(Boolean).join(' / '),a[8],a[9],a[14],a[15],a[21],a[22],a[25],a[26],a[27],a[28],a[29]]:['ردیف','محل','کد','شرح','نوع','روش','تعداد','ضریب','واحد','جزء','ناخالص','کسری','خالص'];
     for(const v of vals)tr.append(el(i?'td':'th','',typeof v==='number'?fmt(v):v));
-    if(!i)table.createTHead().append(tr);else (table.tBodies[0]||table.createTBody()).append(tr);
+    if(!i)table.createTHead().append(tr);else{let body=table.tBodies[table.tBodies.length-1];if(a[14]!=='کسری'||!body){body=table.createTBody();body.dataset.parent=String(numbers.get(a[13])||'');}tr.dataset.kind=a[14];body.append(tr)}
    }
    return;
   }

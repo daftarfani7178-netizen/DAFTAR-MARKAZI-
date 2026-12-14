@@ -38,6 +38,12 @@ jobs:
         run: npm ci
       - name: Unit and integration regression
         run: npm test
+      - name: Full 150002 row detailed workbook validation
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          node --max-old-space-size=4096 tests/detail-xlsx-stress.mjs | tee /tmp/dm-xlsx-stress.log
+          python3 tests/validate-detail-xlsx.py "$(sed -n 's/^DM_STRESS_PATH=//p' /tmp/dm-xlsx-stress.log)"
       - name: Build and compile CAD bridge on Windows
         run: npm run build
       - name: Verify Windows CAD reader executable was compiled
