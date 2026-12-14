@@ -44,6 +44,47 @@ app.once('browser-window-created',(_,win)=>{
  wc.once('did-finish-load',async()=>{
   try{
    await delay(550);
+   if(phase==='visual'){
+    const assert=require('node:assert/strict'),out=path.resolve(process.env.DM_SCREENSHOT_DIR||path.join(profile,'screenshots'));
+    fs.mkdirSync(out,{recursive:true});win.setSize(1430,960);
+    const js=code=>wc.executeJavaScript(code);
+    const act=async fn=>{await js('('+fn.toString()+')()');await delay(200)};
+    const shot=async name=>{await js('document.fonts.ready.then(()=>void 0)');await delay(150);fs.writeFileSync(path.join(out,name+'.png'),(await wc.capturePage()).toPNG())};
+    await act(()=>{document.querySelector('#nav [data-route=total-takeoff]').click()});
+    assert.ok(await js("!!document.querySelector('.dt-hero')"));
+    await shot('01-dashboard');
+    await act(()=>{document.getElementById('theme').click()});await shot('02-dashboard-other-theme');
+    await act(()=>{document.getElementById('theme').click()});
+    await act(()=>{document.querySelector('.dt-disciplines [data-group=wall] button').click()});assert.ok(await js("!!document.querySelector('.dt-family-card')"));await shot('03-construction-families');
+    await act(()=>{const card=[...document.querySelectorAll('.dt-family-card')].find(b=>b.textContent.includes('بلوک‌چینی'));if(!card)throw Error('Block family missing');card.click()});await shot('04-block-models');
+    await act(()=>{document.getElementById('shell-back').click()});await act(()=>{document.getElementById('shell-back').click()});
+    const cases=[
+     {label:'بلوک AAC / هبلکس',search:'هبلکس',fields:{length:'6',height:'3',thickness:'.2',blockLength:'.6',blockHeight:'.2',deduct:'2'},expect:'سطح خالص دیوار',value:16,shot:'05-wall-calculator'},
+     {label:'کاشی، سرامیک، سنگ و موزاییک',search:'کاشی، سرامیک، سنگ و موزاییک',fields:{area:'20',deduct:'2',pieceArea:'.25',waste:'5'},expect:'سطح خالص',value:18,shot:'06-finishes-calculator'},
+     {label:'لوله آب سرد، گرم و برگشت',search:'لوله آب سرد، گرم و برگشت',fields:{length:'20',diameter:'.05',insulation:'.02'},expect:'طول لوله',value:20,shot:'07-mechanical-calculator'},
+     {label:'سیم روشنایی، پریز و ارت',search:'سیم روشنایی، پریز و ارت',fields:{length:'10',vertical:'2',conductors:'3',extra:'.5',waste:'5'},expect:'طول مسیر',value:12,shot:'08-electrical-calculator'}
+    ];
+    const fill=async c=>{
+     const set=(q,v)=>{const el=document.querySelector(q);if(!el)throw Error('Missing '+q);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))};
+     set('.dt-search',c.search);
+     const card=[...document.querySelectorAll('.dt-calculator-card')].find(b=>b.querySelector('strong')?.textContent===c.label);if(!card)throw Error('Missing calculator '+c.label);card.click();
+     set('[data-form-field="project"] input','پروژه آزمایشی');
+     for(const [k,v] of Object.entries(c.fields))set('[data-cad-target="'+k+'"] input',v);
+     if(!document.querySelector('.total-result')||document.querySelector('.total-grid,.dt-table'))throw Error('Expected non-grid calculator');
+     document.querySelector('#workspace')?.scrollTo(0,0);
+    };
+    for(const c of cases){
+     await js('('+fill.toString()+')('+JSON.stringify(c)+')');await shot(c.shot);
+     await act(()=>{const b=[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='ثبت در احجام متره');if(!b)throw Error('Missing register');b.click()});
+     assert.ok(await js("!!document.querySelector('.dt-hero')"),'Return after registration');
+    }
+    const store=require('../desktop/grid-storage.cjs').createGridStorage(path.join(profile,'total-takeoff-store'));
+    const records=JSON.parse(store.handle({op:'get',key:'dm-total-takeoff-v1'})).records;
+    assert.equal(records.length,cases.length);for(const [i,c] of cases.entries())assert.ok(records[i].rows.some(r=>r.label===c.expect&&Math.abs(r.value-c.value)<1e-9),c.label);
+    await act(()=>{[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='کتابخانه و احجام').click()});await shot('09-library');
+    await act(()=>{[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='پیش‌نمایش گزارش').click()});await shot('10-report');
+    console.log('TOTAL_VISUAL_PASS',cases.length,'calculators, 10 actual screenshots');clearTimeout(watchdog);win.close();return;
+   }
    const result=await wc.executeJavaScript('window.__qaExpected='+JSON.stringify(process.env.DM_EXPECTED)+';('+run.toString()+')('+JSON.stringify(phase)+')');
    if(phase==='archive'){
     const store=require('../desktop/grid-storage.cjs').createGridStorage(path.join(profile,'total-takeoff-store'));

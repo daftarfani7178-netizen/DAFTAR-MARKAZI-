@@ -71,6 +71,20 @@ jobs:
           xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs navigation
           export DM_TEST_DETAIL=$(mktemp -d /tmp/dm-detail-test-XXXXXX)
           xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs archive
+      - name: Total takeoff four-discipline UI and screenshot evidence
+        if: runner.os == 'Linux'
+        run: |
+          export DM_TEST_DETAIL=$(mktemp -d /tmp/dm-detail-test-XXXXXX)
+          export DM_SCREENSHOT_DIR="$RUNNER_TEMP/total-takeoff-screenshots"
+          xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs visual
+      - name: Upload total takeoff screenshots
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: total-takeoff-screenshots
+          path: ${{ runner.temp }}/total-takeoff-screenshots/*.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Windows Electron UI smoke
         if: runner.os == 'Windows'
         run: npx --no-install electron --disable-gpu tests/electron-phase3-smoke.cjs
