@@ -82,6 +82,7 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
     ? [...new Map(raw.entities.map(e => [e.handle.toUpperCase(), { handle: e.handle.toUpperCase(), type: e.type, length: e.length * factor }])).values()]
     : undefined;
   return { ...r, drawing: raw.drawing, selection,
+    ...(raw.preselected===true?{preselected:true}:{}),
     ...(lines ? { lines } : {}),
     ...(mode==='area' && r.status==='done' ? { candidates: raw.entities.map(e=>({handle:e.handle.toUpperCase(),type:e.type,area:e.area*factor*factor})) } : {}),
     ...(details ? { outerArea: details.outerArea*factor*factor, openingArea:details.openingArea*factor*factor,
@@ -94,7 +95,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
     if (platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
     if (current) return { error: errorResult('BUSY') };
     const requestId = randomBytes(16).toString('hex');
-    const interactive = operation === 'length-pick'||operation==='table-pick'||operation==='shapes-pick';
+    const interactive = operation === 'area-pick'||operation === 'length-pick'||operation==='table-pick'||operation==='shapes-pick';
     const controller = new AbortController();
     current = { controller, interactive, phase:'connecting', cancelled: false };
     let deadline, timedOut=false, stderr, onData;
@@ -181,9 +182,9 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
       if (!['length', 'area'].includes(mode) || (unitless !== undefined && !units.includes(unitless)) || !Array.isArray(openings) || openings.length > 64 || !openings.every(validHandle) || (mode !== 'area' && openings.length) || (selection !== undefined && (typeof selection !== 'string' || !/^[a-f0-9]{64}$/.test(selection))))
         return errorResult('INVALID_REQUEST');
       const verification = selected === undefined ? undefined : lengthSelectionArgument(selected, selection);
-      if (typeof pick !== 'boolean' || (pick && (mode !== 'length' || selection !== undefined || selected !== undefined))
-        || (selected !== undefined && (mode !== 'length' || !verification))) return errorResult('INVALID_REQUEST');
-      const operation = pick ? 'length-pick' : verification ? 'length-verify' : mode;
+      if (typeof pick !== 'boolean' || (pick && (openings.length || selection !== undefined || selected !== undefined))
+        || (selected !== undefined && (openings.length || !verification))) return errorResult('INVALID_REQUEST');
+      const operation = mode==='area'&&request.directCurrent===true&&selection&&!openings.length ? 'area-current' : pick ? mode+'-pick' : verification ? mode+'-verify' : mode;
       const argument = verification ?? openings.map(handle => handle.toUpperCase()).join(',');
       const { raw, requestId, error } = await query(operation, argument);
       if (error) return error;

@@ -27,11 +27,12 @@ internal static class ExactCadReader
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")) return 2;
         var operation = args[1];
-        var interactive = operation == "length-pick" || operation == "table-pick" || operation == "shapes-pick";
+        var directArea = operation == "area-current" || operation == "area-pick" || operation == "area-verify";
+        var interactive = operation == "area-pick" || operation == "length-pick" || operation == "table-pick" || operation == "shapes-pick";
         var tableVerify = operation == "table-verify";
-        var verify = operation == "length-verify" || tableVerify;
-        if (!interactive && !verify && operation != "area" && operation != "length" && operation != "status" && operation != "attributes" && operation != "total-blocks" && operation != "total-polygons" && operation != "total-routes") return 2;
-        var mode = operation == "shapes-pick" ? "shapes" : operation == "table-pick" || tableVerify ? "table" : interactive || verify ? "length" : operation;
+        var verify = operation == "area-verify" || operation == "length-verify" || tableVerify;
+        if (!directArea && !interactive && !verify && operation != "area" && operation != "length" && operation != "status" && operation != "attributes" && operation != "total-blocks" && operation != "total-polygons" && operation != "total-routes") return 2;
+        var mode = directArea ? "area" : operation == "shapes-pick" ? "shapes" : operation == "table-pick" || tableVerify ? "table" : interactive || verify ? "length" : operation;
         var openings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string[] previousHandles = null;
         string previousDocument = null;
@@ -69,7 +70,7 @@ internal static class ExactCadReader
             // External COM reading does not load executable code inside AutoCAD. Do not alter SECURELOAD.
             if (secureLoad.HasValue && (secureLoad.Value < 0 || secureLoad.Value > 2)) return Reply("INVALID_SECURELOAD");
             // Composite region workspace is a separate, more privileged operation.
-            if (mode == "area" && secureLoad == 0) return Reply("UNSAFE_SECURELOAD");
+            if (!directArea && mode == "area" && secureLoad == 0) return Reply("UNSAFE_SECURELOAD");
             var fullName = (string)document.FullName;
             if (String.IsNullOrWhiteSpace((string)document.Path) || String.IsNullOrWhiteSpace(fullName))
                 return Reply("UNSAVED_DRAWING");
@@ -81,15 +82,16 @@ internal static class ExactCadReader
                     documentId, drawing = (string)document.Name, cadVersion, insunits, secureLoad }));
                 return 0;
             }
+            bool preselected = false;
             object[] selected;
             if (interactive)
             {
                 // Prefer an existing explicit pickfirst selection for table import; otherwise prompt in CAD.
                 selected = null;
-                if (mode == "table" || mode == "shapes") {
+                if (directArea || mode == "table" || mode == "shapes") {
                     try { selected = ReadSelection((object)document.PickfirstSelectionSet, mode == "shapes" ? 512 : 2000); }
                     catch (COMException error) { if (IsDisconnectedOrBusy(error)) throw; }
-                    if (selected != null && selected.Length > 0) Console.Error.WriteLine("EXTRACTING");
+                    if (selected != null && selected.Length > 0) { preselected = true; Console.Error.WriteLine("EXTRACTING"); }
                 }
                 if (selected == null || selected.Length == 0)
                     selected = SelectInAutoCAD((object)document, new IntPtr((long)application.HWND), args[0], mode == "table" ? 2000 : 512);
@@ -261,6 +263,8 @@ internal static class ExactCadReader
                 }
             }
             object areaResult = null;
+            // Read-only takeoff never enters the composite region workspace.
+            if (directArea && entities.Count > 1 && !allLinearPolygons) return Reply("COMPOSITE_AREA");
             if (mode == "area" && entities.Count > 1 && !allLinearPolygons)
             {
                 try
@@ -284,7 +288,7 @@ internal static class ExactCadReader
                 || ReadSecureLoad((object)after, cadVersion) != secureLoad)
                 return Reply("DRAWING_CHANGED");
             Console.WriteLine(Json.Serialize(new { version = 1, requestId = args[0], mode, documentId,
-                drawing = (string)document.Name, drawingKey = Identity(fullName, 0L, 0L), insunits, status = (mode == "attributes" ? blocks.Count : entities.Count) == 0 ? "empty" : "done", entities, polygons, areaResult, blocks }));
+                drawing = (string)document.Name, drawingKey = Identity(fullName, 0L, 0L), insunits, status = (mode == "attributes" ? blocks.Count : entities.Count) == 0 ? "empty" : "done", entities, polygons, areaResult, blocks, preselected }));
             return 0;
         }
         catch (COMException error)
