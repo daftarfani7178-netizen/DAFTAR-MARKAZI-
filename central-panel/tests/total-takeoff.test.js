@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CATALOG,calculate,empty,register,aggregate,load,persist,reportRows,cloneRecord,applyCadSource,linkGeometry} from '../src/modules/total-takeoff-model.js';
+import {CATALOG,calculate,empty,register,aggregate,load,persist,reportRows,cloneRecord,applyCadSource,linkGeometry,typeDrafts,withTypeDrafts,registerTypeDrafts} from '../src/modules/total-takeoff-model.js';
 import {TOP_LEVEL_MODULES,isTakeoff,ROUTES} from '../src/modules/registry.js';
 const find=m=>CATALOG.find(x=>x.method===m).id;
 test('independent module and all four disciplines',()=>{assert.ok(ROUTES.includes('total-takeoff'));assert.ok(TOP_LEVEL_MODULES.some(x=>x.id==='total-takeoff'));assert.equal(isTakeoff('total-takeoff'),false);assert.equal(new Set(CATALOG.map(x=>x.group)).size,4)});
@@ -42,3 +42,5 @@ test('scoped openings and transfer retain repetitions, location, materials and a
 });
 
 test('report identifies wall thicknesses without overriding the explicit specification',()=>{let s=empty();for(const [i,thickness] of [.2,.3].entries())s=register(s,{item:find('wall'),project:'P',specification:'AAC',inputs:{length:5,height:3,thickness,blockLength:.6,blockHeight:.2}},'w'+i,'t');const rows=reportRows(s.records).slice(1);assert.ok(rows.some(r=>r[4].includes('AAC')&&r[4].includes('0.2 m')));assert.ok(rows.some(r=>r[4].includes('AAC')&&r[4].includes('0.3 m')));assert.equal(s.records[0].specification,'AAC')});
+
+test('stacked type drafts persist independently and register atomically in original order',()=>{const item=find('wall'),a={item,project:'P',specification:'20',inputs:{length:5,height:3,thickness:.2,blockLength:.6,blockHeight:.2}},b={item,project:'P',specification:'30',inputs:{length:6,height:3,thickness:.3,blockLength:.6,blockHeight:.2}};let state=withTypeDrafts(empty(),[a,b],1),raw;const storage={setItem:(_,v)=>raw=v,getItem:()=>raw};persist(storage,state);state=load(storage);assert.deepEqual(typeDrafts(state).map(d=>d.inputs.thickness),['0.2','0.3']);assert.equal(state.typeIndex,1);assert.equal(state.records.length,0);state=withTypeDrafts(state,typeDrafts(state),0);assert.equal(state.draft.specification,'20');const invalid=withTypeDrafts(state,[a,{...b,inputs:{}}],1);assert.throws(()=>registerTypeDrafts(invalid,invalid.draft,['a','b'],'t'),/تیپ 2/);assert.equal(invalid.records.length,0);const saved=registerTypeDrafts(state,state.draft,['a','b'],'t');assert.deepEqual(saved.records.map(r=>r.specification),['20','30']);assert.equal(saved.draft,null);assert.equal(saved.typeDrafts,undefined);assert.equal(state.records.length,0);assert.throws(()=>withTypeDrafts(state,[a,{...b,item:find('pipe')}],0));});
