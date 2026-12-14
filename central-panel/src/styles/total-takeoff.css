@@ -194,3 +194,7 @@
 .total-takeoff .total-print[data-total-report="normal"] .dm-table :is(td,th){height:auto;block-size:auto;padding:5px 6px;line-height:1.5}
 .total-takeoff .total-print[data-total-report="normal"] .dm-table td:nth-child(11){white-space:nowrap}
 @media print{.total-takeoff .total-print[data-total-report="normal"] .dm-table{table-layout:auto!important}.total-takeoff .total-print[data-total-report="normal"] .dm-table :is(td,th){padding:3px 4px;line-height:1.35}.total-takeoff .total-print .dm-table :is(td,th){text-align:center!important;vertical-align:middle!important}}
+
+.total-takeoff .total-side-layout .total-cad-measurements{width:235px}.total-takeoff .total-side-layout .total-measurement-columns:has(.total-cad-measurements) .total-measurements{grid-template-columns:repeat(2,minmax(0,148px))}.total-takeoff .total-side-layout .total-cad-measurements>.dm-field.total-has-cad{grid-template-columns:minmax(64px,1fr) max-content}.total-takeoff .total-side-layout .total-measurements>.dm-field{max-width:148px}
+@container (max-width:500px){.total-takeoff .total-side-layout .total-measurement-columns:has(.total-cad-measurements) .total-measurements{grid-template-columns:minmax(0,148px)}}
+@media(max-width:560px){.total-takeoff .total-side-layout .total-cad-measurements{width:min(100%,235px)}}

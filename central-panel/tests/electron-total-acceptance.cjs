@@ -53,7 +53,7 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  await set('[data-cad-target=length] input','500');await click('تنظیم واحدها');await set('[data-unit-kind=length] select','m');await set('[data-unit-kind=area] select','m²');await click('ذخیره واحدها');assert.equal(Number(await value()),5);
  await js("document.querySelector('.total-result').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-results.png'),(await wc.capturePage()).toPNG());
  await click('ثبت در احجام متره');await click('کتابخانه و احجام');await click('پیش‌نمایش گزارش');
- assert.ok(await js("document.querySelector('.total-print[data-total-report=normal]').innerText.includes('۱۵۰')"));assert.ok(await js("[...document.querySelectorAll('.total-print td,.total-print th')].every(c=>getComputedStyle(c).textAlign==='center'&&getComputedStyle(c).verticalAlign==='middle')"));
+ assert.ok(await js("document.querySelector('.total-print[data-total-report=normal]').innerText.includes('۱۵۰')"));assert.ok(await js("document.querySelector('.total-print tbody tr td:nth-child(5)').textContent.includes('0.2 m')"));assert.ok(await js("[...document.querySelectorAll('.total-print td,.total-print th')].every(c=>getComputedStyle(c).textAlign==='center'&&getComputedStyle(c).verticalAlign==='middle')"));
  await click('ذخیره Excel');await sleep(350);assert.ok(fs.statSync(path.join(out,'report.xlsx')).size>1000);
  await click('پیش‌نمایش PDF');for(let i=0;i<50&&!previews.length;i++)await sleep(100);assert.equal(previews.length,1);
  const single=await PDFDocument.load(fs.readFileSync(previews[0]));assert.equal(single.getPageCount(),1);checkRaster(previews[0],1);
