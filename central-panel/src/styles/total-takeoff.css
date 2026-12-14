@@ -92,3 +92,17 @@
 
 /* Total takeoff uses item-specific forms; result panel remains in the same workspace. */
 .total-calculator-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px;align-items:start}.total-calculator-layout>.dm-panel{min-width:0;margin-block:12px}.total-calculator-layout .total-result{position:sticky;top:12px}.total-result .setting-row{gap:10px;flex-wrap:wrap}.total-extra{border:1px solid var(--line);border-radius:8px;padding:12px;margin-block:12px}.total-extra>summary{cursor:pointer;font-weight:600}.total-metadata{margin-top:14px}.total-measurements .dm-input{border-color:var(--dm-control-border)}@media(max-width:1050px){.total-calculator-layout{grid-template-columns:1fr}.total-calculator-layout .total-result{position:static}}
+
+/* Keep controls on the same horizontal baseline, regardless of optional hints or CAD actions. */
+.total-takeoff .total-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));column-gap:14px;row-gap:5px;align-items:start}
+.total-takeoff .total-fields>.dm-field{display:grid;grid-row:span 5;grid-template-rows:subgrid;align-items:start;align-self:stretch;min-width:0;padding-block-end:8px}
+.total-takeoff .total-fields>.dm-field>.dm-label{grid-row:1;align-self:end;overflow-wrap:anywhere}
+.total-takeoff .total-fields>.dm-field>.dm-input{grid-row:2;align-self:start;min-height:36px;height:36px;box-sizing:border-box}
+.total-takeoff .total-fields>.dm-field>textarea.dm-input{height:auto;min-height:90px}
+.total-takeoff .total-fields>.dm-field>.dm-caption{grid-row:3}
+.total-takeoff .total-fields>.dm-field>.dm-field-error{grid-row:4}
+.total-takeoff .total-fields>.dm-field>.dm-button{grid-row:5;margin-top:0;align-self:start;max-width:100%;white-space:normal;min-height:28px;height:auto}
+.total-takeoff .dt-component .total-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.dt-disciplines .dt-discipline{min-width:0;display:flex}.dt-discipline>.takeoff-category-card{width:100%;min-height:240px;padding:18px;gap:9px}.dt-discipline .takeoff-category-icon{width:48px;height:48px;border-radius:12px}.dt-discipline .takeoff-category-icon svg{width:26px;height:26px}.dt-discipline .takeoff-category-list{margin-top:0}.dt-discipline .takeoff-category-go{margin-top:auto}
+.dt-family-card.takeoff-category-card{min-height:0;height:100%;gap:10px;justify-content:start}.dt-family-card .takeoff-category-list{margin-top:0;line-height:1.5}.dt-family-card .takeoff-category-go{margin-top:auto}
+.dt-calculator-card.takeoff-category-card{min-height:100px;justify-content:start}.dt-calculator-card .takeoff-category-go{margin-top:auto}

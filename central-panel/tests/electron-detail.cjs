@@ -14,7 +14,7 @@ if(phase==='archive'){
 }
 if(phase==='archive')dialog.showSaveDialog=async()=>({canceled:false,filePath:path.join(profile,'detail.xlsx')});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-const watchdog=setTimeout(()=>app.exit(2),240000);
+const watchdog=setTimeout(()=>app.exit(2),phase==='visual'?480000:240000);
 async function run(phase){
  const $=s=>document.querySelector(s),wait=ms=>new Promise(r=>setTimeout(r,ms));
  const check=(yes,msg)=>{if(!yes)throw Error(msg+' '+($('#toast')?.innerText||'')+' '+$('.total-takeoff')?.innerText.slice(0,115))};
@@ -49,13 +49,14 @@ app.once('browser-window-created',(_,win)=>{
     fs.mkdirSync(out,{recursive:true});win.setSize(1430,960);
     const js=code=>wc.executeJavaScript(code);
     const act=async fn=>{await js('('+fn.toString()+')()');await delay(200)};
-    const shot=async name=>{await js('document.fonts.ready.then(()=>void 0)');await delay(150);fs.writeFileSync(path.join(out,name+'.png'),(await wc.capturePage()).toPNG())};
+    const shot=async name=>{await js('document.fonts.ready.then(()=>void 0)');await delay(80);const dest=path.join(out,name+'.png');fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,(await wc.capturePage()).toPNG())};
+    const aligned=()=>{const grids=[...document.querySelectorAll('.total-takeoff .total-fields')].filter(g=>g.getClientRects().length);let count=0;for(const g of grids){const rows=new Map();for(const f of g.querySelectorAll(':scope > .dm-field')){const input=f.querySelector(':scope > input,:scope > select');if(!input||!input.getClientRects().length)continue;const key=Math.round(f.getBoundingClientRect().top),r=input.getBoundingClientRect(),prev=rows.get(key);if(prev&&(Math.abs(prev.top-r.top)>1||Math.abs(prev.height-r.height)>1))throw Error('Misaligned inputs '+f.innerText+' '+JSON.stringify([prev,{top:r.top,height:r.height}]));rows.set(key,{top:r.top,height:r.height});count++}}return count};
     await act(()=>{document.querySelector('#nav [data-route=total-takeoff]').click()});
     assert.ok(await js("!!document.querySelector('.dt-hero')"));
-    await shot('01-dashboard');
+    assert.equal(await js("/مدل محاسباتی|عملیات قابل محاسبه/.test(document.querySelector('.dt-disciplines').innerText)"),false);await shot('01-dashboard');
     await act(()=>{document.getElementById('theme').click()});await shot('02-dashboard-other-theme');
     await act(()=>{document.getElementById('theme').click()});
-    await act(()=>{document.querySelector('.dt-disciplines [data-group=wall] button').click()});assert.ok(await js("!!document.querySelector('.dt-family-card')"));await shot('03-construction-families');
+    await act(()=>{document.querySelector('.dt-disciplines [data-group=wall] button').click()});assert.ok(await js("!!document.querySelector('.dt-family-card')"));assert.equal(await js("/\\d+ مدل محاسباتی/.test(document.querySelector('.dt-catalog').innerText)"),false);await shot('03-construction-families');
     await act(()=>{const card=[...document.querySelectorAll('.dt-family-card')].find(b=>b.textContent.includes('بلوک‌چینی'));if(!card)throw Error('Block family missing');card.click()});await shot('04-block-models');
     await act(()=>{document.getElementById('shell-back').click()});await act(()=>{document.getElementById('shell-back').click()});
     const cases=[
@@ -74,7 +75,7 @@ app.once('browser-window-created',(_,win)=>{
      document.querySelector('#workspace')?.scrollTo(0,0);
     };
     for(const c of cases){
-     await js('('+fill.toString()+')('+JSON.stringify(c)+')');await shot(c.shot);
+     await js('('+fill.toString()+')('+JSON.stringify(c)+')');assert.ok(await js('('+aligned.toString()+')()')>0);await shot(c.shot);win.setSize(1100,850);await delay(100);assert.ok(await js('('+aligned.toString()+')()')>0);win.setSize(1430,960);await delay(100);
      await act(()=>{const b=[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='ثبت در احجام متره');if(!b)throw Error('Missing register');b.click()});
      assert.ok(await js("!!document.querySelector('.dt-hero')"),'Return after registration');
     }
@@ -83,7 +84,31 @@ app.once('browser-window-created',(_,win)=>{
     assert.equal(records.length,cases.length);for(const [i,c] of cases.entries())assert.ok(records[i].rows.some(r=>r.label===c.expect&&Math.abs(r.value-c.value)<1e-9),c.label);
     await act(()=>{[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='کتابخانه و احجام').click()});await shot('09-library');
     await act(()=>{[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='پیش‌نمایش گزارش').click()});await shot('10-report');
-    console.log('TOTAL_VISUAL_PASS',cases.length,'calculators, 10 actual screenshots');clearTimeout(watchdog);win.close();return;
+    await act(()=>{document.getElementById('shell-back').click()});await act(()=>{[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='تجمیع مقادیر').click()});await shot('11-summary');
+    await act(()=>{document.getElementById('shell-back').click()});await act(()=>{document.getElementById('shell-back').click()});
+    for(const group of ['finish','mechanical','electrical']){
+     await js("document.querySelector('.dt-disciplines [data-group="+group+"] button').click();void 0");await shot('families/'+group);await act(()=>{document.getElementById('shell-back').click()});
+    }
+    await act(()=>{[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='بانک مصالح و سیستم‌ها').click()});await shot('12-material-bank');await act(()=>{document.getElementById('shell-back').click()});
+    await act(()=>{[...document.querySelectorAll('.total-takeoff button')].find(b=>b.textContent.trim()==='هندسه و شبکه تخصصی').click()});await shot('13-engineering');await act(()=>{document.getElementById('shell-back').click()});
+    const {CATALOG}=await import('../src/modules/total-takeoff-model.js');
+    const items=CATALOG.filter(x=>x.method!=='manualMass');
+    const openItem=async item=>{
+     const search=document.querySelector('.dt-search');search.value=item.label;search.dispatchEvent(new Event('input',{bubbles:true}));
+     const card=document.querySelector('[data-item="'+item.id+'"]');if(!card)throw Error('Missing '+item.id);card.click();
+     const dialog=document.querySelector('dialog[open]');if(dialog){const confirm=[...dialog.querySelectorAll('button')].find(b=>b.textContent.trim()==='شروع جدید');if(!confirm)throw Error('Missing draft confirmation');confirm.click()}
+     const project=document.querySelector('[data-form-field="project"] input');if(!project)throw Error('No calculator for '+item.id);project.value='پروژه آزمایشی';project.dispatchEvent(new Event('input',{bubbles:true}));
+     for(const f of item.fields){const input=document.querySelector('[data-cad-target="'+f.key+'"] input');if(!input)throw Error('Missing '+f.key);input.value=String(f.optional?0:2);if(item.method==='slope'&&f.key==='endThickness')input.value='.1';if(item.method==='roundElbow'&&f.key==='radius')input.value='3';input.dispatchEvent(new Event('input',{bubbles:true}))}
+     document.querySelector('.total-takeoff').scrollTop=0;
+    };
+    const index=[];
+    for(const item of items){
+     await js('('+openItem.toString()+')('+JSON.stringify(item)+')');assert.ok(await js('('+aligned.toString()+')()')>0,item.id);
+     const file='all-calculators/'+item.group+'/'+item.id;await shot(file);index.push({file:file+'.png',title:item.label,group:item.group});
+     await js("document.getElementById('shell-back').click();void 0");
+    }
+    fs.writeFileSync(path.join(out,'index.json'),JSON.stringify(index,null,2));
+    console.log('TOTAL_VISUAL_PASS',cases.length,'validated examples,',items.length,'calculator screenshots, aligned inputs at 1100 and 1430');clearTimeout(watchdog);win.close();return;
    }
    const result=await wc.executeJavaScript('window.__qaExpected='+JSON.stringify(process.env.DM_EXPECTED)+';('+run.toString()+')('+JSON.stringify(phase)+')');
    if(phase==='archive'){

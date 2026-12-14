@@ -82,7 +82,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: total-takeoff-screenshots
-          path: ${{ runner.temp }}/total-takeoff-screenshots/*.png
+          path: ${{ runner.temp }}/total-takeoff-screenshots/
           if-no-files-found: error
           retention-days: 14
       - name: Windows Electron UI smoke

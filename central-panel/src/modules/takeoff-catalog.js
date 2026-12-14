@@ -23,9 +23,9 @@ export function catalog(root,group,make,{selected=null,onFamily=()=>{}}={}){
    if(!groups.has(title)){
     const box=el('section','dm-panel');box.append(el('h3','',title));groups.set(title,box);host.append(box);
    }
-   if(group&&!selected&&!q.value.trim()){const box=groups.get(title);box.dataset.family=name;box.dataset.count=String(Number(box.dataset.count||0)+1)}else groups.get(title).append(make(x));
+   if(group&&!selected&&!q.value.trim()){const box=groups.get(title);box.dataset.family=name;box.append(el('span','dt-family-item',x.label))}else groups.get(title).append(make(x));
   }
-  if(group&&!selected&&!q.value.trim())for(const box of groups.values()){const b=el('button','takeoff-category-card dt-family-card');b.type='button';b.append(el('strong','',box.dataset.family),el('span','muted',box.dataset.count+' مدل محاسباتی'),el('span','', 'انتخاب گروه ←'));b.onclick=()=>onFamily(box.dataset.family);box.replaceWith(b)}
+  if(group&&!selected&&!q.value.trim())for(const box of groups.values()){const b=el('button','takeoff-category-card dt-family-card');b.type='button';const list=el('span','takeoff-category-list');for(const entry of box.querySelectorAll('.dt-family-item'))list.append(el('span','',entry.textContent));b.append(el('strong','',box.dataset.family),list,el('span','takeoff-category-go','ورود به بخش ←'));b.onclick=()=>onFamily(box.dataset.family);box.replaceWith(b)}
   if(!groups.size&&q.value)host.append(el('p','muted','عملیاتی یافت نشد'));
  }
  q.oninput=draw;root.append(q,host);draw();
