@@ -110,3 +110,5 @@
 /* Close the ordinary total-report table, including the last row, in both preview and print. */
 .total-takeoff .total-print[data-total-report="normal"] .dm-table tr:last-child td{border-block-end:1px solid var(--dm-border)}
 @media print{.total-takeoff .total-print[data-total-report="normal"] .dm-table td,.total-takeoff .total-print[data-total-report="normal"] .dm-table th{border-block-end:1px solid #777!important}}
+
+.total-takeoff .total-fields>.dm-field>.total-cad-buttons{grid-row:5;display:flex;align-items:center;gap:5px;min-width:0}.total-cad-buttons>.dm-button{min-width:0;white-space:normal;height:auto;min-height:28px;margin:0!important}.total-cad-buttons>.dm-icon-button{flex:none;width:30px;height:30px;min-width:30px}.total-cad-options{display:grid;gap:10px}.total-cad-options .dm-choice{align-items:center}

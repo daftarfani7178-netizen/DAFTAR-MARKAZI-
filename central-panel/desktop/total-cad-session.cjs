@@ -2,6 +2,7 @@
 // Native total takeoff uses the existing exact CAD reader and its validation contract.
 // Preview/verify is a one-use transaction; renderer cannot supply document IDs or handles.
 const {randomBytes}=require('node:crypto');
+const {normalizeTypes}=require('../shared/cad-entity-filter.cjs');
 const error=code=>({status:'error',code});
 function createTotalCadSession(cad){
  let generation=0,pending=null,running=false;const waiters=[];
@@ -12,17 +13,18 @@ function createTotalCadSession(cad){
   if(running)return error('BUSY');
   const {mode,unitless}=raw??{};
   if(!['length','area','blocks','polygons','routes'].includes(mode)||(unitless!==undefined&&![.001,.01,1].includes(unitless)))return error('INVALID_REQUEST');
+  let types;try{types=normalizeTypes(mode,raw?.types)}catch{return error('INVALID_REQUEST')}
   pending=null;const epoch=++generation;running=true;
   try{
    const specialized=['blocks','polygons','routes'].includes(mode);
-   const r=await (specialized?cad.totalSelection({mode,unitless}):cad.read({mode,unitless,pick:true,safePick:true}));
+   const r=await (specialized?cad.totalSelection({mode,unitless}):cad.read({mode,unitless,pick:true,safePick:true,...(types?{types}:{})}));
    if(epoch!==generation)return {status:'cancelled'};
    if(r.status!=='done')return r;
    if(specialized){if(!Array.isArray(r.items)||!r.items.length||! /^[A-F0-9]{64}$/.test(r.documentId)||! /^[a-f0-9]{64}$/.test(r.selection))return error('INVALID_RESPONSE');const source={kind:'cad-specialized',mode,documentId:r.documentId,drawing:r.drawing,selection:r.selection,items:r.items};const token=randomBytes(16).toString('hex');pending={token,mode,unitless,source};return {status:'preview',token,source}}
    const list=mode==='length'?r.lines:r.candidates,handles=list?.map(x=>x.handle);
    if(!Array.isArray(handles)||!handles.length||handles.length>512||new Set(handles).size!==handles.length||handles.some(h=>! /^[A-F0-9]{1,32}$/.test(h))||! /^[A-F0-9]{64}$/.test(r.documentId)||! /^[a-f0-9]{64}$/.test(r.selection)||!Number.isFinite(r.value)||r.value<=0||r.unit!==(mode==='area'?'m²':'m')||typeof r.drawing!=='string')return error('INVALID_RESPONSE');
    const source={kind:'cad',mode,documentId:r.documentId,drawing:r.drawing,handles,parts:list,selection:r.selection,unit:r.unit,value:r.value};
-   const token=randomBytes(16).toString('hex');pending={token,mode,unitless,source,preselected:r.preselected};
+   const token=randomBytes(16).toString('hex');pending={token,mode,unitless,source,preselected:r.preselected,types};
    return {status:'preview',token,source};
   }catch{return epoch!==generation?{status:'cancelled'}:error('READ_FAILED')}finally{finish()}
  }
@@ -30,7 +32,7 @@ function createTotalCadSession(cad){
   if(running)return error('BUSY');if(!pending||pending.token!==token)return error('STALE_SELECTION');
   const p=pending;pending=null;const epoch=++generation;running=true;
   try{
-   const {mode,unitless,source:s}=p;const specialized=['blocks','polygons','routes'].includes(mode);const r=await (specialized?cad.totalSelection({mode,unitless}):cad.read({mode,unitless,selection:s.selection,...(mode==='area'&&p.preselected?{directCurrent:true}:{selected:{documentId:s.documentId,handles:s.handles}})}));
+   const {mode,unitless,source:s}=p;const specialized=['blocks','polygons','routes'].includes(mode);const r=await (specialized?cad.totalSelection({mode,unitless}):cad.read({mode,unitless,selection:s.selection,...(p.types?{types:p.types}:{}),...(mode==='area'&&p.preselected?{directCurrent:true}:{selected:{documentId:s.documentId,handles:s.handles}})}));
    if(epoch!==generation)return {status:'cancelled'};
    if(r.status!=='done')return r;
    if(r.documentId!==s.documentId||r.selection!==s.selection||(!specialized&&(r.unit!==s.unit||r.value!==s.value)))return error('SELECTION_CHANGED');

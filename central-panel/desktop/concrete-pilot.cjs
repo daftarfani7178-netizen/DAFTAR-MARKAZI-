@@ -37,7 +37,7 @@ function installConcreteCad() {
     TIMEOUT: 'AutoCAD در مهلت مقرر پاسخ نداد.', READER_MISSING: 'خوانندهٔ اتصال در دسترس نیست. پنل را دوباره اجرا کنید.',
     UNITLESS: 'واحد نقشه مشخص نیست. از چرخ‌دندهٔ کنار اتومتره واحد را انتخاب کنید.',
     UNSUPPORTED_ENTITY: 'یکی از اشیا برای برداشت طول مناسب نیست. خط، پلی‌لاین، قوس، دایره یا اندازهٔ خطی انتخاب کنید.',
-    UNSUPPORTED_LENGTH: 'طول یکی از اشیا قابل برداشت نیست.',
+    UNSUPPORTED_LENGTH: 'طول یکی از اشیا قابل برداشت نیست.', HATCH_BOUNDARY_UNAVAILABLE:'محیط Hatch وابسته قابل خواندن نیست. از مرز قابل اندازه‌گیری استفاده کنید.',
     SELECTION_CHANGED: 'نقشه یا انتخاب تغییر کرده است. دوباره اتومتره را بزنید.',
     DRAWING_CHANGED: 'نقشه یا تنظیمات آن تغییر کرده است. دوباره تلاش کنید.',
     SELECTION_LIMIT: 'حداکثر ۵۱۲ شیء را در هر برداشت طول انتخاب کنید.',
@@ -49,8 +49,9 @@ function installConcreteCad() {
     const template = document.createElement('template');
     template.innerHTML = originalModes(...args);
     template.content.querySelector('[data-sm="att"]')?.closest('label').remove();
-    return template.innerHTML;
+    const hatch=document.createElement('label');hatch.className='opt';const check=document.createElement('input');check.type='checkbox';check.dataset.sm='hatch';check.checked=(args[0]||state.settings.cadModes).includes('hatch');if(check.checked)check.setAttribute('checked','');const caption=document.createElement('span');caption.innerHTML='<b>Hatch</b><small>مجموع محیط مرزهای وابسته؛ نه طول محور دیوار</small>';hatch.append(check,caption);template.content.append(hatch);return template.innerHTML;
   };
+  window.bindModeChecks=()=>{for(const cb of document.querySelectorAll('[data-sm]'))cb.onchange=()=>{const allowed=['line','dim','hatch'];const set=new Set(state.settings.cadModes.filter(x=>allowed.includes(x)));if(cb.checked)set.add(cb.dataset.sm);else set.delete(cb.dataset.sm);if(!set.size){cb.checked=true;set.add(cb.dataset.sm)}state.settings.cadModes=allowed.filter(x=>set.has(x));saveLocal()}};
   const originalSettings = window.openSettings;
   window.openSettings = () => {
     originalSettings();
@@ -107,7 +108,10 @@ function installConcreteCad() {
     const previous = JSON.stringify(item);
     const unchanged = () => state.moduleId === module && state.page === 'section'
       && button.isConnected && findItem(itemId) === item && JSON.stringify(item) === previous;
-    const request = { mode: 'length', unitless };
+    const modes=state.settings.cadModes.filter(mode=>['line','dim','hatch'].includes(mode));
+    const types=[...(modes.includes('line')?['LINE','LWPOLYLINE','POLYLINE','ARC','CIRCLE','REGION']:[]),...(modes.includes('dim')?['LINEAR_DIMENSION']:[]),...(modes.includes('hatch')?['HATCH']:[])];
+    if(!types.length){toast('حداقل یک منبع برداشت را از چرخ‌دنده انتخاب کنید.');return}
+    const request = { mode: 'length', unitless, types };
     button.disabled = true;
     button.classList.add('busy');
     const caption = button.querySelector('span');
@@ -119,11 +123,11 @@ function installConcreteCad() {
       if (result.status === 'cancelled') { toast('انتخاب از AutoCAD لغو شد.'); return; }
       if (result.status === 'empty') { toast('انتخابی از AutoCAD ثبت نشد.'); return; }
       if (result.status !== 'done') { toast(errorText(result)); return; }
-      const modes = state.settings.cadModes.filter(mode => mode === 'line' || mode === 'dim');
-      const rows = result.lines.filter(entry => !modes.length || modes.includes(entry.type === 'LINEAR_DIMENSION' ? 'dim' : 'line'))
+      const rows = result.lines.filter(entry => types.includes(entry.type))
         .map(entry => ({ type: entry.type, layer: entry.handle, len: entry.length }));
       if (!rows.length) { toast('اشیای انتخاب‌شده با منبع برداشت تعیین‌شده سازگار نیستند.'); return; }
       openSumPicker(itemId, rows);
+      if(rows.some(r=>r.type==='HATCH')){const warning=document.createElement('p');warning.className='cad-note';warning.textContent='Hatch = محیط مرزهای وابسته، نه طول محور دیوار. از جمع دوباره مرز و هاشور همان شکل خودداری کنید.';$('#mBody').prepend(warning)}
       $('#mBody th:nth-child(3)').textContent = 'شناسه';
       const apply = $('#cadApply'), applySelection = apply.onclick;
       let confirming = false;

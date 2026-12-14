@@ -12,6 +12,7 @@ const {createTableSession}=require('./cad-table-session.cjs');
 const {normalizeCadShapes}=require('../shared/shape-library.cjs');
 const { planarNet } = require('../shared/planar-net.cjs');
 const units = [0.001, 0.01, 1];
+const {normalizeTypes}=require('../shared/cad-entity-filter.cjs');
 const safeText = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit && !/[\x00-\x1f]/.test(value);
 const errorResult = code => ({ status: 'error', code });
 const validHandle = handle => typeof handle === 'string' && /^[a-f0-9]{1,32}$/i.test(handle);
@@ -91,7 +92,7 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
 
 function createExactCad({runReader=run, platform=process.platform, connectionMs=10000, extractionMs=10000, tableExtractionMs=30000, pickMs=180000}={}) {
   let current;
-  async function query(operation, argument, {safePick=false}={}) {
+  async function query(operation, argument, {safePick=false,types}={}) {
     if (platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
     if (current) return { error: errorResult('BUSY') };
     const requestId = randomBytes(16).toString('hex');
@@ -104,7 +105,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
     const arm=(ms=connectionMs)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;if(!(current.safePick&&current.phase==='picking'))controller.abort()},ms);deadline.unref()};
     try {
       const args = [requestId, operation];
-      if (argument) args.push(argument);
+      if (types) args.push(argument||'',types.join(','));else if (argument) args.push(argument);
       const reading = runReader(reader, args, {
         shell: false, windowsHide: true, timeout: interactive ? 0 : extractionLimit, maxBuffer: tableOperation?4*1024*1024:512*1024, signal: controller.signal,
       });
@@ -186,8 +187,11 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
         || (selected !== undefined && (openings.length || !verification))) return errorResult('INVALID_REQUEST');
       const operation = mode==='area'&&request.directCurrent===true&&selection&&!openings.length ? 'area-current' : pick ? mode+'-pick' : verification ? mode+'-verify' : mode;
       const argument = verification ?? openings.map(handle => handle.toUpperCase()).join(',');
-      const { raw, requestId, error } = await query(operation, argument,{safePick:pick&&request.safePick===true});
+      let types;try{types=normalizeTypes(mode,request.types)}catch{return errorResult('INVALID_REQUEST')}
+      const { raw, requestId, error } = await query(operation, argument,{safePick:pick&&request.safePick===true,types});
       if (error) return error;
+      if(types&&(!Array.isArray(raw.entities)||raw.entities.some(e=>!types.includes(e.type))))return errorResult('INVALID_RESPONSE');
+      if(!types?.includes('HATCH')&&mode==='length'&&raw.entities?.some(e=>e.type==='HATCH'))return errorResult('INVALID_RESPONSE');
       if (raw.status === 'done' && raw.insunits === 0 && unitless === undefined)
         return { status: 'error', code: 'UNITLESS' };
       if (raw.insunits === 0 && unitless !== undefined) raw.confirmedMetersPerUnit = unitless;

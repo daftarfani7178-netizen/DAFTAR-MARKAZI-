@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PassThrough} from 'node:stream';
+import filter from '../shared/cad-entity-filter.cjs';
+import {createExactCad} from '../desktop/exact-cad.cjs';
+import {createTotalCadSession} from '../desktop/total-cad-session.cjs';
+test('CAD allowlist validates type and measurement and canonicalizes order',()=>{assert.deepEqual(filter.normalizeTypes('length',['HATCH','LINE']),['LINE','HATCH']);for(const v of [[],['HATCH','HATCH'],['TEXT'],['LINE;HATCH'],['LINEAR_DIMENSION']])assert.throws(()=>filter.normalizeTypes('area',v));assert.throws(()=>filter.normalizeTypes('blocks',['HATCH']));assert.equal(filter.normalizeTypes('length'),undefined)});
+const doc='A'.repeat(64);
+function fake(action){return (_exe,args,opts)=>{const stderr=new PassThrough();const result=Promise.resolve().then(()=>({stdout:JSON.stringify(action(args,opts))}));result.child={stderr};return result}}
+const raw=(id,mode,entities)=>({version:1,requestId:id,mode,status:'done',documentId:doc,drawing:'QA.dwg',insunits:4,entities});
+test('filtered length passes native allowlist, rejects excluded response, preserves hatch perimeter units',async()=>{let n=0;const cad=createExactCad({platform:'win32',runReader:fake(args=>{assert.equal(args[3],'LINE,HATCH');return raw(args[0],'length',++n===1?[{handle:'A',type:'HATCH',length:18000},{handle:'B',type:'LINE',length:5000}]:[{handle:'C',type:'LINEAR_DIMENSION',length:12000}])})});const a=await cad.read({mode:'length',pick:true,types:['HATCH','LINE']});assert.equal(a.value,23);assert.equal(a.lines[0].length,18);assert.equal((await cad.read({mode:'length',pick:true,types:['LINE','HATCH']})).code,'INVALID_RESPONSE')});
+test('Hatch area retains square-unit conversion and no implicit perimeter opt-in',async()=>{const cad=createExactCad({platform:'win32',runReader:fake(args=>raw(args[0],args[1].startsWith('area')?'area':'length',[{handle:'A',type:'HATCH',closed:true,area:20000000,length:18000}]))});assert.equal((await cad.read({mode:'area',pick:true,types:['HATCH']})).value,20);assert.equal((await cad.read({mode:'length',pick:true})).code,'INVALID_RESPONSE')});
+test('total confirmation retains original filters even if caller mutates list',async()=>{const calls=[],s=createTotalCadSession({read:async r=>{calls.push(r);return {status:'done',documentId:doc,drawing:'QA.dwg',selection:'a'.repeat(64),unit:'m',value:18,lines:[{handle:'A',type:'HATCH',length:18}]}},cancel(){}});const types=['HATCH'];const p=await s.preview({mode:'length',types});types[0]='LINE';assert.equal((await s.verify(p.token)).status,'ready');assert.deepEqual(calls.map(c=>c.types),[['HATCH'],['HATCH']]);assert.equal((await s.preview({mode:'area',types:['LINE']})).code,'INVALID_REQUEST')});

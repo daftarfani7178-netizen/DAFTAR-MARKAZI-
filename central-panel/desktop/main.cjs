@@ -37,7 +37,7 @@ else{
    const epoch=totalCadRequestEpoch;
    if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) :is(.total-form,.total-advanced,.dt-table)')"))return {status:'error',code:'NOT_ACTIVE'};
    if(epoch!==totalCadRequestEpoch)return {status:'cancelled'};
-   if(request?.op==='preview'){const r=await pilots.totalCadPreview({mode:request.mode,unitless:request.unitless});if(win&&!win.isDestroyed()&&['length','area'].includes(request.mode))win.focus();return r}
+   if(request?.op==='preview'){const r=await pilots.totalCadPreview({mode:request.mode,unitless:request.unitless,types:request.types});if(win&&!win.isDestroyed()&&['length','area'].includes(request.mode))win.focus();return r}
    if(request?.op==='verify'&&typeof request.token==='string'&&/^[a-f0-9]{32}$/.test(request.token))return pilots.totalCadVerify(request.token);
    return {status:'error',code:'INVALID_REQUEST'};
   });

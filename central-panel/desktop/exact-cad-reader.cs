@@ -25,7 +25,7 @@ internal static class ExactCadReader
     private static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
-        if (args.Length < 2 || args.Length > 3 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")) return 2;
+        if (args.Length < 2 || args.Length > 4 || !Regex.IsMatch(args[0], "^[0-9a-f]{32}$")) return 2;
         var operation = args[1];
         var directArea = operation == "area-current" || operation == "area-pick" || operation == "area-verify";
         var interactive = operation == "area-pick" || operation == "length-pick" || operation == "table-pick" || operation == "shapes-pick";
@@ -38,7 +38,7 @@ internal static class ExactCadReader
         string previousDocument = null;
         if (verify)
         {
-            if (args.Length != 3 || args[2].Length > (tableVerify ? 27000 : 16960)) return 2;
+            if (args.Length < 3 || args[2].Length > (tableVerify ? 27000 : 16960)) return 2;
             var scope = args[2].Split(':');
             if (scope.Length != 2 || !Regex.IsMatch(scope[0], "^[0-9A-F]{64}$")) return 2;
             previousDocument = scope[0];
@@ -48,12 +48,19 @@ internal static class ExactCadReader
             foreach (var handle in previousHandles)
                 if (!Regex.IsMatch(handle, "^[0-9A-Fa-f]{1,32}$") || !unique.Add(handle)) return 2;
         }
-        else if (args.Length == 3 && args[2].Length > 0)
+        else if (args.Length >= 3 && args[2].Length > 0)
         {
             if (mode != "area" || args[2].Length > 2111) return 2;
             foreach (var handle in args[2].Split(','))
                 if (!Regex.IsMatch(handle, "^[0-9A-Fa-f]{1,32}$") || !openings.Add(handle.ToUpperInvariant())) return 2;
             if (openings.Count > 64) return 2;
+        }
+        var allowedTypes = new HashSet<string>(StringComparer.Ordinal);
+        if (args.Length == 4) {
+            if (mode != "length" && mode != "area" || args[3].Length > 140) return 2;
+            var valid = mode == "length" ? "LINE,LWPOLYLINE,POLYLINE,ARC,CIRCLE,LINEAR_DIMENSION,REGION,HATCH" : "LWPOLYLINE,POLYLINE,CIRCLE,ELLIPSE,SPLINE,HATCH,REGION";
+            var accepted = new HashSet<string>(valid.Split(','), StringComparer.Ordinal);
+            foreach(var t in args[3].Split(',')) if(!accepted.Contains(t) || !allowedTypes.Add(t)) return 2;
         }
         try
         {
@@ -206,6 +213,7 @@ internal static class ExactCadReader
                 Console.WriteLine(Json.Serialize(new {version=1, requestId=args[0], mode, documentId, drawing=(string)document.Name, insunits, status=items.Count==0?"empty":"done", items}));
                 return 0;
             }
+            if (allowedTypes.Count > 0) selected = selected.Where(o => allowedTypes.Contains(CanonicalType((string)((dynamic)o).ObjectName))).ToArray();
             int selectionCount = selected.Length;
             var entities = new List<object>();
             var blocks = new List<object>();
@@ -255,6 +263,12 @@ internal static class ExactCadReader
                         case "ARC": length = (double)entity.ArcLength; break;
                         case "CIRCLE": length = (double)entity.Circumference; break;
                         case "REGION": length = (double)entity.Perimeter; type = "REGION"; break;
+                        case "HATCH":
+                            if (!allowedTypes.Contains("HATCH")) return Reply("UNSUPPORTED_LENGTH");
+                            try { length = HatchBoundaryLength((object)entity); }
+                            catch (COMException error) { if(IsDisconnectedOrBusy(error))throw; return Reply("HATCH_BOUNDARY_UNAVAILABLE"); }
+                            catch (Exception) { return Reply("HATCH_BOUNDARY_UNAVAILABLE"); }
+                            break;
                         case "LINEAR_DIMENSION": length = (double)entity.Measurement; break;
                         case "LINE": case "LWPOLYLINE": case "POLYLINE": length = (double)entity.Length; break;
                         default: return Reply("UNSUPPORTED_LENGTH");
@@ -700,6 +714,37 @@ internal static class ExactCadReader
             var input = fullName.ToUpperInvariant() + "|" + application + "|" + document;
             return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(input))).Replace("-", "");
         }
+    }
+
+    // Read associative boundary curves only; never create boundaries or modify the drawing.
+    // The result is total perimeter of all loops, including islands, NOT wall-axis length.
+    private static double HatchBoundaryLength(object value)
+    {
+        dynamic hatch = value;
+        if (!(bool)hatch.AssociativeHatch) throw new InvalidOperationException();
+        int count = hatch.NumberOfLoops;
+        if(count < 1 || count > 64) throw new InvalidOperationException();
+        double total = 0; var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for(short i=0;i<count;i++) {
+            object raw=null; hatch.GetLoopAt(i,ref raw);
+            var arr=raw as Array; var edges=arr==null?new[]{raw}:arr.Cast<object>().ToArray();
+            if(edges.Length<1||edges.Length>512)throw new InvalidOperationException();
+            foreach(var edge in edges) {
+                if(edge==null||!Marshal.IsComObject(edge))throw new InvalidOperationException();
+                dynamic e=edge; string handle=(string)e.Handle;
+                if(!seen.Add(handle))throw new InvalidOperationException();
+                double n;
+                switch(CanonicalType((string)e.ObjectName)) {
+                    case "LINE": case "LWPOLYLINE": case "POLYLINE": n=(double)e.Length;break;
+                    case "ARC": n=(double)e.ArcLength;break;
+                    case "CIRCLE": n=(double)e.Circumference;break;
+                    case "REGION": n=(double)e.Perimeter;break;
+                    default:throw new InvalidOperationException();
+                }
+                if(Double.IsNaN(n)||Double.IsInfinity(n)||n<=0)throw new InvalidOperationException();total+=n;
+            }
+        }
+        if(Double.IsNaN(total)||Double.IsInfinity(total)||total<=0)throw new InvalidOperationException();return total;
     }
 
     private static string CanonicalType(string type)
