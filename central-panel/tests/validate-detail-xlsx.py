@@ -42,5 +42,4 @@ with zipfile.ZipFile(p) as z:
 assert counts=={'اندازه':50000,'کسری':100000,'جمع':1},counts
 assert net==700000
 print('XLSX_STRESS_VALIDATED',counts,net,p.stat().st_size)
-p.unlink()
-p.parent.rmdir()
+# Validation is read-only; retain the workbook for actual Excel acceptance.
