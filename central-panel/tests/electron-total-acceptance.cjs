@@ -23,7 +23,7 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  const source={kind:'cad',mode:'length',documentId:'A'.repeat(64),drawing:'QA.dwg',selection:'a'.repeat(64),handles:['AB'],parts:[{handle:'AB',type:'LINE',length:5}],unit:'m',value:5};
  ipcMain.removeHandler('panel:total-cad');
  ipcMain.handle('panel:total-cad',(_e,r)=>{
-  if(r.op==='preview'){previewCalls++;if(previewCalls===1)return new Promise(resolve=>release=()=>{settled=true;resolve({status:'preview',token:'1'.repeat(32),source})});if(disconnect)return {status:'error',code:'NOT_CONNECTED'};return {status:'preview',token:String(++tokenCount+1).repeat(32),source}}
+  if(r.op==='preview'){assert.ok(r.types.includes('HATCH')&&r.types.includes('LINE'));previewCalls++;if(previewCalls===1)return new Promise(resolve=>release=()=>{settled=true;resolve({status:'preview',token:'1'.repeat(32),source})});if(disconnect)return {status:'error',code:'NOT_CONNECTED'};return {status:'preview',token:String(++tokenCount+1).repeat(32),source}}
   if(r.op==='cancel')return {status:settled?'cancelled':'cancelling'};
   if(r.op==='settle'){settleCalls++;return new Promise(resolve=>{const t=setInterval(()=>{if(settled){clearInterval(t);resolve({status:'cancelled'})}},10)})}
   if(r.op==='verify'){verified++;return disconnect?{status:'error',code:'READ_FAILED'}:{status:'ready',source}}
@@ -36,6 +36,7 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  const cad=()=>js('document.querySelector(\'[data-cad-target="length"] button\').click();void 0');
  await js("document.querySelector('#nav [data-route=total-takeoff]').click();void 0");await set('.dt-search','هبلکس');await js("document.querySelector('.dt-calculator-card').click();void 0");await sleep(100);
  await set('[data-form-field="project"] input','QA SAMPLE');for(const [k,v] of Object.entries({length:'7',height:'4',thickness:'.2',blockLength:'.6',blockHeight:'.2',deduct:'2',waste:'0'}))await set('[data-cad-target="'+k+'"] input',v);
+ await js("document.querySelector('[data-cad-target=length] .dm-icon-button').click();void 0");await sleep(100);assert.ok(await js("!!document.querySelector('.total-cad-options input[value=HATCH]')"));await js("document.querySelector('.total-cad-options input[value=HATCH]').click();void 0");fs.writeFileSync(path.join(out,'cad-settings.png'),(await wc.capturePage()).toPNG());await click('ذخیره تنظیمات');
  await cad();await sleep(100);await click('لغو برداشت CAD');assert.ok(await js("document.querySelector('.total-cad-status').innerText.includes('Escape')"));assert.equal(settleCalls,1);assert.equal(await value(),'7');
  await cad();await sleep(80);assert.equal(previewCalls,1,'No new pick before release');
  release();await sleep(180);assert.equal(await value(),'7');assert.equal(await js("!!document.querySelector('dialog[open]')"),false);assert.equal(await js("!!document.querySelector('.total-cad-status')"),false);
