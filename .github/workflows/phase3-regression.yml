@@ -68,6 +68,7 @@ jobs:
           command -v pdftotext >/dev/null || (sudo apt-get update && sudo apt-get install -y poppler-utils)
           xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-total-print.cjs
           export DM_TEST_DETAIL=$(mktemp -d /tmp/dm-detail-test-XXXXXX)
+          xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs navigation
           xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs edit
           xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs reopen
       - name: Windows Electron UI smoke

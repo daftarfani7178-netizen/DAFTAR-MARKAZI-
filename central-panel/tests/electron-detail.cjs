@@ -29,6 +29,12 @@ async function run(phase){
  $('#nav [data-route=total-takeoff]').click();await wait(200);
  check($('.dt-hero'),'Dashboard');
  if(phase==='home')return 'Dashboard';
+ if(phase==='navigation'){
+  set('.dt-search','قرنیز و آب‌چکان');check($('.dt-calculator-card'),'Search result');$('.dt-calculator-card').click();await wait(100);check($('.total-form'),'Calculator');
+  const project=[...document.querySelectorAll('.total-form label')].find(l=>l.innerText.trim().startsWith('پروژه'));const input=project?.querySelector('input')||document.getElementById(project?.htmlFor);check(input,'Project input');input.value='NAV-QA';input.dispatchEvent(new Event('input',{bubbles:true}));set('[data-cad-target="length"] input','5');
+  await back();check($('.dt-hero'),'Home search origin');await click('ادامه کار');check($('.total-form')&&$('[data-cad-target="length"] input').value==='5','Draft preserved');await click('ثبت در احجام متره');check($('.dt-hero'),'Saved return');
+  await click('کتابخانه و احجام');await click('مشاهده');await click('ویرایش');check($('.total-form'),'Library edit');set('[data-cad-target="length"] input','7');await back();check($('.dm-table-box'),'Library origin preserved');await back();check($('.dt-hero'),'Library back home');await click('ادامه کار');check($('[data-cad-target="length"] input').value==='7','Edited draft preserved');return 'Calculator/library Back and Continue Work';
+ }
  if(phase==='performance'){
   const frame=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
   const start=performance.now();
