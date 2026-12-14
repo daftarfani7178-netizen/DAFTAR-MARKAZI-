@@ -112,3 +112,8 @@
 @media print{.total-takeoff .total-print[data-total-report="normal"] .dm-table td,.total-takeoff .total-print[data-total-report="normal"] .dm-table th{border-block-end:1px solid #777!important}}
 
 .total-takeoff .total-fields>.dm-field>.total-cad-buttons{grid-row:5;display:flex;align-items:center;gap:5px;min-width:0}.total-cad-buttons>.dm-button{min-width:0;white-space:normal;height:auto;min-height:28px;margin:0!important}.total-cad-buttons>.dm-icon-button{flex:none;width:30px;height:30px;min-width:30px}.total-cad-options{display:grid;gap:10px}.total-cad-options .dm-choice{align-items:center}
+
+.total-takeoff .dt-disciplines{gap:14px;margin-block:14px 18px}.total-takeoff .dt-hero{margin-block:14px 18px}
+.total-takeoff .total-cad-buttons{display:grid!important;grid-template-columns:minmax(0,1fr) 32px;align-items:center;gap:6px}.total-takeoff .total-cad-buttons:has(>button:only-child){grid-template-columns:1fr}
+.total-takeoff .total-cad-buttons>.dm-button,.total-takeoff .total-cad-buttons>.dm-icon-button{height:32px!important;min-height:32px!important;max-height:32px;align-self:center!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.total-cad-options .total-cad-option,.total-cad-pick-list .total-cad-option{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:8px}.total-cad-option span{display:grid;gap:5px}.total-cad-option:has(input:disabled){opacity:.55}.total-cad-pick-list{max-height:38vh;overflow:auto;display:grid;gap:6px;margin-block:12px}

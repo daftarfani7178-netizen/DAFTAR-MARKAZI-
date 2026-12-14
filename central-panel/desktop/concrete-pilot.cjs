@@ -49,6 +49,7 @@ function installConcreteCad() {
     const template = document.createElement('template');
     template.innerHTML = originalModes(...args);
     template.content.querySelector('[data-sm="att"]')?.closest('label').remove();
+    const line=template.content.querySelector('[data-sm="line"]')?.closest('label');if(line){line.querySelector('b').textContent='Polyline';line.querySelector('small').textContent='Line، Polyline، Rectangle، Circle و Region'}const dim=template.content.querySelector('[data-sm="dim"]')?.closest('label');if(dim){dim.querySelector('b').textContent='Dimension';dim.querySelector('small').textContent='اندازه‌گذاری خطی و Arc'}
     const hatch=document.createElement('label');hatch.className='opt';const check=document.createElement('input');check.type='checkbox';check.dataset.sm='hatch';check.checked=(args[0]||state.settings.cadModes).includes('hatch');if(check.checked)check.setAttribute('checked','');const caption=document.createElement('span');caption.innerHTML='<b>Hatch</b><small>مجموع محیط مرزهای وابسته؛ نه طول محور دیوار</small>';hatch.append(check,caption);template.content.append(hatch);return template.innerHTML;
   };
   window.bindModeChecks=()=>{for(const cb of document.querySelectorAll('[data-sm]'))cb.onchange=()=>{const allowed=['line','dim','hatch'];const set=new Set(state.settings.cadModes.filter(x=>allowed.includes(x)));if(cb.checked)set.add(cb.dataset.sm);else set.delete(cb.dataset.sm);if(!set.size){cb.checked=true;set.add(cb.dataset.sm)}state.settings.cadModes=allowed.filter(x=>set.has(x));saveLocal()}};
@@ -109,7 +110,7 @@ function installConcreteCad() {
     const unchanged = () => state.moduleId === module && state.page === 'section'
       && button.isConnected && findItem(itemId) === item && JSON.stringify(item) === previous;
     const modes=state.settings.cadModes.filter(mode=>['line','dim','hatch'].includes(mode));
-    const types=[...(modes.includes('line')?['LINE','LWPOLYLINE','POLYLINE','ARC','CIRCLE','REGION']:[]),...(modes.includes('dim')?['LINEAR_DIMENSION']:[]),...(modes.includes('hatch')?['HATCH']:[])];
+    const types=[...(modes.includes('line')?['LINE','LWPOLYLINE','POLYLINE','CIRCLE','REGION']:[]),...(modes.includes('dim')?['LINEAR_DIMENSION','ARC']:[]),...(modes.includes('hatch')?['HATCH']:[])];
     if(!types.length){toast('حداقل یک منبع برداشت را از چرخ‌دنده انتخاب کنید.');return}
     const request = { mode: 'length', unitless, types };
     button.disabled = true;

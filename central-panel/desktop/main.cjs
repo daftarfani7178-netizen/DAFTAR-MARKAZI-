@@ -38,7 +38,7 @@ else{
    if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) :is(.total-form,.total-advanced,.dt-table)')"))return {status:'error',code:'NOT_ACTIVE'};
    if(epoch!==totalCadRequestEpoch)return {status:'cancelled'};
    if(request?.op==='preview'){const r=await pilots.totalCadPreview({mode:request.mode,unitless:request.unitless,types:request.types});if(win&&!win.isDestroyed()&&['length','area'].includes(request.mode))win.focus();return r}
-   if(request?.op==='verify'&&typeof request.token==='string'&&/^[a-f0-9]{32}$/.test(request.token))return pilots.totalCadVerify(request.token);
+   if(request?.op==='verify'&&typeof request.token==='string'&&/^[a-f0-9]{32}$/.test(request.token))return pilots.totalCadVerify(request.token,request.handles);
    return {status:'error',code:'INVALID_REQUEST'};
   });
   let totalPdfBusy=false;

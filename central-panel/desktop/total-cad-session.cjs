@@ -28,15 +28,15 @@ function createTotalCadSession(cad){
    return {status:'preview',token,source};
   }catch{return epoch!==generation?{status:'cancelled'}:error('READ_FAILED')}finally{finish()}
  }
- async function verify(token){
+ async function verify(token,handles){
   if(running)return error('BUSY');if(!pending||pending.token!==token)return error('STALE_SELECTION');
-  const p=pending;pending=null;const epoch=++generation;running=true;
+  const p=pending;pending=null;if(handles!==undefined&&(p.mode!=='length'||!Array.isArray(handles)||!handles.length||handles.length>p.source.handles.length||new Set(handles).size!==handles.length||handles.some(h=>!p.source.handles.includes(h))))return error('INVALID_REQUEST');const epoch=++generation;running=true;
   try{
    const {mode,unitless,source:s}=p;const specialized=['blocks','polygons','routes'].includes(mode);const r=await (specialized?cad.totalSelection({mode,unitless}):cad.read({mode,unitless,selection:s.selection,...(p.types?{types:p.types}:{}),...(mode==='area'&&p.preselected?{directCurrent:true}:{selected:{documentId:s.documentId,handles:s.handles}})}));
    if(epoch!==generation)return {status:'cancelled'};
    if(r.status!=='done')return r;
    if(r.documentId!==s.documentId||r.selection!==s.selection||(!specialized&&(r.unit!==s.unit||r.value!==s.value)))return error('SELECTION_CHANGED');
-   return {status:'ready',source:s};
+   if(handles!==undefined){const parts=s.parts.filter(x=>handles.includes(x.handle));const value=parts.reduce((a,x)=>a+x.length,0);if(!Number.isFinite(value)||value<=0)return error('INVALID_RESPONSE');return {status:'ready',source:{...s,handles:parts.map(x=>x.handle),parts,value}}}return {status:'ready',source:s};
   }catch{return epoch!==generation?{status:'cancelled'}:error('READ_FAILED')}finally{finish()}
  }
  return {preview,verify,cancel,settle,get engaged(){return running||pending!==null}};

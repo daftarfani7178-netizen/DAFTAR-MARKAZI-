@@ -96,13 +96,13 @@ internal static class ExactCadReader
             {
                 // Prefer an existing explicit pickfirst selection for table import; otherwise prompt in CAD.
                 selected = null;
-                if (directArea || mode == "table" || mode == "shapes") {
+                if (directArea || mode == "table" || mode == "shapes" || (mode == "length" && allowedTypes.Count > 0)) {
                     try { selected = ReadSelection((object)document.PickfirstSelectionSet, mode == "shapes" ? 512 : 2000); }
                     catch (COMException error) { if (IsDisconnectedOrBusy(error)) throw; }
                     if (selected != null && selected.Length > 0) { preselected = true; Console.Error.WriteLine("EXTRACTING"); }
                 }
                 if (selected == null || selected.Length == 0)
-                    selected = SelectInAutoCAD((object)document, new IntPtr((long)application.HWND), args[0], mode == "table" ? 2000 : 512);
+                    selected = SelectInAutoCAD((object)document, new IntPtr((long)application.HWND), args[0], mode == "table" ? 2000 : 512, allowedTypes);
                 if (selected == null) return Reply("SELECTION_CANCELLED");
             }
             else if (verify)
@@ -657,7 +657,7 @@ internal static class ExactCadReader
         return objects;
     }
 
-    private static object[] SelectInAutoCAD(dynamic document, IntPtr window, string requestId, int limit)
+    private static object[] SelectInAutoCAD(dynamic document, IntPtr window, string requestId, int limit, HashSet<string> allowedTypes)
     {
         dynamic selection = document.SelectionSets.Add("DaftarMarkazi_" + requestId);
         try
@@ -667,7 +667,12 @@ internal static class ExactCadReader
             try
             {
                 Console.Error.WriteLine("PICKING");
-                selection.SelectOnScreen();
+                if (allowedTypes.Count == 0) selection.SelectOnScreen();
+                else {
+                    // Same DXF group-0 filter as MetreCAD ssget, scoped to this pick.
+                    var dxf = allowedTypes.Select(t => t == "LINEAR_DIMENSION" ? "DIMENSION" : t).Distinct().ToArray();
+                    selection.SelectOnScreen(new short[] { 0 }, new object[] { String.Join(",", dxf) });
+                }
             }
             catch (COMException error)
             {
