@@ -4,8 +4,10 @@
 const {randomBytes}=require('node:crypto');
 const error=code=>({status:'error',code});
 function createTotalCadSession(cad){
- let generation=0,pending=null,running=false;
- function cancel(){generation++;pending=null;if(running)cad.cancel();return {status:'cancelled'}}
+ let generation=0,pending=null,running=false;const waiters=[];
+ function finish(){running=false;for(const resolve of waiters.splice(0))resolve({status:'cancelled'})}
+ function cancel(){generation++;pending=null;if(running){cad.cancel();return {status:'cancelling'}}return {status:'cancelled'}}
+ function settle(){return running?new Promise(resolve=>waiters.push(resolve)):Promise.resolve({status:'cancelled'})}
  async function preview(raw){
   if(running)return error('BUSY');
   const {mode,unitless}=raw??{};
@@ -13,7 +15,7 @@ function createTotalCadSession(cad){
   pending=null;const epoch=++generation;running=true;
   try{
    const specialized=['blocks','polygons','routes'].includes(mode);
-   const r=await (specialized?cad.totalSelection({mode,unitless}):cad.read({mode,unitless,pick:true}));
+   const r=await (specialized?cad.totalSelection({mode,unitless}):cad.read({mode,unitless,pick:true,safePick:true}));
    if(epoch!==generation)return {status:'cancelled'};
    if(r.status!=='done')return r;
    if(specialized){if(!Array.isArray(r.items)||!r.items.length||! /^[A-F0-9]{64}$/.test(r.documentId)||! /^[a-f0-9]{64}$/.test(r.selection))return error('INVALID_RESPONSE');const source={kind:'cad-specialized',mode,documentId:r.documentId,drawing:r.drawing,selection:r.selection,items:r.items};const token=randomBytes(16).toString('hex');pending={token,mode,unitless,source};return {status:'preview',token,source}}
@@ -22,7 +24,7 @@ function createTotalCadSession(cad){
    const source={kind:'cad',mode,documentId:r.documentId,drawing:r.drawing,handles,parts:list,selection:r.selection,unit:r.unit,value:r.value};
    const token=randomBytes(16).toString('hex');pending={token,mode,unitless,source,preselected:r.preselected};
    return {status:'preview',token,source};
-  }catch{return error('READ_FAILED')}finally{running=false}
+  }catch{return epoch!==generation?{status:'cancelled'}:error('READ_FAILED')}finally{finish()}
  }
  async function verify(token){
   if(running)return error('BUSY');if(!pending||pending.token!==token)return error('STALE_SELECTION');
@@ -33,8 +35,8 @@ function createTotalCadSession(cad){
    if(r.status!=='done')return r;
    if(r.documentId!==s.documentId||r.selection!==s.selection||(!specialized&&(r.unit!==s.unit||r.value!==s.value)))return error('SELECTION_CHANGED');
    return {status:'ready',source:s};
-  }catch{return error('READ_FAILED')}finally{running=false}
+  }catch{return epoch!==generation?{status:'cancelled'}:error('READ_FAILED')}finally{finish()}
  }
- return {preview,verify,cancel,get engaged(){return running||pending!==null}};
+ return {preview,verify,cancel,settle,get engaged(){return running||pending!==null}};
 }
 module.exports={createTotalCadSession};

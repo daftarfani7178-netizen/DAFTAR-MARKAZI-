@@ -71,6 +71,19 @@ jobs:
           xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs navigation
           export DM_TEST_DETAIL=$(mktemp -d /tmp/dm-detail-test-XXXXXX)
           xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-detail.cjs archive
+      - name: Ordinary total report borders and deferred CAD cancellation
+        if: runner.os == 'Linux'
+        run: |
+          export DM_TOTAL_FIX_ARTIFACT="$RUNNER_TEMP/total-report-fixes"
+          xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-total-acceptance.cjs
+      - name: Upload synthetic report evidence
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: total-report-fixes
+          path: ${{ runner.temp }}/total-report-fixes/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Total takeoff four-discipline UI and screenshot evidence
         if: runner.os == 'Linux'
         run: |

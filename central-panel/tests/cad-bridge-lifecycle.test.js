@@ -86,3 +86,17 @@ test('real child process watchdog terminates stalled reader and next request suc
  await closed;
  assert.equal((await cad.probe()).status,'ready');
 });
+
+test('total safe pick timeout/cancel does not kill the reader while AutoCAD owns selection',async()=>{
+ for(const cancel of [false,true]){
+  let ready,release,signal,call=0;const gate=new Promise(r=>ready=r);
+  const cad=createExactCad({platform:'win32',connectionMs:500,pickMs:25,extractionMs:500,runReader:fake(({args,stderr,resolve,options})=>{
+   if(++call>1){resolve(status(args[0]));return}
+   signal=options.signal;release=()=>{stderr.write('EXTRACTING\\n'.replace('\\n','\n'));resolve({code:'SELECTION_CANCELLED'})};
+   queueMicrotask(()=>{stderr.write('PICKING\n');ready()});
+  })});
+  const first=cad.read({mode:'length',pick:true,safePick:true});await gate;if(cancel)cad.cancel();
+  await new Promise(r=>setTimeout(r,60));assert.equal(signal.aborted,false);assert.equal((await cad.probe()).code,'BUSY');
+  release();assert.deepEqual(await first,cancel?{status:'cancelled'}:{status:'error',code:'TIMEOUT'});assert.equal((await cad.probe()).status,'ready');
+ }
+});

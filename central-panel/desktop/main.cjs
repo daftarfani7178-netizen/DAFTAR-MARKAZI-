@@ -29,10 +29,14 @@ else{
   ipcMain.handle('panel:total-engineering',(e,request)=>{if(!trusted(e))throw Error('Untrusted IPC sender');if(!request||JSON.stringify(request).length>2000000)throw Error('Invalid engineering input');return require('../shared/total-engineering.cjs').calculateGeometry(request)});
   ipcMain.handle('panel:total-clipboard',async(e,op,value)=>{if(!trusted(e)||!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-batch')"))throw Error('Grid not active');const {clipboard}=require('electron');if(op==='read'){const s=clipboard.readText();if(s.length>1000000)throw Error('Clipboard limit');return s}if(op==='write'&&typeof value==='string'&&value.length<=1000000){clipboard.writeText(value);return true}throw Error('Invalid clipboard operation')});
   ipcMain.handle('panel:total-grid',async(e,request)=>{if(!trusted(e))throw Error('Untrusted IPC sender');if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-batch')"))throw Error('Grid not active');return require('./total-grid.cjs').totalGrid(request)});
+  let totalCadRequestEpoch=0;
   ipcMain.handle('panel:total-cad',async(e,request)=>{
    if(!trusted(e))throw Error('Untrusted IPC sender');
-   if(request?.op==='cancel')return pilots.totalCadCancel();
+   if(request?.op==='cancel'){totalCadRequestEpoch++;return pilots.totalCadCancel()}
+   if(request?.op==='settle')return pilots.totalCadSettle();
+   const epoch=totalCadRequestEpoch;
    if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) :is(.total-form,.total-advanced,.dt-table)')"))return {status:'error',code:'NOT_ACTIVE'};
+   if(epoch!==totalCadRequestEpoch)return {status:'cancelled'};
    if(request?.op==='preview'){const r=await pilots.totalCadPreview({mode:request.mode,unitless:request.unitless});if(win&&!win.isDestroyed()&&['length','area'].includes(request.mode))win.focus();return r}
    if(request?.op==='verify'&&typeof request.token==='string'&&/^[a-f0-9]{32}$/.test(request.token))return pilots.totalCadVerify(request.token);
    return {status:'error',code:'INVALID_REQUEST'};

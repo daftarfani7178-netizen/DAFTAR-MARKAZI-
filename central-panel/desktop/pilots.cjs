@@ -188,7 +188,7 @@ function createPilots(win,options={}){
  return {update,hide,dispose,refreshFonts,back,
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
   totalCadVerify:token=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token),
-  totalCadCancel:()=>totalCad.cancel()
+  totalCadCancel:()=>totalCad.cancel(),totalCadSettle:()=>totalCad.settle()
  };
 }
 module.exports={createPilots};

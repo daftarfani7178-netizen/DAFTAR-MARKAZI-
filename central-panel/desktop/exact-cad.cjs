@@ -91,17 +91,17 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
 
 function createExactCad({runReader=run, platform=process.platform, connectionMs=10000, extractionMs=10000, tableExtractionMs=30000, pickMs=180000}={}) {
   let current;
-  async function query(operation, argument) {
+  async function query(operation, argument, {safePick=false}={}) {
     if (platform !== 'win32') return { error: errorResult('WINDOWS_ONLY') };
     if (current) return { error: errorResult('BUSY') };
     const requestId = randomBytes(16).toString('hex');
     const interactive = operation === 'area-pick'||operation === 'length-pick'||operation==='table-pick'||operation==='shapes-pick';
     const controller = new AbortController();
-    current = { controller, interactive, phase:'connecting', cancelled: false };
+    current = { controller, interactive, safePick:interactive&&safePick, phase:'connecting', cancelled: false };
     let deadline, timedOut=false, stderr, onData;
     const tableOperation=operation==='table-pick'||operation==='table-verify'||operation==='shapes-pick'||operation.startsWith('total-');
     const extractionLimit=tableOperation?tableExtractionMs:extractionMs;
-    const arm=(ms=connectionMs)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;controller.abort()},ms);deadline.unref()};
+    const arm=(ms=connectionMs)=>{clearTimeout(deadline);deadline=setTimeout(()=>{timedOut=true;if(!(current.safePick&&current.phase==='picking'))controller.abort()},ms);deadline.unref()};
     try {
       const args = [requestId, operation];
       if (argument) args.push(argument);
@@ -114,7 +114,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
           for(const line of lines){
             if(controller.signal.aborted)break;
             if(line==='PICKING'&&current.phase==='connecting'){current.phase='picking';arm(pickMs);}
-            if(line==='EXTRACTING'&&current.phase!=='extracting'){current.phase='extracting';if(current.cancelled)controller.abort();else arm(extractionLimit);}
+            if(line==='EXTRACTING'&&current.phase!=='extracting'){current.phase='extracting';if(current.cancelled&&!current.safePick)controller.abort();else arm(extractionLimit);}
           }
         };stderr.on('data',onData);
       }
@@ -144,7 +144,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
       if (current) {
         current.cancelled = true;
         // During the actual on-screen prompt, AutoCAD owns selection cleanup.
-        if (current.phase!=='picking') current.controller.abort();
+        if (current.phase!=='picking'&&!current.safePick) current.controller.abort();
       }
       return { status: 'cancelled' };
     },
@@ -186,7 +186,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
         || (selected !== undefined && (openings.length || !verification))) return errorResult('INVALID_REQUEST');
       const operation = mode==='area'&&request.directCurrent===true&&selection&&!openings.length ? 'area-current' : pick ? mode+'-pick' : verification ? mode+'-verify' : mode;
       const argument = verification ?? openings.map(handle => handle.toUpperCase()).join(',');
-      const { raw, requestId, error } = await query(operation, argument);
+      const { raw, requestId, error } = await query(operation, argument,{safePick:pick&&request.safePick===true});
       if (error) return error;
       if (raw.status === 'done' && raw.insunits === 0 && unitless === undefined)
         return { status: 'error', code: 'UNITLESS' };

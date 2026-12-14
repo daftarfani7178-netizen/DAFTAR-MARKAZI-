@@ -106,3 +106,7 @@
 .dt-disciplines .dt-discipline{min-width:0;display:flex}.dt-discipline>.takeoff-category-card{width:100%;min-height:240px;padding:18px;gap:9px}.dt-discipline .takeoff-category-icon{width:48px;height:48px;border-radius:12px}.dt-discipline .takeoff-category-icon svg{width:26px;height:26px}.dt-discipline .takeoff-category-list{margin-top:0}.dt-discipline .takeoff-category-go{margin-top:auto}
 .dt-family-card.takeoff-category-card{min-height:0;height:100%;gap:10px;justify-content:start}.dt-family-card .takeoff-category-list{margin-top:0;line-height:1.5}.dt-family-card .takeoff-category-go{margin-top:auto}
 .dt-calculator-card.takeoff-category-card{min-height:100px;justify-content:start}.dt-calculator-card .takeoff-category-go{margin-top:auto}
+
+/* Close the ordinary total-report table, including the last row, in both preview and print. */
+.total-takeoff .total-print[data-total-report="normal"] .dm-table tr:last-child td{border-block-end:1px solid var(--dm-border)}
+@media print{.total-takeoff .total-print[data-total-report="normal"] .dm-table td,.total-takeoff .total-print[data-total-report="normal"] .dm-table th{border-block-end:1px solid #777!important}}

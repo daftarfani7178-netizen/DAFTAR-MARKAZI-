@@ -10,6 +10,8 @@ with zipfile.ZipFile(p) as z:
     for name in z.namelist():
         if name.endswith('.xml') and not name.startswith('xl/worksheets/'):
             ET.fromstring(z.read(name))
+    styles = ET.fromstring(z.read('xl/styles.xml')).find(ns+'cellXfs')
+    centered = {str(i) for i, xf in enumerate(styles) if (a:=xf.find(ns+'alignment')) is not None and a.get('horizontal')=='center' and a.get('vertical')=='center'}
     with z.open('xl/worksheets/sheet1.xml') as f:
         current = 0
         for event, obj in ET.iterparse(f, events=('end',)):
@@ -22,6 +24,7 @@ with zipfile.ZipFile(p) as z:
                 assert obj.attrib['r']==str(current)
                 cells = list(obj)
                 assert len(cells)==33, (current,len(cells))
+                assert all(c.get('s') in centered for c in cells), current
                 def val(col):
                     cell = cells[col]
                     return ''.join(cell.itertext())
