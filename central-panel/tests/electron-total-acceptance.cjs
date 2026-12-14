@@ -32,10 +32,11 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  const js=code=>wc.executeJavaScript(code);
  const click=async label=>{await js('(()=>{const b=[...document.querySelectorAll("dialog[open] button,.total-takeoff button")].find(b=>b.textContent.trim()==='+JSON.stringify(label)+'&&b.getClientRects().length);if(!b)throw Error("Missing "+'+JSON.stringify(label)+');b.click()})()');await sleep(120)};
  const set=async(q,v)=>js('(()=>{const n=document.querySelector('+JSON.stringify(q)+');if(!n)throw Error("Missing field");n.value='+JSON.stringify(v)+';n.dispatchEvent(new Event("input",{bubbles:true}))})()');
+ const setLocation=async project=>{await click('پروژه و محل اجرا');await set('[data-form-field="project"] input',project);await set('[data-form-field="floor"] input','۳');await set('[data-form-field="unit"] input','۲');fs.writeFileSync(path.join(out,'total-location.png'),(await wc.capturePage()).toPNG());await click('ثبت محل اجرا')};
  const value=()=>js('document.querySelector(\'[data-cad-target="length"] input\').value');
  const cad=()=>js('document.querySelector(\'[data-cad-target="length"] button\').click();void 0');
  await js("document.querySelector('#nav [data-route=total-takeoff]').click();void 0");await set('.dt-search','هبلکس');await js("document.querySelector('.dt-calculator-card').click();void 0");await sleep(100);
- await set('[data-form-field="project"] input','QA SAMPLE');for(const [k,v] of Object.entries({length:'7',height:'4',thickness:'.2',blockLength:'.6',blockHeight:'.2',deduct:'2',waste:'0'}))await set('[data-cad-target="'+k+'"] input',v);
+ await setLocation('QA SAMPLE');for(const [k,v] of Object.entries({length:'7',height:'4',thickness:'.2',blockLength:'.6',blockHeight:'.2',deduct:'2',waste:'0'}))await set('[data-cad-target="'+k+'"] input',v);
  await js("document.querySelector('[data-cad-target=length] .dm-icon-button').click();void 0");await sleep(100);assert.ok(await js("!!document.querySelector('.total-cad-options input[value=HATCH]')"));await js("document.querySelector('.total-cad-options input[value=HATCH]').click();void 0");fs.writeFileSync(path.join(out,'cad-settings.png'),(await wc.capturePage()).toPNG());await click('ذخیره تنظیمات');
  await cad();await sleep(100);await click('لغو برداشت CAD');assert.ok(await js("document.querySelector('.total-cad-status').innerText.includes('Escape')"));assert.equal(settleCalls,1);assert.equal(await value(),'7');
  await cad();await sleep(80);assert.equal(previewCalls,1,'No new pick before release');
@@ -64,11 +65,11 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  for(const p of text)assert.ok(p.includes('شرح مقدار'),'Missing repeated report header');
  // Create another independent item after the original PDF/XLSX fixture has been verified.
  await js("document.getElementById('shell-back').click();void 0");await sleep(100);await js("document.getElementById('shell-back').click();void 0");await sleep(100);
- await set('.dt-search','هبلکس');await js("document.querySelector('.dt-calculator-card').click();void 0");await sleep(100);await set('[data-form-field="project"] input','QA SAMPLE');
+ await set('.dt-search','هبلکس');await js("document.querySelector('.dt-calculator-card').click();void 0");await sleep(100);await setLocation('QA SAMPLE');
  for(const [k,v] of Object.entries({length:'8',height:'4',thickness:'.1',blockLength:'.6',blockHeight:'.2',deduct:'0',waste:'0'}))await set('[data-cad-target="'+k+'"] input',v);
- assert.equal(await js("document.querySelectorAll('.total-bar-row').length"),2);assert.equal(await js("document.querySelectorAll('.total-analysis-table tbody tr').length"),2);
+ win.setSize(1430,960);await sleep(120);assert.ok(await js("(()=>{const a=document.querySelector('.total-form').getBoundingClientRect(),b=document.querySelector('.total-result').getBoundingClientRect();return b.right<=a.left+1&&Math.abs(a.top-b.top)<=1&&b.width<=340})()"),'Result sidebar left of form');assert.equal(await js("document.querySelectorAll('.total-bar-row').length"),2);assert.equal(await js("document.querySelectorAll('.total-analysis-table tbody tr').length"),2);
  await js("document.querySelector('.total-result').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-two-items.png'),(await wc.capturePage()).toPNG());await js("document.querySelector('.total-analysis').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-charts.png'),(await wc.capturePage()).toPNG());
- await js("document.querySelector('.total-form').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-inputs.png'),(await wc.capturePage()).toPNG());
+ await js("document.querySelector('.total-form').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-inputs.png'),(await wc.capturePage()).toPNG());await js("document.getElementById('theme').click();void 0");await sleep(150);fs.writeFileSync(path.join(out,'total-sidebar-other-theme.png'),(await wc.capturePage()).toPNG());
  console.log('TOTAL_ACCEPTANCE_FIX_PASS',JSON.stringify({singlePages:1,multiplePages:pages,previewCalls,verified,settleCalls,simulatedCad:true}));clearTimeout(watchdog);win.close();
  }catch(e){console.error(e);app.exit(1)}})});
 require('../desktop/main.cjs');

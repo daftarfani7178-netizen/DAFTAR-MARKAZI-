@@ -1,7 +1,7 @@
 import {element as el} from '../design-system/components.js';
 import {formatQuantity as fmt} from './takeoff-units.js';
 export function distributionView(d,unit,metric=''){
- const box=el('div','total-distribution'),bars=el('section','total-chart-card'),ring=el('section','total-chart-card');bars.append(el('h3','',metric+' · مقایسه'));ring.append(el('h3','',metric+' · سهم از کل'));
+ const box=el('div','total-distribution'),bars=el('section','total-chart-card'),ring=el('section','total-chart-card');bars.append(el('h3','','مقایسه '+metric));ring.append(el('h3','','سهم از کل'));
  const palette=['#8797ef','#91bcd9','#6aa99d','#c2a475','#b59bc9','#8d9fae'];
  const svg=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n};
  const chart=svg('svg',{viewBox:'0 0 120 120',role:'img','aria-label':'جمع '+fmt(d.total)+' '+unit});chart.append(svg('circle',{cx:60,cy:60,r:44,fill:'none',stroke:'var(--line)','stroke-width':17}));let offset=0;const legend=el('div','total-chart-legend');
