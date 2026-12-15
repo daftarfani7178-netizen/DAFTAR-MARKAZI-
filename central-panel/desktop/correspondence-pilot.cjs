@@ -24,6 +24,12 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  const settingsFile=path.join(base,'settings.json'),archiveFile=path.join(base,'archive.json'),tplFile=path.join(templates,'index.json'),draftRoot=path.join(base,'external-drafts'),draftIndex=path.join(draftRoot,'index.json');
  let chosenFolder=null,queue=Promise.resolve(),thumbnailQueue=Promise.resolve(),preparedWorkbook=null,preparedDocument=null;const observations=new Map();
  function enqueue(fn){const job=queue.then(fn);queue=job.catch(()=>{});return job}
+ // Exclusive Office file probes must not contend with each other. A foreground
+ // check waits only for the actual probe of that file, not for publication of
+ // the polling result (which needs the document mutation queue).
+ const probeJobs=new Map();
+ function probeFile(file){const key=path.resolve(file).toLowerCase(),prior=probeJobs.get(key)||Promise.resolve();const job=prior.catch(()=>{}).then(()=>probe(file));probeJobs.set(key,job);const clear=()=>{if(probeJobs.get(key)===job)probeJobs.delete(key)};job.then(clear,clear);return job}
+
  async function read(file,fallback){try{const v=JSON.parse(await fs.readFile(file,'utf8'));return v??fallback}catch(e){if(e.code==='ENOENT')return fallback;throw e}}
  async function write(file,value){await fs.mkdir(path.dirname(file),{recursive:true});const tmp=file+'.'+id()+'.tmp';try{await fs.writeFile(tmp,JSON.stringify(value,null,2),'utf8');for(let attempt=0;;attempt++){try{await fs.rename(tmp,file);break}catch(e){if(attempt>=7||!['EPERM','EBUSY','EACCES'].includes(e.code))throw e;await new Promise(resolve=>setTimeout(resolve,25*(attempt+1)))}}}finally{await fs.rm(tmp,{force:true}).catch(()=>{})}}
  async function list(file){const v=await read(file,[]);if(!Array.isArray(v))throw Error('Invalid pilot data');return v}
@@ -271,7 +277,7 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  async function managerFinish(d,{hash,allowUnchanged=false,manual=false,metadata,externalFile}={}){
   if(!d.managed)return error('این پیش‌نویس به مسیر مدیریت جدید تعلق ندارد.');
   const items=await list(archiveFile),existing=items.find(e=>e.draftId===d.id);if(existing){await activeDrafts();return {ok:true,entry:existing,path:existing.path}}
-  const file=externalFile||draftPath(d),observed=await probe(file);if(observed.state==='busy')return error('فایل هنوز در Word یا Excel باز است.');
+  const file=externalFile||draftPath(d),observed=await probeFile(file);if(observed.state==='busy')return error('فایل هنوز در Word یا Excel باز است.');
   if(observed.state!=='free'&&!(manual&&process.platform!=='win32'))return error('بسته بودن فایل قابل تأیید نیست؛ Office را ببندید و دوباره تلاش کنید.');
   const bytes=externalFile?await readExternal(d,file):await readDraft(d),actualHash=digest(bytes);if(observed.hash&&observed.hash!==actualHash||hash&&hash!==actualHash)return error('فایل تغییر کرده است؛ دوباره بررسی کنید.');
   if(actualHash===d.initialHash&&!allowUnchanged)return {ok:false,unchanged:true};
@@ -279,12 +285,12 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
   await checkOutputTarget(path.join(dir,'dm-output-check-'+id()+'.'+ext));
   const target=await manager.uniqueWrite(dir,name,ext,bytes);
   try{if(d.nativeOnly&&process.platform==='win32')await fs.writeFile(target+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');const entry={id:id(),kind:doc.kind,subKind:doc.subKind,kindLabel:meta.kindLabel,title:doc.fields.subject,subtitle:meta.subtitle||'',number:doc.fields.number||'',date:doc.fields.date||'',format:d.format,ext,nativeOnly:d.nativeOnly===true,path:target,fileName:path.basename(target),size:bytes.length,createdAt:new Date().toISOString(),templateId:d.templateId,templateName:d.templateName,doc,externalEdited:true,managed:true,draftId:d.id};
-   await write(archiveFile,[entry,...items]);await write(draftIndex,(await list(draftIndex)).filter(x=>x.id!==d.id));observations.delete(d.id);const finalProbe=externalFile?{state:'unknown'}:await probe(draftPath(d));if(!externalFile&&(finalProbe.state==='free'&&finalProbe.hash===actualHash||process.platform!=='win32'&&manual)){await fs.rm(draftPath(d),{force:true}).catch(()=>{});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{})}return {ok:true,entry,path:target};
+   await write(archiveFile,[entry,...items]);await write(draftIndex,(await list(draftIndex)).filter(x=>x.id!==d.id));observations.delete(d.id);const finalProbe=externalFile?{state:'unknown'}:await probeFile(draftPath(d));if(!externalFile&&(finalProbe.state==='free'&&finalProbe.hash===actualHash||process.platform!=='win32'&&manual)){await fs.rm(draftPath(d),{force:true}).catch(()=>{});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{})}return {ok:true,entry,path:target};
   }catch(e){if(!(await list(archiveFile)).some(x=>x.draftId===d.id))await fs.rm(target,{force:true}).catch(()=>{});throw e}
  }
  let pollIndex=0;const reviews=new Map();
  async function readExternal(d,file){const stat=await fs.lstat(file);if(!stat.isFile()||stat.isSymbolicLink()||path.extname(file).toLowerCase()!=='.'+draftExt(d))throw Error('نوع فایل انتخاب‌شده با پیش‌نویس سازگار نیست.');const bytes=await readLimited(file);validateTemplate(bytes,d.format,draftExt(d),nativeImage);return bytes}
- async function reviewManaged(d,pickExternal){let file=draftPath(d),external=false;if(pickExternal){const r=await dialog.showOpenDialog(win,{title:'انتخاب نسخه ذخیره‌شده در Office',properties:['openFile'],filters:[{name:d.format.toUpperCase(),extensions:[draftExt(d)]}]});if(r.canceled||!r.filePaths.length)return {ok:false,cancelled:true};file=r.filePaths[0];external=path.resolve(file)!==path.resolve(draftPath(d))}const observation=await probe(file);if(observation.state==='busy'||process.platform==='win32'&&observation.state!=='free')return error('ابتدا فایل را در Office ببندید.');const bytes=external?await readExternal(d,file):await readDraft(d),hash=digest(bytes);if(observation.hash&&observation.hash!==hash)return error('فایل تغییر کرده؛ دوباره بررسی کنید.');let dataUrl=null;try{if(!d.nativeOnly){const pdf=await documentEngine.officePdf(bytes,d.format);dataUrl=(await documentEngine.pageImage(pdf,0)).dataUrl}}catch{}const token=id();reviews.set(d.id,{token,hash,file:external?file:null});return {ok:true,token,unchanged:hash===d.initialHash,dataUrl,fileName:path.basename(file)}}
+ async function reviewManaged(d,pickExternal){let file=draftPath(d),external=false;if(pickExternal){const r=await dialog.showOpenDialog(win,{title:'انتخاب نسخه ذخیره‌شده در Office',properties:['openFile'],filters:[{name:d.format.toUpperCase(),extensions:[draftExt(d)]}]});if(r.canceled||!r.filePaths.length)return {ok:false,cancelled:true};file=r.filePaths[0];external=path.resolve(file)!==path.resolve(draftPath(d))}const observation=await probeFile(file);if(observation.state==='busy'||process.platform==='win32'&&observation.state!=='free')return error('ابتدا فایل را در Office ببندید.');const bytes=external?await readExternal(d,file):await readDraft(d),hash=digest(bytes);if(observation.hash&&observation.hash!==hash)return error('فایل تغییر کرده؛ دوباره بررسی کنید.');let dataUrl=null;try{if(!d.nativeOnly){const pdf=await documentEngine.officePdf(bytes,d.format);dataUrl=(await documentEngine.pageImage(pdf,0)).dataUrl}}catch{}const token=id();reviews.set(d.id,{token,hash,file:external?file:null});return {ok:true,token,unchanged:hash===d.initialHash,dataUrl,fileName:path.basename(file)}}
  let pollJob=null;
  function managerPoll(){
   if(pollJob)return pollJob;
@@ -293,7 +299,7 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
   const job=(async()=>{
    const d=await enqueue(async()=>{const all=(await activeDrafts()).filter(d=>d.managed);return all.length?all[pollIndex++%all.length]:null});
    if(!d)return {ok:true,issued:[],status:[]};
-   let observation,probeError;try{observation=await probe(draftPath(d))}catch(e){probeError=e.message}
+   let observation,probeError;try{observation=await probeFile(draftPath(d))}catch(e){probeError=e.message}
    return enqueue(async()=>{
     const current=(await activeDrafts()).find(x=>x.id===d.id&&x.managed);
     if(stopped||!current||draftPath(current)!==draftPath(d)||current.initialHash!==d.initialHash)return {ok:true,issued:[],status:[]};
@@ -346,7 +352,7 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
    try{
     const stat=await fs.lstat(p);if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1)return error('فایل مستقل و معتبر نیست.');
     const actual=await fs.realpath(p),actualOutput=await fs.realpath(output);if(path.dirname(actual)!==actualOutput||path.extname(actual).toLowerCase()!=='.'+(item.ext||item.format))return error('مسیر فایل نامعتبر است.');
-    if(process.platform==='win32'&&manager.allowed.includes(item.format)){const state=await probe(p);if(state.state!=='free')return error('ابتدا فایل را در Office ببندید و دوباره تلاش کنید.');}
+    if(process.platform==='win32'&&manager.allowed.includes(item.format)){const state=await probeFile(p);if(state.state!=='free')return error('ابتدا فایل را در Office ببندید و دوباره تلاش کنید.');}
     await shell.trashItem(p);
    }catch(e){return error(e.code==='ENOENT'?'فایل پیدا نشد؛ فقط سابقه را حذف کنید.':'انتقال فایل به سطل بازیافت ناموفق بود: '+e.message)}
   }
@@ -388,7 +394,7 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
   }))
  }],
  ['draft:preview',previewDraft],['draft:start',startDraft],['draft:open',async ({id:key}={})=>{const d=(await list(draftIndex)).find(x=>x.id===key);return d?openDraft(d):error('پیش‌نویس یافت نشد.') }],['draft:finish',finishDraft],
- ['draft:discard',async ({id:key}={})=>{const ds=await list(draftIndex),d=ds.find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');if(d.managed){const observation=await probe(draftPath(d));if(observation.state!=='free'&&process.platform==='win32')return error('ابتدا فایل Office را ببندید.');await fs.rm(draftPath(d),{force:true});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{});observations.delete(d.id);reviews.delete(d.id)}else await fs.rm(draftPath(d),{force:true});await write(draftIndex,ds.filter(x=>x.id!==key));return {ok:true}}],
+ ['draft:discard',async ({id:key}={})=>{const ds=await list(draftIndex),d=ds.find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');if(d.managed){const observation=await probeFile(draftPath(d));if(observation.state!=='free'&&process.platform==='win32')return error('ابتدا فایل Office را ببندید.');await fs.rm(draftPath(d),{force:true});await fs.rmdir(path.dirname(draftPath(d))).catch(()=>{});observations.delete(d.id);reviews.delete(d.id)}else await fs.rm(draftPath(d),{force:true});await write(draftIndex,ds.filter(x=>x.id!==key));return {ok:true}}],
 
  ['tpl:trial',async ({id:key}={})=>{const t=await findTemplate(key);if(!t)return error('قالب یافت نشد.');const doc={kind:categoryOf(t)==='shared'?'letter':categoryOf(t),subKind:categoryOf(t)==='shared'||categoryOf(t)==='letter'?'internal':null,fields:{org:'شرکت نمونه',subject:'آزمایش قالب',number:'TEST-01',date:'۱۴۰۵/۰۹/۱۹',recipient:'گیرنده نمونه',sender:'امضا نمونه',project:'پروژه نمونه'},blocks:[{t:'p',runs:[{text:'این متن آزمایشی برای کنترل محل اطلاعات و چیدمان قالب است.'}]}]};return exportRun({doc,format:t.kind,templateId:t.id,forceDialog:true,trial:true})}],
  ['export:run',exportRun],['export:preview-workbook',previewWorkbook],['tpl:list',async()=>({list:await list(tplFile),limit:100,capabilities})],['tpl:pick',pickTemplates],['tpl:addBytes',addTemplateBytes],['tpl:addPaths',unavailable],['tpl:remove',p=>mutateTemplate(p,'remove')],['tpl:rename',p=>mutateTemplate(p,'rename')],['tpl:setPad',p=>mutateTemplate(p,'pad')],['tpl:open',unavailable],['tpl:thumb',async ({id:key}={})=>{try{const t=await findTemplate(key),dataUrl=t?.kind==='pdf'?await background(t):null;return dataUrl?{ok:true,dataUrl}:{ok:false}}catch(e){return error(e.message)}}]
