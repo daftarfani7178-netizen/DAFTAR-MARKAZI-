@@ -64,7 +64,15 @@ jobs:
         run: DM_TOTAL_FIX_ARTIFACT="$RUNNER_TEMP/total-report-fixes" xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-rebar-integration.cjs
       - name: Phase 4A contract pilot (isolated Electron)
         if: runner.os == 'Linux'
-        run: xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-contract-pilot.cjs
+        run: DM_CONTRACT_SCREENSHOTS="$RUNNER_TEMP/phase4-contract-screenshots" xvfb-run -a npx --no-install electron --no-sandbox --disable-gpu tests/electron-contract-pilot.cjs
+      - name: Upload Phase 4 actual Electron screenshots
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-contract-screenshots
+          path: ${{ runner.temp }}/phase4-contract-screenshots/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Form-only navigation, legacy archive and print regression
         if: runner.os == 'Linux'
         run: |

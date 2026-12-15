@@ -9,6 +9,8 @@ const {concreteHandlers,concreteRendererScript}=require('./concrete-pilot.cjs');
 const {correspondenceHandlers}=require('./correspondence-pilot.cjs');
 const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
+const {contractFileHandler}=require('./contract-files.cjs');
+const {contractFilesScript}=require('./contract-files-ui.cjs');
 const {fontLibrary}=require('./font-library.cjs');
 const {selectedOfficeFont}=require('./office-font.cjs');
 const {centralThemeScript}=require('./central-theme.cjs');
@@ -41,6 +43,7 @@ function createPilots(win,options={}){
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
   const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
   if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
+  if(name==='contract-files'&&active!==item.module.id)throw Error('Contract view is not active');
   const cadRequest=name==='exact-cad-read'||name==='exact-cad-probe'||name==='exact-cad-attributes'||name==='grid-cad-read'||name==='grid-cad-shapes'||name==='grid-cad-verify'||name==='exact-cad-cancel';
   if(cadRequest&&active!==item.module.id)return {status:'cancelled'};
   const epoch=cadEpoch;
@@ -65,7 +68,7 @@ function createPilots(win,options={}){
   ses.setPermissionCheckHandler(()=>false);
   ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,entry,resources)}));
   const exact=id==='rebar'||id==='concrete',checklists=id==='checklists-permit'||id==='checklists-asbuilt-shop';
-  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge||exact||checklists?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
+  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge||exact||checklists||id==='contracts'?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
   const item={view,ready:null,module,entry,failed:false,handlers:null,theme:null,themeKey:null,themeQueue:Promise.resolve()};
   entries.set(id,item);view.setVisible(false);win.contentView.addChildView(view);
   const wc=view.webContents;
@@ -96,10 +99,11 @@ function createPilots(win,options={}){
    if(checklists)item.handlers.set('report-preview',createLegacyPreview(win,wc));
    if(exact){item.handlers??=new Map();item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('font-catalog',()=>fontLibrary().get());item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('grid-cad-shapes',exactCad.shapes);item.handlers.set('grid-cad-verify',exactCad.tableVerify);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
-   item.handlers??=new Map();item.handlers.set('font-catalog',()=>fontLibrary().get());
+   item.handlers??=new Map();if(id==='contracts')item.handlers.set('contract-files',contractFileHandler(win,path.join(app.getPath('userData'),'pilot-data','contracts','attachments'),options.contractFiles));item.handlers.set('font-catalog',()=>fontLibrary().get());
    item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
+   if(id==='contracts')await wc.executeJavaScript(contractFilesScript());
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}
