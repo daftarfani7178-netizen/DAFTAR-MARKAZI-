@@ -98,7 +98,10 @@ function installManager(){
   else {view='home';section=null}
   render();refreshView();return true;
  };
+ let focusedDraft=null;
+ root.addEventListener('dm:focus-draft',e=>{if(typeof e.detail!=='string'||!/^[a-f0-9-]{36}$/.test(e.detail))return;navTo('drafts');focusedDraft=e.detail;render()});
  function navTo(v,context=null){
+  focusedDraft=null;
   if(v==='home')trail.length=0;
   else if(v!==view||section!==context){trail.push({view,section,category,letterKind,fileCategory,letterFilter,search,archiveSearch});if(trail.length>60)trail.shift()}
   view=v;section=context;selected=null;detailOrigin=null;search='';
@@ -350,7 +353,7 @@ function installManager(){
  function showFiles(){title('فایل‌های ساخته‌شده','جستجو و دسترسی به مکاتبات بر اساس نوع و موضوع');main.append(tabs([['all','همه'],...Object.entries(labels).filter(([k])=>k!=='shared')],fileCategory,k=>{fileCategory=k;letterFilter='all';render()}));if(fileCategory==='letter')main.append(tabs([['all','همه نامه‌ها'],...Object.entries(letterKinds)],letterFilter,k=>{letterFilter=k;render()}));const q=input('جستجوی موضوع، شماره، پروژه یا گیرنده',archiveSearch,v=>{archiveSearch=v;draw()});main.append(q);const list=make('div',undefined,'dmc-card');main.append(list);function draw(){list.replaceChildren();const rows=archive.filter(a=>(fileCategory==='all'||a.kind===fileCategory)&&(fileCategory!=='letter'||letterFilter==='all'||(a.subKind||a.doc?.subKind)===letterFilter)&&(!archiveSearch||[a.title,a.doc?.fields?.subject,a.number,a.fileName,a.doc?.fields?.project,a.doc?.fields?.recipient,letterKinds[a.subKind||a.doc?.subKind]].join(' ').toLowerCase().includes(archiveSearch.toLowerCase())));const groups=new Map();for(const a of rows){const subject=a.doc?.fields?.subject||a.title||'بدون موضوع',k=a.kind+' | '+(a.kind==='letter'?(letterKinds[a.subKind||a.doc?.subKind]||'نامه')+' / ':'')+subject;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a)}for(const [k,items] of groups){const group=make('section');group.append(make('h3',labels[items[0].kind]+' / '+k.split(' | ').slice(1).join(' | ')));for(const a of items){const row=make('div',undefined,'dmc-file'),info=make('div',undefined,'dmc-file-info');info.append(make('strong',a.fileName),make('span',(a.ext||a.format).toUpperCase()+' · '+(a.date||'')+' · '+(a.number||''),'dmc-muted'));row.append(info,button('باز کردن',async()=>requireOk(await api.archiveOpen({id:a.id}))),button('نمایش در پوشه',async()=>requireOk(await api.archiveReveal({id:a.id}))),archiveDeleteButton(a));group.append(row)}list.append(group)}if(!rows.length)list.append(make('p','فایل ساخته‌شده‌ای یافت نشد.','dmc-muted'))}draw()}
  function showDrafts(){
   title(section?'در حال ویرایش · '+sectionTitle():'در حال ویرایش','پس از ذخیره و بستن Office، مشخصات نهایی و نام فایل را تأیید کنید.');
-  const box=make('div',undefined,'dmc-card'),visible=drafts.filter(d=>matchesSection(d,section));
+  const box=make('div',undefined,'dmc-card'),visible=drafts.filter(d=>matchesSection(d,section)&&(!focusedDraft||d.id===focusedDraft));if(focusedDraft)main.append(button('نمایش همه پیش‌نویس‌ها',()=>{focusedDraft=null;render()}));
   for(const d of visible){
    const row=make('div',undefined,'dmc-file'),info=make('div',undefined,'dmc-file-info');
    info.append(make('strong',d.baseName||d.subject||d.templateName),make('span',(d.ext||d.format).toUpperCase()+' · '+(d.managed?'در انتظار ثبت نسخه ذخیره‌شده':'پیش‌نویس قدیمی'),'dmc-muted'));
@@ -369,7 +372,7 @@ function installManager(){
    }));
    box.append(row)
   }
-  if(!visible.length)box.append(make('p','فایل در حال ویرایش وجود ندارد.','dmc-muted'));
+  if(!visible.length)box.append(make('p',focusedDraft?'این پیش‌نویس موجود نیست یا قبلاً بایگانی شده است؛ فایل‌های ساخته‌شده را بررسی کنید.':'فایل در حال ویرایش وجود ندارد.','dmc-muted'));
   main.append(box)
  }
  function showAI(){title('اصلاح متن با AI','محیط مستقل برای بازنویسی مکاتبات اداری؛ بدون تغییر فایل Word یا Excel.');const grid=make('div',undefined,'dmc-ai'),a=make('div',undefined,'dmc-card'),b=make('div',undefined,'dmc-card'),source=make('textarea'),result=make('textarea');source.placeholder='متن اولیه مکاتبه را اینجا وارد کنید…';source.value=aiInput;source.oninput=()=>aiInput=source.value;result.placeholder='متن بازنویسی‌شده پس از اتصال موتور هوش مصنوعی در اینجا نمایش داده می‌شود.';result.value=aiOutput;result.readOnly=true;a.append(make('h3','متن اولیه'),source);b.append(make('h3','متن اصلاح‌شده'),result);const run=button('اصلاح متن',()=>text('هنوز هیچ موتور هوش مصنوعی متصل نشده است.',true),true);run.disabled=true;const bar=make('div',undefined,'dmc-bar');bar.append(run,button('پاک‌سازی متن',()=>{aiInput=aiOutput='';source.value=result.value=''}));main.append(grid);grid.append(a,b);main.append(bar,make('p','موتور هوش مصنوعی: متصل نیست. هیچ متنی به سرویس خارجی ارسال نمی‌شود.','dmc-muted'))}

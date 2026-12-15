@@ -51,7 +51,7 @@ function continuation(){
  if(window.centralPanel?.workItems)window.centralPanel.workItems().then(items=>{
   if(!Array.isArray(items)||!items.length)return;
   for(const item of items){if(!['rebar','correspondence'].includes(item.module)||!['exact','drafts'].includes(item.entry))continue;
-   const b=button('','takeoff-resume',()=>go(item.module,item.entry));b.dataset.workId=item.id;b.append(node('strong','',item.title),node('small','muted',item.kind));row.append(b)}
+   const b=button('','takeoff-resume',()=>go(item.module,item.module==='correspondence'&&/^correspondence:[a-f0-9-]{36}$/.test(item.id)?'drafts:'+item.id.slice('correspondence:'.length):item.entry));b.dataset.workId=item.id;b.append(node('strong','',item.title),node('small','muted',item.kind));row.append(b)}
   section.hidden=!row.children.length;
  }).catch(()=>{});
  return section;
