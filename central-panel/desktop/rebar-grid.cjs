@@ -477,7 +477,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  if(!current())throw Error('شیت، جدول یا سلول مقصد تغییر کرده است. دوباره برداشت کنید.');
  const p=el('dialog',undefined,{class:'dm-grid-export'}),t=el('table',undefined,{dir:emptyDestination&&s().rtl?'rtl':'ltr'});
  let raw={cells:res.cells.map(r=>r.slice()),merges:(res.merges||[]).map(m=>m.slice()),figures:clone(res.figures||{})};
- const status=el('p','',{role:'status'});let applying=false;
+ const status=el('p','',{role:'status'});let applying=false;let columnTypes=raw.cells[0].map(()=> 'keep');const typesBox=el('div',undefined,{class:'dm-grid-actions'});function drawTypes(){typesBox.replaceChildren();columnTypes.forEach((mode,c)=>{const label=el('label','ستون '+g.col(c)+' '),select=el('select');for(const [value,title] of [['keep','حفظ نوع مقصد'],['numeric','عدد'],['text','متن / شناسه']]){const option=el('option',title);option.value=value;select.append(option)}select.value=mode;select.onchange=()=>{columnTypes[c]=select.value};label.append(select);typesBox.append(label)})}drawTypes();
  function mirrorColumns({cells,merges,figures}){
   const last=cells[0].length-1,mirrored=cells.map(row=>row.slice().reverse());
   const anchorEnds=new Map(merges.map(([r,c,,end])=>[r+','+c,end]));
@@ -508,7 +508,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
    const base=compact?{...sh,cells:g.empty(r1+1,c1+1),merges:[],widths:{},heights:{},rtl,freeze:false,freezeRows:0,freezeCols:0}:{...sh,rtl,merges:sh.merges.filter(m=>!overlap.includes(m))};
    const target=g.paste(base,...dest,payload.cells);
    target.merges.push(...merges);
-   payload.cells.forEach((row,r)=>row.forEach((v,c)=>{const k=(r+r0)+','+(c+c0);delete target.figures[k];if(v.startsWith('='))target.styles[k]={...target.styles[k],format:'text'};if(payload.figures[r+','+c])target.figures[k]=payload.figures[r+','+c].map(f=>({...f,drawing:res.drawing}));}));
+   payload.cells.forEach((row,r)=>row.forEach((v,c)=>{const k=(r+r0)+','+(c+c0);delete target.figures[k];const mode=columnTypes[c];if(mode==='numeric'&&v.trim()&&!v.startsWith('=')){try{g.num(v);target.styles[k]={...target.styles[k],format:'general',numeric:true}}catch{target.styles[k]={...target.styles[k],format:'text',numeric:false}}}else if(mode==='text'||v.startsWith('='))target.styles[k]={...target.styles[k],format:'text',numeric:false};if(payload.figures[r+','+c])target.figures[k]=payload.figures[r+','+c].map(f=>({...f,drawing:res.drawing}));}));
    const next=g.validateSheet({...target,importedTable:true});
    if(live){
     status.textContent='در حال بررسی جدول در AutoCAD…';
@@ -523,8 +523,8 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
   finally{applying=register.disabled=false}
  });
  const actions=el('div',undefined,{class:'dm-grid-actions'});
- actions.append(register,btn('معکوس ترتیب ستون‌ها',()=>{if(applying)return;raw=mirrorColumns(raw);draw()}),btn('انصراف',()=>p.close()));
- p.append(el('h3','پیش‌نمایش برداشت '+res.drawing),el('p','مقصد '+address+(s().rtl?' — جهت شیت پس از ثبت مطابق پیش‌نمایش تغییر می‌کند.':'')),actions,status,t);
+ actions.append(register,btn('معکوس ترتیب ستون‌ها',()=>{if(applying)return;raw=mirrorColumns(raw);columnTypes.reverse();drawTypes();draw()}),btn('انصراف',()=>p.close()));
+ p.append(el('h3','پیش‌نمایش برداشت '+res.drawing),el('p','مقصد '+address+(s().rtl?' — جهت شیت پس از ثبت مطابق پیش‌نمایش تغییر می‌کند.':'')),actions,el('p','نوع ستون را مشخص کنید: مقدار عددی برای جمع؛ متن برای شناسه مانند 0012. حفظ نوع مقصد ممکن است عدد را متنی نگه دارد.'),typesBox,status,t);
  draw();document.body.append(p);p.addEventListener('close',()=>{if(live)window.api.exactCadCancel().catch(()=>{});p.remove()});p.showModal()
  }
  files.append(btn('ذخیره',()=>{save();message('ذخیره شد')}),btn('تکثیر شیت',()=>change(()=>{if(w.sheets.length>=30)throw Error('حداکثر ۳۰ شیت');const sh=clone(s());let n=1;while(w.sheets.some(x=>x.name===('کپی '+n+' '+sh.name).slice(0,31)))n++;sh.name=('کپی '+n+' '+sh.name).slice(0,31);w.sheets.push(sh);w.active=w.sheets.length-1})),btn('جدول جدید',()=>{if(confirm('جدول جدید؟ ابتدا نسخه لازم را در کتابخانه ذخیره کنید.')){change(()=>w={version:1,sheets:[g.sheet()],active:0,project:'',title:'',location:'',reference:'',mapping:{}});sourceId=null;revision=0}}),btn('خواندن جدول از AutoCAD',async()=>{if(cadBusy)return;cadBusy=true;const dest=cadDestination(true);try{message('در AutoCAD جدول را انتخاب و Enter کنید');const res=await window.api.gridCadRead();if(!dest.current())throw Error('مقصد تغییر کرده؛ دوباره برداشت کنید');if(res.status==='empty'||res.status==='cancelled'){message('انتخاب جدول ثبت نشد.');return}if(res.status!=='done')throw Error((cadErrors[res.code]||'خواندن جدول ناموفق بود.')+(res.code?' ['+res.code+']':''));previewCad(res,dest,true)}finally{cadBusy=false}}),btn('Excel',previewExcel),btn('PDF',async()=>{const r=await window.api.gridExport({type:'pdf',...exportBook()});message(r.status)}),btn('ثبت نسخه در کتابخانه',()=>{const sum=reports.summarize(w);if(sum.pending){if(!confirm('خلاصه وزن هنوز معتبر نیست. ریز متره به‌صورت پیش‌نویس بدون خلاصه ثبت شود؟'))return;addRecord('exact',w,{rows:[],errors:[],pending:true})}else addRecord('exact',w,sum)}),btn('پشتیبان JSON',async()=>{const r=await window.api.gridExport({type:'json',workbook:w,records,legacy:localStorage.getItem(legacy)});message(r.openError?'ذخیره شد؛ باز شدن فایل ناموفق: '+r.openError:r.status)}),btn('بازیابی پشتیبان',restoreBackup),btn('بازگشت پیش از بازیابی',rollbackBackup));
