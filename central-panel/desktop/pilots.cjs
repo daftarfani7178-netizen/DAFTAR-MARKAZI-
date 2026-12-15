@@ -11,6 +11,7 @@ const originalFs=require('original-fs');
 const {pilotTheme}=require('./pilot-theme.cjs');
 const {contractFileHandler}=require('./contract-files.cjs');
 const {contractFilesScript}=require('./contract-files-ui.cjs');
+const {contractShellScript}=require('./contract-shell.cjs');
 const {fontLibrary}=require('./font-library.cjs');
 const {selectedOfficeFont}=require('./office-font.cjs');
 const {centralThemeScript}=require('./central-theme.cjs');
@@ -103,7 +104,7 @@ function createPilots(win,options={}){
    item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
-   if(id==='contracts')await wc.executeJavaScript(contractFilesScript());
+   if(id==='contracts'){await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}
@@ -184,10 +185,10 @@ function createPilots(win,options={}){
  }
  function dispose(){ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
  async function back(id,entry){
-  if(!active||active!==id||!['correspondence','rebar','concrete'].includes(id))return false;
+  if(!active||active!==id||!['correspondence','rebar','concrete','contracts'].includes(id))return false;
   const wc=entries.get(id)?.view.webContents;
   if(!wc||wc.isDestroyed())return false;
-  const code=id==='correspondence'?'window.dmCorrespondenceBack?.()':id==='rebar'?
+  const code=id==='contracts'?'window.dmContractBack?.()':id==='correspondence'?'window.dmCorrespondenceBack?.()':id==='rebar'?
     (entry==='library'?'window.dmRebarBack?.(true)':'window.dmRebarBack?.(false)'):
     "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";
   return !!await wc.executeJavaScript(code);

@@ -28,9 +28,23 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   for(const [mode,bg] of [['light','rgb(251, 250, 248)'],['dark','rgb(17, 18, 20)']]){
    assert.equal((await pilots.update({...payload,theme:mode})).status,'ready');
    const state=await run("({theme:document.documentElement.dataset.theme,bg:getComputedStyle(document.body).backgroundColor,picker:!!document.getElementById('officeTheme'),notice:!!document.getElementById('dm-contract-pilot-notice'),server:Store.isServer(),nav:getComputedStyle(document.querySelector('.nav')).flexDirection})");
-   assert.deepEqual(state,{theme:mode,bg,picker:false,notice:true,server:false,nav:'row'});
+   assert.deepEqual(state,{theme:mode,bg,picker:false,notice:true,server:false,nav:'column'});
    await screenshot(wc,'01-dashboard-'+mode);
   }
+  assert.equal(await run("document.querySelector('#app>.sidebar .brand')===null&&document.querySelector('#app>.sidebar .brand-logo')===null"),true);
+  assert.equal(await run("document.getElementById('dm-contract-collapse').getAttribute('aria-expanded')"),'true');
+  await run("document.getElementById('dm-contract-collapse').click();void 0");
+  assert.equal(await run("getComputedStyle(document.querySelector('#app')).gridTemplateColumns.split(' ')[0]"),'64px');
+  assert.equal(await run("getComputedStyle(document.querySelector('#nav .nav-item span')).display"),'none');
+  await screenshot(wc,'05-collapsed-dark');
+  await run("document.getElementById('dm-contract-collapse').click();void 0");
+  await run("document.querySelector('[data-view=contracts]').click();document.querySelector('[data-view=statements]').click();void 0");
+  assert.equal(await pilots.back('contracts','home'),true);
+  assert.equal(await run('App.currentView()'),'contracts');
+  assert.equal(await pilots.back('contracts','home'),true);
+  assert.equal(await run('App.currentView()'),'dashboard');
+  assert.equal(await pilots.back('contracts','home'),false);
+  console.log('PHASE4_CONTRACT_NAV_PASS');
   for(const view of ['contracts','statements','inquiries','contractors','settings','new','dashboard']){
    assert.equal(await run("document.querySelector('[data-view="+view+"]')?.click();App.currentView()"),view);
    if(['contracts','statements','new'].includes(view))await screenshot(wc,'02-'+view+'-dark');
@@ -50,6 +64,9 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await run("document.querySelector('#dm-contract-files .dm-cf-list tbody button').click();void 0");
   await wait(()=>Promise.resolve(fs.existsSync(exported)));
   assert.deepEqual(fs.readFileSync(exported),fs.readFileSync(fixture));
+  await wait(()=>run("!document.querySelector('#dm-contract-files .dm-cf-header button').disabled"));
+  assert.equal(await pilots.back('contracts','home'),true);
+  assert.equal(await run("Boolean(document.querySelector('#dm-contract-files[open]'))"),false);
   console.log('PHASE4_CONTRACT_FILES_PASS');
   console.log('PHASE4_CONTRACT_PILOT_PASS');
   app.exit(0);

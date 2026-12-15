@@ -54,12 +54,12 @@ export function createPilotHost({workspace,getRoute,isObscured,notify,navigate})
    bar.append(sections)
   }
   page.append(bar,slot);hosts.set(m.id,{slot,status,open,retry:retryButton});observer.observe(slot);
-  if((isTakeoff(m.id)||m.id==='correspondence')&&api?.pilot)open.click();
+  if((isTakeoff(m.id)||m.id==='correspondence'||m.id==='contracts')&&api?.pilot)open.click();
   return page
  }
  const observer=new ResizeObserver(sync);observer.observe(workspace);window.addEventListener('resize',sync);
  const unsubscribe=api?.onPilotStatus?.(({id,status})=>{const host=hosts.get(id);if(!host)return;if(status==='failed'){host.retry.hidden=id==='checklists-permit';host.status.textContent=id==='checklists-permit'?'خطا در اجرای نسخه آزمایشی؛ برنامه را ببندید و دوباره باز کنید.':'خطا در اجرای ابزار؛ می‌توانید فقط همین ابزار را دوباره باز کنید.';}if(status==='download-error')notify('ذخیره خروجی انجام نشد.')});
- function openEntry(id,entry='home'){const host=hosts.get(id);if(getRoute()!==id||!api?.pilot||!host)return;pendingEntry={id,entry,token:++entryToken};if(!enabled.has(id)&&(isTakeoff(id)||id==='correspondence'||entry==='resume'))host.open.click();sync()}
+ function openEntry(id,entry='home'){const host=hosts.get(id);if(getRoute()!==id||!api?.pilot||!host)return;pendingEntry={id,entry,token:++entryToken};if(!enabled.has(id)&&(isTakeoff(id)||id==='correspondence'||id==='contracts'||entry==='resume'))host.open.click();sync()}
  function openLibrary(){openEntry('rebar','library')}
  return {create,sync,hide,openLibrary,openEntry,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',sync);unsubscribe?.();hide()}};
 }

@@ -40,3 +40,9 @@ test('central light/dark tokens; separate screen-only paper preview palette',()=
   assert.doesNotThrow(()=>new Function(central.centralThemeScript('contracts',mode)));
  }
 });
+
+import contractShell from '../desktop/contract-shell.cjs';
+test('contract shell provides collapsible side navigation and internal back through the existing central host',()=>{
+ assert.doesNotThrow(()=>new Function(contractShell.contractShellScript()));
+ const css=theme.pilotTheme('contracts','dark');for(const rule of ['#app.dm-contract-collapsed','#dm-contract-collapse','grid-template-columns:64px minmax(0,1fr)','.dm-contract-collapsed .nav-item span'])assert.ok(css.includes(rule),rule);
+});

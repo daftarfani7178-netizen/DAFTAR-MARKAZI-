@@ -9,7 +9,7 @@ function applyCentralTheme(id,mode){
   if(!document.getElementById('dm-contract-pilot-notice')){
    const notice=document.createElement('div');notice.id='dm-contract-pilot-notice';notice.className='no-print';notice.setAttribute('role','note');
    notice.textContent='نسخه آزمایشی مستقل — داده‌های نمونه و تغییرات محلی؛ آرشیو مدارک محلی مستقل است؛ اتصال به پوشه مشترک و پیوست‌های سرور هنوز فعال نیست. برای اطلاعات واقعی از نسخه اصلی استفاده کنید.';
-   document.getElementById('app')?.before(notice);
+   const main=document.querySelector('#app>.main'),view=document.getElementById('view');if(main&&view)main.insertBefore(notice,view);
   }
  }
  if(id==='checklists-asbuilt-shop'){
