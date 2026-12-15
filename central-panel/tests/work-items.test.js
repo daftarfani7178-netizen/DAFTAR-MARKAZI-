@@ -18,5 +18,6 @@ test('continuation lists persisted unissued drafts and changed exact workbook, n
   assert.deepEqual((await work.listWork(root)).map(x=>x.id),['correspondence:'+first]);
   book.sheets[0].cells[0][0]='2';await put('rebar-grid-store/dm-grid-rebar-v1.json',book);
   assert.deepEqual((await work.listWork(root)).map(x=>x.id),['correspondence:'+first,'rebar:current']);
+  await fs.writeFile(path.join(root,'pilot-data/correspondence/archive.json'),'{broken');assert.deepEqual((await work.listWork(root)).map(x=>x.id),['correspondence:archive-error','rebar:current']);
  }finally{await fs.rm(root,{recursive:true,force:true})}
 });

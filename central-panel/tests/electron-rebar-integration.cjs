@@ -384,12 +384,13 @@ async function verifyTakeoffShell(win,host){
    await correspondent.executeJavaScript("document.querySelector('[data-letter-kind=internal]').click();void 0");
    assert.ok(await correspondent.executeJavaScript("document.querySelector('[data-dashboard=section] [data-overview=pending] li bdi').textContent==='موضوع صدور خام'"),'Internal dashboard shows only the matching draft');
    const modified=Buffer.from(legacyLib('docx').buildDocx({...doc,blocks:[{t:'p',runs:[{text:'Native editor changed raw copy'}]}]}));fs.writeFileSync(managerPath,modified);
-   const out=await call('managerFinish',{id:start.draft.id});assert.ok(out.ok,JSON.stringify(out));assert.equal(out.entry.title,'موضوع صدور خام');assert.deepEqual(fs.readFileSync(out.path),modified);assert.deepEqual(fs.readFileSync(wordTemplateFile),wordTemplate);
+   const issue=async(id,fields)=>{const review=await call('managerFinish',{id,review:true});assert.ok(review.ok,JSON.stringify(review));const metadata=Object.fromEntries(['subject','number','date','project','recipient'].map(k=>[k,String(fields[k]||'')]));return call('managerFinish',{id,token:review.token,metadata,allowUnchanged:review.unchanged})};
+   const out=await issue(start.draft.id,{...doc.fields,subject:'موضوع صدور خام',number:'002'});assert.ok(out.ok,JSON.stringify(out));assert.equal(out.entry.title,'موضوع صدور خام');assert.equal(out.entry.number,'002');assert.deepEqual(fs.readFileSync(out.path),modified);assert.deepEqual(fs.readFileSync(wordTemplateFile),wordTemplate);
    assert.ok((await call('archiveList')).some(x=>x.id===out.entry.id));
    await openDashboard();
    await wait(()=>correspondent.executeJavaScript("document.querySelector('[data-overview=issued]')?.textContent.includes('موضوع صدور خام')&&!document.querySelector('[data-overview=pending] li')"),'Issued letter replaces its draft on the dashboard');
    const second=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});assert.ok(second.ok);
-   fs.writeFileSync(managerPath,modified);const next=await call('managerFinish',{id:second.draft.id});assert.ok(next.ok&&next.path!==out.path);assert.deepEqual(fs.readFileSync(out.path),modified);
+   fs.writeFileSync(managerPath,modified);const next=await issue(second.draft.id,{...doc.fields,subject:'موضوع صدور خام',number:'002'});assert.ok(next.ok&&next.path!==out.path);assert.deepEqual(fs.readFileSync(out.path),modified);
    // Simulate the index write being interrupted after the archive commit. The
    // recovered copy must survive, while the stale index is reconciled once.
    const indexPath=path.join(app.getPath('userData'),'pilot-data','correspondence','external-drafts','index.json');
@@ -405,16 +406,16 @@ async function verifyTakeoffShell(win,host){
    assert.notDeepEqual(edited,excelTemplate);fs.writeFileSync(excelPath,edited);
    const hash=crypto.createHash('sha256').update(edited).digest('hex');let state={state:'busy'};
    managerProbeOverride=file=>file===excelPath?state:officeManager.probe(file);
-   const blocked=await call('managerFinish',{id:excelStart.draft.id});assert.equal(blocked.ok,false);
+   const blocked=await call('managerFinish',{id:excelStart.draft.id,review:true});assert.equal(blocked.ok,false);
    assert.equal((await call('managerPoll')).issued.length,0);
    state={state:'free',hash};assert.equal((await call('managerPoll')).issued.length,0);
    state={state:'unknown'};assert.equal((await call('managerPoll')).issued.length,0);
    state={state:'free',hash};assert.equal((await call('managerPoll')).issued.length,0);
-   const automatic=await call('managerPoll');assert.equal(automatic.issued.length,1);const auto=automatic.issued[0];
-   assert.equal(auto.draftId,excelStart.draft.id);assert.equal(auto.format,'xlsx');assert.equal(auto.title,'آزمون صدور خودکار اکسل');assert.deepEqual(fs.readFileSync(auto.path),edited);
+   const automatic=await call('managerPoll');assert.equal(automatic.issued.length,0);assert.ok(automatic.status.some(x=>x.id===excelStart.draft.id&&x.state==='ready'));const issued=await issue(excelStart.draft.id,{...doc.fields,subject:'موضوع نهایی اکسل',number:'002'});assert.ok(issued.ok,JSON.stringify(issued));const auto=issued.entry;
+   assert.equal(auto.draftId,excelStart.draft.id);assert.equal(auto.format,'xlsx');assert.equal(auto.title,'موضوع نهایی اکسل');assert.equal(auto.number,'002');assert.deepEqual(fs.readFileSync(auto.path),edited);
    const templatePath=path.join(app.getPath('userData'),'pilot-data','correspondence','templates',uploadedExcel.id+'.xlsx');assert.deepEqual(fs.readFileSync(templatePath),excelTemplate);
    assert.equal((await call('managerPoll')).issued.length,0);assert.ok(!(await call('draftList')).some(d=>d.id===excelStart.draft.id));
-   console.log('INTEGRATION_STAGE managed Excel automatic issuance with simulated Office locks and interrupted index recovery PASS');
+   console.log('INTEGRATION_STAGE managed Excel reviewed issuance with simulated Office locks and interrupted index recovery PASS');
   }finally{managerProbeOverride=null;shell.openPath=savedOpen}
   console.log('INTEGRATION_STAGE Office-first raw copy issuance and archive PASS');
   const templateWordOutput=path.join(root,'filled.docx');dialog.showSaveDialog=async()=>({canceled:false,filePath:templateWordOutput});
