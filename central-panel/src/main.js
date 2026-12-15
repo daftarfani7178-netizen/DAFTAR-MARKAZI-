@@ -8,6 +8,7 @@ import './styles/design-system.css';
 import './styles/pilot.css';
 import './styles/takeoff-overview.css';
 import './styles/total-takeoff.css';
+import './styles/total-transfer.css';
 import {createTotalTakeoff} from './modules/total-takeoff.js';
 import {isPilot,createPilotHost} from './modules/pilot-host.js';
 import {iconMarkup as ico} from './design-system/icons.js';

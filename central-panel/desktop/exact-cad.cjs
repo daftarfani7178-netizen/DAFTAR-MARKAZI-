@@ -41,7 +41,7 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
     delete raw.areaResult;
   }
   const selection = createHash('sha256').update(JSON.stringify([raw.documentId, raw.insunits, raw.confirmedMetersPerUnit,
-    raw.entities.map(e => [e.handle.toUpperCase(), e.type, e.area, e.length]).sort(),
+    raw.entities.map(e => [e.handle.toUpperCase(), e.type, e.area, e.length, e.preview]).sort(),
     Array.isArray(raw.polygons) ? raw.polygons.map(p => [p.handle, p.elevation, p.points]).sort() : []
   ])).digest('hex');
   if (expectedSelection && selection !== expectedSelection) throw Error('CAD selection changed');
@@ -79,13 +79,20 @@ function validateLiveResponse(raw, requestId, mode, openings = [], expectedSelec
   }
   const r = contract.measure(raw, { requestId, mode, documentId: raw.documentId });
   const factor = r.metersPerUnit;
+  const preview = e => {
+    if (!e.preview) return {};
+    const {layer,paths}=e.preview;
+    const meta={layer:safeText(layer,256)?layer:''};
+    if(Array.isArray(paths)&&paths.length<=128&&paths.every(line=>Array.isArray(line)&&line.length>=2&&line.length<=4096&&line.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))))meta.paths=paths;
+    return meta;
+  };
   const lines = mode === 'length' && r.status === 'done'
-    ? [...new Map(raw.entities.map(e => [e.handle.toUpperCase(), { handle: e.handle.toUpperCase(), type: e.type, length: e.length * factor }])).values()]
+    ? [...new Map(raw.entities.map(e => [e.handle.toUpperCase(), { handle: e.handle.toUpperCase(), type: e.type, length: e.length * factor, ...preview(e) }])).values()]
     : undefined;
-  return { ...r, drawing: raw.drawing, selection,
+  return { ...r, drawing: raw.drawing, selection, ...(raw.insunits===0?{unitless:true}:{}), ...(mode==='area' && raw.polygons?.length?{polygons:raw.polygons}:{}),
     ...(raw.preselected===true?{preselected:true}:{}),
     ...(lines ? { lines } : {}),
-    ...(mode==='area' && r.status==='done' ? { candidates: raw.entities.map(e=>({handle:e.handle.toUpperCase(),type:e.type,area:e.area*factor*factor})) } : {}),
+    ...(mode==='area' && r.status==='done' ? { candidates: raw.entities.map(e=>({handle:e.handle.toUpperCase(),type:e.type,area:e.area*factor*factor,...preview(e)})) } : {}),
     ...(details ? { outerArea: details.outerArea*factor*factor, openingArea:details.openingArea*factor*factor,
       openingHandles: openings.map(h=>h.toUpperCase()) } : {}) };
 }
@@ -107,7 +114,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
       const args = [requestId, operation];
       if (types) args.push(argument||'',types.join(','));else if (argument) args.push(argument);
       const reading = runReader(reader, args, {
-        shell: false, windowsHide: true, timeout: interactive ? 0 : extractionLimit, maxBuffer: tableOperation?4*1024*1024:512*1024, signal: controller.signal,
+        shell: false, windowsHide: true, timeout: interactive ? 0 : extractionLimit, maxBuffer: tableOperation||types?.length?4*1024*1024:512*1024, signal: controller.signal,
       });
       if(interactive){
         arm();let message='';stderr=reading.child.stderr.setEncoding('utf8');onData=chunk=>{

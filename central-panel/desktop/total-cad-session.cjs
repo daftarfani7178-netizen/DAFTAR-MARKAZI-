@@ -23,20 +23,20 @@ function createTotalCadSession(cad){
    if(specialized){if(!Array.isArray(r.items)||!r.items.length||! /^[A-F0-9]{64}$/.test(r.documentId)||! /^[a-f0-9]{64}$/.test(r.selection))return error('INVALID_RESPONSE');const source={kind:'cad-specialized',mode,documentId:r.documentId,drawing:r.drawing,selection:r.selection,items:r.items};const token=randomBytes(16).toString('hex');pending={token,mode,unitless,source};return {status:'preview',token,source}}
    const list=mode==='length'?r.lines:r.candidates,handles=list?.map(x=>x.handle);
    if(!Array.isArray(handles)||!handles.length||handles.length>512||new Set(handles).size!==handles.length||handles.some(h=>! /^[A-F0-9]{1,32}$/.test(h))||! /^[A-F0-9]{64}$/.test(r.documentId)||! /^[a-f0-9]{64}$/.test(r.selection)||!Number.isFinite(r.value)||r.value<=0||r.unit!==(mode==='area'?'m²':'m')||typeof r.drawing!=='string')return error('INVALID_RESPONSE');
-   const source={kind:'cad',mode,documentId:r.documentId,drawing:r.drawing,handles,parts:list,selection:r.selection,unit:r.unit,value:r.value};
+   const source={kind:'cad',mode,...(r.unitless?{unitless:true}:{}),...(r.metersPerUnit?{metersPerUnit:r.metersPerUnit}:{}),...(r.polygons?{polygons:r.polygons}:{}),documentId:r.documentId,drawing:r.drawing,handles,parts:list,selection:r.selection,unit:r.unit,value:r.value};
    const token=randomBytes(16).toString('hex');pending={token,mode,unitless,source,preselected:r.preselected,types};
    return {status:'preview',token,source};
   }catch{return epoch!==generation?{status:'cancelled'}:error('READ_FAILED')}finally{finish()}
  }
  async function verify(token,handles){
   if(running)return error('BUSY');if(!pending||pending.token!==token)return error('STALE_SELECTION');
-  const p=pending;pending=null;if(handles!==undefined&&(p.mode!=='length'||!Array.isArray(handles)||!handles.length||handles.length>p.source.handles.length||new Set(handles).size!==handles.length||handles.some(h=>!p.source.handles.includes(h))))return error('INVALID_REQUEST');const epoch=++generation;running=true;
+  const p=pending;pending=null;if(handles!==undefined&&((p.mode!=='length'&&!p.source.polygons)||!Array.isArray(handles)||!handles.length||handles.length>p.source.handles.length||new Set(handles).size!==handles.length||handles.some(h=>!p.source.handles.includes(h))))return error('INVALID_REQUEST');const epoch=++generation;running=true;
   try{
    const {mode,unitless,source:s}=p;const specialized=['blocks','polygons','routes'].includes(mode);const r=await (specialized?cad.totalSelection({mode,unitless}):cad.read({mode,unitless,selection:s.selection,...(p.types?{types:p.types}:{}),...(mode==='area'&&p.preselected?{directCurrent:true}:{selected:{documentId:s.documentId,handles:s.handles}})}));
    if(epoch!==generation)return {status:'cancelled'};
    if(r.status!=='done')return r;
    if(r.documentId!==s.documentId||r.selection!==s.selection||(!specialized&&(r.unit!==s.unit||r.value!==s.value)))return error('SELECTION_CHANGED');
-   if(handles!==undefined){const parts=s.parts.filter(x=>handles.includes(x.handle));const value=parts.reduce((a,x)=>a+x.length,0);if(!Number.isFinite(value)||value<=0)return error('INVALID_RESPONSE');return {status:'ready',source:{...s,handles:parts.map(x=>x.handle),parts,value}}}return {status:'ready',source:s};
+   if(handles!==undefined){const parts=s.parts.filter(x=>handles.includes(x.handle));const value=mode==='area'?require('../shared/planar-net.cjs').planarNet(s.polygons.filter(x=>handles.includes(x.handle.toUpperCase()))).netArea*s.metersPerUnit**2:parts.reduce((a,x)=>a+x.length,0);if(!Number.isFinite(value)||value<=0)return error('INVALID_RESPONSE');return {status:'ready',source:{...s,handles:parts.map(x=>x.handle),parts,value}}}return {status:'ready',source:s};
   }catch{return epoch!==generation?{status:'cancelled'}:error('READ_FAILED')}finally{finish()}
  }
  return {preview,verify,cancel,settle,get engaged(){return running||pending!==null}};

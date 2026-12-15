@@ -176,6 +176,7 @@ internal static class ExactCadReader
             if (mode == "total-blocks" || mode == "total-polygons" || mode == "total-routes") {
                 if (selected.Length > 512) return Reply("SELECTION_LIMIT");
                 var items = new List<object>();
+                int blockBudget=4096;
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (object obj in selected) {
                     dynamic entity = obj;
@@ -192,7 +193,18 @@ internal static class ExactCadReader
                             attrs.Add(tag,val);
                         }
                         if (attrs.Count > 64) return Reply("INVALID_ATTRIBUTES");
-                        items.Add(new {handle=h, name=BlockDisplayName(obj,cadVersion), attributes=attrs});
+                        object preview=null;
+                        if (blockBudget>0 && selected.Length<=64) {
+                            try {
+                                var blockPaths=ReadBlockPaths(obj,(object)document);
+                                int size=blockPaths.Sum(line=>line.Length);
+                                if (size<=blockBudget) {
+                                    preview=blockPaths.Select(line=>line.Select(pt=>new[]{pt[0],pt[1]}).ToArray()).ToArray();
+                                    blockBudget-=size;
+                                }
+                            } catch { /* A block may contain unsupported curves. Preserve the count. */ }
+                        }
+                        items.Add(new {handle=h, name=BlockDisplayName(obj,cadVersion), attributes=attrs, preview});
                     } else if (mode == "total-polygons") {
                         object polygon;
                         if (type != "AcDbPolyline" || !(bool)entity.Closed || !TryLinearPolygon(obj,h,out polygon)) return Reply("UNSUPPORTED_AREA");
@@ -217,6 +229,7 @@ internal static class ExactCadReader
             if (allowedTypes.Count > 0) selected = selected.Where(o => allowedTypes.Contains(CanonicalType((string)((dynamic)o).ObjectName))).ToArray();
             int selectionCount = selected.Length;
             var entities = new List<object>();
+            int previewBudget = 8192;
             var blocks = new List<object>();
             var polygons = new List<object>();
             var areaSources = new List<CadAreaSource>();
@@ -247,8 +260,13 @@ internal static class ExactCadReader
                 if (mode == "area")
                 {
                     if (!ClosedArea(entity, type)) return Reply("UNSUPPORTED_AREA");
-                    var area = (double)entity.Area;
-                    entities.Add(new { handle, type, closed = true, area });
+                    double area;
+                    try { area = (double)entity.Area; }
+                    catch (COMException ex) {
+                        if (type != "HATCH" || IsDisconnectedOrBusy(ex)) throw;
+                        return Reply("HATCH_AREA_UNAVAILABLE");
+                    }
+                    entities.Add(new { handle, type, closed = true, area, preview = allowedTypes.Count > 0 ? Preview((object)entity,ref previewBudget) : null });
                     areaSources.Add(new CadAreaSource { Handle = handle, Type = type, Entity = entity, Area = area });
                     if (selectionCount > 1) {
                         object polygon;
@@ -274,7 +292,7 @@ internal static class ExactCadReader
                         case "LINE": case "LWPOLYLINE": case "POLYLINE": length = (double)entity.Length; break;
                         default: return Reply("UNSUPPORTED_LENGTH");
                     }
-                    entities.Add(new { handle, type, length });
+                    entities.Add(new { handle, type, length, preview = allowedTypes.Count > 0 ? Preview((object)entity,ref previewBudget) : null });
                 }
             }
             object areaResult = null;
@@ -408,6 +426,90 @@ internal static class ExactCadReader
         if (paths.Count == 0) throw new InvalidOperationException("Empty block");
         return paths;
     }
+    private static void AppendCurve(object entity, string type, Func<double[],double[]> transform, List<double[][]> paths, ref int count)
+    {
+        dynamic child = entity;
+        if (type == "AcDbLine") {
+            AddFigurePath(paths, new double[][]{transform(Point((object)child.StartPoint)),transform(Point((object)child.EndPoint))}, ref count);
+        } else if (type == "AcDbArc" || type == "AcDbCircle") {
+            RequireFigureXY(Point((object)child.Normal));
+            var center = Point((object)child.Center);
+            double radius = (double)child.Radius;
+            double start = type == "AcDbCircle" ? 0 : (double)child.StartAngle;
+            double sweep = type == "AcDbCircle" ? 2*Math.PI : (double)child.EndAngle-start;
+            if (sweep <= 0) sweep += 2*Math.PI;
+            if (!FigureFinite(radius) || radius <= 0 || !FigureFinite(sweep) || sweep <= 0 || sweep > 2*Math.PI+1e-8) throw new InvalidOperationException("Curve");
+            AddFigurePath(paths, FigureArcPoints(center,radius,start,sweep,transform), ref count);
+        } else if (type == "AcDbEllipse") {
+            RequireFigureXY(Point((object)child.Normal));
+            var curve = FigureEllipsePoints(Point((object)child.Center), Point((object)child.MajorAxis),
+                Point((object)child.MinorAxis), (double)child.StartParameter, (double)child.EndParameter, transform);
+            AddFigurePath(paths, curve, ref count);
+        } else if (type == "AcDbSpline") {
+            AddFigurePath(paths, FigureSplinePoints((Array)child.ControlPoints, (Array)child.Knots,
+                (Array)child.Weights, (int)child.Degree, transform), ref count);
+        } else if (type == "AcDbPolyline" || type == "AcDb2dPolyline") {
+            RequireFigureXY(Point((object)child.Normal));
+            var coords = (Array)child.Coordinates;
+            int stride=type=="AcDb2dPolyline"?3:2;
+            if (stride==3 && (int)child.Type!=0) throw new InvalidOperationException("Fitted curve");
+            int n = coords.Length/stride;
+            if (coords.Length%stride != 0 || n<2 || n>512) throw new InvalidOperationException("GEOMETRY_LIMIT");
+            int edges = (bool)child.Closed ? n : n-1;
+            double z = (double)child.Elevation;
+            for (int j=0;j<edges;j++) {
+                int k=(j+1)%n;
+                var a=new double[]{Convert.ToDouble(coords.GetValue(stride*j),Invariant),Convert.ToDouble(coords.GetValue(stride*j+1),Invariant),z};
+                var b=new double[]{Convert.ToDouble(coords.GetValue(stride*k),Invariant),Convert.ToDouble(coords.GetValue(stride*k+1),Invariant),z};
+                double bulge=(double)child.GetBulge(j);
+                if (!FigureFinite(bulge)) throw new InvalidOperationException("Curve");
+                if (Math.Abs(bulge)<1e-10) AddFigurePath(paths,new double[][]{transform(a),transform(b)},ref count);
+                else {
+                    double dx=b[0]-a[0],dy=b[1]-a[1],chord=Math.Sqrt(dx*dx+dy*dy);
+                    if (chord<=0) throw new InvalidOperationException("Curve");
+                    double offset=chord*(1-bulge*bulge)/(4*bulge);
+                    var center=new double[]{(a[0]+b[0])/2-dy/chord*offset,(a[1]+b[1])/2+dx/chord*offset,z};
+                    double radius=chord*(1+bulge*bulge)/(4*Math.Abs(bulge));
+                    double start=Math.Atan2(a[1]-center[1],a[0]-center[0]);
+                    var curve=FigureArcPoints(center,radius,start,4*Math.Atan(bulge),transform);
+                    curve[0]=transform(a);curve[curve.Length-1]=transform(b);
+                    AddFigurePath(paths,curve,ref count);
+                }
+            }
+        } else throw new InvalidOperationException("Unsupported block entity");
+    }
+
+    // Preview is optional. Never substitute a bounding box for an unavailable boundary.
+    private static object Preview(object obj, ref int budget)
+    {
+        dynamic e = obj;
+        string layer = "";
+        try { layer = (string)e.Layer; } catch {}
+        if (budget < 2) return new { layer };
+        try {
+            string name = (string)e.ObjectName;
+            var paths = new List<double[][]>();
+            int count = 0;
+            if (name == "AcDbHatch") {
+                int loops = (int)e.NumberOfLoops;
+                if (loops < 1 || loops > 128) return new { layer };
+                for (short i=0;i<loops;i++) {
+                    object raw=null; e.GetLoopAt(i,ref raw);
+                    var array=raw as Array;
+                    foreach (object edge in array==null ? new[]{raw} : array.Cast<object>().ToArray())
+                        AppendCurve(edge,(string)((dynamic)edge).ObjectName,p=>p,paths,ref count);
+                }
+            } else if (name.EndsWith("Dimension", StringComparison.Ordinal)) {
+                var a=Point((object)e.ExtLine1Point);
+                var b=Point((object)e.ExtLine2Point);
+                AddFigurePath(paths,new[]{a,b},ref count);
+            } else AppendCurve(obj,name,p=>p,paths,ref count);
+            if (count>budget) return new { layer };
+            budget-=count;
+            return new { layer, paths=paths.Select(line=>line.Select(pt=>new[]{pt[0],pt[1]}).ToArray()).ToArray() };
+        } catch { return new { layer }; }
+    }
+
     private static void WalkBlock(object reference, object documentObject, Func<double[],double[]> parent,
         HashSet<string> ancestors, int depth, List<double[][]> paths, ref int count)
     {
@@ -442,52 +544,7 @@ internal static class ExactCadReader
                     WalkBlock((object)child, documentObject, transform, ancestors, depth+1, paths, ref count);
                     continue;
                 }
-                if (type == "AcDbLine") {
-                    AddFigurePath(paths, new double[][]{transform(Point((object)child.StartPoint)),transform(Point((object)child.EndPoint))}, ref count);
-                } else if (type == "AcDbArc" || type == "AcDbCircle") {
-                    RequireFigureXY(Point((object)child.Normal));
-                    var center = Point((object)child.Center);
-                    double radius = (double)child.Radius;
-                    double start = type == "AcDbCircle" ? 0 : (double)child.StartAngle;
-                    double sweep = type == "AcDbCircle" ? 2*Math.PI : (double)child.EndAngle-start;
-                    if (sweep <= 0) sweep += 2*Math.PI;
-                    if (!FigureFinite(radius) || radius <= 0 || !FigureFinite(sweep) || sweep <= 0 || sweep > 2*Math.PI+1e-8) throw new InvalidOperationException("Curve");
-                    AddFigurePath(paths, FigureArcPoints(center,radius,start,sweep,transform), ref count);
-                } else if (type == "AcDbEllipse") {
-                    RequireFigureXY(Point((object)child.Normal));
-                    var curve = FigureEllipsePoints(Point((object)child.Center), Point((object)child.MajorAxis),
-                        Point((object)child.MinorAxis), (double)child.StartParameter, (double)child.EndParameter, transform);
-                    AddFigurePath(paths, curve, ref count);
-                } else if (type == "AcDbSpline") {
-                    AddFigurePath(paths, FigureSplinePoints((Array)child.ControlPoints, (Array)child.Knots,
-                        (Array)child.Weights, (int)child.Degree, transform), ref count);
-                } else if (type == "AcDbPolyline") {
-                    RequireFigureXY(Point((object)child.Normal));
-                    var coords = (Array)child.Coordinates;
-                    int n = coords.Length/2;
-                    if (coords.Length%2 != 0 || n<2 || n>512) throw new InvalidOperationException("GEOMETRY_LIMIT");
-                    int edges = (bool)child.Closed ? n : n-1;
-                    double z = (double)child.Elevation;
-                    for (int j=0;j<edges;j++) {
-                        int k=(j+1)%n;
-                        var a=new double[]{Convert.ToDouble(coords.GetValue(2*j),Invariant),Convert.ToDouble(coords.GetValue(2*j+1),Invariant),z};
-                        var b=new double[]{Convert.ToDouble(coords.GetValue(2*k),Invariant),Convert.ToDouble(coords.GetValue(2*k+1),Invariant),z};
-                        double bulge=(double)child.GetBulge(j);
-                        if (!FigureFinite(bulge)) throw new InvalidOperationException("Curve");
-                        if (Math.Abs(bulge)<1e-10) AddFigurePath(paths,new double[][]{transform(a),transform(b)},ref count);
-                        else {
-                            double dx=b[0]-a[0],dy=b[1]-a[1],chord=Math.Sqrt(dx*dx+dy*dy);
-                            if (chord<=0) throw new InvalidOperationException("Curve");
-                            double offset=chord*(1-bulge*bulge)/(4*bulge);
-                            var center=new double[]{(a[0]+b[0])/2-dy/chord*offset,(a[1]+b[1])/2+dx/chord*offset,z};
-                            double radius=chord*(1+bulge*bulge)/(4*Math.Abs(bulge));
-                            double start=Math.Atan2(a[1]-center[1],a[0]-center[0]);
-                            var curve=FigureArcPoints(center,radius,start,4*Math.Atan(bulge),transform);
-                            curve[0]=transform(a);curve[curve.Length-1]=transform(b);
-                            AddFigurePath(paths,curve,ref count);
-                        }
-                    }
-                } else throw new InvalidOperationException("Unsupported block entity");
+                AppendCurve((object)child, type, transform, paths, ref count);
             }
         } finally { ancestors.Remove(name); }
     }
