@@ -714,6 +714,21 @@ internal static class ExactCadReader
         return objects;
     }
 
+    // After Enter, AutoCAD may briefly reject COM calls while exiting selection.
+    // Only retry operations on our existing set, never SelectOnScreen itself.
+    private static T WithSelectionRetry<T>(Func<T> action)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return action(); }
+            catch (COMException error)
+            {
+                if (!IsBusy(error) || attempt >= 3) throw;
+                System.Threading.Thread.Sleep(60 << attempt);
+            }
+        }
+    }
+
     private static object[] SelectInAutoCAD(dynamic document, IntPtr window, string requestId, int limit, HashSet<string> allowedTypes)
     {
         dynamic selection = document.SelectionSets.Add("DaftarMarkazi_" + requestId);
@@ -737,12 +752,12 @@ internal static class ExactCadReader
                 return null;
             }
             Console.Error.WriteLine("EXTRACTING");
-            return ReadSelection((object)selection, limit);
+            return WithSelectionRetry(() => ReadSelection((object)selection, limit));
         }
         finally {
             // Closing the CAD process while selecting can also invalidate the set.
             // Do not replace the original cancellation/disconnect with cleanup failure.
-            try { selection.Delete(); }
+            try { WithSelectionRetry(() => { selection.Delete(); return true; }); }
             catch (COMException error) { if (!IsDisconnected(error)) throw; }
         }
     }

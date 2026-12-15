@@ -48,3 +48,37 @@ test('overlapping polygon subset uses union both in preview and at verification'
  assert.equal((await cad.verify(p.token,['A','B'])).source.value,6);
  assert.equal((await cad.verify(p.token,['A'])).code,'STALE_SELECTION');
 });
+
+test('interactive length selection recovers from BUSY and verifies both real geometry types',async()=>{
+ const {createExactCad}=await import('../desktop/exact-cad.cjs');
+ const {PassThrough}=await import('node:stream');
+ const operations=[];
+ let entity;
+ const session=createTotalCadSession(createExactCad({platform:'win32',runReader(_file,[requestId,operation,scope]){
+  operations.push([operation,scope]);
+  const reply=entity?{version:1,requestId,mode:'length',status:'done',drawing:'QA.dwg',
+   documentId:'A'.repeat(64),drawingKey:'B'.repeat(64),insunits:4,preselected:false,
+   entities:[{...entity,length:5000}],polygons:[],blocks:[],areaResult:null}:{code:'BUSY'};
+  const task=Promise.resolve({stdout:JSON.stringify(reply)});
+  task.child={stderr:new PassThrough()};
+  return task;
+ }}));
+ const request={mode:'length',types:['LWPOLYLINE','LINEAR_DIMENSION']};
+ assert.equal((await session.preview(request)).code,'BUSY');
+ assert.equal(session.engaged,false);
+ for(const [type,handle,paths] of [
+  ['LWPOLYLINE','82',[[[0,0],[3000,0]],[[3000,0],[3000,2000]]]],
+  ['LINEAR_DIMENSION','83',[[[5000,0],[8000,4000]]]]
+ ]){
+  entity={type,handle,preview:{layer:'0',paths}};
+  const p=await session.preview(request);
+  assert.equal(p.status,'preview',p.code);
+  assert.equal(operations.at(-1)[0],'length-pick');
+  assert.deepEqual(p.source.parts[0].paths,paths);
+  const raw=cadAmount(p.source,[handle]);
+  assert.equal(raw,5000);
+  assert.equal(cadTransfer('length',raw,displayUnit('m',{}),'mm','m').shown,5);
+  assert.equal((await session.verify(p.token)).status,'ready');
+  assert.deepEqual(operations.at(-1),['length-verify','A'.repeat(64)+':'+handle]);
+ }
+});
