@@ -156,7 +156,7 @@
           }
           if (fails >= 3 && global.App && global.App.onConnection) global.App.onConnection(true);
           fails = 0;
-          pollTimer = setTimeout(loop, res && res.changed ? 400 : 100);
+          pollTimer = setTimeout(loop, res && res.changed ? 400 : 1500);
         })
         .catch(function () {
           fails++;

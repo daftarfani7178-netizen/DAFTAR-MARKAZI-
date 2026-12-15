@@ -197,7 +197,7 @@ function createExactCad({runReader=run, platform=process.platform, connectionMs=
       let types;try{types=normalizeTypes(mode,request.types)}catch{return errorResult('INVALID_REQUEST')}
       const { raw, requestId, error } = await query(operation, argument,{safePick:pick&&request.safePick===true,types});
       if (error) return error;
-      if(types&&(!Array.isArray(raw.entities)||raw.entities.some(e=>!types.includes(e.type))))return errorResult('INVALID_RESPONSE');
+      if(types&&Array.isArray(raw.entities)&&raw.entities.some(e=>!types.includes(e.type)))return errorResult('INVALID_RESPONSE');
       if(!types?.includes('HATCH')&&mode==='length'&&raw.entities?.some(e=>e.type==='HATCH'))return errorResult('INVALID_RESPONSE');
       if (raw.status === 'done' && raw.insunits === 0 && unitless === undefined)
         return { status: 'error', code: 'UNITLESS' };

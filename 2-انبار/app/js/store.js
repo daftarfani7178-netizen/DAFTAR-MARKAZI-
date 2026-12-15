@@ -143,7 +143,9 @@
   function save(now) {
     if (!DB) return;
     DB.updatedAt = new Date().toISOString();
-    try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { }
+    var localSaved = true;
+    try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { localSaved = false; }
+    if (!serverMode) { saveState = localSaved ? 'saved' : 'error'; notify(); return localSaved; }
     var doIt = function () {
       saveTimer = null;
       if (!serverMode) { saveState = 'saved'; notify(); return; }

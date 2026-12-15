@@ -217,8 +217,9 @@ namespace AttributeMakerApp.Core
 
         public static void ExportXlsx(string path, string[] headers, List<object[]> rows, string sheetName)
         {
-            if (File.Exists(path)) File.Delete(path);
-            using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write))
+            string temp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), "." + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+            try {
+            using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
             using (var zip = new MiniZip(fs))
             {
                 zip.Add("[Content_Types].xml",
@@ -284,6 +285,8 @@ namespace AttributeMakerApp.Core
                 sb.Append("</sheetData></worksheet>");
                 zip.Add("xl/worksheets/sheet1.xml", sb.ToString());
             }
+            if (File.Exists(path)) File.Replace(temp, path, null); else File.Move(temp, path);
+            } finally { if (File.Exists(temp)) File.Delete(temp); }
         }
     }
 }

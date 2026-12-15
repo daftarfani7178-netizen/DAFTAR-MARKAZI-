@@ -444,7 +444,8 @@
       if (o.id) obj.id = o.id; else obj.id = U.uid('or');
       if (o.files) obj.files = o.files;
       Store.upsert('orders', obj);
-      UI.toast('سفارش ذخیره شد', 'ok'); m.close(); refresh();
+      if (Store.saveState() === 'error') { o.id = obj.id; UI.toast('ذخیره قطعی نشد؛ فرم باز است، دوباره تلاش کنید.', 'err'); return; }
+      UI.toast(Store.saveState() === 'saved' ? 'سفارش ذخیره شد' : 'سفارش در صف ذخیره است', 'ok'); m.close(); refresh();
     });
   }
   P.newOrder = function () { orderDialog(); };

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {CATALOG,empty,register,cloneRecord,aggregate,supersedeStructure,linkGeometry,linkStatus,refreshLinks} from '../src/modules/total-takeoff-model.js';
+import atomic from '../desktop/atomic-output.cjs';
+const find=m=>CATALOG.find(x=>x.method===m).id;
+test('cannot clone structure reference outside its source revision lineage',()=>{const item=find('manualMass');let s=register(empty(),{item,project:'P',specification:'T12',inputs:{"quantity":10,"orderQuantity":10}},'old','t');s.advancedJobs=[{request:{op:'structure',id:'s',revision:1},recordIds:['old']}];assert.throws(()=>cloneRecord(s,'old','copy','t'));s=supersedeStructure(s,{id:'s',revision:2});assert.equal(aggregate(s.records).length,0)});
+test('links flag replaced or ambiguous sources and refuse silent refresh',()=>{let s=register(empty(),{item:find('area'),project:'P',inputs:{area:20,deduct:0}},'source','t');const draft=linkGeometry({item:find('area'),project:'P',inputs:{area:5,deduct:0}},'area',s.records[0],2);s=register(s,draft,'dest','t');const d=s.records[1];const replaced={...s,records:[{...s.records[0],superseded:true},d]};assert.equal(linkStatus(replaced,d).length,1);assert.throws(()=>refreshLinks(replaced,d));const ambiguous={...s,records:[{...s.records[0],rows:[...s.records[0].rows,s.records[0].rows[2]]},d]};assert.equal(linkStatus(ambiguous,d)[0].ambiguous,true);assert.throws(()=>refreshLinks(ambiguous,d));});
+test('atomic output preserves original when replace fails',async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),'dm-atomic-'));try{const target=path.join(root,'old.xlsx');await fs.writeFile(target,'old');await assert.rejects(atomic.writeAtomic(target,Buffer.from('new'),{...fs,rename:async()=>{throw Error('simulated disk failure')}}));assert.equal(await fs.readFile(target,'utf8'),'old');assert.deepEqual(await fs.readdir(root),['old.xlsx']);await atomic.writeAtomic(target,Buffer.from('new'));assert.equal(await fs.readFile(target,'utf8'),'new')}finally{await fs.rm(root,{recursive:true,force:true})}});
