@@ -29,17 +29,17 @@ function separateSheets(raw){const w=lib.workbook(raw.workbook),out=[],figures=[
  let maxR=0,maxC=0;for(let r=0;r<sh.cells.length;r++)for(let c=0;c<sh.cells[r].length;c++)if(raw.range||sh.cells[r][c]!==''||sh.styles[r+','+c]||sh.figures[r+','+c]){maxR=Math.max(maxR,r);maxC=Math.max(maxC,c)}for(const m of sh.merges){maxR=Math.max(maxR,m[2]);maxC=Math.max(maxC,m[3]);}
  const rows=sh.cells.slice(0,maxR+1).map((row,r)=>row.slice(0,maxC+1).map((v,c)=>{const st=sh.styles[r+','+c],x=ev(r,c);if(st?.format==='text')return v;if(v.startsWith('=')){if(typeof x==='number'&&Number.isFinite(x))return x;return String(x)}if(typeof x==='number'&&Number.isFinite(x))return x;return v}));
  const formulas={};if(!raw.range)for(let r=0;r<rows.length;r++)for(let c=0;c<rows[r].length;c++){
-  const input=sh.cells[r][c],value=rows[r][c];
-  if(input.startsWith('=')&&sh.styles[r+','+c]?.format!=='text'&&!String(value).startsWith('#')&&/^[\x20-\x7e]+$/.test(input)&&!/[!\[\]@]/.test(input))formulas[r+','+c]=input.slice(1);
+  const input=g.normalizeFormula(sh.cells[r][c]),value=rows[r][c];
+  if(input.startsWith('=')&&sh.styles[r+','+c]?.format!=='text'&&!String(value).startsWith('#')&&!/[\x00-\x1f]/.test(input)&&!/[!\[\]@]/.test(input))formulas[r+','+c]=input.slice(1);
  }
- const name=sh.name.replace(/[\[\]:*?\/\\]/g,'_').slice(0,31)||'Sheet';
+ const baseName=sh.name.replace(/[\[\]:*?\/\\]/g,'_').replace(/^'+|'+$/g,'').slice(0,31)||'Sheet';let name=baseName;for(let i=2;out.some(x=>x.name.toLowerCase()===name.toLowerCase());i++){const suffix='_'+i;name=baseName.slice(0,31-suffix.length)+suffix}
  for(const [key,list] of Object.entries(sh.figures)){const [r,c]=key.split(',').map(Number);for(const f of list)figures.push([name,g.address(r,c),g.address(r+offsetR,c+offsetC),f.name,f.handle,f.drawing,...(f.warning?[f.warning]:[])]);}
  out.push({name,rows,grid:true,styles:sh.styles,formulas,figures:sh.figures,merges:sh.merges,rtl:sh.rtl,freeze:sh.freeze&&!raw.range,freezeRows:sh.freezeRows,freezeCols:sh.freezeCols,widths:sh.widths,heights:sh.heights,orientation:raw.orientation,paper:raw.paper});
  }
  const sum=raw.summary||[];if(!Array.isArray(sum)||sum.length>100||sum.some(r=>![r.diameter,r.kg,r.orderKg].every(Number.isFinite)||r.kg<0||r.orderKg<r.kg))throw Error('خلاصه نامعتبر');
- if(sum.length){let name='خلاصه سفارش';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:'خلاصه سفارش میلگرد',subtitle:'پروژه: '+w.project,rows:[['قطر mm','خالص kg','سفارش kg','طول m','قطعه','معادل شاخه'],...sum.map(r=>[r.diameter,r.kg,r.orderKg,r.length??'',r.pieces??'',r.equivalentBars??''])]})}
- if(figures.length){let name='نشان شکل‌های CAD';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شیت','سلول خروجی','سلول مبدأ','نام شکل','Handle','نقشه',...(figures.some(r=>r.length>6)?['هشدار هندسه']:[])],...figures]})}
- if([w.project,w.title,w.location,w.reference,w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean)){let name='مشخصات متره';while(out.some(s=>s.name===name))name+=' ۱';out.push({name,report:true,title:name,rows:[['شرح','مقدار'],['پروژه',w.project],['عنوان',w.title],['بلوک / محل',w.location],['مرجع نقشه',w.reference],['طبقه',w.floor??''],['محل اجرا',w.workArea??''],['نوع سازه',w.structure??''],['ویرایش نقشه',w.drawingRevision??'']]})}
+ if(sum.length){let name='خلاصه سفارش';while(out.some(s=>s.name.toLowerCase()===name.toLowerCase()))name+=' ۱';out.push({name,report:true,title:'خلاصه سفارش میلگرد',subtitle:'پروژه: '+w.project,rows:[['قطر mm','خالص kg','سفارش kg','طول m','قطعه','معادل شاخه'],...sum.map(r=>[r.diameter,r.kg,r.orderKg,r.length??'',r.pieces??'',r.equivalentBars??''])]})}
+ if(figures.length){let name='نشان شکل‌های CAD';while(out.some(s=>s.name.toLowerCase()===name.toLowerCase()))name+=' ۱';out.push({name,report:true,title:name,rows:[['شیت','سلول خروجی','سلول مبدأ','نام شکل','Handle','نقشه',...(figures.some(r=>r.length>6)?['هشدار هندسه']:[])],...figures]})}
+ if([w.project,w.title,w.location,w.reference,w.floor,w.workArea,w.structure,w.drawingRevision].some(Boolean)){let name='مشخصات متره';while(out.some(s=>s.name.toLowerCase()===name.toLowerCase()))name+=' ۱';out.push({name,report:true,title:name,rows:[['شرح','مقدار'],['پروژه',w.project],['عنوان',w.title],['بلوک / محل',w.location],['مرجع نقشه',w.reference],['طبقه',w.floor??''],['محل اجرا',w.workArea??''],['نوع سازه',w.structure??''],['ویرایش نقشه',w.drawingRevision??'']]})}
  if(new Set(out.map(s=>s.name.toLowerCase())).size!==out.length)throw Error('نام شیت خروجی تکراری');return {w,out}}
 
 // Print/export report: one worksheet, same sections, same values, same styles in all destinations.
