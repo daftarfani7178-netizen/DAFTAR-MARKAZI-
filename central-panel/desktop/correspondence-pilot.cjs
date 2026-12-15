@@ -285,11 +285,24 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  let pollIndex=0;const reviews=new Map();
  async function readExternal(d,file){const stat=await fs.lstat(file);if(!stat.isFile()||stat.isSymbolicLink()||path.extname(file).toLowerCase()!=='.'+draftExt(d))throw Error('نوع فایل انتخاب‌شده با پیش‌نویس سازگار نیست.');const bytes=await readLimited(file);validateTemplate(bytes,d.format,draftExt(d),nativeImage);return bytes}
  async function reviewManaged(d,pickExternal){let file=draftPath(d),external=false;if(pickExternal){const r=await dialog.showOpenDialog(win,{title:'انتخاب نسخه ذخیره‌شده در Office',properties:['openFile'],filters:[{name:d.format.toUpperCase(),extensions:[draftExt(d)]}]});if(r.canceled||!r.filePaths.length)return {ok:false,cancelled:true};file=r.filePaths[0];external=path.resolve(file)!==path.resolve(draftPath(d))}const observation=await probe(file);if(observation.state==='busy'||process.platform==='win32'&&observation.state!=='free')return error('ابتدا فایل را در Office ببندید.');const bytes=external?await readExternal(d,file):await readDraft(d),hash=digest(bytes);if(observation.hash&&observation.hash!==hash)return error('فایل تغییر کرده؛ دوباره بررسی کنید.');let dataUrl=null;try{if(!d.nativeOnly){const pdf=await documentEngine.officePdf(bytes,d.format);dataUrl=(await documentEngine.pageImage(pdf,0)).dataUrl}}catch{}const token=id();reviews.set(d.id,{token,hash,file:external?file:null});return {ok:true,token,unchanged:hash===d.initialHash,dataUrl,fileName:path.basename(file)}}
- async function managerPoll(){
-  const all=(await activeDrafts()).filter(d=>d.managed),ds=all.length?[all[pollIndex++%all.length]]:[],issued=[],status=[];
-  // Poll sequentially, using exact file identity; no Office process is terminated.
-  for(const d of ds){try{const observation=await probe(draftPath(d)),next=manager.nextObservation(observations.get(d.id),observation,d.initialHash);observations.set(d.id,next);if(next.ready){status.push({id:d.id,state:'ready',changed:true})}else status.push({id:d.id,state:observation.state,changed:observation.hash&&observation.hash!==d.initialHash})}catch(e){status.push({id:d.id,state:'pending',error:e.message})}}
-  return {ok:true,issued,status};
+ let pollJob=null;
+ function managerPoll(){
+  if(pollJob)return pollJob;
+  // Serialize index reads/reconciliation and publication, but never keep the
+  // mutation queue occupied while the external Office lock probe is pending.
+  const job=(async()=>{
+   const d=await enqueue(async()=>{const all=(await activeDrafts()).filter(d=>d.managed);return all.length?all[pollIndex++%all.length]:null});
+   if(!d)return {ok:true,issued:[],status:[]};
+   let observation,probeError;try{observation=await probe(draftPath(d))}catch(e){probeError=e.message}
+   return enqueue(async()=>{
+    const current=(await activeDrafts()).find(x=>x.id===d.id&&x.managed);
+    if(stopped||!current||draftPath(current)!==draftPath(d)||current.initialHash!==d.initialHash)return {ok:true,issued:[],status:[]};
+    if(probeError)return {ok:true,issued:[],status:[{id:d.id,state:'pending',error:probeError}]};
+    const next=manager.nextObservation(observations.get(d.id),observation,d.initialHash);observations.set(d.id,next);
+    return {ok:true,issued:[],status:[next.ready?{id:d.id,state:'ready',changed:true}:{id:d.id,state:observation.state,changed:observation.hash&&observation.hash!==d.initialHash}]};
+   });
+  })();
+  pollJob=job;job.then(()=>{if(pollJob===job)pollJob=null},()=>{if(pollJob===job)pollJob=null});return job;
  }
  async function previewDraft({id:key}={}){
   const d=(await list(draftIndex)).find(x=>x.id===key);if(!d)return error('پیش‌نویس یافت نشد.');
@@ -382,11 +395,12 @@ function correspondenceHandlers(win,root,{launch=manager.launchOffice,probe=mana
  ]);
  // Slow previews must not hold up the library or mutate it after deletion.
  const wrapped=new Map([...handlers].map(([key,fn])=>[key,payload=>{
+  if(key==='manager:poll')return fn(payload);
   if(key!=='manager:thumb')return enqueue(()=>fn(payload));
   const job=thumbnailQueue.then(()=>fn(payload));
   thumbnailQueue=job.catch(()=>{});
   return job;
  }]));
- let pending=false,stopped=false;const timer=watch&&process.platform==='win32'?setInterval(()=>{if(stopped||pending||win.isDestroyed())return;pending=true;const job=queue.then(async()=>{if(stopped)return;const r=await managerPoll();notices.push(...r.issued);if(notices.length>100)notices.splice(0,notices.length-100)});queue=job.catch(()=>{});job.catch(()=>{}).finally(()=>{pending=false})},3000):null;timer?.unref();wrapped.dispose=()=>{stopped=true;if(timer)clearInterval(timer)};return wrapped;
+ let pending=false,stopped=false;const timer=watch&&process.platform==='win32'?setInterval(()=>{if(stopped||pending||win.isDestroyed())return;pending=true;const job=managerPoll().then(r=>{if(stopped)return;notices.push(...r.issued);if(notices.length>100)notices.splice(0,notices.length-100)});job.catch(()=>{}).finally(()=>{pending=false})},3000):null;timer?.unref();wrapped.dispose=()=>{stopped=true;if(timer)clearInterval(timer)};return wrapped;
 }
 module.exports={correspondenceHandlers,docOk};

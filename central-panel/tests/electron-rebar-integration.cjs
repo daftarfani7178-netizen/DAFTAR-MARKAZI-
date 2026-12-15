@@ -405,6 +405,12 @@ async function verifyTakeoffShell(win,host){
    const edited=Buffer.from(legacyLib('xlsx').buildXlsx({...doc,fields:{...doc.fields,subject:'Edited in Excel'},blocks:[{t:'p',runs:[{text:'Native Excel edit'}]}]}));
    assert.notDeepEqual(edited,excelTemplate);fs.writeFileSync(excelPath,edited);
    const hash=crypto.createHash('sha256').update(edited).digest('hex');let state={state:'busy'};
+   // A held Office probe must not block unrelated library reads or create a second probe.
+   let releaseProbe,enteredProbe,probeCalls=0;const entered=new Promise(resolve=>enteredProbe=resolve),held=new Promise(resolve=>releaseProbe=resolve);
+   managerProbeOverride=file=>{if(file!==excelPath)return officeManager.probe(file);probeCalls++;enteredProbe();return held};
+   const pendingPoll=call('managerPoll');await entered;const secondPoll=call('managerPoll');
+   try{const archive=await Promise.race([call('archiveList'),new Promise((_,reject)=>setTimeout(()=>reject(Error('Office probe blocked archive read')),3000))]);assert.ok(Array.isArray(archive));assert.equal(probeCalls,1)}
+   finally{releaseProbe({state:'busy'});await Promise.all([pendingPoll,secondPoll])}
    managerProbeOverride=file=>file===excelPath?state:officeManager.probe(file);
    const blocked=await call('managerFinish',{id:excelStart.draft.id,review:true});assert.equal(blocked.ok,false);
    assert.equal((await call('managerPoll')).issued.length,0);
