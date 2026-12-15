@@ -370,6 +370,8 @@ async function verifyTakeoffShell(win,host){
   // Manager issuance uses exactly the raw template, no field injection.
   const savedOpen=shell.openPath;let managerPath;
   shell.openPath=async file=>{managerPath=file;return ''};
+  // This fixture stubs Office launch and edits bytes directly: use the actual file hash with a deterministic free lock. Native lock behavior has separate probe tests and desktop acceptance.
+  managerProbeOverride=async file=>({state:'free',hash:crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')});
   try{
    const start=await call('managerStart',{templateId:wordId,doc:{...doc,fields:{...doc.fields,subject:'موضوع صدور خام'},blocks:[]}});
    assert.ok(start.ok&&start.draft.managed&&managerPath.endsWith('.docx'),JSON.stringify(start));assert.deepEqual(fs.readFileSync(managerPath),wordTemplate);
