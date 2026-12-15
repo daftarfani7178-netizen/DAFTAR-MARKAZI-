@@ -146,6 +146,7 @@ namespace AttributeMakerApp.Core
         {
             if (string.IsNullOrEmpty(s)) return 0;
             s = TextParser.NormalizeDigits(s);
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"(?<=\d)٬(?=\d{3}(?:٬|\D|$))", "").Replace('٫', '.');
             var m = System.Text.RegularExpressions.Regex.Match(s, @"\d+(?:[.,]\d+)?");
             if (!m.Success) return 0;
             double v;
@@ -158,6 +159,7 @@ namespace AttributeMakerApp.Core
         {
             if (string.IsNullOrEmpty(s)) return 0;
             s = TextParser.NormalizeDigits(s);
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"(?<=\d)٬(?=\d{3}(?:٬|\D|$))", "").Replace('٫', '.');
             var m = System.Text.RegularExpressions.Regex.Match(s,
                 @"(\d+(?:[.,]\d+)?)\s*(?<u>mm|cm|m\b)?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if (!m.Success) return 0;

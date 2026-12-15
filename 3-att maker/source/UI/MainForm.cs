@@ -1271,35 +1271,48 @@ namespace AttributeMakerApp.UI
         void Round()
         {
             if (!RequireAcad()) return;
-            int changed = 0;
-            dynamic ms = _acad.Doc.ModelSpace;
-            foreach (dynamic ent in ms)
+            SelectInAcad();
+            var handles = _acad.PickBlockHandles();
+            var plan = new List<Tuple<string,string,string>>();
+            foreach (var h in handles)
             {
-                try
+                if (!_acad.IsAppLabel(h)) continue;
+                var data = _acad.ReadLabelByHandle(h);
+                if (data == null || !System.Text.RegularExpressions.Regex.IsMatch(data[1] ?? "", @"^\s*L\s*=", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
+                double cm = Listofer.ParseLengthCm(data[1], _settings.LongBar.LengthUnit);
+                if (cm <= 0) continue;
+                foreach (var r in _settings.RoundRules)
                 {
-                    if ((string)ent.ObjectName != "AcDbBlockReference" || !(bool)ent.HasAttributes) continue;
-                    var atts = (System.Array)ent.GetAttributes();
-                    foreach (dynamic a in atts)
+                    if (cm / 100.0 >= r.FromM - 1e-6 && cm / 100.0 < r.ToM + 1e-6)
                     {
-                        if (((string)a.TagString).ToUpperInvariant() != "DES2") continue;
-                        double cm = Listofer.ParseNumber((string)a.TextString);
-                        if (cm <= 0) continue;
-                        double m = cm / 100.0;
-                        foreach (var r in _settings.RoundRules)
-                        {
-                            if (m >= r.FromM - 1e-6 && m < r.ToM + 1e-6)
-                            {
-                                a.TextString = "L=" + (r.ConsiderM * 100).ToString("0");
-                                a.Update();
-                                changed++;
-                                break;
-                            }
-                        }
+                        string next = "L=" + (r.ConsiderM * 100).ToString("0.##", CultureInfo.InvariantCulture) + "cm";
+                        if (next != data[1]) plan.Add(Tuple.Create(h,data[1],next));
+                        break;
                     }
                 }
-                catch { }
             }
-            Info(changed + " برچسب رند شد.");
+            if (plan.Count == 0) { Info("برچسب معتبر قابل رند یافت نشد."); return; }
+            if (MessageBox.Show("تعداد برچسب منتخب قابل رند: " + plan.Count + "\nنمونه: " + plan[0].Item2 + " → " + plan[0].Item3 + "\nفقط همین برچسب‌ها تغییر کنند؟", "تأیید رند", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            int changed = 0;
+            dynamic doc = _acad.Doc;
+            bool undo = false;
+            try
+            {
+                doc.StartUndoMark(); undo = true;
+                foreach (var entry in plan)
+                {
+                    try
+                    {
+                        if (!_acad.IsAppLabel(entry.Item1)) continue;
+                        var data = _acad.ReadLabelByHandle(entry.Item1);
+                        if (data == null || data[1] != entry.Item2) continue;
+                        if (_acad.UpdateLabelByHandle(entry.Item1, entry.Item3, data[2])) changed++;
+                    }
+                    catch (Exception ex) { Log.Write("Round: " + ex.Message); }
+                }
+            }
+            finally { if (undo) doc.EndUndoMark(); }
+            Info(changed + " برچسب رند شد؛ " + (plan.Count - changed) + " مورد تغییر نکرد.");
         }
 
         /// <summary>
