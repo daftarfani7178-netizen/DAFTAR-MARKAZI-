@@ -169,5 +169,126 @@
     "storage": "mokatebeh.work.v1",
     "partition": "persist:dm-pilot-correspondence-v1",
     "bridge": "correspondence"
+  },
+  {
+    "id": "contracts",
+    "path": "1-سامانه قرارداد/app/index.html",
+    "blob": "8c861709d7a75a5021502272dd107482341c6358",
+    "resources": [
+      "1-سامانه قرارداد/app/assets/logo.png",
+      "1-سامانه قرارداد/app/css/app.css",
+      "1-سامانه قرارداد/app/css/office.css",
+      "1-سامانه قرارداد/app/js/app.js",
+      "1-سامانه قرارداد/app/js/clauses.js",
+      "1-سامانه قرارداد/app/js/docx.js",
+      "1-سامانه قرارداد/app/js/logo-data.js",
+      "1-سامانه قرارداد/app/js/obligations.js",
+      "1-سامانه قرارداد/app/js/office.js",
+      "1-سامانه قرارداد/app/js/stmt-xlsx.js",
+      "1-سامانه قرارداد/app/js/store.js",
+      "1-سامانه قرارداد/app/js/ui-common.js",
+      "1-سامانه قرارداد/app/js/ui-dashboard.js",
+      "1-سامانه قرارداد/app/js/ui-inquiries.js",
+      "1-سامانه قرارداد/app/js/ui-registry.js",
+      "1-سامانه قرارداد/app/js/ui-settings.js",
+      "1-سامانه قرارداد/app/js/ui-statements.js",
+      "1-سامانه قرارداد/app/js/ui-wizard.js",
+      "1-سامانه قرارداد/app/js/util.js",
+      "1-سامانه قرارداد/app/js/xlsx.js",
+      "1-سامانه قرارداد/app/js/zip.js"
+    ],
+    "verified": [
+      {
+        "path": "1-سامانه قرارداد/app/assets/logo.png",
+        "blob": "4626eb607839fb997cebbf59aacc995e243cdc3c"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/css/app.css",
+        "blob": "f3223259fc7ac0d60e8bccd210ada299ccd65e69"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/css/office.css",
+        "blob": "cdc5a834048a857ee4b79469455383b4c27ba346"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/app.js",
+        "blob": "a1955390d51d00eb6c70c12e2127d38f317cc58c"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/clauses.js",
+        "blob": "1480b5823ec51ab9728538f3f7070caa93d4d989"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/docx.js",
+        "blob": "63ba8605d0ee13937aa79d0bf12026ff80445fd3"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/logo-data.js",
+        "blob": "67a250509c6545a83858a901dc8cc297cd74dced"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/obligations.js",
+        "blob": "271293a0ed42d7a2ff716355569892887b687b74"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/office.js",
+        "blob": "3579554313ee5f7f3ec544fc8ee18549eb2ee33d"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/stmt-xlsx.js",
+        "blob": "75b832c7a5c320b90d329e5cce4ee36f9919643a"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/store.js",
+        "blob": "11bec6df8c82eb8cdc8a89e086457b51c8764ce3"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/ui-common.js",
+        "blob": "811b0189b6e5a0de13d918759761eaaecb7c59f6"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/ui-dashboard.js",
+        "blob": "f9413b60c36fa822be67261099392c7ab75690ac"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/ui-inquiries.js",
+        "blob": "e19df00d1c9ac656169c64dfd9cf53a64c2c9bd8"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/ui-registry.js",
+        "blob": "78566208d7d5fbb21422c0354d62d3c7fe8eada5"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/ui-settings.js",
+        "blob": "d5ecc89190f0bc47a5f0c6962a73e0334707b868"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/ui-statements.js",
+        "blob": "f308632d26fdfc1bf68be9ab91ca409d3a5798a0"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/ui-wizard.js",
+        "blob": "e17114221cfd17a4ea17a7c1eac8687866537237"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/util.js",
+        "blob": "fdc29fd60bc7df66c152ed9cc933013e5c21d514"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/xlsx.js",
+        "blob": "c25b0271899b14c1d8cc3c5d89179c2daac38af8"
+      },
+      {
+        "path": "1-سامانه قرارداد/app/js/zip.js",
+        "blob": "e1281c8b518d6a340afc8dab47348835fc2dfd6c"
+      }
+    ],
+    "extensions": [
+      "docx",
+      "xlsx",
+      "json"
+    ],
+    "storage": "bsc_contracts_v1",
+    "partition": "persist:dm-pilot-contracts-v1"
   }
 ]

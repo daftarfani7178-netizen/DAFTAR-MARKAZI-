@@ -4,6 +4,14 @@ function applyCentralTheme(id,mode){
  const root=document.documentElement;
  root.dataset.theme=mode;
  root.dataset.dmCentralTheme=mode;
+ if(id==='contracts'){
+  document.getElementById('officeTheme')?.remove();
+  if(!document.getElementById('dm-contract-pilot-notice')){
+   const notice=document.createElement('div');notice.id='dm-contract-pilot-notice';notice.className='no-print';notice.setAttribute('role','note');
+   notice.textContent='نسخه آزمایشی مستقل — داده‌های نمونه و تغییرات محلی؛ اتصال به پوشه مشترک و پیوست‌های سرور هنوز فعال نیست. برای اطلاعات واقعی از نسخه اصلی استفاده کنید.';
+   document.getElementById('app')?.before(notice);
+  }
+ }
  if(id==='checklists-asbuilt-shop'){
   const button=document.getElementById('btnTheme');
   if(button)button.remove();
@@ -28,7 +36,7 @@ function applyCentralTheme(id,mode){
  }
 }
 function centralThemeScript(id,mode){
- if(!['rebar','concrete','checklists-permit','checklists-asbuilt-shop','correspondence'].includes(id))throw Error('Unknown pilot');
+ if(!['rebar','concrete','checklists-permit','checklists-asbuilt-shop','correspondence','contracts'].includes(id))throw Error('Unknown pilot');
  if(!['light','dark'].includes(mode))throw Error('Unknown mode');
  return '('+applyCentralTheme.toString()+')('+JSON.stringify(id)+','+JSON.stringify(mode)+');';
 }

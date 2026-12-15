@@ -35,7 +35,7 @@ export function createPilotHost({workspace,getRoute,isObscured,notify,navigate})
   if(!api?.pilot){open.disabled=true;status.textContent='فقط در نسخه دسکتاپ قابل اجراست';}
   open.addEventListener('click',()=>{enabled.add(m.id);intro.hidden=true;close.hidden=false;status.textContent='در حال بارگذاری…';sync()});
   close.addEventListener('click',()=>{enabled.delete(m.id);hide();intro.hidden=false;close.hidden=true;status.textContent='ابزار پنهان شد؛ وضعیت جلسه حفظ می‌شود.'});
-  const limits=document.createElement('p');limits.textContent=m.id==='concrete'?'مسیر قدیمی AutoCAD غیرفعال است. متره دقیق انتخاب فعلی را فقط با شرایط امن و تأیید کاربر می‌خواند.':m.id==='correspondence'?'قالب‌های Word و Excel و سربرگ PDF/تصویر در کتابخانه قالب‌ها مدیریت می‌شوند؛ حذف فایل خارج از پوشه آزمایشی محدود است.':m.id==='rebar'?'نسخه کاندید ویندوز از ASAR بدون استخراج یا تغییر اجرا می‌شود؛ تطابق محاسبات و CSV/PDF باید آزموده شود.':'';
+  const limits=document.createElement('p');limits.textContent=m.id==='contracts'?'سامانه قرارداد فعلاً با داده نمونه و ذخیره محلی مستقل باز می‌شود. پوشه مشترک، همگام‌سازی و پیوست‌های سرور متصل نیستند.':m.id==='concrete'?'مسیر قدیمی AutoCAD غیرفعال است. متره دقیق انتخاب فعلی را فقط با شرایط امن و تأیید کاربر می‌خواند.':m.id==='correspondence'?'قالب‌های Word و Excel و سربرگ PDF/تصویر در کتابخانه قالب‌ها مدیریت می‌شوند؛ حذف فایل خارج از پوشه آزمایشی محدود است.':m.id==='rebar'?'نسخه کاندید ویندوز از ASAR بدون استخراج یا تغییر اجرا می‌شود؛ تطابق محاسبات و CSV/PDF باید آزموده شود.':'';
   limits.hidden=!limits.textContent;intro.append(h,p,limits,open);slot.append(intro);bar.append(title,status);
   if(isTakeoff(m.id)){
    const overview=document.createElement('button');

@@ -7,7 +7,7 @@ import registry from '../shared/pilot-registry.json' with {type:'json'};
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-test('one central theme for all five pilots, independent native attributes cannot select palette',()=>{
+test('one central theme for all registered pilots, independent native attributes cannot select palette',()=>{
  for(const {id} of registry)for(const mode of ['light','dark']){const css=theme.pilotTheme(id,mode);assert.ok(css.includes('color-scheme:'+mode+'!important'));assert.ok(!css.includes('[data-theme="light"]'));assert.doesNotThrow(()=>new Function(central.centralThemeScript(id,mode)))}
 });
 test('asbuilt grouped count and renderer script',()=>{

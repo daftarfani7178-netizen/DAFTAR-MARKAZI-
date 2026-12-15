@@ -1,0 +1,62 @@
+'use strict';
+// Screen-only adaptation of the existing Phase 4A contract renderer.
+const mapping='bg:bg panel:surface panel-2:sidebar ink:text ink-2:text muted:muted line:border line-2:border brand:accent-solid brand-2:accent brand-soft:accent-soft accent:warning accent-soft:warning-soft ok:success ok-soft:success-soft warn:warning warn-soft:warning-soft danger:danger danger-soft:danger-soft radius:radius-card radius-sm:radius shadow:shadow font:font rail:sidebar rail-hover:hover rail-current:accent-soft rail-ink:text rail-muted:muted outline:accent';
+const surface='background:var(--dm-surface)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;border-radius:var(--dm-radius-card)!important;box-shadow:none!important;';
+const field='background:var(--dm-surface)!important;color:var(--dm-text)!important;border:1px solid var(--dm-control-border)!important;border-radius:var(--dm-radius)!important;box-shadow:none!important;';
+const active='background:var(--dm-accent-soft)!important;color:var(--dm-accent)!important;border-color:var(--dm-accent)!important;box-shadow:none!important;';
+const primary='background:var(--dm-accent-solid)!important;color:var(--dm-accent-contrast)!important;border-color:var(--dm-accent-solid)!important;box-shadow:none!important;';
+const rules=[
+ ['#app','display:block!important;'],
+ ['.sidebar','width:auto!important;height:auto!important;position:static!important;display:flex!important;flex-direction:column!important;background:var(--dm-sidebar)!important;border:0!important;border-bottom:1px solid var(--dm-border)!important;padding:var(--dm-space-2) var(--dm-page-pad)!important;'],
+ ['.brand','min-height:0!important;padding:4px 0 8px!important;border:0!important;'],
+ ['.brand-logo','border-radius:var(--dm-radius)!important;'],
+ ['.nav','flex-direction:row!important;gap:4px!important;padding:8px 0!important;overflow-x:auto!important;border-color:var(--dm-border)!important;'],
+ ['button.nav-item','width:auto!important;flex:none!important;white-space:nowrap!important;min-height:var(--dm-control-height)!important;border:1px solid transparent!important;border-radius:var(--dm-radius)!important;box-shadow:none!important;'],
+ ['button.nav-item:not(.active):hover','background:var(--dm-hover)!important;color:var(--dm-text)!important;'],
+ ['button.nav-item.active',active],
+ ['.sidebar-foot','display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;padding:6px 0 0!important;border-color:var(--dm-border)!important;'],
+ ['.sidebar-foot .btn','width:auto!important;'],
+ ['.mini-stat','gap:10px!important;background:var(--dm-surface)!important;border:1px solid var(--dm-border)!important;border-radius:var(--dm-radius)!important;'],
+ ['.topbar','background:var(--dm-bg)!important;border-color:var(--dm-border)!important;padding:12px var(--dm-page-pad)!important;flex-wrap:wrap!important;'],
+ ['.topbar-title h1','font-size:var(--dm-fs-module)!important;'],
+ ['.topbar-title p,.brand-text span,.kpi .lbl,.kpi .hint','color:var(--dm-muted)!important;font-size:var(--dm-fs-sm)!important;'],
+ ['.view','max-width:none!important;padding:var(--dm-gap) var(--dm-page-pad) 40px!important;'],
+ ['.grid','gap:var(--dm-gap)!important;'],
+ ['.card,.kpi,.modal,.stepper,.sheet,.fsec,.ob-row,.scope-row,.type-row,.file-row,.net-url,.tbl-wrap',surface],
+ ['.card-h,.modal-h,.modal-f,.card-b','border-color:var(--dm-border)!important;'],
+ ['.card-h h2,.card-h h3,.modal-h h3','font-size:var(--dm-fs-section)!important;'],
+ ['.kpi .val','font-size:var(--dm-fs-kpi)!important;overflow-wrap:anywhere;'],
+ ['.input,.select,.textarea,.btn:not(.btn-primary):not(.btn-danger):not(.btn-ok),.chip',field],
+ ['.input,.select,.btn:not(.btn-xs):not(.btn-sm):not(.btn-icon)','min-height:var(--dm-control-height)!important;'],
+ ['.btn','border-radius:var(--dm-radius)!important;box-shadow:none!important;transform:none!important;'],
+ ['.btn-primary,.btn-primary:hover',primary],
+ ['.btn-danger','background:var(--dm-danger-soft)!important;color:var(--dm-danger)!important;border-color:var(--dm-danger)!important;'],
+ ['.btn-ok','background:var(--dm-success-soft)!important;color:var(--dm-success)!important;border-color:var(--dm-success)!important;'],
+ ['.input:disabled,.input[readonly],.select:disabled','background:var(--dm-sidebar)!important;color:var(--dm-muted)!important;'],
+ ['.input:focus,.select:focus,.textarea:focus','border-color:var(--dm-accent)!important;outline:2px solid var(--dm-accent)!important;outline-offset:1px!important;'],
+ ['.step.active,.chip.active,.chip.on,.scope-row.on,.ob-row.on',active],
+ ['.step .n','background:var(--dm-sidebar)!important;color:var(--dm-muted)!important;'],
+ ['.step.active .n',primary],
+ ['.step.done .n','background:var(--dm-success-soft)!important;color:var(--dm-success)!important;'],
+ ['.tab.active','color:var(--dm-accent)!important;border-color:var(--dm-accent)!important;'],
+ ['table.tbl th,table.grid-tbl th,table.tbl tfoot td,table.grid-tbl tfoot td,table.grid-tbl tr.grp td,table.grid-tbl td.calc,table.grid-tbl td.ro','background:var(--dm-sidebar)!important;color:var(--dm-text)!important;border-color:var(--dm-border)!important;'],
+ ['table.tbl td,table.grid-tbl td','border-color:var(--dm-border)!important;color:var(--dm-text)!important;'],
+ ['table.tbl tbody tr:hover td','background:var(--dm-hover)!important;'],
+ ['table.tbl tr.row-danger td','background:var(--dm-danger-soft)!important;'],
+ ['table.tbl tr.row-warn td','background:var(--dm-warning-soft)!important;'],
+ ['table.tbl tr.row-ok td','background:var(--dm-success-soft)!important;'],
+ ['table.grid-tbl input','color:var(--dm-text)!important;'],
+ ['table.grid-tbl input:focus','background:var(--dm-accent-soft)!important;box-shadow:inset 0 0 0 2px var(--dm-accent)!important;'],
+ ['.badge.st-draft','background:var(--dm-sidebar)!important;color:var(--dm-muted)!important;border-color:var(--dm-border)!important;'],
+ ['.badge.st-approved,.badge.b-ok,.save-state.ok,.alert.ok','background:var(--dm-success-soft)!important;color:var(--dm-success)!important;border-color:var(--dm-success)!important;'],
+ ['.badge.st-signed,.badge.b-warn,.alert.warn','background:var(--dm-warning-soft)!important;color:var(--dm-warning)!important;border-color:var(--dm-warning)!important;'],
+ ['.badge.st-canceled,.badge.b-danger,.save-state.err,.alert.critical','background:var(--dm-danger-soft)!important;color:var(--dm-danger)!important;border-color:var(--dm-danger)!important;'],
+ ['.badge.b-info,.alert.info','background:var(--dm-info-soft)!important;color:var(--dm-info)!important;border-color:var(--dm-info)!important;'],
+ ['.modal-overlay','background:var(--dm-overlay)!important;'],
+ ['.toast','background:var(--dm-surface)!important;color:var(--dm-text)!important;border:1px solid var(--dm-border)!important;box-shadow:var(--dm-shadow)!important;'],
+ ['.toast.ok','background:var(--dm-success-soft)!important;color:var(--dm-success)!important;'],
+ ['.toast.err','background:var(--dm-danger-soft)!important;color:var(--dm-danger)!important;'],
+ ['#dm-contract-pilot-notice','color:var(--dm-warning)!important;background:var(--dm-warning-soft)!important;border:1px solid var(--dm-border)!important;padding:8px var(--dm-page-pad)!important;font-size:var(--dm-fs-sm)!important;'],
+ ['.preview-doc,.cov-wrap,#print-host','--brand:#1f4e79!important;--brand-2:#2e6da4!important;--ink:#16233a!important;--ink-2:#3d4d66!important;--muted:#6f7f96!important;--line:#e2e8f1!important;color-scheme:light!important;']
+];
+module.exports={mapping,rules};

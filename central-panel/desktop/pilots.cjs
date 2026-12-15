@@ -81,7 +81,7 @@ function createPilots(win,options={}){
    if(source!==wc||!allowedDownload(module,download.getFilename())||!download.getURL().startsWith('blob:')){event.preventDefault();return}
    const name=download.getFilename(),ext=path.extname(name).slice(1).toLowerCase();
    try{
-    const target=dialog.showSaveDialogSync(win,{title:ext==='csv'?'ذخیره خروجی CSV':id==='checklists-permit'?'ذخیره خروجی اکسل':'ذخیره خروجی',defaultPath:path.join(app.getPath('downloads'),name),filters:[ext==='csv'?{name:'CSV',extensions:['csv']}:ext==='json'?{name:'پشتیبان JSON',extensions:['json']}:{name:'فایل اکسل',extensions:module.extensions.filter(x=>x!=='json')}]});
+    const target=dialog.showSaveDialogSync(win,{title:ext==='csv'?'ذخیره خروجی CSV':id==='checklists-permit'?'ذخیره خروجی اکسل':'ذخیره خروجی',defaultPath:path.join(app.getPath('downloads'),name),filters:[ext==='docx'?{name:'فایل Word',extensions:['docx']}:ext==='csv'?{name:'CSV',extensions:['csv']}:ext==='json'?{name:'پشتیبان JSON',extensions:['json']}:{name:'فایل اکسل',extensions:module.extensions.filter(x=>x!=='json'&&x!=='docx')}]});
     if(target){download.setSavePath(target);download.once('done',(_event,state)=>{if(state==='completed')void notifyOpen(target)})}else download.cancel();
    }catch{download.cancel();signal(id,'download-error')}
   };
