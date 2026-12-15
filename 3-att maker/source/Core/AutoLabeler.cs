@@ -35,6 +35,9 @@ namespace AttributeMakerApp.Core
             public int Stirrup;
             public int NoLength;
             public int NoSection;
+            public int ExcludedStirrup;
+            public int ExcludedLongitudinal;
+            public int AmbiguousCount;
             public List<string> Skips = new List<string>();
         }
 
@@ -93,6 +96,7 @@ namespace AttributeMakerApp.Core
                 }
             }
             stats.Callouts = callouts.Count;
+            var countOwners = CountOwners(items, callouts);
 
             // ۲) ساخت برچسب
             foreach (var c in callouts)
@@ -107,7 +111,7 @@ namespace AttributeMakerApp.Core
                 {
                     // در حالت عرضی فقط خاموت/سنجاقی
                     bool tie = c.HasSpacing || c.Legs > 0 || c.Suffix == "Ties";
-                    if (!tie) { stats.NoSection++; continue; }
+                    if (!tie) { stats.ExcludedLongitudinal++; continue; }
                     wantStirrup = true;
                 }
                 else if (mode == LabelMode.Longitudinal)
@@ -115,7 +119,7 @@ namespace AttributeMakerApp.Core
                     // در حالت طولی، خاموت‌ها خوانده نمی‌شوند (ولی میلگرد توزیعی مثل 14#20@100 بله)
                     if (c.IsStirrup)
                     {
-                        stats.NoLength++;
+                        stats.ExcludedStirrup++;
                         if (stats.Skips.Count < 40) stats.Skips.Add("stirrup-in-long: " + c.Raw);
                         continue;
                     }
@@ -143,7 +147,16 @@ namespace AttributeMakerApp.Core
 
                     int count = c.Count;
                     int nEq;
-                    if (FindNEquals(items, src, out nEq)) count = nEq;
+                    if (countOwners.TryGetValue(src, out nEq))
+                    {
+                        if (nEq <= 0)
+                        {
+                            stats.AmbiguousCount++;
+                            if (stats.Skips.Count < 40) stats.Skips.Add("ambiguous-N: " + c.Raw);
+                            continue;
+                        }
+                        count = nEq;
+                    }
 
                     double hook = s.HookTotalCm(s.LongBends, c.Diameter);
                     string shape = s.Shapes.Straight;
@@ -170,7 +183,16 @@ namespace AttributeMakerApp.Core
 
                     int count = c.Count;
                     int nEq;
-                    if (FindNEquals(items, src, out nEq)) count = nEq;
+                    if (countOwners.TryGetValue(src, out nEq))
+                    {
+                        if (nEq <= 0)
+                        {
+                            stats.AmbiguousCount++;
+                            if (stats.Skips.Count < 40) stats.Skips.Add("ambiguous-N: " + c.Raw);
+                            continue;
+                        }
+                        count = nEq;
+                    }
 
                     double total; string shape;
                     string code = string.IsNullOrWhiteSpace(stirrupCode) ? s.Shapes.Stirrup : stirrupCode.Trim();
@@ -237,7 +259,71 @@ namespace AttributeMakerApp.Core
             }
 
             stats.Made = plans.Count;
+            stats.Skipped = stats.Callouts - plans.Count;
             return plans;
+        }
+
+        // A standalone N= may belong to only one nearby callout. A tie,
+        // conflicting counts or multiple callouts in one text require review.
+        public static Dictionary<TextItem, int> CountOwners(List<TextItem> items, List<BarCallout> callouts)
+        {
+            var owners = new Dictionary<TextItem, int>();
+            var groups = new Dictionary<TextItem, int>();
+            foreach (var c in callouts)
+            {
+                if (c.Source == null) continue;
+                int count;
+                groups.TryGetValue(c.Source, out count);
+                groups[c.Source] = count + 1;
+            }
+            var explicitSources = new HashSet<TextItem>();
+            foreach (var g in groups)
+            {
+                int n;
+                if (TextParser.TryParseNEquals(g.Key.Raw, out n))
+                {
+                    owners[g.Key] = g.Value == 1 ? n : 0;
+                    explicitSources.Add(g.Key);
+                }
+            }
+            foreach (var note in items)
+            {
+                int n;
+                if (groups.ContainsKey(note) || !TextParser.TryParseNEquals(note.Raw, out n)) continue;
+                double best = double.MaxValue;
+                var candidates = new List<TextItem>();
+                foreach (var g in groups)
+                {
+                    var src = g.Key;
+                    if (!string.Equals(src.Layer, note.Layer, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(src.BlockName, note.BlockName, StringComparison.OrdinalIgnoreCase)) continue;
+                    double distance = src.Position.DistanceTo(note.Position);
+                    if (distance > 40 * Math.Max(src.Height, 0.5)) continue;
+                    candidates.Add(src);
+                    best = Math.Min(best, distance);
+                }
+                var near = new List<TextItem>();
+                foreach (var src in candidates)
+                    if (src.Position.DistanceTo(note.Position) <= best + 0.5 * Math.Max(0.5, Math.Max(src.Height, note.Height))) near.Add(src);
+                foreach (var src in near)
+                {
+                    if (explicitSources.Contains(src)) continue;
+                    int prev;
+                    bool conflict = owners.TryGetValue(src, out prev) && prev != n;
+                    owners[src] = near.Count == 1 && groups[src] == 1 && !conflict ? n : 0;
+                }
+            }
+            return owners;
+        }
+
+        public static void AttachBlockObstacles(List<LabelPlan> plans, Func<List<double[]>> read)
+        {
+            if (plans == null || plans.Count == 0) return;
+            var boxes = read();
+            if (boxes == null) return;
+            var obstacles = plans[0].Data.Obstacles;
+            if (obstacles == null) return;
+            foreach (var box in boxes) if (box != null && box.Length >= 4) obstacles.Add(box);
         }
 
         static LabelData MakeData(AmSettings s, TextItem src, BarCallout c, string length, string shape,

@@ -193,12 +193,14 @@
       if (!ev.target.closest('[data-ok]')) return;
       var qty = U.parseNum(q('#u-qty', m.root).value);
       if (qty <= 0) { UI.toast('مقدار مصرف را وارد کنید', 'err'); return; }
-      Store.upsert('usages', {
+      m.pendingUsageId = m.pendingUsageId || U.uid('us');
+      Store.upsert('usages', { id: m.pendingUsageId,
         date: U.jStr(q('#u-date', m.root).value), code: row.code, name: row.name,
         spec: row.spec, unit: row.unit, qty: qty,
         dest: q('#u-dest', m.root).value.trim(), note: q('#u-note', m.root).value.trim()
       });
-      UI.toast('مصرف ثبت شد', 'ok'); m.close(); refresh();
+      if (Store.saveState() === 'error') { UI.toast('مصرف ذخیره نشد؛ فرم باز است، دوباره تلاش کنید.', 'err'); return; }
+      UI.toast(Store.saveState() === 'saved' ? 'مصرف ذخیره شد' : 'مصرف در صف ذخیره است', 'ok'); m.close(); refresh();
     });
   }
 
@@ -682,12 +684,14 @@
       });
       var oid = q('#am-order', m.root).value;
       var ord = oid ? Store.byId('orders', oid) : null;
-      Store.upsert('arrivals', {
+      m.pendingArrivalId = m.pendingArrivalId || U.uid('ar');
+      Store.upsert('arrivals', { id: m.pendingArrivalId,
         date: U.jStr(q('#am-date', m.root).value), source: q('#am-src', m.root).value.trim(),
         refNo: q('#am-ref', m.root).value.trim(), items: items,
         orderId: oid || '', orderNo: ord ? ord.no : ''
       });
-      UI.toast('ورودی ثبت شد', 'ok'); m.close(); refresh();
+      if (Store.saveState() === 'error') { UI.toast('ورودی ذخیره نشد؛ فرم باز است، دوباره تلاش کنید.', 'err'); return; }
+      UI.toast(Store.saveState() === 'saved' ? 'ورودی ذخیره شد' : 'ورودی در صف ذخیره است', 'ok'); m.close(); refresh();
     });
   };
 
@@ -751,8 +755,8 @@
       if (!ev.target.closest('[data-ok]')) return;
       var o = UI.readForm(m.root);
       if (!o.name) { UI.toast('شرح متریال الزامی است', 'err'); return; }
-      if (id) Object.assign(m0, o); else o.id = U.uid('mt'), m0 = o;
-      Store.upsert('materials', m0); UI.toast('متریال ذخیره شد', 'ok'); m.close(); refresh();
+      if (m0.id) Object.assign(m0, o); else o.id = U.uid('mt'), m0 = o;
+      Store.upsert('materials', m0); if (Store.saveState() === 'error') { UI.toast('متریال ذخیره نشد؛ فرم باز است، دوباره تلاش کنید.', 'err'); return; } UI.toast(Store.saveState() === 'saved' ? 'متریال ذخیره شد' : 'متریال در صف ذخیره است', 'ok'); m.close(); refresh();
     });
   }
   P.newMaterial = function () { materialDialog(); };
@@ -834,7 +838,7 @@
         qa('[data-l]').forEach(function (i) {
           g.settings[i.getAttribute('data-l')] = i.value.split(/[،,]/).map(function (x) { return x.trim(); }).filter(Boolean);
         });
-        Store.save(true); UI.toast('تنظیمات ذخیره شد', 'ok');
+        Store.save(true); UI.toast(Store.saveState() === 'error' ? 'تنظیمات ذخیره نشد؛ دوباره تلاش کنید.' : Store.saveState() === 'saved' ? 'تنظیمات ذخیره شد' : 'تنظیمات در صف ذخیره است', Store.saveState() === 'error' ? 'err' : 'ok');
       });
     });
   };

@@ -861,7 +861,8 @@ namespace AttributeMakerApp.UI
             AutoLabeler.Stats st;
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Longitudinal,
                                           _settings.Label.AutoSize, 0, null,
-                                          _acad.AllBlockBoxes(), out st);
+                                          null, out st);
+            AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
             if (_forcedShape != null)
                 foreach (var p in plans) p.Data.Shape = _forcedShape;
@@ -874,9 +875,9 @@ namespace AttributeMakerApp.UI
             }
 
             Log.Write("labels: made=" + made + " failed=" + failed + " callouts=" + st.Callouts +
-                      " noL=" + st.NoLength + " noSec=" + st.NoSection);
-            string msg = string.Format("{0} برچسب ساخته شد، {1} فراخوان بدون طول، {2} مورد رد شد.",
-                                       made, st.NoLength, failed);
+                      " noL=" + st.NoLength + " noSec=" + st.NoSection + " excludedStirrup=" + st.ExcludedStirrup + " ambiguousN=" + st.AmbiguousCount);
+            string msg = string.Format("{0} برچسب ساخته شد؛ {1} بدون طول، {2} خاموت خارج از حالت طولی، {3} تعداد مبهم، {4} خطای درج.",
+                                       made, st.NoLength, st.ExcludedStirrup, st.AmbiguousCount, failed);
             Info(msg);
             if (made == 0)
                 MessageBox.Show("هیچ برچسبی ساخته نشد.\n\n" + items.Count + " متن خوانده شد، " +
@@ -1112,7 +1113,8 @@ namespace AttributeMakerApp.UI
             AutoLabeler.Stats st;
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Stirrup,
                                           _settings.Label.AutoSize, 0, code,
-                                          _acad.AllBlockBoxes(), out st);
+                                          null, out st);
+            AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
             int made = 0, failed = 0;
             foreach (var p in plans)
@@ -1122,8 +1124,8 @@ namespace AttributeMakerApp.UI
             }
 
             Log.Write("stirrups: made=" + made + " failed=" + failed + " noSec=" + st.NoSection);
-            Info(string.Format("{0} برچسب عرضی ساخته شد، {1} مورد بدون مقطع/طول رد شد، {2} خطا.",
-                               made, st.NoSection, failed));
+            Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع/طول، {2} طولی خارج از حالت عرضی، {3} تعداد مبهم، {4} خطای درج.",
+                               made, st.NoSection, st.ExcludedLongitudinal, st.AmbiguousCount, failed));
         }
 
         void PlToRebar()

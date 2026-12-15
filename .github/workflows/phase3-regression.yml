@@ -126,3 +126,5 @@ jobs:
         run: python central-panel/tests/standalone/test_coupler_com.py
       - name: Compile ATT Maker source (no AutoCAD required)
         run: dotnet build "3-att maker/source/AttributeMakerApp.csproj" -c Release
+      - name: ATT Maker label ownership and numeric audit
+        run: dotnet run --project central-panel/tests/standalone/att-audit/AttAudit.csproj -c Release

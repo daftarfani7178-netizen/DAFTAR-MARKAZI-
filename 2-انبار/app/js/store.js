@@ -146,9 +146,10 @@
     var localSaved = true;
     try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { localSaved = false; }
     if (!serverMode) { saveState = localSaved ? 'saved' : 'error'; notify(); return localSaved; }
+    saveState = 'saving'; notify();
     var doIt = function () {
       saveTimer = null;
-      if (!serverMode) { saveState = 'saved'; notify(); return; }
+      if (!serverMode) { saveState = localSaved ? 'saved' : 'error'; notify(); return; }
       if (saving) { saveAgain = true; return; }
       saving = true; saveState = 'saving'; notify();
       var body = U.clone(DB);
@@ -172,7 +173,7 @@
             return;
           }
           if (res && typeof res.rev === 'number') REV = res.rev;
-          saveState = r.ok ? 'saved' : 'error'; notify();
+          saveState = saveAgain || saveTimer ? 'saving' : (r.ok ? 'saved' : 'error'); notify();
         });
       }).catch(function () { saveState = 'error'; notify(); })
         .then(function () {

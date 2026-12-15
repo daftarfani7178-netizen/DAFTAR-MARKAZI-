@@ -71,14 +71,15 @@ namespace AttributeMakerApp
 
                 AutoLabeler.Stats stats;
                 var plans = AutoLabeler.Build(items, settings, mode, settings.Label.AutoSize, maxLabels, null,
-                                              acad.AllBlockBoxes(), out stats);
+                                              null, out stats);
+                AutoLabeler.AttachBlockObstacles(plans, acad.AllBlockBoxes);
 
                 int made = 0;
                 foreach (var p in plans)
                     if (acad.CreateLabel(p.Data, settings.AttributeBlock, settings.AttributeTemplate)) made++;
 
-                W(string.Format("mode={0} callouts={1} planned={2} made={3} long={4} stirrup={5} noL={6} noSec={7}",
-                    modeText, stats.Callouts, stats.Made, made, stats.Long, stats.Stirrup, stats.NoLength, stats.NoSection));
+                W(string.Format("mode={0} callouts={1} planned={2} made={3} long={4} stirrup={5} noL={6} noSec={7} excludedStirrup={8} excludedLong={9} ambiguousN={10}",
+                    modeText, stats.Callouts, stats.Made, made, stats.Long, stats.Stirrup, stats.NoLength, stats.NoSection, stats.ExcludedStirrup, stats.ExcludedLongitudinal, stats.AmbiguousCount));
 
                 int shown = 0;
                 foreach (var p in plans)
