@@ -2,7 +2,7 @@ import registry from '../../shared/pilot-registry.json';
 import {CHECKLIST_SECTIONS,isChecklist,TAKEOFF_GROUP,isTakeoff} from './registry.js';
 export const isPilot=id=>registry.some(m=>m.id===id);
 export function createPilotHost({workspace,getRoute,isObscured,notify,navigate}){
- const enabled=new Set(),hosts=new Map();let frame=0,request=0,disposed=false,entryToken=0,pendingEntry=null;
+ const enabled=new Set(),hosts=new Map();let frame=0,request=0,disposed=false,entryToken=0,pendingEntry=null,pendingRetry=null;
  const api=window.centralPanel;
  function hide(){request++;if(api?.pilot)api.pilot(null).catch(()=>{})}
  function sync(){
@@ -11,13 +11,14 @@ export function createPilotHost({workspace,getRoute,isObscured,notify,navigate})
    const id=getRoute(),host=hosts.get(id),token=++request;
    if(!api?.pilot||!enabled.has(id)||!host||isObscured()){hide();return}
    const r=host.slot.getBoundingClientRect();
-   const intent=pendingEntry?.id===id?pendingEntry:null;const payload={id,theme:document.documentElement.dataset.theme,rect:{x:r.x,y:r.y,width:r.width,height:r.height},...(intent?{entry:intent.entry,entryToken:intent.token}:{})};
+   const intent=pendingEntry?.id===id?pendingEntry:null,retry=pendingRetry===id;const payload={id,theme:document.documentElement.dataset.theme,rect:{x:r.x,y:r.y,width:r.width,height:r.height},...(retry?{retry:true}:{}),...(intent?{entry:intent.entry,entryToken:intent.token}:{})};
    try{
     const result=await api.pilot(payload);
     if(token!==request||getRoute()!==id)return;
-    if(result.status==='ready'){host.status.textContent=result.entryBlocked?'ابتدا پنجره فرعی باز را ببندید و دوباره کتابخانه را انتخاب کنید.':'نسخه آزمایشی · داده مستقل از برنامه اصلی';if(intent&&pendingEntry===intent)pendingEntry=null}
-    else if(result.status==='failed'||result.status==='rejected'){if(intent&&pendingEntry===intent)pendingEntry=null;host.status.textContent='بارگذاری انجام نشد؛ نسخه مرجع یا محیط اجرا را بررسی کنید.';}
-   }catch{if(token===request)host.status.textContent='ارتباط با میزبان داخلی برقرار نشد.'}
+    if(retry&&pendingRetry===id)pendingRetry=null;
+    if(result.status==='ready'){host.retry.hidden=true;host.status.textContent=result.entryBlocked?'ابتدا پنجره فرعی باز را ببندید و دوباره کتابخانه را انتخاب کنید.':'نسخه آزمایشی · داده مستقل از برنامه اصلی';if(intent&&pendingEntry===intent)pendingEntry=null}
+    else if(result.status==='failed'||result.status==='rejected'){if(intent&&pendingEntry===intent)pendingEntry=null;host.retry.hidden=id==='checklists-permit';host.status.textContent='بارگذاری انجام نشد؛ نسخه مرجع یا محیط اجرا را بررسی کنید.';}
+   }catch{if(token===request){if(retry&&pendingRetry===id)pendingRetry=null;host.retry.hidden=id==='checklists-permit';host.status.textContent='ارتباط با میزبان داخلی برقرار نشد.'}}
   });
  }
  function create(m){
@@ -42,7 +43,7 @@ export function createPilotHost({workspace,getRoute,isObscured,notify,navigate})
    overview.dataset.takeoffOverview='';
    overview.addEventListener('click',()=>navigate(TAKEOFF_GROUP.id));bar.append(overview)
   }
-  bar.append(close);
+  const retryButton=document.createElement('button');retryButton.type='button';retryButton.className='dm-button';retryButton.hidden=true;retryButton.textContent='باز کردن دوباره ابزار';retryButton.addEventListener('click',()=>{if(m.id==='checklists-permit'||!window.confirm('فقط همین ابزار دوباره باز می‌شود. اطلاعات ذخیره‌شده حفظ می‌شوند؛ داده‌های ذخیره‌نشده ممکن است قابل بازیابی نباشند. ادامه؟'))return;pendingRetry=m.id;enabled.add(m.id);status.textContent='در حال بازیابی ابزار…';retryButton.hidden=true;sync()});bar.append(close,retryButton);
   if(isChecklist(m.id)){
    const sections=document.createElement('nav');sections.className='pilot-sections';sections.setAttribute('aria-label','بخش‌های چک لیست و پرمیت');
    for(const section of CHECKLIST_SECTIONS){
@@ -52,12 +53,12 @@ export function createPilotHost({workspace,getRoute,isObscured,notify,navigate})
    }
    bar.append(sections)
   }
-  page.append(bar,slot);hosts.set(m.id,{slot,status,open});observer.observe(slot);
+  page.append(bar,slot);hosts.set(m.id,{slot,status,open,retry:retryButton});observer.observe(slot);
   if((isTakeoff(m.id)||m.id==='correspondence')&&api?.pilot)open.click();
   return page
  }
  const observer=new ResizeObserver(sync);observer.observe(workspace);window.addEventListener('resize',sync);
- const unsubscribe=api?.onPilotStatus?.(({id,status})=>{const host=hosts.get(id);if(!host)return;if(status==='failed')host.status.textContent='خطا در اجرای نسخه آزمایشی؛ برنامه را ببندید و دوباره باز کنید.';if(status==='download-error')notify('ذخیره خروجی انجام نشد.')});
+ const unsubscribe=api?.onPilotStatus?.(({id,status})=>{const host=hosts.get(id);if(!host)return;if(status==='failed'){host.retry.hidden=id==='checklists-permit';host.status.textContent=id==='checklists-permit'?'خطا در اجرای نسخه آزمایشی؛ برنامه را ببندید و دوباره باز کنید.':'خطا در اجرای ابزار؛ می‌توانید فقط همین ابزار را دوباره باز کنید.';}if(status==='download-error')notify('ذخیره خروجی انجام نشد.')});
  function openEntry(id,entry='home'){const host=hosts.get(id);if(getRoute()!==id||!api?.pilot||!host)return;pendingEntry={id,entry,token:++entryToken};if(!enabled.has(id)&&(isTakeoff(id)||id==='correspondence'||entry==='resume'))host.open.click();sync()}
  function openLibrary(){openEntry('rebar','library')}
  return {create,sync,hide,openLibrary,openEntry,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',sync);unsubscribe?.();hide()}};

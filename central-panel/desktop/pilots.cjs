@@ -54,9 +54,10 @@ function createPilots(win,options={}){
  function hideViews(){for(const item of entries.values())if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}
  function hide(){sequence++;cadEpoch++;if(active!==null||requestedId!==null||!totalCad.engaged)exactCad.cancel();requestedId=null;active=null;hideViews()}
  function signal(id,status){if(!disposed&&!win.isDestroyed())win.webContents.send('panel:pilot-status',{id,status})}
- async function init(id){
+ function releaseItem(id,item){item.handlers?.dispose?.();item.detach?.();win.contentView.removeChildView(item.view);if(!item.view.webContents.isDestroyed())item.view.webContents.close();entries.delete(id);if(active===id)active=null}
+ async function init(id,retry=false){
   const module=lookup(id);if(!module)throw Error('Unknown pilot');
-  const existing=entries.get(id);if(existing)return existing;
+  const existing=entries.get(id);if(existing){if(retry&&id!=='checklists-permit'&&(existing.failed||existing.view.webContents.isDestroyed()))releaseItem(id,existing);else return existing}
   const file=path.join(repoRoot,module.path),entry=pathToFileURL(file).href;
   const ses=session.fromPartition(module.partition);
   const resources=(module.resources||[]).map(p=>pathToFileURL(path.join(repoRoot,p)).href);
@@ -147,7 +148,7 @@ function createPilots(win,options={}){
   const bounds=safeBounds(payload.rect,win.getContentBounds());
   if(!bounds){hide();return {status:'hidden'};}
   try{
-   const item=await init(id);await item.ready;await syncTheme(item,payload.theme);
+   const item=await init(id,payload.retry===true);await item.ready;if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};await syncTheme(item,payload.theme);
    if(disposed||ticket!==sequence)return {status:'stale'};
    if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};
    let entryBlocked=false;
@@ -173,7 +174,7 @@ function createPilots(win,options={}){
    if(active!==id){item.view.setVisible(true);active=id;}
    return {status:'ready',...(entryBlocked?{entryBlocked:true}:{})};
   }catch{
-   if(ticket===sequence&&!disposed)signal(id,'failed');
+   if(ticket===sequence&&!disposed){const item=entries.get(id);if(item){item.failed=true;if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}signal(id,'failed')}
    return {status:'failed'};
   }
  }

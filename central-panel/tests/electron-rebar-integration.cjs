@@ -658,6 +658,10 @@ async function verifyTakeoffShell(win,host){
   console.log('INTEGRATION_STAGE correspondence Office-first UI, archive, AI workspace and themes PASS');
   console.log('Real font Office export PASS '+JSON.stringify({font:chosen,correspondenceXlsx:previewXlsx.length,word:fs.statSync(wordFile).size,pdf:fs.statSync(pdfFile).size}));
   console.log('Real Electron integration PASS '+JSON.stringify({verified:report.verified,actualXlsxBytes:xlsx.length,pdfPreview:true,pilotStartup:5}));
+  // Simulate a failed correspondence renderer; retry recreates only that view and preserves archive files.
+  const beforeRecovery=(await call('archiveList')).map(x=>x.id);const oldUrl=correspondent.getURL(),retryPayload={id:'correspondence',rect:{x:0,y:0,width:1400,height:860},theme:'dark'};
+  correspondent.emit('render-process-gone',{}, {reason:'crashed'});assert.equal((await pilots.update(retryPayload)).status,'failed');
+  assert.equal((await pilots.update({...retryPayload,retry:true})).status,'ready');const recoveredView=webContents.getAllWebContents().find(c=>c!==correspondent&&!c.isDestroyed()&&c.getURL()===oldUrl);assert.ok(recoveredView);assert.deepEqual((await recoveredView.executeJavaScript('window.api.archiveList()')).map(x=>x.id),beforeRecovery);console.log('INTEGRATION_STAGE isolated failed pilot retry PASS');
   const previousWindow=win;win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{preload:path.resolve(__dirname,'../desktop/preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true}});pilots.dispose();previousWindow.destroy();pilots=createPilots(win);await verifyTakeoffShell(win,pilots);
   clearTimeout(watchdog);pilots.dispose();win.destroy();app.exit(0);
  }catch(e){console.error(e);clearTimeout(watchdog);try{pilots?.dispose()}catch{}if(win&&!win.isDestroyed())win.destroy();app.exit(1)}
