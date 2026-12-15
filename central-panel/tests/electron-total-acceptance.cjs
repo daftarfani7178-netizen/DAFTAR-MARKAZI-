@@ -20,12 +20,15 @@ function checkRaster(file,pages){
 app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('did-finish-load',async()=>{try{
  await sleep(650);
  let release,settled=false,previewCalls=0,settleCalls=0,disconnect=false,verified=0,tokenCount=0;
+ let areaMode=false;const areaSource={kind:'cad',mode:'area',documentId:'A'.repeat(64),drawing:'QA.dwg',selection:'a'.repeat(64),handles:['AC'],parts:[{handle:'AC',type:'HATCH',area:20}],unit:'m²',value:20};
  const source={kind:'cad',mode:'length',documentId:'A'.repeat(64),drawing:'QA.dwg',selection:'a'.repeat(64),handles:['AB'],parts:[{handle:'AB',type:'LINE',length:5}],unit:'m',value:5};
  ipcMain.removeHandler('panel:total-cad');
  ipcMain.handle('panel:total-cad',(_e,r)=>{
-  if(r.op==='preview'){assert.ok(r.types.includes('HATCH')&&r.types.includes('LINE'));previewCalls++;if(previewCalls===1)return new Promise(resolve=>release=()=>{settled=true;resolve({status:'preview',token:'1'.repeat(32),source})});if(disconnect)return {status:'error',code:'NOT_CONNECTED'};return {status:'preview',token:String(++tokenCount+1).repeat(32),source}}
+  if(r.op==='preview'&&r.mode==='area'){areaMode=true;return {status:'preview',token:'f'.repeat(32),source:areaSource}}
+  if(r.op==='preview'){areaMode=false;assert.ok(r.types.includes('HATCH')&&r.types.includes('LINE'));previewCalls++;if(previewCalls===1)return new Promise(resolve=>release=()=>{settled=true;resolve({status:'preview',token:'1'.repeat(32),source})});if(disconnect)return {status:'error',code:'NOT_CONNECTED'};return {status:'preview',token:String(++tokenCount+1).repeat(32),source}}
   if(r.op==='cancel')return {status:settled?'cancelled':'cancelling'};
   if(r.op==='settle'){settleCalls++;return new Promise(resolve=>{const t=setInterval(()=>{if(settled){clearInterval(t);resolve({status:'cancelled'})}},10)})}
+  if(r.op==='verify'&&areaMode)return {status:'ready',source:areaSource};
   if(r.op==='verify'){verified++;return disconnect?{status:'error',code:'READ_FAILED'}:{status:'ready',source}}
   throw Error('Unexpected CAD request');
  });
@@ -84,6 +87,16 @@ app.once('browser-window-created',(_,win)=>{const wc=win.webContents;wc.once('di
  await js("document.querySelector('.total-type-stack').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-inputs.png'),(await wc.capturePage()).toPNG());await js("document.getElementById('theme').click();void 0");await sleep(150);fs.writeFileSync(path.join(out,'total-sidebar-other-theme.png'),(await wc.capturePage()).toPNG());
  await js("document.querySelector('.total-analysis').scrollIntoView({block:'start'});void 0");await sleep(100);fs.writeFileSync(path.join(out,'total-charts.png'),(await wc.capturePage()).toPNG());
  await click('ثبت در احجام متره');await click('کتابخانه و احجام');await click('پیش‌نمایش گزارش');assert.ok(await js("document.querySelector('.total-print').textContent.includes('بلوک ۳۰ سانتی‌متر')"));assert.ok(await js("document.querySelector('.total-print').textContent.includes('0.3 m')"));
+ await js("document.getElementById('shell-back').click();void 0");await sleep(100);await js("document.getElementById('shell-back').click();void 0");await sleep(100);
+ await set('.dt-search','دیوار نامنظم');await js("document.querySelector('.dt-calculator-card').click();void 0");await sleep(100);await setLocation('AREA QA');
+ for(const [k,v] of Object.entries({area:'25',deduct:'3.6',thickness:'.2'}))await set('[data-cad-target="'+k+'"] input',v);
+ const areaPick=async()=>{await js("document.querySelector('[data-cad-target=area] .total-auto-measure').click();void 0");await sleep(100);assert.ok(await js("document.querySelector('dialog .dm-overlay-actions button:last-child').disabled"))};
+ const areaValue=key=>js("document.querySelector('[data-cad-target="+key+"] input').value");
+ await areaPick();await set('[data-cad-area-basis] select','gross');assert.ok(await js("document.querySelector('.total-cad-area-preview').textContent.includes('۱۶٫۴')"));fs.writeFileSync(path.join(out,'area-gross.png'),(await wc.capturePage()).toPNG());await click('انصراف');assert.equal(await areaValue('area'),'25');assert.equal(await areaValue('deduct'),'3.6');
+ await areaPick();await set('[data-cad-area-basis] select','gross');await click('تأیید');assert.equal(await areaValue('area'),'20');assert.equal(await areaValue('deduct'),'3.6');
+ await areaPick();await set('[data-cad-area-basis] select','net');assert.ok(await js("document.querySelector('.total-cad-area-preview').textContent.includes('۲۰')"));fs.writeFileSync(path.join(out,'area-net.png'),(await wc.capturePage()).toPNG());await click('تأیید');assert.equal(await areaValue('deduct'),'0');assert.ok(await js("document.querySelector('.total-live-results').textContent.includes('سطح برداشت خالص')"));
+ await areaPick();await set('[data-cad-area-basis] select','gross');await js("document.querySelector('[data-restore-covered]').click();void 0");await click('تأیید');assert.equal(await areaValue('deduct'),'3.6');
+ console.log('TOTAL_AREA_BASIS_UI_PASS');
  console.log('TOTAL_ACCEPTANCE_FIX_PASS',JSON.stringify({singlePages:1,multiplePages:pages,previewCalls,verified,settleCalls,simulatedCad:true}));clearTimeout(watchdog);win.close();
  }catch(e){console.error(e);app.exit(1)}})});
 require('../desktop/main.cjs');

@@ -202,7 +202,7 @@ export function previewCadArea(raw,target,s,choice){
  }
  const old=deductionAmounts(d);
  if(basis==='net'){
-  if(old.total>0||d.scopedCuts.length)covered={direct:d.inputs.deduct,cuts:cleanCuts(d.scopedCuts)};
+  if(old.total>0||d.scopedCuts.length){if(previous)throw Error('سابقه کسورات قبلی و کسورات تازه هر دو وجود دارند؛ ابتدا برداشت ناخالص و کسورات را بررسی کنید تا سابقه قبلی از بین نرود');covered={direct:d.inputs.deduct,cuts:cleanCuts(d.scopedCuts)};}
   d.inputs.deduct='0';d.scopedCuts=[];delete d.formulas.deduct;d.sources=d.sources.filter(x=>x.target!=='deduct');
  }
  const applied=deductionAmounts(d),net=s.value-applied.per;
