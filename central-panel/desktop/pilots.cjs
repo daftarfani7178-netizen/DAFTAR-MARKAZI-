@@ -184,7 +184,15 @@ function createPilots(win,options={}){
   }
  }
  function dispose(){ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ async function contractLeave(){
+  const wc=entries.get('contracts')?.view.webContents;if(!wc||wc.isDestroyed())return true;
+  if(!await wc.executeJavaScript('Boolean(window.dmContractDirty?.())'))return true;
+  const {response}=await dialog.showMessageBox(win,{type:'warning',title:'قرارداد',message:'تغییرات ذخیره نشده',buttons:['ماندن','ذخیره پیش‌نویس','خروج بدون ذخیره'],defaultId:0,cancelId:0,noLink:true});
+  if(response===0)return false;if(response===1&&!await wc.executeJavaScript('window.dmContractSaveDraft?.()'))return false;
+  if(response===2)await wc.executeJavaScript('window.dmContractDiscard?.()');return true;
+ }
  async function back(id,entry){
+  if(id==='contracts'&&entry==='leave')return !(await contractLeave());
   if(!active||active!==id||!['correspondence','rebar','concrete','contracts'].includes(id))return false;
   const wc=entries.get(id)?.view.webContents;
   if(!wc||wc.isDestroyed())return false;
@@ -193,7 +201,7 @@ function createPilots(win,options={}){
     "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";
   return !!await wc.executeJavaScript(code);
  }
- return {update,hide,dispose,refreshFonts,back,
+ return {update,hide,dispose,refreshFonts,back,contractLeave,
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
   totalCadVerify:(token,handles)=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token,handles),
   totalCadCancel:()=>totalCad.cancel(),totalCadSettle:()=>totalCad.settle()

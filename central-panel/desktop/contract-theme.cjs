@@ -83,6 +83,15 @@ const rules=[
  ['.dm-cf-list','border:1px solid var(--dm-border);border-radius:var(--dm-radius);overflow:auto;'],
  ['.dm-cf-list td:last-child','white-space:nowrap;'],
  ['.dm-cf-list td .btn','margin-inline-end:4px;'],
+ ['#page-sub','display:none!important;'],
+ ['.topbar-title,.topbar-actions,.card-h>* , .field,.dm-cf-header>*','min-width:0;max-width:100%;overflow-wrap:anywhere;'],
+ ['.topbar-actions,.card-h,.modal-f','flex-wrap:wrap!important;'],
+ ['.input,.select,.textarea','max-width:100%!important;min-width:0!important;box-sizing:border-box!important;'],
+ ['.btn,.dm-cf-list td:last-child','white-space:normal!important;overflow-wrap:anywhere;max-width:100%;'],
+ ['.dm-contract-leave-actions','display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;'],
+ ['#dm-contract-leave','width:max-content;max-width:calc(100% - 32px);'],
+ ['.dm-cf-controls .btn','max-width:100%;overflow-wrap:anywhere;'],
+ ['.kpi .hint','overflow-wrap:anywhere;'],
  ['.preview-doc,.cov-wrap,#print-host','--brand:#1f4e79!important;--brand-2:#2e6da4!important;--ink:#16233a!important;--ink-2:#3d4d66!important;--muted:#6f7f96!important;--line:#e2e8f1!important;color-scheme:light!important;']
 ];
 module.exports={mapping,rules};

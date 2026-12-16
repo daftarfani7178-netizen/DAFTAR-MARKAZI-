@@ -90,6 +90,18 @@ function createGrid(){
   return validateSheet(b);
  }
  function paste(s,r,c,raw){const a=matrix(raw);if(!Number.isInteger(r)||!Number.isInteger(c)||r<0||c<0||r+a.length>R||c+a[0].length>C)throw Error('محدوده خارج از جدول');const b=validateSheet(s);for(const m of b.merges)if(!(m[2]<r||m[0]>=r+a.length||m[3]<c||m[1]>=c+a[0].length))throw Error('ابتدا ادغام محدوده مقصد را باز کنید');const w=Math.max(b.cells[0].length,c+a[0].length),h=Math.max(b.cells.length,r+a.length);while(b.cells.length<h)b.cells.push([]);for(const row of b.cells)while(row.length<w)row.push('');a.forEach((row,i)=>row.forEach((v,j)=>b.cells[r+i][c+j]=v));return validateSheet(b)}
+ // Predict the exact import type, without interpreting text as a formula.
+ function cadCellType(raw,style={},mode='keep'){
+  const v=norm(raw).trim(),id=/^[+-]?0\d+(?:\.\d+)?$/.test(v)||(/^[+-]?\d+$/.test(v)&&v.replace(/^[+-]/,'').length>15);
+  let convertible=false;if(v&&!v.startsWith('='))try{num(v);convertible=true}catch{}
+  const safe=convertible&&v.replace(/[^\d]/g,'').length<=15;
+  let patch={};
+  if(mode==='text'||raw.startsWith('=')||id&&mode!=='cell-number')patch={format:'text',numeric:false};
+  else if((mode==='numeric'||mode==='cell-number')&&v)patch=safe?{format:'general',numeric:true}:{format:'text',numeric:false};
+  const next={...style,...patch};
+  const numeric=convertible&&next.format!=='text'&&(next.numeric===true||/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)&&v.length<=15);
+  return {patch,numeric,convertible:safe,identifier:id,warning:convertible&&!numeric&&!id&&mode!=='text'};
+ }
  function evaluate(s){const cache=new Map(),ranges=new Map(),visiting=new Set();let rangeSize=0,budget=0;const err=m=>{throw Error(m)},frames=[];
  // Cached values save physical work, not logical evaluation budget or dependency depth.
  const noteDepth=n=>{if(visiting.size+n>200)err('#LIMIT!');const f=frames.at(-1);if(f)f.depth=Math.max(f.depth,visiting.size+n-f.base)};
@@ -232,6 +244,6 @@ function createGrid(){
   right=Math.min(w-1,Math.max(right,s.freezeCols-1));bottom=Math.min(h-1,Math.max(bottom,s.freezeRows-1));
   return validateSheet({...s,importedTable:true,cells:s.cells.slice(0,bottom+1).map(row=>row.slice(0,right+1))});
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,mergePlan,toggleMerge,paste,evaluate,summary,num,normalizeFormula,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry,hasWorkingData,cadImportOrigin};
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,mergePlan,toggleMerge,paste,evaluate,summary,num,cadCellType,normalizeFormula,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry,hasWorkingData,cadImportOrigin};
 }
 module.exports={createGrid};
