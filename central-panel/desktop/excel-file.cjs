@@ -10,7 +10,7 @@ function excelParts(bytes){
   throw Error('ورود فایل Excel دارای ماکرو یا شیء اجرایی پشتیبانی نمی‌شود.');
  return Object.fromEntries(entries.filter(e=>/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|styles\.xml|sharedStrings\.xml|worksheets\/[\w.-]+\.xml|theme\/theme\d+\.xml)$/.test(e.name)).map(e=>[e.name,e.data.toString('utf8')]));
 }
-function readExcelFile(parts,g,Parser=DOMParser){
+function readExcelFile(parts,g,Parser=DOMParser,{cachedOnly=false}={}){
  const parser=new Parser(),get=name=>{const xml=parts[name];if(typeof xml!=='string'||/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('ساختار XML فایل Excel نامعتبر است');const d=parser.parseFromString(xml,'application/xml');if(d.doctype||d.getElementsByTagName('parsererror').length)throw Error('فایل Excel قابل خواندن نیست');return d};
  const all=(p,n)=>Array.from(p?.getElementsByTagNameNS('*',n)||[]),children=p=>Array.from(p?.childNodes||[]).filter(e=>e.nodeType===1),child=(p,n)=>children(p).find(e=>e.localName===n),a=(p,n)=>p?.getAttribute(n),txt=p=>all(p,'t').map(e=>e.textContent).join('');
  const wb=get('xl/workbook.xml'),rels=get('xl/_rels/workbook.xml.rels'),relations=new Map(all(rels,'Relationship').map(e=>[a(e,'Id'),e]));
@@ -37,14 +37,20 @@ function readExcelFile(parts,g,Parser=DOMParser){
  for(const source of sourceSheets){
   const id=Array.from(source.attributes).find(e=>e.localName==='id')?.value,rel=relations.get(id),target=a(rel,'Target');if(!target||a(rel,'TargetMode')==='External')throw Error('مسیر شیت Excel نامعتبر');
   const name=target.startsWith('/')?target.slice(1):'xl/'+target;if(!/^xl\/worksheets\/[\w.-]+\.xml$/.test(name)||!parts[name])throw Error('مسیر شیت Excel پشتیبانی نمی‌شود.');
-  const d=get(name),data=new Map(),merges=[],cellStyles={},widths={},heights={},formulas=[],sharedFormulas=new Map();let maxR=0,maxC=0,warnings=0;
+  const d=get(name),data=new Map(),merges=[],cellStyles={},widths={},heights={},formulas=[],sharedFormulas=new Map();let maxR=0,maxC=0,warnings=0,cachedFormulaCount=0;
   for(const c of all(d,'c')){
    const ref=a(c,'r');let pos;try{pos=g.pos(ref)}catch{throw Error('ابعاد شیت '+a(source,'name')+' بیش از ظرفیت برنامه است.')}
    const [r,col]=pos,k=r+','+col;if(data.has(k))throw Error('سلول Excel تکراری');
    const type=a(c,'t'),value=child(c,'v')?.textContent,formula=child(c,'f'),st=style(Number(a(c,'s')||0));let text='';
    if(type==='s'){const i=Number(value);if(!Number.isInteger(i)||i<0||i>=shared.length)throw Error('رشته اشتراکی نامعتبر');text=shared[i]}else if(type==='inlineStr')text=txt(c);else if(type==='b')text=value==='1'?'TRUE':'FALSE';else text=value??'';
    if((!type||type==='n')&&text!==''&&Number.isFinite(Number(text))){st.numeric=true;text=String(Number(text))}else if(/^\s*[=+\-\d]/.test(text))st.format='text';
-   if(formula){const fs=formula.textContent,kind=a(formula,'t'),si=a(formula,'si');if(kind==='shared'&&fs)sharedFormulas.set(si,{fs,r,col});formulas.push({r,col,k,formula:fs,kind,si,cached:text})}
+   if(formula&&cachedOnly){
+    // Warehouse import accepts only a stored numeric result, never evaluates a formula.
+    // Shared formula followers may have an empty <f/> but must have their own cache.
+    if((type&&type!=='n')||value==null||!String(value).trim()||!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(String(value).trim())||!Number.isFinite(Number(value)))throw Error('نتیجه ذخیره‌شده فرمول در '+a(source,'name')+'!'+ref+' معتبر نیست؛ در Excel محاسبه مجدد و ذخیره کنید.');
+    cachedFormulaCount++;
+   }
+   if(formula&&!cachedOnly){const fs=formula.textContent,kind=a(formula,'t'),si=a(formula,'si');if(kind==='shared'&&fs)sharedFormulas.set(si,{fs,r,col});formulas.push({r,col,k,formula:fs,kind,si,cached:text})}
    data.set(k,text);if(Object.keys(st).length)cellStyles[k]=st;maxR=Math.max(maxR,r);maxC=Math.max(maxC,col);
   }
   for(const m of all(d,'mergeCell')){const [x,y]=String(a(m,'ref')).split(':').map(g.pos);merges.push([...x,...y]);maxR=Math.max(maxR,y[0]);maxC=Math.max(maxC,y[1])}
@@ -57,7 +63,7 @@ function readExcelFile(parts,g,Parser=DOMParser){
   }
   const sh=g.validateSheet({...g.sheet(a(source,'name')),cells,merges,styles:cellStyles,widths,heights,rtl:a(all(d,'sheetView')[0],'rightToLeft')==='1'});
   if(all(d,'drawing').length)warnings++;
-  sheets.push({sheet:sh,warnings,hasDrawing:all(d,'drawing').length>0});
+  sheets.push({sheet:sh,warnings,hasDrawing:all(d,'drawing').length>0,...(cachedOnly?{cachedFormulaCount}:{})});
  }
  return sheets;
 }

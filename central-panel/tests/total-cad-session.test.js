@@ -28,3 +28,9 @@ test('AutoMetre-style subset is calculated only after complete original selectio
  const p=await s.preview({mode:'length'});const v=await s.verify(p.token,['AC']);assert.equal(v.status,'ready');assert.equal(v.source.value,7);assert.deepEqual(v.source.handles,['AC']);assert.deepEqual(calls[1].selected.handles,['AB','AC']);
  const q=await s.preview({mode:'length'});assert.equal((await s.verify(q.token,['FF'])).code,'INVALID_REQUEST');assert.equal((await s.verify(q.token,['AB'])).code,'STALE_SELECTION');
 });
+
+test('ambiguous empty native selection does not fabricate cancellation or a commit token; next pick works',async()=>{
+ let calls=0;const s=createTotalCadSession({read:async()=>++calls===1?{status:'empty'}:raw,cancel(){}});
+ const r=await s.preview({mode:'length'});assert.deepEqual(r,{status:'empty'});assert.equal(s.engaged,false);
+ assert.equal((await s.verify('old')).code,'STALE_SELECTION');assert.equal((await s.preview({mode:'length'})).status,'preview');
+});

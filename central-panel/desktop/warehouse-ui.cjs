@@ -61,6 +61,7 @@ function installWarehouse(pickLocation,createBalance,createImport){
    try{
     if(!parsed||!d.open||!window.dmWarehouseSaved())throw Error('ابتدا وضعیت ذخیره را بررسی کنید');
     if(kind==='arrivals'&&!U.jParse(date.value))throw Error('تاریخ معتبر وارد کنید');
+    if(parsed.cachedFormulaCount&&!confirm('مقادیر ذخیره‌شده فرمول‌ها بدون محاسبه مجدد وارد شوند؟ صحت و تازگی آن‌ها را در Excel بررسی کنید.'))return;
     const db=store.get(),before=JSON.parse(JSON.stringify(db)),next=importer.prepare(db,kind,parsed.rows,{date:U.jStr(date.value),orderId:order.value,hash:parsed.hash,fileName:parsed.fileName},()=>crypto.randomUUID());
     for(const k of Object.keys(db))delete db[k];Object.assign(db,next);
     if(!store.save(true)){for(const k of Object.keys(db))delete db[k];Object.assign(db,before);throw Error('ذخیره ناموفق؛ داده ثبت نشد')}
@@ -75,7 +76,7 @@ function installWarehouse(pickLocation,createBalance,createImport){
     const keys=kind==='materials'?['code','name','spec','unit','category']:['code','name','spec','unit','qty'],labels={code:'کد',name:'شرح',spec:'مشخصات',unit:'واحد',category:'گروه',qty:'مقدار'};
     const table=el('table',undefined,'tbl tbl-compact'),head=table.createTHead().insertRow();for(const k of keys)head.append(el('th',labels[k]));
     const body=table.createTBody();for(const r of parsed.rows){const tr=body.insertRow();for(const k of keys)tr.insertCell().textContent=String(r[k]??'')}
-    preview.append(table);status.textContent=U.toFa(parsed.rows.length)+' ردیف';apply.disabled=false;
+    preview.append(table);status.textContent=U.toFa(parsed.rows.length)+' ردیف'+(parsed.cachedFormulaCount?' · '+U.toFa(parsed.cachedFormulaCount)+' نتیجه ذخیره‌شده فرمول؛ محاسبه یا تازگی آن تأیید نشده است.':'');apply.disabled=false;
    }catch(e){if(g===generation)status.textContent=e.message}
   };
   d.append(h,controls,preview,status,apply);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();

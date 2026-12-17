@@ -13,9 +13,9 @@ const model=createWarehouseImport();
 function parseImport(p){
  if(!['materials','arrivals'].includes(p?.kind)||typeof p.name!=='string'||!p.name.toLowerCase().endsWith('.xlsx')||!(p.bytes instanceof Uint8Array)||p.bytes.byteLength>16*1024*1024)throw Error('فقط فایل XLSX تا ۱۶ مگابایت');
  const parts=excelParts(p.bytes);
- if(Object.entries(parts).some(([k,v])=>k.includes('/worksheets/')&&/<(?:\w+:)?f(?:\s|>)/i.test(v)))throw Error('فرمول‌های Excel را ابتدا به مقدار ثابت تبدیل کنید');
- const sheets=readExcelFile(parts,createGrid(),DOMParser).map(x=>x.sheet);
- return {rows:model.parse(sheets,p.kind),hash:createHash('sha256').update(p.bytes).digest('hex'),fileName:path.basename(p.name)};
+ const parsed=readExcelFile(parts,createGrid(),DOMParser,{cachedOnly:true});
+ const sheets=parsed.map(x=>x.sheet),cachedFormulaCount=parsed.reduce((n,s)=>n+s.cachedFormulaCount,0);
+ return {rows:model.parse(sheets,p.kind),cachedFormulaCount,hash:createHash('sha256').update(p.bytes).digest('hex'),fileName:path.basename(p.name)};
 }
 const text=v=>String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').slice(0,500);
 const xml=v=>text(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
