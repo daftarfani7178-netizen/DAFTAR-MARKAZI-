@@ -211,6 +211,7 @@ function createPilots(win,options={}){
   if(!active||active!==id||!['correspondence','rebar','concrete','contracts'].includes(id))return false;
   const wc=entries.get(id)?.view.webContents;
   if(!wc||wc.isDestroyed())return false;
+  if(['rebar','concrete'].includes(id)&&await wc.executeJavaScript("(()=>{const d=document.querySelector('.dm-project-choice[open]');if(!d)return false;d.close();return true})()"))return true;
   const code=id==='contracts'?'window.dmContractBack?.()':id==='correspondence'?'window.dmCorrespondenceBack?.()':id==='rebar'?
     (entry==='library'?'window.dmRebarBack?.(true)':'window.dmRebarBack?.(false)'):
     "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";

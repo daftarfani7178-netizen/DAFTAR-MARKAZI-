@@ -98,6 +98,10 @@ async function verifyEditor(wc,theme){
 }
 async function verifyTakeoffShell(win,host){
  const wc=win.webContents,entry=pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href;
+ const ledger=require('../desktop/contract-ledger.cjs').createContractLedger(path.join(root,'profile','pilot-data','contracts','ledger'));
+ const projectId=crypto.randomUUID(),blockId=crypto.randomUUID();
+ assert.equal(ledger.handle({op:'save',expected:0,data:JSON.stringify({contracts:[],contractors:[],statements:[],inquiries:[],settings:{},dmProjects:{version:1,nodes:[{id:projectId,kind:'project',parent:null,name:'پروژه آزمایشی',archived:false},{id:blockId,kind:'block',parent:projectId,name:'A',archived:false}]}})}).status,'saved');
+ async function projectShot(contents,name){if(!process.env.DM_TOTAL_FIX_ARTIFACT)return;await contents.executeJavaScript('document.fonts.ready.then(()=>true)');await tick(250);const img=await contents.capturePage();assert.ok(!img.isEmpty());fs.mkdirSync(process.env.DM_TOTAL_FIX_ARTIFACT,{recursive:true});fs.writeFileSync(path.join(process.env.DM_TOTAL_FIX_ARTIFACT,name+'.png'),img.toPNG())}
  const calls=[];ipcMain.handle('panel:pilot',(e,payload)=>{assert.equal(e.sender,wc);assert.equal(e.senderFrame,wc.mainFrame);assert.equal(e.senderFrame.url,entry);calls.push(payload);return host.update(payload)});
  ipcMain.handle('panel:info',()=>({version:'0.3.1',platform:process.platform,phase:3}));
  ipcMain.handle('panel:back',(e,id,entry)=>host.back(id,entry));
@@ -127,7 +131,13 @@ async function verifyTakeoffShell(win,host){
   assert.ok(concrete,'Concrete renderer reached');
   assert.ok(await concrete.executeJavaScript("Boolean(document.getElementById('dm-concrete-project-picker'))"));
   await wait(()=>concrete.executeJavaScript("!!document.querySelector('#subTabs [data-module=vol].active')&&!document.querySelector('#dm-concrete-landing[open]')"),'Volume entry targets existing concrete calculation');
-  await concrete.executeJavaScript("document.querySelector('#dm-concrete-dashboard-open').click();void 0");
+  await concrete.executeJavaScript("document.querySelector('#dm-concrete-dashboard-open').click();document.querySelector('#dm-concrete-landing [data-takeoff-entry=exact]').click();document.getElementById('dm-concrete-project-picker').click();void 0");
+  await wait(()=>concrete.executeJavaScript("!!document.querySelector('.dm-project-choice[open]')"),'Concrete shared project picker');
+  assert.equal(await concrete.executeJavaScript("document.querySelector('[data-shared-location]').options.length"),2);
+  await projectShot(concrete,'concrete-shared-project');
+  assert.equal(await host.back('concrete','home'),true);
+  await wait(()=>concrete.executeJavaScript("!document.querySelector('.dm-project-choice[open]')&&document.querySelector('#dm-exact-dialog').open"),'Back closes only picker');
+  await concrete.executeJavaScript("[...document.querySelectorAll('#dm-exact-dialog button')].find(b=>b.textContent==='بستن').click();void 0");
   const concreteFlow=await concrete.executeJavaScript(`(()=>{
    const landing=document.querySelector('#dm-concrete-landing'),exact=document.querySelector('#dm-exact-dialog');
    const initial=landing.open&&landing.querySelector('[data-metric=volume] dd').textContent==='—';
@@ -176,6 +186,12 @@ async function verifyTakeoffShell(win,host){
   await run("document.querySelector('#nav [data-route=takeoff-saze]').click();void 0");
   await run("document.querySelector('.takeoff-category-page:not([hidden]) [data-open-takeoff=rebar]').click();void 0");
   await wait(()=>rebar.executeJavaScript("!!document.querySelector('#dm-rebar-landing[open]')&&!document.querySelector('#dm-library-dialog[open]')"),'Normal entry resets dashboard after library');
+  await rebar.executeJavaScript("document.querySelector('#dm-rebar-landing [data-takeoff-entry=exact]').click();document.getElementById('dm-grid-project-picker').click();void 0");
+  await wait(()=>rebar.executeJavaScript("!!document.querySelector('.dm-project-choice[open]')"),'Rebar shared location picker');
+  assert.equal(await rebar.executeJavaScript("document.querySelector('[data-shared-location]').options.length"),3);
+  await projectShot(rebar,'rebar-shared-location');
+  assert.equal(await host.back('rebar','home'),true);
+  await wait(()=>rebar.executeJavaScript("!document.querySelector('.dm-project-choice[open]')&&document.querySelector('#dm-grid-dialog').open"),'Back keeps exact workbook open');
   await run("document.querySelector('#nav [data-route=dashboard]').click();void 0");
   await wait(()=>run("!!document.querySelector('.page:not([hidden]) .metrics')"),'Return dashboard');
   assert.ok(await run("document.querySelector('#nav [data-route=takeoff]')&&!document.querySelector('#nav .nav-subgroup')"),'Group collapses outside takeoff');
