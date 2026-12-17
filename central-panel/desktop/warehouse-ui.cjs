@@ -64,9 +64,16 @@ function installWarehouse(pickLocation,createBalance){
    b.onclick=async()=>{try{const r=await pickLocation(selections.get(input)?.dmProjectRef);if(!r||!input.isConnected)return;const label=[r.project,r.block&&'بلوک '+r.block,r.floor&&'طبقه '+r.floor,r.unit&&'واحد '+r.unit].filter(Boolean).join(' / ');input.value=label;selections.set(input,{label,dmProjectRef:r.dmProjectRef})}catch(e){window.UI.toast(e.message,'err')}};
    input.addEventListener('input',()=>selections.delete(input));const controls=document.createElement('div');controls.className='dm-warehouse-location-controls';input.replaceWith(controls);controls.append(input,b);
   }}
+  // Never show a meaningless sum of different units in the arrivals list.
+  if(location.hash==='#arrivals')for(const [i,row] of [...document.querySelectorAll('#view tbody tr')].entries()){
+   const id=row.querySelector('[data-arr-del]')?.dataset.arrDel,a=id&&store.byId('arrivals',id),cell=row.cells[6];if(!a||!cell)continue;
+   const byUnit=new Map();for(const it of a.items||[]){const u=String(it.unit||'').trim();byUnit.set(u,(byUnit.get(u)||0)+window.U.parseNum(it.qty))}
+   if(byUnit.size>1){const label=[...byUnit].map(([u,v])=>window.UI.num(window.U.round(v,3))+' '+(u||'بدون واحد')).join(' / ');if(cell.textContent!==label)cell.textContent=label}
+  }
   updateStockPreview();paint();
  }
  const upsert=store.upsert;store.upsert=function(coll,obj){
+  if(coll==='arrivals'&&obj.orderId){const order=store.byId('orders',obj.orderId);if(order?.dmProjectRef)obj.dmProjectRef={...order.dmProjectRef}}
   if(coll==='orders'||coll==='usages'){
    const key=coll==='orders'?'destination':'dest',input=document.getElementById(coll==='orders'?'o-dest':'u-dest'),selected=input&&selections.get(input),previous=obj.id&&store.byId(coll,obj.id);
    if(selected&&selected.label===obj[key])obj.dmProjectRef=selected.dmProjectRef;

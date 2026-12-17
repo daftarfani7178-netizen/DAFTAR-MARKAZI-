@@ -166,6 +166,8 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   assert.deepEqual(await run("(()=>{const s=Store.get().statements.find(s=>s.id==='ci-st'),c=Store.contractById(s.contractId);return [s.riz[0].count,s.riz[0].dmTakeoffRef.revision,Store.stCalc(c,s).grossClaimed]})()"),[12.5,1,12500]);
   assert.equal(await run("JSON.parse(localStorage.getItem('bsc_contracts_v1')).statements.find(s=>s.id==='ci-st').riz[0].dmTakeoffRef.recordId"),'ci-source');
   console.log('PHASE4_STATEMENT_TAKEOFF_PASS');
+  assert.deepEqual(await run("(()=>{const s=Store.get().statements.find(s=>s.id==='ci-st'),c=Store.contractById(s.contractId),b={...s,id:'next-ci',seq:2,no:2,riz:[{itemId:'ci-item',count:3}],status:'draft'},r=Store.stCalc(c,b);return [r.prevGross,r.grossApproved,r.cumGross,r.periodAmount,Store.cumulative(c.id).approved,Store.rizQty({count:3,len:0})]})()"),[12500,3000,15500,3000,0,0]);
+  console.log('PHASE4_STATEMENT_FINANCE_PASS');
   await run("App.go('contracts');void 0");
   const saved=ledger.handle({op:'load'});assert.ok(saved.rev>1);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI draft'));assert.ok(ledger.handle({op:'previous'}));assert.equal(JSON.parse(saved.data).dmProjects.nodes.length,4);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI linked'&&c.dmProjectRef));
   assert.equal(pilots.projectCatalog().nodes.length,4);
