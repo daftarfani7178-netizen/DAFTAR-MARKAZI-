@@ -29,26 +29,52 @@ function installContractShell(){
  const topLevel=new Set(['dashboard','contracts','new','statements','inquiries','contractors','settings']);
  function remember(next){const prior=current();if(!restoring&&topLevel.has(prior)&&prior!==next&&prior!=='new'&&trail.at(-1)!==prior){trail.push(prior);if(trail.length>40)trail.shift()}}
  // Compare the actual wizard draft, not just the focused field. Keep the last saved record detached from the editable draft.
- const wizard=window.Wizard,store=window.Store;let baseline='',guard=null;
+ const wizard=window.Wizard,store=window.Store;let baseline='',guard=null,saveFailed=false,companyBefore=null;
+ const rejected=new Error('DM_CONTRACT_SAVE_REJECTED');
+ // Only the sentinel from a rejected wizard commit is handled here; unrelated errors remain visible.
+ window.addEventListener('error',e=>{if(e.error===rejected)e.preventDefault()});
+ window.addEventListener('unhandledrejection',e=>{if(e.reason===rejected)e.preventDefault()});
+ document.addEventListener('click',e=>{if(current()==='new'&&e.target.closest?.('#btn-save-draft,#btn-save-only,#btn-generate'))companyBefore={value:JSON.parse(JSON.stringify(store.get().settings.company??null)),present:Object.hasOwn(store.get().settings,'company')}},true);
  const snapshot=()=>JSON.stringify(wizard?.getDraft?.()||null);
- const dirty=()=>current()==='new'&&!!baseline&&snapshot()!==baseline;
+ const dirty=()=>current()==='new'&&!!baseline&&(saveFailed||snapshot()!==baseline);
  function detach(){const d=wizard.getDraft(),i=store.get().contracts.findIndex(c=>c.id===d?.id);if(i>=0)store.get().contracts[i]=JSON.parse(JSON.stringify(store.get().contracts[i]));}
- for(const name of ['openNew','openEdit']){const original=wizard[name];wizard[name]=function(...args){const result=original.apply(this,args);baseline=snapshot();return result}}
- const upsert=store.upsertContract;store.upsertContract=function(c){const result=upsert.call(this,c);if(current()==='new'&&wizard.getDraft()?.id===c.id)queueMicrotask(()=>{try{store.save(true);const persisted=window.dmContractCommitted?.()?.contracts?.find(x=>x.id===c.id);if(JSON.stringify(persisted)===JSON.stringify(c)){baseline=snapshot();detach()}else {detach();UI.toast('ذخیره ناموفق؛ فرم باز می‌ماند','err')}}catch{detach();UI.toast('ذخیره ناموفق؛ فرم باز می‌ماند','err')}});return result};
+ for(const name of ['openNew','openEdit']){const original=wizard[name];wizard[name]=function(...args){const result=original.apply(this,args);baseline=snapshot();saveFailed=false;companyBefore=null;return result}}
+ const upsert=store.upsertContract;
+ store.upsertContract=function(c){
+  if(current()!=='new'||wizard.getDraft()?.id!==c.id)return upsert.call(this,c);
+  // The original wizard updates company settings just before calling upsert. Preserve the pre-click company and all other working data.
+  const db=store.get(),before=JSON.parse(JSON.stringify(db));
+  if(companyBefore){if(companyBefore.present)before.settings.company=companyBefore.value;else delete before.settings.company}
+  companyBefore=null;
+  let result;
+  try{
+   result=upsert.call(this,c);
+   if(!window.dmContractFlush?.())throw rejected;
+  }catch(e){
+   // Flush already cancels the legacy delayed write; restore working DB, not the editable wizard.
+   for(const key of Object.keys(db))delete db[key];Object.assign(db,before);
+   saveFailed=true;UI.toast('ذخیره ناموفق؛ فرم باز می‌ماند','err');
+   // Abort the original success toast, draft replacement and Word generation on unsuccessful commit.
+   throw rejected;
+  }
+  saveFailed=false;
+  queueMicrotask(()=>{baseline=snapshot();detach()});
+  return result;
+ };
  async function saveDraft(){
-  const b=document.querySelector('#btn-save-draft,#btn-save-only');if(!b)return false;b.click();await Promise.resolve();return !dirty();
+  const b=document.querySelector('#btn-save-draft,#btn-save-only');if(!b)return false;b.click();await Promise.resolve();return !dirty()&&window.dmContractLedgerStatus?.().state==='saved';
  }
  function askLeave(){if(!dirty())return Promise.resolve(true);if(guard)return guard;
   const d=document.createElement('dialog');d.id='dm-contract-leave';d.className='dm-contract-files';d.setAttribute('aria-label','تغییرات ذخیره‌نشده');
   const h=document.createElement('h2');h.textContent='تغییرات ذخیره نشده';const actions=document.createElement('div');actions.className='dm-contract-leave-actions';d.append(h,actions);
   guard=new Promise(resolve=>{let done=false;const finish=value=>{if(done)return;done=true;d.close();d.remove();guard=null;resolve(value)};
    for(const [label,mode,cls] of [['ماندن','stay','btn btn-ghost'],['ذخیره پیش‌نویس','save','btn btn-primary'],['خروج بدون ذخیره','discard','btn btn-danger']]){
-    const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.dataset.choice=mode;b.onclick=async()=>{if(mode==='save'){for(const x of actions.children)x.disabled=true;if(!await saveDraft()){for(const x of actions.children)x.disabled=false;return}}finish(mode!=='stay')};actions.append(b);
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.dataset.choice=mode;b.onclick=async()=>{if(mode==='save'){for(const x of actions.children)x.disabled=true;if(!await saveDraft()){for(const x of actions.children)x.disabled=false;return}}if(mode==='discard'){saveFailed=false;companyBefore=null}finish(mode!=='stay')};actions.append(b);
    }
    d.addEventListener('cancel',e=>{e.preventDefault();finish(false)});document.body.append(d);d.showModal();
   });return guard
  }
- window.dmContractDirty=dirty;window.dmContractSaveDraft=saveDraft;window.dmContractDiscard=()=>{restoring=true;try{originalGo.call(window.App,'dashboard');baseline=''}finally{restoring=false}};
+ window.dmContractDirty=dirty;window.dmContractSaveDraft=saveDraft;window.dmContractDiscard=()=>{restoring=true;try{originalGo.call(window.App,'dashboard');baseline='';saveFailed=false;companyBefore=null}finally{restoring=false}};
  const originalGo=window.App.go;
  function navigate(next,...args){remember(next);return originalGo.call(window.App,next,...args)}
  window.App.go=function(next,...args){if(dirty())return askLeave().then(ok=>{if(ok)navigate(next,...args);return ok});return navigate(next,...args)};

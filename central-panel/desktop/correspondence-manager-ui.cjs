@@ -414,7 +414,7 @@ function installManager(){
     const {pointerId,clientX,clientY}=start;
     const handleBounds=handle.getBoundingClientRect();
     const controller=new AbortController(),options={signal:controller.signal};
-    let ghost,slot,nodes,lines,rowWidth,position=null;
+    let ghost,slot,nodes,lines,rowWidth,position=null,lastPoint=null;
     const cancel=()=>finish(false);
     cancelPatternDrag=cancel;
     function measure(){
@@ -464,6 +464,7 @@ function installManager(){
       row.replaceChildren(...nodes);measure();position=undefined
      }
      const next=targetAt(event.clientX,event.clientY);
+     lastPoint={x:event.clientX,y:event.clientY};
      if(next!==position){position=next;showPosition(next)}
     }
     function move(event){
@@ -500,9 +501,14 @@ function installManager(){
     window.addEventListener('pointermove',move,options);
     window.addEventListener('pointerup',event=>{
      if(event.pointerId!==pointerId)return;
-     if(ghost)place(event);
+     if(ghost){
+      // A drop at the last displayed target must not be reinterpreted by the animated gap.
+      const r=row.getBoundingClientRect(),inside=event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom;
+      if(!lastPoint||lastPoint.x!==event.clientX||lastPoint.y!==event.clientY||!inside)place(event);
+      if(!inside)position=null;
+     }
      finish(true)
-    },options);
+    },{...options,capture:true});
     const cancelPointer=event=>{if(event.pointerId===pointerId)cancel()};
     window.addEventListener('pointercancel',cancelPointer,options);
     panel.addEventListener('lostpointercapture',event=>{if(!event.buttons)cancelPointer(event)},options);

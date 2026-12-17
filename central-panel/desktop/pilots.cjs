@@ -93,7 +93,9 @@ function createPilots(win,options={}){
   wc.on('render-process-gone',()=>{if(exact){cadEpoch++;exactCad.cancel()}item.failed=true;view.setVisible(false);signal(id,'failed')});
   wc.on('before-input-event',(event,input)=>{
    if(input.type==='keyDown'&&(input.control||input.meta)&&input.key.toLowerCase()==='k'){
-    event.preventDefault();hide();win.webContents.focus();win.webContents.send('panel:pilot-search');
+    if(id==='contracts')return; // In-view guarded contract search handles this key.
+    event.preventDefault();if(id==='warehouse'){void warehouseLeave().then(ok=>{if(ok&&active===id){hide();win.webContents.focus();win.webContents.send('panel:pilot-search')}}).catch(()=>{});return}
+    hide();win.webContents.focus();win.webContents.send('panel:pilot-search');
    }
   });
   const download=(event,download,source)=>{

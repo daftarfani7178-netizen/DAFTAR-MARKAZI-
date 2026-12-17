@@ -95,6 +95,19 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await run("document.querySelector('#dm-contract-leave [data-choice=discard]').click();void 0");
   await wait(()=>run("App.currentView()==='contracts'"));
   assert.equal(await run("Store.get().contracts.some(c=>c.subject==='discard me')"),false);
+  // A failed wizard save must not leak into the DB on a later successful flush.
+  const lockPath=path.join(root,'profile','pilot-data','contracts','ledger','write.lock');
+  fs.writeFileSync(lockPath,'CI synthetic busy writer');
+  try{
+   await run("App.go('new');document.getElementById('w-subject').value='CI failed draft';document.getElementById('w-subject').dispatchEvent(new Event('input'));document.getElementById('btn-save-draft').click();void 0");
+   assert.equal(await run("dmContractLedgerStatus().state"),'busy');
+   assert.equal(await run("dmContractDirty()&&Wizard.getDraft().subject==='CI failed draft'&&!Store.get().contracts.some(c=>c.subject==='CI failed draft')"),true);
+   await run("document.querySelector('[data-view=contracts]').click();void 0");
+   await wait(()=>run("!!document.querySelector('#dm-contract-leave[open]')"));
+   await run("document.querySelector('#dm-contract-leave [data-choice=discard]').click();void 0");
+   await wait(()=>run("App.currentView()==='contracts'"));
+  }finally{fs.unlinkSync(lockPath)}
+  assert.equal(await run("dmContractFlush()&&!Store.get().contracts.some(c=>c.subject==='CI failed draft')&&!JSON.parse(localStorage.getItem('bsc_contracts_v1')).contracts.some(c=>c.subject==='CI failed draft')"),true);
   await run("App.openContract(Store.get().contracts[1].id);document.querySelector('[data-dm-local-files]').click();void 0");
   await wait(()=>run("Boolean(document.querySelector('#dm-contract-files[open]'))"));
   assert.equal(await run("document.querySelectorAll('#dm-contract-files select')[1].value===Store.get().contracts[1].id&&document.querySelectorAll('#dm-contract-files select')[1].disabled"),true);
