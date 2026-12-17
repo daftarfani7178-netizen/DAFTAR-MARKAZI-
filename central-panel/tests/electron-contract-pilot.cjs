@@ -34,6 +34,15 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   }
   assert.equal(await run("document.querySelector('#app>.sidebar .brand')===null&&document.querySelector('#app>.sidebar .brand-logo')===null"),true);
   assert.equal(await run("document.getElementById('btn-backup')===null"),true);assert.equal(backupMs,300000);
+  // A synthetic 19-digit financial value exercises real font/layout without changing the ledger.
+  const originalKpi=await run("(()=>{const n=document.querySelector('.kpi .val');const old=n.textContent;n.textContent='۱۲٬۳۴۵٬۶۷۸٬۹۰۱٬۲۳۴٬۵۶۷٬۸۹۰';window.dmNumericFit();return old})()");
+  await wait(()=>run("(()=>{const n=document.querySelector('.kpi .val'),r=document.createRange();r.selectNodeContents(n);return n.textContent==='۱۲٬۳۴۵٬۶۷۸٬۹۰۱٬۲۳۴٬۵۶۷٬۸۹۰'&&getComputedStyle(n).whiteSpace==='nowrap'&&r.getBoundingClientRect().width<=n.clientWidth+1})()"));
+  await screenshot(wc,'15-numeric-fit-dark');
+  assert.equal((await pilots.update({...payload,theme:'light'})).status,'ready');
+  await run("window.dmNumericFit();void 0");
+  await screenshot(wc,'16-numeric-fit-light');
+  await run("document.querySelector('.kpi .val').textContent="+JSON.stringify(originalKpi)+";window.dmNumericFit();void 0");
+  assert.equal((await pilots.update({...payload,theme:'dark'})).status,'ready');
   assert.equal(await run("document.getElementById('dm-contract-collapse').getAttribute('aria-expanded')"),'true');
   await run("document.getElementById('dm-contract-collapse').click();void 0");
   assert.equal(await run("getComputedStyle(document.querySelector('#app')).gridTemplateColumns.split(' ')[0]"),'64px');

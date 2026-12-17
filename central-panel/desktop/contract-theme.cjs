@@ -40,7 +40,7 @@ const rules=[
  ['.card,.kpi,.modal,.stepper,.sheet,.fsec,.ob-row,.scope-row,.type-row,.file-row,.net-url,.tbl-wrap',surface],
  ['.card-h,.modal-h,.modal-f,.card-b','border-color:var(--dm-border)!important;'],
  ['.card-h h2,.card-h h3,.modal-h h3','font-size:var(--dm-fs-section)!important;'],
- ['.kpi .val','font-size:clamp(17px,2vw,var(--dm-fs-kpi))!important;overflow-wrap:anywhere;'],
+ ['.kpi .val','font-size:clamp(17px,2vw,var(--dm-fs-kpi));white-space:nowrap;min-width:0;'],
  ['.input,.select,.textarea,.btn:not(.btn-primary):not(.btn-danger):not(.btn-ok),.chip',field],
  ['.input,.select,.btn:not(.btn-xs):not(.btn-sm):not(.btn-icon)','min-height:var(--dm-control-height)!important;'],
  ['.btn','border-radius:var(--dm-radius)!important;box-shadow:none!important;transform:none!important;'],

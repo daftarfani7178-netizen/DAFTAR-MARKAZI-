@@ -18,14 +18,15 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const btn=(t,fn)=>{const b=el('button',t,{type:'button'});b.onclick=()=>{try{Promise.resolve(fn()).catch(e=>message(e.message))}catch(e){message(e.message)}};return b};
  const input=(p,label,value='',type='text')=>{const l=el('label',label),x=el('input',undefined,{type});x.value=value;l.append(x);p.append(l);return x};
  const select=(p,label,opts)=>{const l=el('label',label),x=el('select');for(const [v,t] of opts)x.append(el('option',t,{value:v}));l.append(x);p.append(l);return x};
- function askFields(title,fields){
+ function askFields(title,fields,{projectPicker=false}={}){
   return new Promise(resolve=>{
-   const p=el('dialog',undefined,{class:'dm-grid-export dm-grid-question'}),form=el('form'),values={};let finished=false;
+   const p=el('dialog',undefined,{class:'dm-grid-export dm-grid-question'}),form=el('form'),values={};let finished=false,selected=null;
    p.append(el('h3',title),form);
    for(const f of fields){const v=input(form,f.label,f.value??'',f.type||'text');if(f.required)v.required=true;values[f.key]=v;}
+   if(projectPicker&&values.project&&pickLocation&&window.api?.projectCatalog){const pick=btn('انتخاب پروژه',async()=>{const r=await pickLocation(selected?.dmProjectRef);if(!r||finished||!p.open)return;selected=r;values.project.value=r.project});pick.dataset.quickProject='';values.project.parentElement.append(pick);values.project.addEventListener('input',()=>{selected=null})}
    const actions=el('div',undefined,{class:'dm-grid-actions'}),ok=el('button','تأیید',{type:'submit'}),back=el('button','بازگشت',{type:'button'});actions.append(ok,back);form.append(actions);
    const finish=result=>{if(finished)return;finished=true;if(p.open)p.close();p.remove();resolve(result)};
-   form.onsubmit=e=>{e.preventDefault();finish(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v.value])))};
+   form.onsubmit=e=>{e.preventDefault();finish({...Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v.value])),...(selected&&selected.project===values.project?.value?{projectLocation:selected}:{})})};
    back.onclick=()=>finish(null);p.addEventListener('cancel',e=>{e.preventDefault();finish(null)});p.addEventListener('close',()=>finish(null),{once:true});document.body.append(p);p.showModal();
   });
  }
@@ -535,7 +536,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  async function showExact(origin='landing'){exactReturn=origin==='library'?'library':'landing';if(landing.open)landing.close();if(libraryDialog.open)libraryDialog.close();render();if(!d.open)d.showModal();virtual?.draw(true);try{auto.checked=await window.api.gridOutputSetting()}catch{}}
  const host=document.querySelector('.header-actions')||document.querySelector('.app-header')||document.querySelector('header')||document.body;
  const currentQuick=(project='',title)=>{const data=compute();return reports.quickBook(data,state,typeof METHOD_LABEL==='undefined'?{}:METHOD_LABEL,project,title||data.t.name)};
- const quick=btn('ثبت متره سرانگشتی در کتابخانه',async()=>{const data=compute(),captured=clone(state),fields=await askFields('ثبت متره سرانگشتی در کتابخانه',[{key:'project',label:'نام پروژه',required:true},{key:'title',label:'عنوان متره',value:data.t.name,required:true}]);if(!fields)return;const p=reports.quickBook(data,captured,typeof METHOD_LABEL==='undefined'?{}:METHOD_LABEL,fields.project.trim(),fields.title.trim());addRecord('quick',p.workbook,p.summary)});
+ const quick=btn('ثبت متره سرانگشتی در کتابخانه',async()=>{const data=compute(),captured=clone(state),fields=await askFields('ثبت متره سرانگشتی در کتابخانه',[{key:'project',label:'نام پروژه',required:true},{key:'title',label:'عنوان متره',value:data.t.name,required:true}],{projectPicker:true});if(!fields)return;const p=reports.quickBook(data,captured,typeof METHOD_LABEL==='undefined'?{}:METHOD_LABEL,fields.project.trim(),fields.title.trim());if(fields.projectLocation){const r=fields.projectLocation;Object.assign(p.workbook,{location:[r.block&&'بلوک '+r.block,r.floor&&'طبقه '+r.floor].filter(Boolean).join(' / '),floor:r.floor,workArea:r.unit,dmProjectRef:r.dmProjectRef})}addRecord('quick',p.workbook,p.summary)});
  quick.id='dm-quick-library';quick.className='btn no-print';const csv=document.getElementById('btnCsv'),print=document.getElementById('btnPrint');
  const excel=btn('خروجی Excel',()=>{const p=currentQuick();return previewExcel({unified:true,workbook:p.workbook,summary:p.summary.rows,paper:'A4',orientation:'landscape'})});excel.id='dm-rebar-xlsx';excel.className='btn no-print';
  if(csv){csv.hidden=true;csv.style.setProperty('display','none','important');csv.after(excel,quick)}else host.append(excel,quick);

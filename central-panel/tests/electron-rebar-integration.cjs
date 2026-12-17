@@ -138,6 +138,7 @@ async function verifyTakeoffShell(win,host){
   assert.equal(await host.back('concrete','home'),true);
   await wait(()=>concrete.executeJavaScript("!document.querySelector('.dm-project-choice[open]')&&document.querySelector('#dm-exact-dialog').open"),'Back closes only picker');
   await concrete.executeJavaScript("[...document.querySelectorAll('#dm-exact-dialog button')].find(b=>b.textContent==='بستن').click();void 0");
+  await wait(()=>concrete.executeJavaScript("!!document.querySelector('#dm-concrete-landing[open]')&&!document.querySelector('#dm-exact-dialog[open]')"),'Wait for asynchronous exact close and dashboard restoration');
   const concreteFlow=await concrete.executeJavaScript(`(()=>{
    const landing=document.querySelector('#dm-concrete-landing'),exact=document.querySelector('#dm-exact-dialog');
    const initial=landing.open&&landing.querySelector('[data-metric=volume] dd').textContent==='—';
@@ -192,6 +193,16 @@ async function verifyTakeoffShell(win,host){
   await projectShot(rebar,'rebar-shared-location');
   assert.equal(await host.back('rebar','home'),true);
   await wait(()=>rebar.executeJavaScript("!document.querySelector('.dm-project-choice[open]')&&document.querySelector('#dm-grid-dialog').open"),'Back keeps exact workbook open');
+  await host.back('rebar','home');
+  await wait(()=>rebar.executeJavaScript("!!document.querySelector('#dm-rebar-landing[open]')"),'Return to rebar dashboard');
+  await rebar.executeJavaScript("document.querySelector('#dm-rebar-landing [data-takeoff-entry=quick]').click();document.getElementById('dm-quick-library').click();void 0");
+  await wait(()=>rebar.executeJavaScript("!!document.querySelector('.dm-grid-question[open] [data-quick-project]')"),'Quick catalog action');
+  await rebar.executeJavaScript("document.querySelector('.dm-grid-question [data-quick-project]').click();void 0");
+  await wait(()=>rebar.executeJavaScript("!!document.querySelector('.dm-project-choice[open]')"),'Quick catalog picker');
+  await rebar.executeJavaScript("document.querySelector('[data-shared-location]').selectedIndex=2;document.querySelector('[data-shared-location]').dispatchEvent(new Event('change'));document.querySelector('.dm-project-choice [data-apply]').click();void 0");
+  await wait(()=>rebar.executeJavaScript("!document.querySelector('.dm-project-choice[open]')&&document.querySelector('.dm-grid-question[open] input').value==='پروژه آزمایشی'"),'Quick location selected');
+  await projectShot(rebar,'quick-shared-project');
+  await rebar.executeJavaScript("document.querySelector('.dm-grid-question[open]').close();void 0");
   await run("document.querySelector('#nav [data-route=dashboard]').click();void 0");
   await wait(()=>run("!!document.querySelector('.page:not([hidden]) .metrics')"),'Return dashboard');
   assert.ok(await run("document.querySelector('#nav [data-route=takeoff]')&&!document.querySelector('#nav .nav-subgroup')"),'Group collapses outside takeoff');

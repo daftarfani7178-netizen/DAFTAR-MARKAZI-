@@ -25,7 +25,7 @@ export function createTotalTakeoff({notify,navigate,storage=storageAdapter()}){
  window.addEventListener('beforeunload',()=>{try{flush()}catch{}});
  const attempt=fn=>{try{fn()}catch(e){notify(e.message)}};
  const btn=(label,onClick,variant='secondary',iconName)=>button(label,{variant,iconName,onClick:()=>attempt(onClick)});
- const header=(title,description)=>{const h=el('div','page-head');h.append(el('span','muted','دفتر مرکزی / متره کل'),el('h1','',title),el('p','muted',description));return h};
+ const header=(title,description)=>{const h=el('div','page-head');h.append(el('h1','',title));if(description)h.title=description;return h};
  const toolbar=(...buttons)=>{const t=el('div','total-actions');t.append(...buttons);return t};
  const paintCadStatus=()=>{root.querySelector(':scope > .total-cad-status')?.remove();if(cadStatus){const banner=alertBox(cadCancelling?'در انتظار پایان انتخاب CAD':'برداشت CAD',cadStatus,cadCancelling?'warning':'info');banner.classList.add('total-cad-status');if(cadActive||cadCancelling&&!cadCancelPromise)banner.append(btn('لغو برداشت CAD',()=>cancelCad(),'secondary','close'));root.prepend(banner)}};
  const setCadStatus=message=>{cadStatus=message;paintCadStatus()};

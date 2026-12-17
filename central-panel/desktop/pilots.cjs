@@ -15,6 +15,7 @@ const {contractShellScript}=require('./contract-shell.cjs');
 const {createContractLedger,startAutomaticBackups}=require('./contract-ledger.cjs');
 const {contractLedgerScript}=require('./contract-ledger-ui.cjs');
 const {contractProjectsScript}=require('./contract-projects-ui.cjs');
+const {numericFitScript}=require('../shared/numeric-fit.cjs');
 const {fontLibrary}=require('./font-library.cjs');
 const {selectedOfficeFont}=require('./office-font.cjs');
 const {centralThemeScript}=require('./central-theme.cjs');
@@ -121,6 +122,7 @@ function createPilots(win,options={}){
    if(id==='checklists-permit')await wc.executeJavaScript(workbookPreviewScript(id));
    await wc.executeJavaScript(groupedActionsScript(id));
    if(id==='correspondence')await wc.executeJavaScript(correspondenceRendererScript());
+   if(!checklists)await wc.executeJavaScript(numericFitScript());
   })();
   return item;
  }
