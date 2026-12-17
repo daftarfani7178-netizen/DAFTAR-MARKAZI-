@@ -1,9 +1,11 @@
 'use strict';
 const {locationPickerExpression}=require('./project-location-picker.cjs');
+const {createWarehouseBalance}=require('../shared/warehouse-balance.cjs');
 // Keep the original warehouse store and calculations; adapt only its isolated local persistence and chrome.
-function installWarehouse(pickLocation){
+function installWarehouse(pickLocation,createBalance){
  const store=window.Store,app=window.App,db=store.get(),storage=localStorage,key='bana_material_v2',originalSet=Storage.prototype.setItem,read=p=>{const r=window.api.warehouseLedger(p);if(!r?.ok)throw Error(r?.error||'ذخیره ناموفق');return r.value};
  if(store.isServer())throw Error('Warehouse server mode blocked');
+ const balance=createBalance(window.U);store.balanceRows=filters=>balance.rows(store.get(),filters);store.stockOf=(n,s,c,u)=>balance.stock(store.get(),n,s,c,u);
  let state='saved',revision=0,committed='';
  const snapshot=read({op:'load'});
  if(snapshot){const normalized=store.normalize(JSON.parse(snapshot.data));for(const k of Object.keys(db))delete db[k];Object.assign(db,normalized);revision=snapshot.rev;committed=JSON.stringify(db)}
@@ -41,6 +43,14 @@ function installWarehouse(pickLocation){
  const note=document.createElement('div');note.id='dm-contract-pilot-notice';note.className='no-print';note.textContent='آزمایشی · داده محلی';note.title='اتصال پوشه مشترک، ورود فایل ASA و فرم Word سرور هنوز فعال نیست.';shell.querySelector('.main').insertBefore(note,document.getElementById('view'));
  const styles=document.createElement('style');styles.textContent='@media screen{.dm-warehouse-location-controls{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px;min-width:0;width:100%}.dm-warehouse-location-controls>.input{width:100%;min-width:0;max-width:100%;margin:0}.dm-warehouse-location-controls>.btn{white-space:nowrap;min-width:0;margin:0;height:var(--dm-control-height,36px)}@media(max-width:540px){.dm-warehouse-location-controls{grid-template-columns:minmax(0,1fr)}}}';document.head.append(styles);
  const selections=new WeakMap();
+ function updateStockPreview(){
+  for(const row of document.querySelectorAll('#o-rows tr')){
+   const cell=row.querySelector('[data-stock]'),unit=row.querySelector('[data-r=unit]')?.value||'',mat=store.byId('materials',row.querySelector('[data-r=materialId]')?.value),spec=row.querySelector('[data-r=spec]')?.value||mat?.spec||'';
+   if(!cell)continue;const qty=mat?balance.stock(store.get(),mat.name,spec,mat.code,unit):null,number=qty===null?'—':window.UI.num(qty),label=unit?' '+unit:'';
+   if(cell.textContent!==number+label){const small=document.createElement('span');small.className='mini';small.textContent=label;cell.replaceChildren(document.createTextNode(number),small)}
+   cell.title=qty===null?'مصالح و واحد را انتخاب کنید':'پای کار همین واحد؛ بدون تبدیل ضمنی';
+  }
+ }
  function enhance(){
   document.querySelectorAll('[data-act=backup]').forEach(b=>b.remove());
   document.querySelectorAll('[data-act=open-data],[data-act=quit],[data-act=material-import],[data-act=arrival-import],[data-print]').forEach(b=>{b.hidden=true;b.style.display='none'});
@@ -54,7 +64,7 @@ function installWarehouse(pickLocation){
    b.onclick=async()=>{try{const r=await pickLocation(selections.get(input)?.dmProjectRef);if(!r||!input.isConnected)return;const label=[r.project,r.block&&'بلوک '+r.block,r.floor&&'طبقه '+r.floor,r.unit&&'واحد '+r.unit].filter(Boolean).join(' / ');input.value=label;selections.set(input,{label,dmProjectRef:r.dmProjectRef})}catch(e){window.UI.toast(e.message,'err')}};
    input.addEventListener('input',()=>selections.delete(input));const controls=document.createElement('div');controls.className='dm-warehouse-location-controls';input.replaceWith(controls);controls.append(input,b);
   }}
-  paint();
+  updateStockPreview();paint();
  }
  const upsert=store.upsert;store.upsert=function(coll,obj){
   if(coll==='orders'||coll==='usages'){
@@ -67,8 +77,8 @@ function installWarehouse(pickLocation){
  const originalRender=app.render;app.render=function(...args){const r=originalRender.apply(this,args);enhance();return r};
  const originalGo=app.go;app.go=function(...args){const r=originalGo.apply(this,args);enhance();return r};
  app.onSaveState=paint;app.render();
- new MutationObserver(enhance).observe(document.getElementById('modal-host'),{childList:true,subtree:false});
+ new MutationObserver(records=>{if(records.some(r=>r.target===document.getElementById('modal-host')))enhance();else if(records.some(r=>r.target.closest?.('#o-rows')))updateStockPreview()}).observe(document.getElementById('modal-host'),{childList:true,subtree:true});
  new MutationObserver(enhance).observe(document.getElementById('view'),{childList:true,subtree:false});
 }
-const warehouseScript=()=>'('+installWarehouse.toString()+')('+locationPickerExpression()+');';
+const warehouseScript=()=>'('+installWarehouse.toString()+')('+locationPickerExpression()+','+createWarehouseBalance.toString()+');';
 module.exports={warehouseScript};

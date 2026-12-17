@@ -35,6 +35,7 @@ function createContractLedger(root,{io=fs,validator=validateData}={}){
   }catch(e){if(e.code==='ENOENT'&&fd===undefined)return null;throw e}
   finally{if(fd!==undefined)io.closeSync(fd)}
  }
+ function readCurrent(){const state=read(current);if(!state&&(read(previous)||backupNames().length))throw Error('LEDGER_RECOVERY_REQUIRED');return state}
  function commit(expected,data){
   if(!Number.isSafeInteger(expected)||expected<0)throw Error('LEDGER_REVISION');
   validator(data);
@@ -42,7 +43,7 @@ function createContractLedger(root,{io=fs,validator=validateData}={}){
   let fd;
   try{fd=io.openSync(lock,'wx',0o600)}catch(e){if(e.code==='EEXIST')return {status:'busy'};throw e}
   try{
-   const old=read(current),rev=old?.rev??0;
+   const old=readCurrent(),rev=old?.rev??0;
    if(expected!==rev)return {status:'conflict',rev};
    if(old?.data===data)return {status:'saved',rev};
    if(rev>=Number.MAX_SAFE_INTEGER)throw Error('LEDGER_REVISION');
@@ -60,7 +61,7 @@ function createContractLedger(root,{io=fs,validator=validateData}={}){
  function automaticBackup(now=Date.now()){
   if(!Number.isSafeInteger(now)||now<1000000000000||now>9999999999999)throw Error('BACKUP_TIME');
   try{
-   const state=read(current);if(!state)return {status:'empty'};
+   const state=readCurrent();if(!state)return {status:'empty'};
    io.mkdirSync(backupDir,{recursive:true,mode:0o700});
    const file='auto-'+now+'-'+state.rev+'.json';
    // Snapshot only a validated committed revision. Never commit or restore from the timer.
@@ -74,9 +75,9 @@ function createContractLedger(root,{io=fs,validator=validateData}={}){
   const names=backupNames(),m=names[0]?.match(/^auto-(\d{13})-(\d+)\.json$/);
   return {at:m?Number(m[1]):null,rev:m?Number(m[2]):null,count:names.length,error:backupError};
  }
- function projectCatalog(){const state=read(current);return projectModel.validate(state?validateData(state.data).dmProjects:undefined)}
+ function projectCatalog(){const state=readCurrent();return projectModel.validate(state?validateData(state.data).dmProjects:undefined)}
  function handle(p){
-  if(p?.op==='load')return read(current);
+  if(p?.op==='load')return readCurrent();
   if(p?.op==='previous')return read(previous);
   if(p?.op==='backup-info')return backupInfo();
   if(p?.op==='automatic-backup'){const name=backupNames()[0];return name?read(path.join(backupDir,name)):null;}

@@ -148,6 +148,9 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await wr("Store.upsert('materials',{id:'ci-m',code:'1001',name:'میلگرد',spec:'16',unit:'کیلوگرم',category:'میلگرد',active:true});Store.upsert('orders',{id:'ci-o',no:'CI-01',date:'1405/09/26',destination:'آزمایشی',items:[{code:'1001',name:'میلگرد',spec:'16',unit:'کیلوگرم',qty:100}]});Store.upsert('arrivals',{id:'ci-a',items:[{code:'1001',name:'میلگرد',spec:'16',unit:'کیلوگرم',qty:60}]});Store.upsert('usages',{id:'ci-u',code:'1001',name:'میلگرد',spec:'16',unit:'کیلوگرم',qty:10});App.render();void 0");
   assert.deepEqual(await wr("(()=>{const r=Store.balanceRows({})[0];return [r.ordered,r.arrived,r.consumed,r.onSite,r.remaining,dmWarehouseSaved()]})()"),[100,60,10,50,40,true]);
   await screenshot(wh,'17-warehouse-balance-light');
+  await wr("Store.upsert('orders',{id:'ci-ton',no:'CI-02',date:'1405/09/26',items:[{code:'1001',name:'میلگرد',spec:'16',unit:'تن',qty:2}]});Store.upsert('arrivals',{id:'ci-ton-a',items:[{code:'1001',name:'میلگرد',spec:'16',unit:'تن',qty:1}]});App.render();void 0");
+  assert.deepEqual(await wr("(()=>{const r=Store.balanceRows({});return [r.length,Store.stockOf('میلگرد','16','1001','تن'),Store.stockOf('میلگرد','16','1001','کیلوگرم'),Store.stockOf('میلگرد','16','1001')]})()"),[2,1,50,null]);
+  await screenshot(wh,'20-warehouse-units-light');
   assert.equal((await pilots.update({...payload,id:'warehouse',theme:'dark'})).status,'ready');
   await screenshot(wh,'18-warehouse-balance-dark');
   await wr("document.querySelector('[data-view=orders]').click();document.getElementById('btn-new').click();void 0");
@@ -157,6 +160,9 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await wr("document.querySelector('[data-shared-location]').selectedIndex=2;document.querySelector('[data-shared-location]').dispatchEvent(new Event('change'));document.querySelector('.dm-project-choice [data-apply]').click();void 0");
   await wait(()=>wr("document.getElementById('o-dest').value.includes('پروژه آزمایشی')"));
   await screenshot(wh,'19-warehouse-order-location');
+  await wr("(()=>{const c=document.querySelector('#o-rows [data-r=category]');c.value='میلگرد';c.dispatchEvent(new Event('change'));const m=document.querySelector('#o-rows [data-r=materialId]');m.value='ci-m';m.dispatchEvent(new Event('change'));const u=document.querySelector('#o-rows [data-r=unit]');u.value='تن';u.dispatchEvent(new Event('change'));return true})()");
+  await wait(()=>wr("document.querySelector('#o-rows [data-stock]').textContent.trim()===UI.num(1)+' تن'"));
+  await screenshot(wh,'21-warehouse-unit-stock');
   assert.equal(await pilots.back('warehouse','home'),true);
   const warehouseDisk=require('../desktop/warehouse-ledger.cjs').createWarehouseLedger(path.join(root,'profile','pilot-data','warehouse','ledger'));
   assert.equal(JSON.parse(warehouseDisk.handle({op:'load'}).data).orders[0].id,'ci-o');

@@ -46,3 +46,18 @@ test('automatic backup uses five-minute host timer, snapshots committed data and
   stop();assert.ok(stopped);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+test('missing current ledger with existing recovery history fails closed',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'dm-recovery-'));
+ try{
+  const a=ledger.createContractLedger(root);
+  a.handle({op:'save',expected:0,data:data('one')});
+  a.automaticBackup(1797480000000);
+  fs.unlinkSync(path.join(root,'state.json'));
+  assert.throws(()=>a.handle({op:'load'}),/RECOVERY_REQUIRED/);
+  assert.throws(()=>a.handle({op:'save',expected:0,data:data('new')}),/RECOVERY_REQUIRED/);
+  assert.throws(()=>a.automaticBackup(1797480300000),/RECOVERY_REQUIRED/);
+  assert.equal(a.handle({op:'automatic-backup'}).data,data('one'));
+  assert.equal(fs.existsSync(path.join(root,'state.json')),false);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
