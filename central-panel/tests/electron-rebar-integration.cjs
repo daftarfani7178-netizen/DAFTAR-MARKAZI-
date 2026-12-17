@@ -125,6 +125,7 @@ async function verifyTakeoffShell(win,host){
   const concreteUrl=pathToFileURL(path.resolve(__dirname,'../..',lookup('concrete').path)).href;
   const concrete=webContents.getAllWebContents().find(c=>c.getURL()===concreteUrl);
   assert.ok(concrete,'Concrete renderer reached');
+  assert.ok(await concrete.executeJavaScript("Boolean(document.getElementById('dm-concrete-project-picker'))"));
   await wait(()=>concrete.executeJavaScript("!!document.querySelector('#subTabs [data-module=vol].active')&&!document.querySelector('#dm-concrete-landing[open]')"),'Volume entry targets existing concrete calculation');
   await concrete.executeJavaScript("document.querySelector('#dm-concrete-dashboard-open').click();void 0");
   const concreteFlow=await concrete.executeJavaScript(`(()=>{
@@ -167,6 +168,7 @@ async function verifyTakeoffShell(win,host){
   await wait(()=>run("document.querySelector('.pilot-page:not([hidden]) .pilot-status').textContent.includes('نسخه آزمایشی')"),'Direct shell library ready');
   const rebar=webContents.getAllWebContents().find(c=>c!==wc&&c.getURL().includes('app.asar')&&c.getURL().endsWith('index.html'));
   assert.ok(rebar&&await rebar.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'Actual library reached from shell');
+  assert.ok(await rebar.executeJavaScript("Boolean(document.getElementById('dm-grid-project-picker'))"));
   assert.ok(await rebar.executeJavaScript("document.querySelector('#dm-library-dialog').textContent.includes('CI پروژه')"),'Existing records preserved through group entry');
   assert.ok(calls.some(x=>x?.id==='rebar'&&x.entry==='library'),'Bounded library entry requested');
   await run("document.querySelector('#shell-back').click();void 0");

@@ -1,5 +1,6 @@
 'use strict';
 const {createGrid}=require('../shared/grid-core.cjs');
+const {locationPickerExpression}=require('./project-location-picker.cjs');
 const {createTakeoffLibrary}=require('../shared/takeoff-library.cjs');
 const {createRebarReports}=require('../shared/rebar-reports.cjs');
 const {bindFlyout}=require('./grouped-actions.cjs');
@@ -10,7 +11,7 @@ const {createTakeoffDashboard,dashboardCss}=require('./takeoff-dashboard.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const css=readFileSync(path.join(__dirname,'../src/styles/rebar-grid.css'),'utf8');
-function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel,readFileExcel,createShapes,createDashboard,overviewCss){
+function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readExcel,readFileExcel,createShapes,createDashboard,overviewCss,pickLocation){
  if(document.getElementById('dm-exact-open'))return;
  const g=createGrid(),lib=createLibrary(g),reports=createReports(g),key='dm-grid-rebar-v1',libraryKey='dm-takeoff-library-rebar-v1',legacy='dm-exact-v1:rebar';
  const el=(t,txt,attrs={})=>{const n=document.createElement(t);if(txt!==undefined)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};
@@ -50,7 +51,8 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const meta=el('div',undefined,{class:'dm-grid-meta'}),project=input(meta,'پروژه',w.project),title=input(meta,'عنوان متره',w.title),location=input(meta,'بلوک / طبقه',w.location),reference=input(meta,'نقشه / نسخه',w.reference);
  const projectDetails=el('details');projectDetails.append(el('summary','مشخصات تکمیلی پروژه'));const detailsFields=el('div',undefined,{class:'dm-grid-actions'});projectDetails.append(detailsFields);
  const metaFields={project,title,location,reference,floor:input(detailsFields,'طبقه',w.floor),workArea:input(detailsFields,'محل اجرا',w.workArea),structure:input(detailsFields,'نوع سازه',w.structure),drawingRevision:input(detailsFields,'ویرایش نقشه',w.drawingRevision)};
- for(const [k,n] of Object.entries(metaFields))n.onchange=()=>change(()=>w[k]=n.value);
+ for(const [k,n] of Object.entries(metaFields))n.onchange=()=>change(()=>{w[k]=n.value;if(['project','location','floor','workArea'].includes(k))delete w.dmProjectRef});
+ if(pickLocation&&window.api?.projectCatalog){const pick=btn('انتخاب پروژه',async()=>{if(cadBusy)return;const before=w,r=await pickLocation(w.dmProjectRef);if(!r||!d.open||w!==before||cadBusy)return;const loc=[r.block&&'بلوک '+r.block,r.floor&&'طبقه '+r.floor].filter(Boolean).join(' / ');if((w.project&&w.project!==r.project||w.location&&w.location!==loc||w.workArea&&w.workArea!==r.unit)&&!confirm('مشخصات پروژه و محل این جدول جایگزین شود؟'))return;change(()=>{w.project=r.project;w.location=loc;w.floor=r.floor;w.workArea=r.unit;w.dmProjectRef=r.dmProjectRef})});pick.id='dm-grid-project-picker';project.parentElement.append(pick)}
  const ribbon=el('div',undefined,{class:'dm-grid-ribbon'}),row=()=>{const n=el('div',undefined,{class:'dm-grid-actions'});ribbon.append(n);return n};
  const files=row(),tools=row(),format=row(),layout=row(),formula=el('div',undefined,{class:'dm-grid-actions'}),addr=el('strong','A1'),fx=el('input',undefined,{'aria-label':'فرمول یا محتوای سلول'});formula.append(addr,el('span','fx'),fx);
  const viewport=el('div',undefined,{class:'dm-grid-viewport',tabindex:'0',role:'grid'}),table=el('table'),tabs=el('div',undefined,{class:'dm-sheet-tabs',role:'tablist','aria-label':'شیت‌ها'}),sheetMenu=el('div',undefined,{class:'dm-sheet-menu',hidden:''}),summaryBox=el('div',undefined,{class:'dm-weight-summary'});viewport.append(table);
@@ -701,5 +703,5 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const backup=el('details');backup.append(el('summary','پشتیبان و بازیابی (پیشرفته)'));for(const b of [...files.querySelectorAll('button')])if(['پشتیبان JSON','بازیابی پشتیبان','بازگشت پیش از بازیابی'].includes(b.textContent))backup.append(b);libraryFrame.insertBefore(backup,libraryStatus);
  showLanding();
 }
-function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+','+readExcelFile.toString()+','+createShapeLibrary.toString()+','+createTakeoffDashboard.toString()+','+JSON.stringify(dashboardCss)+');'}
+function gridRendererScript(){return '('+installRebarGrid.toString()+')('+createGrid.toString()+','+createTakeoffLibrary.toString()+','+createRebarReports.toString()+','+JSON.stringify(css)+','+bindFlyout.toString()+','+readExcelClipboard.toString()+','+readExcelFile.toString()+','+createShapeLibrary.toString()+','+createTakeoffDashboard.toString()+','+JSON.stringify(dashboardCss)+','+locationPickerExpression()+');'}
 module.exports={gridRendererScript,installRebarGrid};

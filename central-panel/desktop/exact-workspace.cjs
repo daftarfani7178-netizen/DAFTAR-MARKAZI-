@@ -1,5 +1,6 @@
 'use strict';
 const {createExactEngine}=require('../shared/exact-geometry.cjs');
+const {locationPickerExpression}=require('./project-location-picker.cjs');
 const {createProjectTools}=require('../shared/exact-project.cjs');
 const catalog=require('../shared/exact-models.cjs');
 const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
@@ -9,7 +10,7 @@ const {createTakeoffDashboard,dashboardCss}=require('./takeoff-dashboard.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const workspaceCss=readFileSync(path.join(__dirname,'../src/styles/exact-workspace.css'),'utf8');
-function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad,css,mapAttributes,createDashboard,overviewCss){
+function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx,createCad,css,mapAttributes,createDashboard,overviewCss,pickLocation){
  if(document.getElementById('dm-exact-open'))return;
  const engine=createEngine(),pt=createTools(engine,models),cad=createCad(),key='dm-exact-v1:'+moduleId,rollbackKey=key+':before-import';
  const el=(tag,text,attrs={})=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);return x};
@@ -24,6 +25,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  const labelInput=(parent,label,type='text',value='')=>{const wrap=el('label'),x=el('input',undefined,{type});const caption=el('span',undefined,{class:'dm-exact-field-title'});const parts=label.match(/^(.*)\s*\((mm|cm|m²|m³|m|kg\/m²|kg\/m|%|درجه)\)$/);if(parts){caption.append(document.createTextNode(parts[1]+' '),el('strong','('+parts[2]+')',{class:'dm-exact-unit'}))}else caption.textContent=label;wrap.append(caption);x.value=value;if(type==='number'){x.step='any';x.min='0'}wrap.append(x);parent.append(wrap);return x};
  const select=(parent,label,options)=>{const wrap=el('label',label),x=el('select');for(const [value,name] of options){const opt=el('option',name,{value});x.append(opt)}wrap.append(x);parent.append(wrap);return x};
  const top=el('div',undefined,{class:'dm-exact-grid'});const name=labelInput(top,'نام پروژه','text',project.name);name.maxLength=240;
+ if(pickLocation&&window.api?.projectCatalog){const pick=button('انتخاب پروژه',async()=>{try{const before=project,r=await pickLocation(project.dmProjectRef,{projectOnly:true});if(!r||!d.open||before!==project)return;if(project.name&&project.name!==r.project&&!confirm('نام پروژه این دفترچه جایگزین شود؟'))return;if(commit({...project,name:r.project,dmProjectRef:r.dmProjectRef}))name.value=project.name}catch(e){status.textContent=e.message}});pick.id='dm-concrete-project-picker';name.parentElement.append(pick)}
  const form=el('div',undefined,{class:'dm-exact-grid'}),fields=el('div',undefined,{class:'dm-exact-grid'});
  const model=select(form,'مدل سازه',models.map(m=>[m.id,m.label]));
  const item=select(form,'پیشنهاد اقلام (در صورت انطباق با نقشه)',[['','انتخاب یا ورود دستی']]);
@@ -46,7 +48,7 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
  for(const node of [form,fields]){node.addEventListener('input',refreshPreview);node.addEventListener('change',refreshPreview)}
  function render(){table.replaceChildren();const h=el('tr');for(const t of ['مدل','قلم / عضو / پوز','منبع','قطر mm','تکرار','قطعه/شاخه','واحد','خالص','با پرت','طول برش m','عملیات'])h.append(el('th',t));const head=el('thead');head.append(h);table.append(head);const body=el('tbody');let shown=0;project.rows.forEach((row,i)=>{const q=search.value.trim().toLowerCase();if((filterSource.value!=='all'&&row.source!==filterSource.value)||(filterModel.value!=='all'&&row.model!==filterModel.value)||(q&&![row.label,row.member,row.mark,row.reference,row.shape].join(' ').toLowerCase().includes(q)))return;shown++;const r=engine.calculate(row),tr=el('tr');for(const t of [models.find(m=>m.id===row.model).label,[row.label,row.member,row.mark].filter(Boolean).join(' / '),row.source==='factory'?'کارخانه':'کارگاه',r.kgm===null?'—':row.data.diameter,row.count,r.pieces??'—',r.unit,fmt(r.quantity),fmt(r.withWaste),fmt(r.cut)])tr.append(el('td',String(t)));const td=el('td');const remove=button('حذف',()=>{if(!confirm('حذف این قلم؟'))return;if(commit({...project,rows:project.rows.filter((_,j)=>j!==i)}))reset()});remove.classList.add('dm-exact-danger');td.append(button('ویرایش',()=>edit(i)),remove);tr.append(td);body.append(tr)});if(!shown){const tr=el('tr'),td=el('td',project.rows.length?'قلمی مطابق فیلتر یافت نشد.':'هنوز قلمی ثبت نشده است.',{colspan:'11',class:'dm-exact-empty'});tr.append(td);body.append(tr)}table.append(body);summary.replaceChildren(el('h3','جمع به تفکیک قلم، منبع و واحد'));for(const s of pt.totals(project.rows))summary.append(el('p',s.label+(s.diameter===null?'':' Ø'+s.diameter)+' | '+(s.source==='factory'?'کارخانه':'کارگاه')+' | '+fmt(s.quantity)+' '+s.unit+' | با پرت: '+fmt(s.withWaste)))}
  for(const n of [search,filterSource,filterModel])n.addEventListener(n===search?'input':'change',render);
- function commit(next){const old=project;try{const candidate=pt.parse(next);pt.totals(candidate.rows);project=candidate;persist();render();status.textContent='ذخیره شد.';return true}catch(e){project=old;status.textContent='ثبت نشد: '+e.message;return false}}
+ function commit(next){const old=project;try{if(next.dmProjectRef&&next.name!==old.name&&next.dmProjectRef===old.dmProjectRef){next={...next};delete next.dmProjectRef}const candidate=pt.parse(next);pt.totals(candidate.rows);project=candidate;persist();render();status.textContent='ذخیره شد.';return true}catch(e){project=old;status.textContent='ثبت نشد: '+e.message;return false}}
  function replaceProject(next){
   const hadError=loadError,previousBackup=localStorage.getItem(rollbackKey);
   if(!hadError)localStorage.setItem(rollbackKey,JSON.stringify(project));
@@ -247,5 +249,5 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
   dashboard.show()
  }
 }
-function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+','+JSON.stringify(workspaceCss)+','+mapAttributeRows.toString()+','+createTakeoffDashboard.toString()+','+JSON.stringify(dashboardCss)+');'}
+function exactRendererScript(id){if(!['rebar','concrete'].includes(id))throw Error('Unsupported module');return '('+installExactWorkspace.toString()+')('+createExactEngine.toString()+','+createProjectTools.toString()+','+JSON.stringify(catalog)+','+JSON.stringify(id)+','+buildExactXlsx.toString()+','+createCadContract.toString()+','+JSON.stringify(workspaceCss)+','+mapAttributeRows.toString()+','+createTakeoffDashboard.toString()+','+JSON.stringify(dashboardCss)+','+locationPickerExpression()+');'}
 module.exports={exactRendererScript,installExactWorkspace};

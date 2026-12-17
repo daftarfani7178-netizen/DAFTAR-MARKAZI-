@@ -22,3 +22,13 @@ test('takeoff stores optional project identity without changing legacy fields',a
  assert.equal(cleanDraft({item:raw.item,project:'آزاد'}).dmProjectRef,undefined);
  assert.equal(cleanDraft(raw).project,'آزاد');
 });
+
+test('precise takeoff workbook preserves optional catalog identity across validation',async()=>{
+ const {createGrid}=await import('../shared/grid-core.cjs').then(x=>x.default);
+ const {createTakeoffLibrary}=await import('../shared/takeoff-library.cjs').then(x=>x.default);
+ const g=createGrid(),lib=createTakeoffLibrary(g),ref={projectId:randomUUID(),locationId:randomUUID()};
+ const base={version:1,sheets:[g.sheet()],project:'آزاد',title:'متره',location:'بلوک A',dmProjectRef:ref};
+ assert.deepEqual(lib.workbook(lib.workbook(base)).dmProjectRef,ref);
+ assert.equal(lib.workbook({...base,dmProjectRef:undefined}).dmProjectRef,undefined);
+ assert.throws(()=>lib.workbook({...base,dmProjectRef:{projectId:'invalid',locationId:ref.locationId}}));
+});

@@ -33,7 +33,8 @@ function createProjectTools(engine,catalog){
  }
  function parse(raw){
   if(!raw||raw.version!==1||!Array.isArray(raw.rows)||raw.rows.length>2000)throw Error('Invalid project');
-  return {version:1,name:str(raw.name),rows:raw.rows.map(normalize)};
+  const out={version:1,name:str(raw.name),rows:raw.rows.map(normalize)};
+  if(raw.dmProjectRef!==undefined){const r=raw.dmProjectRef;if(!r||!/^[a-f0-9-]{36}$/.test(r.projectId)||r.locationId!==r.projectId)throw Error('Invalid project reference');out.dmProjectRef={projectId:r.projectId,locationId:r.locationId}}return out;
  }
  function totals(rows){
   const sums=new Map();for(const row of rows){const r=engine.calculate(row),diameter=r.kgm===null?null:Number(row.data.diameter),key=JSON.stringify([row.label,row.source,r.unit,diameter,r.kgm]);const old=sums.get(key)||{label:row.label,source:row.source,unit:r.unit,diameter,kgm:r.kgm,quantity:0,withWaste:0};old.quantity+=r.quantity;old.withWaste+=r.withWaste;if(!Number.isFinite(old.quantity)||!Number.isFinite(old.withWaste))throw Error('Total overflow');sums.set(key,old)}return [...sums.values()];
