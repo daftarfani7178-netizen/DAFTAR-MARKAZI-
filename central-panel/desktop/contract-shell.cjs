@@ -13,8 +13,8 @@ function installContractShell(){
  sidebar.querySelector('.brand')?.remove();sidebar.prepend(header);
  const nav=sidebar.querySelector('.nav');nav.setAttribute('aria-label','ناوبری سامانه قرارداد');
  for(const b of nav.querySelectorAll('button.nav-item')){const label=b.textContent.trim();b.title=label;b.setAttribute('aria-label',label)}
- const backup=sidebar.querySelector('#btn-backup');
- if(backup){const label=document.createElement('span');label.textContent=backup.textContent.trim();backup.replaceChildren(svg('<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>'),label);backup.title=label.textContent;backup.setAttribute('aria-label',label.textContent)}
+ // Automatic backups are owned by the desktop host; settings and recovery remain accessible.
+ sidebar.querySelector('#btn-backup')?.remove();
  const key='dm-contract-rail-collapsed-v1';let collapsed=false,manual=false;
  try{const saved=localStorage.getItem(key);if(saved!==null){manual=true;collapsed=saved==='1'}}catch{}
  if(!manual)collapsed=innerWidth<850;
@@ -56,7 +56,7 @@ function installContractShell(){
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();e.stopImmediatePropagation();Promise.resolve(window.App.go('contracts')).then(ok=>{if(ok!==false&&current()==='contracts')document.getElementById('f-q')?.focus()})}},true);
  // Legacy wizard uses window.scrollTo; after embedding the main panel owns scrolling.
  let prior=current();const view=document.getElementById('view');
- new MutationObserver(()=>{const next=current();if(next!==prior){prior=next;main.scrollTop=0}const sub=document.getElementById('page-sub');if(sub&&sub.textContent){document.getElementById('page-title').title=sub.textContent;sub.hidden=true}}).observe(view,{childList:true});
+ new MutationObserver(()=>{const next=current();if(next!==prior){prior=next;main.scrollTop=0}const exportButton=document.getElementById('s-export');if(exportButton){exportButton.textContent='خروجی JSON';exportButton.title='دریافت نسخه قابل انتقال؛ پشتیبان‌گیری خودکار است'}const sub=document.getElementById('page-sub');if(sub&&sub.textContent){document.getElementById('page-title').title=sub.textContent;sub.hidden=true}}).observe(view,{childList:true});
  window.dmContractBack=async()=>{
   const native=[...document.querySelectorAll('dialog[open]')].at(-1);
   if(native?.id==='dm-contract-leave'){native.querySelector('[data-choice=stay]')?.click();return true}

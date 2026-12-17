@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
  fonts:(operation,value)=>ipcRenderer.invoke('panel:fonts',operation,value),
  outputSetting:value=>ipcRenderer.invoke('panel:output-setting',value),
  workItems:()=>ipcRenderer.invoke('panel:work-items'),
+ projectCatalog:()=>ipcRenderer.invoke('panel:project-catalog'),
  info:()=>ipcRenderer.invoke('panel:info'),
  pilot:payload=>ipcRenderer.invoke('panel:pilot',payload),
  onPilotStatus:callback=>{const handler=(_event,value)=>callback(value);ipcRenderer.on('panel:pilot-status',handler);return()=>ipcRenderer.removeListener('panel:pilot-status',handler)},

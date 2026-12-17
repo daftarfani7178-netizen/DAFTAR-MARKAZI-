@@ -24,3 +24,25 @@ test('contract ledger survives reopen, detects stale revision and preserves prev
   assert.throws(()=>a.handle({op:'save',expected:0,data:data('new')}));assert.equal(fs.readFileSync(path.join(root,'state.json'),'utf8'),'{broken');
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+test('automatic backup uses five-minute host timer, snapshots committed data and retains 24 copies',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'dm-auto-backup-'));let tick,interval,stopped=false,now=1797480000000;
+ try{
+  const a=ledger.createContractLedger(root);
+  const stop=ledger.startAutomaticBackups(a,{schedule:(f,ms)=>{tick=f;interval=ms;return 42},cancel:id=>{assert.equal(id,42);stopped=true},now:()=>now});
+  assert.equal(interval,300000);assert.equal(a.handle({op:'backup-info'}).count,0);
+  a.handle({op:'save',expected:0,data:data('first')});
+  now+=interval;tick();assert.equal(a.handle({op:'automatic-backup'}).data,data('first'));
+  a.handle({op:'save',expected:1,data:data('second')});
+  for(let i=0;i<27;i++){now+=interval;tick()}
+  assert.deepEqual(a.handle({op:'backup-info'}),{at:now,rev:2,count:24,error:false});
+  assert.equal(a.handle({op:'automatic-backup'}).data,data('second'));
+  assert.equal(a.handle({op:'load'}).rev,2);
+  fs.writeFileSync(path.join(root,'automatic-backups','unrelated.txt'),'keep');
+  fs.writeFileSync(path.join(root,'state.json'),'{broken');now+=interval;tick();
+  assert.equal(a.handle({op:'backup-info'}).error,true);
+  assert.equal(a.handle({op:'automatic-backup'}).data,data('second'));
+  assert.equal(fs.readFileSync(path.join(root,'automatic-backups','unrelated.txt'),'utf8'),'keep');
+  stop();assert.ok(stopped);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});

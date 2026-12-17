@@ -12,12 +12,12 @@ const shots=process.env.DM_CONTRACT_SCREENSHOTS;
 async function screenshot(wc,name){if(!shots)return;fs.mkdirSync(shots,{recursive:true});await wc.executeJavaScript('document.fonts.ready.then(()=>true)');await new Promise(r=>setTimeout(r,250));const img=await wc.capturePage();assert.ok(!img.isEmpty());fs.writeFileSync(path.join(shots,name+'.png'),img.toPNG())}
 const watchdog=setTimeout(()=>app.exit(1),45000);
 const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;await new Promise(r=>setTimeout(r,100))}throw Error('Contract pilot readiness timeout')};
-(async()=>{let win,pilots;
+(async()=>{let win,pilots,backupTick,backupMs,backupNow=1797480000000;
  try{
   await app.whenReady();
   win=new BrowserWindow({show:false,width:1300,height:850,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
   await win.loadURL('about:blank');
-  win.show();pilots=createPilots(win,{contractFiles:{pick:async()=>({canceled:false,filePaths:[fixture]}),save:async()=>({canceled:false,filePath:exported})}});
+  win.show();pilots=createPilots(win,{contractBackupClock:{schedule:(fn,ms)=>{backupTick=fn;backupMs=ms;return 1},cancel:()=>{},now:()=>backupNow},contractFiles:{pick:async()=>({canceled:false,filePaths:[fixture]}),save:async()=>({canceled:false,filePath:exported})}});
   const payload={id:'contracts',rect:{x:0,y:0,width:1100,height:780}};
   assert.equal((await pilots.update({...payload,theme:'light'})).status,'ready');
   const url=pathToFileURL(path.resolve(__dirname,'../..',lookup('contracts').path)).href;
@@ -33,6 +33,7 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
    await screenshot(wc,'01-dashboard-'+mode);
   }
   assert.equal(await run("document.querySelector('#app>.sidebar .brand')===null&&document.querySelector('#app>.sidebar .brand-logo')===null"),true);
+  assert.equal(await run("document.getElementById('btn-backup')===null"),true);assert.equal(backupMs,300000);
   assert.equal(await run("document.getElementById('dm-contract-collapse').getAttribute('aria-expanded')"),'true');
   await run("document.getElementById('dm-contract-collapse').click();void 0");
   assert.equal(await run("getComputedStyle(document.querySelector('#app')).gridTemplateColumns.split(' ')[0]"),'64px');
@@ -114,8 +115,11 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await wait(()=>run("App.currentView()==='contracts'"));
   const ledger=require('../desktop/contract-ledger.cjs').createContractLedger(path.join(root,'profile','pilot-data','contracts','ledger'));
   const saved=ledger.handle({op:'load'});assert.ok(saved.rev>1);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI draft'));assert.ok(ledger.handle({op:'previous'}));assert.equal(JSON.parse(saved.data).dmProjects.nodes.length,4);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI linked'&&c.dmProjectRef));
+  assert.equal(pilots.projectCatalog().nodes.length,4);
+  backupNow+=backupMs;backupTick();assert.equal(ledger.handle({op:'automatic-backup'}).rev,saved.rev);
   await run("document.getElementById('save-state').click();void 0");
-  await screenshot(wc,'09-ledger-backup');
+  assert.ok(await run("document.getElementById('dm-auto-backup-status').textContent.includes('آخرین پشتیبان')"));
+  await screenshot(wc,'14-auto-backup');
   await run("document.getElementById('dm-ledger-dialog').close();void 0");
   const changed=JSON.parse(saved.data);changed.settings.city='external synthetic revision';
   assert.equal(ledger.handle({op:'save',expected:saved.rev,data:JSON.stringify(changed)}).status,'saved');

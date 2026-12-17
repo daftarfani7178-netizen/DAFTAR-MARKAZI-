@@ -12,7 +12,7 @@ const {pilotTheme}=require('./pilot-theme.cjs');
 const {contractFileHandler}=require('./contract-files.cjs');
 const {contractFilesScript}=require('./contract-files-ui.cjs');
 const {contractShellScript}=require('./contract-shell.cjs');
-const {createContractLedger}=require('./contract-ledger.cjs');
+const {createContractLedger,startAutomaticBackups}=require('./contract-ledger.cjs');
 const {contractLedgerScript}=require('./contract-ledger-ui.cjs');
 const {contractProjectsScript}=require('./contract-projects-ui.cjs');
 const {fontLibrary}=require('./font-library.cjs');
@@ -45,6 +45,7 @@ function createPilots(win,options={}){
  const gridStorageListener=(e,p)=>{try{const item=entries.get('rebar');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted grid storage');e.returnValue={ok:true,value:storage.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:grid-storage',gridStorageListener);
  const ledger=createContractLedger(path.join(app.getPath('userData'),'pilot-data','contracts','ledger'));
+ const stopBackups=startAutomaticBackups(ledger,{onError:()=>console.warn('Contract automatic backup failed'),...options.contractBackupClock});
  const ledgerListener=(e,p)=>{try{const item=entries.get('contracts');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted ledger sender');e.returnValue={ok:true,value:ledger.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:contract-ledger',ledgerListener);
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
@@ -190,7 +191,7 @@ function createPilots(win,options={}){
    return {status:'failed'};
   }
  }
- function dispose(){ipcMain.removeListener('panel:contract-ledger',ledgerListener);ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ function dispose(){stopBackups();ipcMain.removeListener('panel:contract-ledger',ledgerListener);ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
  async function flushContract(wc){
   if(await wc.executeJavaScript('window.dmContractFlush?.()!==false'))return true;
   const {response}=await dialog.showMessageBox(win,{type:'warning',title:'قرارداد',message:'تغییرات روی دیسک ثبت نشده‌اند',detail:'برای حفظ تغییرات، از نشان ذخیره گزینه خروجی تغییرات را انتخاب کنید.',buttons:['ماندن','خروج بدون ذخیره'],defaultId:0,cancelId:0,noLink:true});
@@ -215,7 +216,7 @@ function createPilots(win,options={}){
     "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";
   return !!await wc.executeJavaScript(code);
  }
- return {update,hide,dispose,refreshFonts,back,contractLeave,
+ return {update,hide,dispose,refreshFonts,back,contractLeave,projectCatalog:()=>ledger.projectCatalog(),
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
   totalCadVerify:(token,handles)=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token,handles),
   totalCadCancel:()=>totalCad.cancel(),totalCadSettle:()=>totalCad.settle()

@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),{createHash,randomUUID}=require('node:crypto');
 const projectModel=require('../shared/contract-projects.cjs').createProjectModel();
 const LIMIT=32*1024*1024,ENVELOPE_LIMIT=LIMIT*2+1024;
+const BACKUP_MS=300000,BACKUP_KEEP=24;
 const sha=s=>createHash('sha256').update(s,'utf8').digest('hex');
 function validateData(raw){
  if(typeof raw!=='string'||Buffer.byteLength(raw,'utf8')>LIMIT)throw Error('LEDGER_LIMIT');
@@ -17,7 +18,8 @@ function atomic(file,raw,io){
  finally{if(fd!==undefined)io.closeSync(fd);try{io.unlinkSync(temp)}catch{}}
 }
 function createContractLedger(root,{io=fs}={}){
- const current=path.join(root,'state.json'),previous=path.join(root,'previous.json'),lock=path.join(root,'write.lock');
+ const current=path.join(root,'state.json'),previous=path.join(root,'previous.json'),lock=path.join(root,'write.lock'),backupDir=path.join(root,'automatic-backups');
+ let backupError=false;
  function read(file){
   let fd;
   try{
@@ -51,12 +53,41 @@ function createContractLedger(root,{io=fs}={}){
    return {status:'saved',rev:next.rev};
   }finally{io.closeSync(fd);io.unlinkSync(lock)}
  }
+ function backupNames(){
+  try{return io.readdirSync(backupDir).filter(n=>/^auto-\d{13}-\d+\.json$/.test(n)).sort().reverse()}
+  catch(e){if(e.code==='ENOENT')return [];throw e}
+ }
+ function automaticBackup(now=Date.now()){
+  if(!Number.isSafeInteger(now)||now<1000000000000||now>9999999999999)throw Error('BACKUP_TIME');
+  try{
+   const state=read(current);if(!state)return {status:'empty'};
+   io.mkdirSync(backupDir,{recursive:true,mode:0o700});
+   const file='auto-'+now+'-'+state.rev+'.json';
+   // Snapshot only a validated committed revision. Never commit or restore from the timer.
+   atomic(path.join(backupDir,file),JSON.stringify(state),io);
+   // Prune only the app's own generated snapshots, only after publication succeeds.
+   for(const name of backupNames().slice(BACKUP_KEEP))io.unlinkSync(path.join(backupDir,name));
+   backupError=false;return {status:'saved',at:now,rev:state.rev};
+  }catch(e){backupError=true;throw e}
+ }
+ function backupInfo(){
+  const names=backupNames(),m=names[0]?.match(/^auto-(\d{13})-(\d+)\.json$/);
+  return {at:m?Number(m[1]):null,rev:m?Number(m[2]):null,count:names.length,error:backupError};
+ }
+ function projectCatalog(){const state=read(current);return projectModel.validate(state?validateData(state.data).dmProjects:undefined)}
  function handle(p){
   if(p?.op==='load')return read(current);
   if(p?.op==='previous')return read(previous);
+  if(p?.op==='backup-info')return backupInfo();
+  if(p?.op==='automatic-backup'){const name=backupNames()[0];return name?read(path.join(backupDir,name)):null;}
   if(p?.op==='save')return commit(p.expected,p.data);
   throw Error('LEDGER_OPERATION');
  }
- return {handle};
+ return {handle,automaticBackup,projectCatalog};
 }
-module.exports={createContractLedger,validateData};
+function startAutomaticBackups(ledger,{schedule=setInterval,cancel=clearInterval,now=Date.now,onError=()=>{}}={}){
+ const tick=()=>{try{ledger.automaticBackup(now())}catch{onError()}};
+ tick();const timer=schedule(tick,BACKUP_MS);timer?.unref?.();
+ return ()=>cancel(timer);
+}
+module.exports={createContractLedger,validateData,startAutomaticBackups,BACKUP_MS,BACKUP_KEEP};

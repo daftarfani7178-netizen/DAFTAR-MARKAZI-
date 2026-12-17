@@ -28,6 +28,7 @@ function createProjectModel(){
  function rename(c,id,name){if(!c.nodes.some(n=>n.id===id))throw Error('محل یافت نشد');return validate({version:1,nodes:c.nodes.map(n=>n.id===id?{...n,name}:n)})}
  function archive(c,id,archived){if(!c.nodes.some(n=>n.id===id))throw Error('محل یافت نشد');return validate({version:1,nodes:c.nodes.map(n=>n.id===id?{...n,archived}:n)})}
  function reference(c,projectId,locationId){const list=chain(c,locationId||projectId);if(!list.length||list[0].id!==projectId||list.some(n=>n.archived))throw Error('محل فعال انتخاب کنید');return {projectId,locationId:list.at(-1).id,project:list[0].name,site:list.slice(1).map(n=>labels[n.kind]+' '+n.name).join(' / ')}}
- return {kinds,labels,validate,chain,children,add,rename,archive,reference,available};
+ function takeoffLocation(c,id){const list=chain(c,id);if(!list.length)throw Error('محل یافت نشد');const r=reference(c,list[0].id,id);return {project:r.project,block:list.find(n=>n.kind==='block')?.name||'',floor:list.find(n=>n.kind==='floor')?.name||'',unit:list.find(n=>n.kind==='unit')?.name||'',dmProjectRef:{projectId:r.projectId,locationId:r.locationId}}}
+ return {kinds,labels,validate,chain,children,add,rename,archive,reference,available,takeoffLocation};
 }
 module.exports={createProjectModel};

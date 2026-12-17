@@ -9,7 +9,7 @@ function installContractLedger(){
  function paint(){
   if(!badge)return;
   badge.className='save-state '+(state==='saved'?'ok':'err');badge.textContent=state==='saved'?'محلی · نسخه '+new Intl.NumberFormat('fa-IR').format(rev):state==='conflict'?'تداخل نسخه':state==='busy'?'ذخیره در انتظار':'ذخیره ناموفق';
-  badge.title=state==='saved'?'نسخه ثبت‌شده و پشتیبان':state==='conflict'?'نسخه جدیدتر موجود است؛ تغییرات شما هنوز ثبت نشده‌اند.':'تغییرات هنوز روی دیسک ثبت نشده‌اند.';
+  badge.title=state==='saved'?'ذخیره محلی · پشتیبان خودکار هر ۵ دقیقه':state==='conflict'?'نسخه جدیدتر موجود است؛ تغییرات شما هنوز ثبت نشده‌اند.':'تغییرات هنوز روی دیسک ثبت نشده‌اند.';
  }
  const snapshot=call({op:'load'});
  if(snapshot){
@@ -42,18 +42,20 @@ function installContractLedger(){
  function show(){
   if(document.getElementById('dm-ledger-dialog'))return;
   const d=document.createElement('dialog');d.id='dm-ledger-dialog';d.className='dm-contract-files';
-  const h=document.createElement('h2');h.textContent='ذخیره و پشتیبان';
+  const h=document.createElement('h2');h.textContent='ذخیره و بازیابی';
   const p=document.createElement('p');p.className='dm-cf-status';
+  const info=document.createElement('p');info.className='dm-cf-status';info.id='dm-auto-backup-status';
+  try{const b=call({op:'backup-info'});info.textContent=b.error?'خطا در پشتیبان خودکار':b.at?'آخرین پشتیبان: '+new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeStyle:'short'}).format(b.at):'پشتیبان خودکار هر ۵ دقیقه';info.title='۲۴ نسخه اخیر · فقط داده‌های ثبت‌شده؛ پیوست‌ها جدا هستند'}catch{info.textContent='وضعیت پشتیبان نامشخص'}
   const actions=document.createElement('div');actions.className='dm-contract-leave-actions';
   const button=(text,fn,cls='btn btn-ghost')=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.className=cls;b.onclick=()=>{try{fn()}catch{p.textContent='عملیات ناموفق'}};actions.append(b);return b};
   function status(){p.textContent=state==='saved'?'نسخه محلی '+rev:state==='conflict'?'تداخل نسخه · اطلاعات ثبت نشده‌اند':'ذخیره ناموفق · اطلاعات ثبت نشده‌اند'}
   button('ثبت مجدد',()=>{if(window.dmContractDirty?.()){p.textContent='ابتدا پیش‌نویس قرارداد را ذخیره کنید';return}window.dmContractFlush();status()},'btn btn-primary');
   button('نسخه ثبت‌شده',()=>{const r=call({op:'load'});if(!r)throw Error('Missing');download(r.data,'contracts-v'+r.rev)});
-  const prev=button('پشتیبان قبلی',()=>{const r=call({op:'previous'});if(!r)throw Error('Missing');download(r.data,'contracts-v'+r.rev)});
-  try{prev.disabled=!call({op:'previous'})}catch{prev.disabled=true}
+  const prev=button('نسخه بازیابی خودکار',()=>{const r=call({op:'automatic-backup'});if(!r)throw Error('Missing');download(r.data,'contracts-auto-v'+r.rev)});
+  try{prev.disabled=!call({op:'backup-info'}).at}catch{prev.disabled=true}
   button('خروجی تغییرات',()=>{const draft=window.dmContractDirty?.()?window.Wizard.getDraft():null;const db=JSON.parse(JSON.stringify(store.get()));if(draft){const i=db.contracts.findIndex(x=>x.id===draft.id);if(i<0)db.contracts.push(draft);else db.contracts[i]=draft}download(JSON.stringify(db,null,2),'contracts-unsaved')});
   button('بازگشت',()=>d.close());
-  d.append(h,p,actions);status();document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
+  d.append(h,p,info,actions);status();document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
  }
  if(badge){badge.setAttribute('role','button');badge.tabIndex=0;badge.onclick=show;badge.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show()}}}
  // No auto merge or overwrite on conflict. Export changes before leaving; explicit legacy JSON import remains available.
