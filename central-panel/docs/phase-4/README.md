@@ -86,3 +86,5 @@ Baseline 50fa5e6e02653c70fdb9926278aa6fb3cd9029ba; Phase 3 development completed
 
 ## Warehouse local Office I/O
 - Implement explicit-header XLSX import for material catalog and receipts, with preview and atomic local save, append-only material IDs, bounded rows, no formulas, duplicate receipt file hash protection. Recognized ASA-style catalog header aliases only; arbitrary ASA/XML/RDF/XLS and official server format not claimed. Export local balance workbook and generic RTL Word request, using native save dialog, not an official employer form. Existing original files untouched. Further real-file acceptance requires sample layouts and Office. No new Work task until CI evidence.
+
+- Add native Electron synthetic XLSX material import through preview, leading-zero persistence, and explicit local XLSX/DOCX export assertions (inspect produced packages). Await CI. Retain punctuation in material-code identity and await selected font before workbook construction.

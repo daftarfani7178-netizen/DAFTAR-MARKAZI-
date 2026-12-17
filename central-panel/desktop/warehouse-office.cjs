@@ -23,24 +23,24 @@ const docNS='http://schemas.openxmlformats.org/wordprocessingml/2006/main',relNS
 function orderDocument(order){
  if(!order||!Array.isArray(order.items)||!order.items.length||order.items.length>300||order.items.some(r=>!text(r.name).trim()||!text(r.unit).trim()||!Number.isFinite(Number(r.qty))||Number(r.qty)<=0))throw Error('ردیف سفارش نامعتبر');
  const p=(v,b=false)=>'<w:p><w:pPr><w:bidi/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Tahoma" w:hAnsi="Tahoma" w:cs="Tahoma"/><w:rtl/>'+(b?'<w:b/><w:bCs/>':'')+'</w:rPr><w:t xml:space="preserve">'+xml(v)+'</w:t></w:r></w:p>';
- const widths=[700,3000,1600,1100,1200,1800],row=(values,head=false)=>'<w:tr><w:trPr><w:cantSplit/>'+(head?'<w:tblHeader/>':'')+'</w:trPr>'+values.map((v,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+widths[i]+'" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'+p(v,head)+'</w:tc>').join('')+'</w:tr>';
+ const widths=[650,2700,1500,1100,1200,1800],row=(values,head=false)=>'<w:tr><w:trPr><w:cantSplit/>'+(head?'<w:tblHeader/>':'')+'</w:trPr>'+values.map((v,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+widths[i]+'" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'+p(v,head)+'</w:tc>').join('')+'</w:tr>';
  const table='<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(x=>'<w:'+x+' w:val="single" w:sz="4"/>').join('')+'</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>'+row(['ردیف','شرح کالا','مشخصات','واحد','مقدار','محل مصرف'],true)+order.items.map((r,i)=>row([i+1,r.name,r.spec,r.unit,r.qty,r.dest||order.destination])).join('')+'</w:tbl>';
  const body=p('فرم درخواست کالا',true)+p('شماره: '+text(order.no)+'    تاریخ: '+text(order.date))+p('درخواست‌کننده: '+text(order.requester)+'    واحد: '+text(order.unitName))+p('مقصد: '+text(order.destination))+table+p('درخواست‌کننده: ................     تأییدکننده: ................')+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:bottom="1134" w:left="1134" w:right="1134"/><w:bidi/></w:sectPr>';
  const ct='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
  const rel='<Relationships xmlns="'+relNS+'"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
  return zip([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rel},{name:'word/document.xml',data:'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="'+docNS+'"><w:body>'+body+'</w:body></w:document>'}]);
 }
-function balanceWorkbook(rows){
+async function balanceWorkbook(rows){
  if(!Array.isArray(rows)||rows.length>10000||rows.some(r=>!['ordered','arrived','consumed','onSite','remaining'].every(k=>Number.isFinite(r[k]))))throw Error('بالانس نامعتبر');
  const data=[['کد','شرح','مشخصات','واحد','سفارش','ورود','مصرف','پای کار','مانده','وضعیت'],...rows.map(r=>[text(r.code),text(r.name),text(r.spec),text(r.unit),r.ordered,r.arrived,r.consumed,r.onSite,r.remaining,text(r.status)])];
- return buildExactXlsx([{name:'بالانس',rows:data,report:true,rtl:true,center:true}],{fontFamily:currentFamily()});
+ return buildExactXlsx([{name:'بالانس',rows:data,report:true,rtl:true,center:true}],{fontFamily:await currentFamily()});
 }
 function officeHandler(win,overrides={}){
  const save=overrides.save||((ext,name)=>require('electron').dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:name,filters:[{name:ext.toUpperCase(),extensions:[ext]}]}));
  return async p=>{
   if(p?.op==='parse')return parseImport(p);
   const ext=p?.op==='order'?'docx':p?.op==='balance'?'xlsx':null;if(!ext)throw Error('عملیات نامعتبر');
-  const bytes=ext==='docx'?await selectedOfficeFont(orderDocument(p.order),'docx'):balanceWorkbook(p.rows);
+  const bytes=ext==='docx'?await selectedOfficeFont(orderDocument(p.order),'docx'):await balanceWorkbook(p.rows);
   const dest=await save(ext,ext==='docx'?'درخواست کالا.docx':'بالانس انبار.xlsx');
   if(dest.canceled||!dest.filePath)return {cancelled:true};
   if(path.extname(dest.filePath).toLowerCase()!=='.'+ext)throw Error('پسوند نامعتبر');
