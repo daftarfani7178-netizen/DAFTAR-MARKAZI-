@@ -11,11 +11,11 @@ const {lookup}=require('./pilot-policy.cjs');
 const {zip}=require(path.resolve(__dirname,'../..',path.dirname(path.dirname(lookup('correspondence').path)),'lib/zip.js'));
 const model=createWarehouseImport();
 function parseImport(p){
- if(!['materials','arrivals'].includes(p?.kind)||typeof p.name!=='string'||!p.name.toLowerCase().endsWith('.xlsx')||!(p.bytes instanceof Uint8Array)||p.bytes.byteLength>16*1024*1024)throw Error('فقط فایل XLSX تا ۱۶ مگابایت');
+ if(!['materials','arrivals','order-matrix'].includes(p?.kind)||typeof p.name!=='string'||!p.name.toLowerCase().endsWith('.xlsx')||!(p.bytes instanceof Uint8Array)||p.bytes.byteLength>16*1024*1024)throw Error('فقط فایل XLSX تا ۱۶ مگابایت');
  const parts=excelParts(p.bytes);
  const parsed=readExcelFile(parts,createGrid(),DOMParser,{cachedOnly:true});
  const sheets=parsed.map(x=>x.sheet),cachedFormulaCount=parsed.reduce((n,s)=>n+s.cachedFormulaCount,0);
- return {rows:model.parse(sheets,p.kind),cachedFormulaCount,hash:createHash('sha256').update(p.bytes).digest('hex'),fileName:path.basename(p.name)};
+ return {...(p.kind==='order-matrix'?{matrix:model.parseMatrix(sheets)}:{rows:model.parse(sheets,p.kind)}),cachedFormulaCount,hash:createHash('sha256').update(p.bytes).digest('hex'),fileName:path.basename(p.name)};
 }
 const text=v=>String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').slice(0,500);
 const xml=v=>text(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

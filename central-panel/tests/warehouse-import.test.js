@@ -17,3 +17,19 @@ test('reject incomplete, formula and ambiguous imports rather than guessing',()=
  assert.throws(()=>m.parse([{cells:[['code','name','unit','qty'],['001','میلگرد','kg','=1+2']]}],'arrivals'));
  assert.throws(()=>m.parse([{cells:[['code','name','unit'],['001','میلگرد','kg'],['۰۰۱','میلگرد','kg']]}],'materials'));
 });
+
+test('Rev-02 matrix requires explicit material/unit mapping and imports orders, not receipts',()=>{
+ const cells=Array.from({length:17},()=>Array(10).fill('')),sizes=['10','12','16','18','22','28','32'];
+ for(const [start,end] of [[0,6],[7,13],[14,16]]){cells[start][0]='گروه '+start;sizes.forEach((x,i)=>cells[start][i+2]=x);cells[end][2]='10.5';cells[end][9]='999'}
+ for(const r of [1,2,3,4,8,9,10,11,15]){cells[r][1]='مقطع '+r;cells[r][2]='2';cells[r][9]='999'}
+ cells[5][2]='999';cells[12][2]='999';
+ const sh={cells,merges:[[0,0,6,0],[7,0,13,0],[14,0,16,0]]},matrix=m.parseMatrix([sh]);
+ const data={...db,materials:[{id:'m10',code:'0010',name:'میلگرد',spec:'10',unit:'kg'}]};
+ assert.throws(()=>m.matrixRows(data,matrix,'net',{}),/سایز/);
+ const rows=m.matrixRows(data,matrix,'net',{'10':'m10'});assert.equal(rows.length,9);assert.equal(rows.reduce((s,r)=>s+r.qty,0),18);
+ const waste=m.matrixRows(data,matrix,'waste',{'10':'m10'});assert.equal(waste.length,3);assert.equal(waste.reduce((s,r)=>s+r.qty,0),31.5);
+ const meta={no:'QA-01',date:'1405/09/26',destination:'آزمایش',hash:'h',fileName:'qa.xlsx'},out=m.prepareMatrix(data,matrix,'net',{'10':'m10'},meta,()=> 'o');
+ assert.equal(out.orders.length,1);assert.equal(out.arrivals.length,0);assert.equal(out.usages.length,0);assert.equal(data.orders.length,0);
+ assert.throws(()=>m.prepareMatrix(out,matrix,'waste',{'10':'m10'},{...meta,no:'QA-02'},()=> 'o2'),/تکراری/);
+ assert.throws(()=>m.parseMatrix([{...sh,merges:[]}]),/ادغام/);
+});

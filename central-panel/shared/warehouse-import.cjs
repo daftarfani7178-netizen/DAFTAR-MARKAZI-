@@ -57,6 +57,49 @@ function createWarehouseImport(){
   }
   return next;
  }
- return {parse,prepare};
+ // QA Rev-02 profile only: recognize the documented three groups, not arbitrary sheets.
+ function parseMatrix(sheets){
+  if(sheets.length!==1)throw Error('فقط یک شیت با ساختار درخواست Rev-02 پشتیبانی می‌شود');
+  const sh=sheets[0],cells=sh.cells,sizes=['10','12','16','18','22','28','32'],groups=[[0,6,[1,2,3,4]],[7,13,[8,9,10,11]],[14,16,[15]]];
+  const expected=groups.map(([start,end])=>[start,0,end,0]);
+  if(cells.length!==17||cells.some(r=>r.length!==10)||JSON.stringify((sh.merges||[]).slice().sort((a,b)=>a[0]-b[0]))!==JSON.stringify(expected))throw Error('ابعاد یا ادغام‌های شیت با ساختار درخواست Rev-02 مطابقت ندارد');
+  const label=(v)=>String(v??'').trim(),number=(v,r,c)=>{
+   if(!label(v))return 0;
+   const t=digits(v).replace(/٫/g,'.').replace(/[,٬]/g,'').trim(),n=Number(t);
+   if(!/^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(t)||!Number.isFinite(n)||n<0||n>Number.MAX_SAFE_INTEGER/1000)throw Error('مقدار نامعتبر در '+String.fromCharCode(65+c)+(r+1));
+   return n;
+  };
+  const items=[];
+  for(const [start,end,detail] of groups){
+   if(sizes.some((x,i)=>digits(cells[start][i+2]).trim()!==x))throw Error('ترتیب سایزهای ردیف '+(start+1)+' نامعتبر است');
+   const group=label(cells[start][0]);if(!group)throw Error('عنوان گروه ردیف '+(start+1)+' مشخص نیست');
+   for(const r of detail){const place=label(cells[r][1]);if(!place)throw Error('محل مصرف ردیف '+(r+1)+' مشخص نیست');
+    for(let c=2;c<9;c++){const value=number(cells[r][c],r,c);if(value>0)items.push({basis:'net',group,place,size:sizes[c-2],value,cell:String.fromCharCode(65+c)+(r+1)})}
+   }
+   // The last row is the stored quantity including waste; it replaces details, never supplements them.
+   for(let c=2;c<9;c++){const value=number(cells[end][c],end,c);if(value>0)items.push({basis:'waste',group,place:group,size:sizes[c-2],value,cell:String.fromCharCode(65+c)+(end+1)})}
+  }
+  if(!items.length)throw Error('هیچ مقدار قابل سفارش وجود ندارد');
+  return {profile:'rev-02',sizes,items};
+ }
+ function matrixRows(db,matrix,basis,mapping){
+  if(matrix?.profile!=='rev-02'||!['net','waste'].includes(basis)||!Array.isArray(matrix.items)||matrix.items.length>84)throw Error('مبنای درخواست نامعتبر');
+  const selected=matrix.items.filter(r=>r.basis===basis);
+  if(!selected.length)throw Error('مقدار قابل سفارش در مبنای انتخاب‌شده وجود ندارد');
+  const used=new Set(selected.map(r=>r.size)),ids=new Set();
+  for(const size of used){const id=mapping[size],mat=db.materials.find(m=>m.id===id&&m.active!==false&&m.code&&m.name&&m.unit);if(!mat||ids.has(id))throw Error('برای هر سایز، یک کالای دارای واحد و متفاوت انتخاب کنید: '+size);ids.add(id)}
+  return selected.map(r=>{
+   const mat=db.materials.find(m=>m.id===mapping[r.size]),qty=Math.round(r.value*1000)/1000;
+   if(!Number.isFinite(qty)||qty<=0)throw Error('مقدار '+r.cell+' خارج از دقت سه رقم اعشار است');
+   return {code:mat.code,name:mat.name,spec:mat.spec||'',unit:mat.unit,qty,dest:r.basis==='net'?r.group+' / '+r.place:r.group,materialId:mat.id,category:mat.category||'',dmMatrixSource:{cell:r.cell,size:r.size,raw:r.value,basis}};
+  });
+ }
+ function prepareMatrix(db,matrix,basis,mapping,meta,id){
+  if(!meta?.no||!meta.date||!meta.destination||!meta.hash||db.orders.some(o=>o.no===meta.no||o.dmImportHash===meta.hash))throw Error('شماره، تاریخ، محل مصرف یا فایل تکراری/نامعتبر است');
+  const next=structuredClone(db),now=new Date().toISOString(),items=matrixRows(db,matrix,basis,mapping);
+  next.orders.push({id:id(),no:meta.no,date:meta.date,destination:meta.destination,requester:meta.requester||'',unitName:meta.unitName||'',status:'ثبت‌شده',items,dmImportHash:meta.hash,dmMatrixBasis:basis,dmImportFile:meta.fileName,...(meta.dmProjectRef?{dmProjectRef:meta.dmProjectRef}:{}),createdAt:now,updatedAt:now});
+  return next;
+ }
+ return {parse,prepare,parseMatrix,matrixRows,prepareMatrix};
 }
 module.exports={createWarehouseImport};

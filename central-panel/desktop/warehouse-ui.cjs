@@ -46,6 +46,56 @@ function installWarehouse(pickLocation,createBalance,createImport){
  const styles=document.createElement('style');styles.textContent='@media screen{.dm-warehouse-location-controls{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px;min-width:0;width:100%}.dm-warehouse-location-controls>.input{width:100%;min-width:0;max-width:100%;margin:0}.dm-warehouse-location-controls>.btn{white-space:nowrap;min-width:0;margin:0;height:var(--dm-control-height,36px)}@media(max-width:540px){.dm-warehouse-location-controls{grid-template-columns:minmax(0,1fr)}}}';document.head.append(styles);
  const selections=new WeakMap();
  store.exportOrder=async order=>{const r=await window.api.warehouseOffice({op:'order',order});if(!r.saved)throw Error('ذخیره خروجی لغو شد');return r};
+ function matrixDialog(){
+  if(document.querySelector('dialog[open]'))return;
+  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;if(cls)n.className=cls;return n};
+  const button=(t,fn,cls='btn btn-ghost')=>{const b=el('button',t,cls);b.type='button';b.onclick=fn;return b};
+  const field=(t,input)=>{const n=el('label',undefined,'field');n.append(el('span',t),input);return n};
+  const d=el('dialog',undefined,'dm-contract-files');d.id='dm-warehouse-import';
+  const h=el('header',undefined,'dm-cf-header');h.append(el('h2','ورود درخواست Excel'),button('بازگشت',()=>d.close()));
+  const controls=el('div',undefined,'dm-warehouse-import-fields'),file=el('input',undefined,'input'),basis=el('select',undefined,'select'),no=el('input',undefined,'input'),date=el('input',undefined,'input'),dest=el('input',undefined,'input'),requester=el('input',undefined,'input'),unitName=el('input',undefined,'input');
+  file.type='file';file.accept='.xlsx';no.value=store.nextOrderNo();date.value=U.jStr(U.todayJ());basis.add(new Option('انتخاب مبنا',''));basis.add(new Option('جزئیات خالص','net'));basis.add(new Option('جمع ذخیره‌شده با پرت','waste'));
+  let ref=null;const location=el('div',undefined,'dm-warehouse-location-controls');location.append(dest,button('انتخاب پروژه',async()=>{try{const r=await pickLocation(ref);if(!r||!d.open)return;ref=r.dmProjectRef;dest.value=[r.project,r.block,r.floor,r.unit].filter(Boolean).join(' / ')}catch(e){status.textContent=e.message}}));dest.oninput=()=>{ref=null};
+  controls.append(field('فایل Rev-02',file),field('مبنای مقدار',basis),field('شماره',no),field('تاریخ',date),field('درخواست‌کننده',requester),field('واحد درخواست‌کننده',unitName),field('پروژه / مقصد',location));
+  const maps=el('div',undefined,'dm-warehouse-import-fields'),preview=el('div',undefined,'tbl-wrap'),status=el('p','','dm-cf-status');let parsed=null,generation=0,choices={};
+  const apply=button('ثبت سفارش',()=>{
+   try{
+    if(!d.open||!parsed||!basis.value||!window.dmWarehouseSaved())throw Error('ابتدا فایل، مبنا و وضعیت ذخیره را بررسی کنید');
+    if(!U.jParse(date.value))throw Error('تاریخ معتبر وارد کنید');
+    const mapping=Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,v.value])),db=store.get(),before=structuredClone(db);
+    const next=importer.prepareMatrix(db,parsed.matrix,basis.value,mapping,{no:no.value.trim(),date:U.jStr(date.value),destination:dest.value.trim(),requester:requester.value.trim(),unitName:unitName.value.trim(),hash:parsed.hash,fileName:parsed.fileName,dmProjectRef:ref},()=>crypto.randomUUID());
+    if(!confirm('سفارش با واحدهای انتخاب‌شده و مقادیر پیش‌نمایش ثبت شود؟ مقدار ذخیره‌شده فرمول ممکن است به‌روز نباشد. موجودی افزایش نمی‌یابد.'))return;
+    for(const k of Object.keys(db))delete db[k];Object.assign(db,next);
+    if(!store.save(true)){for(const k of Object.keys(db))delete db[k];Object.assign(db,before);throw Error('ذخیره ناموفق؛ سفارش ثبت نشد')}
+    d.close();app.render();UI.toast('سفارش ثبت شد','ok');
+   }catch(e){status.textContent=e.message}
+  },'btn btn-primary');apply.disabled=true;
+  function paint(){
+   preview.replaceChildren();apply.disabled=true;if(!parsed||!basis.value)return;
+   const mapping=Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,v.value]));
+   try{
+    const rows=importer.matrixRows(store.get(),parsed.matrix,basis.value,mapping);
+    const t=el('table',undefined,'tbl tbl-compact'),head=t.createTHead().insertRow();for(const l of ['سلول','سایز','کد','شرح','واحد','مقدار','محل مصرف'])head.append(el('th',l));
+    const body=t.createTBody();for(const r of rows){const tr=body.insertRow();for(const x of [r.dmMatrixSource.cell,r.dmMatrixSource.size,r.code,r.name,r.unit,r.qty,r.dest])tr.insertCell().textContent=String(x)}
+    preview.append(t);status.textContent='واحد از کالای انتخابی؛ بدون تبدیل ضمنی. '+rows.length+' ردیف؛ جمع و پرت دوباره شمرده نمی‌شوند.';apply.disabled=false;
+   }catch(e){status.textContent=e.message}
+  }
+  function mapControls(){
+   maps.replaceChildren();choices={};if(!parsed||!basis.value){paint();return}
+   const used=new Set(parsed.matrix.items.filter(r=>r.basis===basis.value).map(r=>r.size));
+   for(const size of parsed.matrix.sizes.filter(x=>used.has(x))){
+    const sel=el('select',undefined,'select');sel.add(new Option('انتخاب کالا و واحد',''));
+    for(const m of store.get().materials.filter(m=>m.active!==false&&m.code&&m.name&&m.unit))sel.add(new Option([m.code,m.name,m.spec,m.unit].filter(Boolean).join(' · '),m.id));
+    choices[size]=sel;sel.onchange=paint;maps.append(field('سایز '+size,sel))
+   }paint();
+  }
+  basis.onchange=mapControls;
+  file.onchange=async()=>{const g=++generation;parsed=null;mapControls();status.textContent='';const f=file.files[0];if(!f)return;
+   try{if(f.size>16*1024*1024)throw Error('حداکثر حجم ۱۶ مگابایت');const r=await window.api.warehouseOffice({op:'parse',kind:'order-matrix',name:f.name,bytes:new Uint8Array(await f.arrayBuffer())});if(g!==generation||!d.open)return;parsed=r;mapControls();if(!basis.value)status.textContent='مبنای مقدار و کالاهای متناظر را مشخص کنید. '+r.cachedFormulaCount+' نتیجه ذخیره‌شده فرمول؛ بدون محاسبه مجدد.'}
+   catch(e){if(g===generation)status.textContent=e.message}
+  };
+  d.append(h,controls,maps,preview,status,apply);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
+ }
  function importDialog(kind){
   if(document.querySelector('dialog[open]'))return;
   const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n};
@@ -97,7 +147,8 @@ function installWarehouse(pickLocation,createBalance,createImport){
    const anchor=document.querySelector(selector);if(!anchor||anchor.dataset.dmImport)continue;
    const b=anchor.cloneNode(false);b.removeAttribute('data-act');b.dataset.dmImport=kind;b.textContent='ورود Excel';b.onclick=()=>importDialog(kind);anchor.replaceWith(b);
   }
-  const filters=document.querySelector('#view .filters');if(location.hash==='#balance'&&filters&&!filters.querySelector('[data-dm-balance-export]')){
+  const filters=document.querySelector('#view .filters');if(location.hash==='#orders'&&filters&&!filters.querySelector('[data-dm-matrix-import]')){const b=document.createElement('button');b.className='btn btn-sm';b.dataset.dmMatrixImport='';b.textContent='ورود درخواست Excel';b.onclick=matrixDialog;filters.append(b)}
+  if(location.hash==='#balance'&&filters&&!filters.querySelector('[data-dm-balance-export]')){
    const b=document.createElement('button');b.className='btn btn-sm';b.dataset.dmBalanceExport='';b.textContent='خروجی Excel';b.onclick=async()=>{try{if(!window.dmWarehouseSaved())throw Error('ابتدا اطلاعات را ذخیره کنید');await window.api.warehouseOffice({op:'balance',rows:store.balanceRows({})})}catch(e){UI.toast(e.message,'err')}};filters.append(b);
   }
   const download=document.querySelector('[data-act=download-json]');if(download&&download.textContent!=='خروجی JSON')download.textContent='خروجی JSON';
