@@ -39,7 +39,13 @@ function installPriceBook(createModel){
   const actions=el('div',undefined,'dm-contract-leave-actions');actions.append(save,archive);const use=el('div',undefined,'dm-price-use');use.append(field('ردیف نرخ',select),field('مقدار',qty));d.append(h,form,actions,use,preview,status,add);
   document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();refresh();
  }
- function enhance(){const anchor=view.querySelector('#btn-add-item');if(anchor&&!document.getElementById('dm-price-book-open')){const b=btn('بانک نرخ',open);b.id='dm-price-book-open';anchor.after(b)}}
+ function showQty(input){
+  const row=window.Wizard.getDraft()?.items?.[Number(input.closest('[data-i]')?.dataset.i)];
+  if(!row)return;const n=window.U.parseNum(row.qty);input.value=n?window.U.fmtNum(n,3):'';
+ }
+ function enhance(){const anchor=view.querySelector('#btn-add-item');if(anchor&&!document.getElementById('dm-price-book-open')){const b=btn('بانک نرخ',open);b.id='dm-price-book-open';anchor.after(b)}
+  for(const input of view.querySelectorAll('#items-tbl input[data-k=qty]'))if(!input.dataset.dmQty){input.dataset.dmQty='1';showQty(input);input.addEventListener('blur',()=>queueMicrotask(()=>{if(input.isConnected)showQty(input)}))}
+ }
  // Price snapshot is a provenance field, not a live connection; editing description/unit/rate detaches provenance.
  view.addEventListener('input',e=>{const inp=e.target;if(!inp.matches('#items-tbl input[data-k]')||!['desc','unit','price'].includes(inp.dataset.k))return;const i=Number(inp.closest('[data-i]')?.dataset.i),row=window.Wizard.getDraft()?.items?.[i];if(row?.dmPriceRef)delete row.dmPriceRef});
  const style=el('style');style.textContent='@media screen{.dm-price-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-block:12px}.dm-price-fields>.field,.dm-price-use>.field{display:grid;min-width:0;gap:5px}.dm-price-fields input,.dm-price-use :is(input,select){min-width:0;width:100%;height:36px}.dm-price-use{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,120px);gap:10px;margin-block:16px}}';document.head.append(style);

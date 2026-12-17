@@ -78,3 +78,5 @@ Baseline 50fa5e6e02653c70fdb9926278aa6fb3cd9029ba; Phase 3 development completed
 
 ## 4C — versioned local rate book and 4E integration coverage
 - Add user-defined named list/year/code/description/unit/Rial rate rows with immutable historical versions; explicit new version and archive, no official schedule claim or automatic adjustment. Wizard selects a rate and quantity and copies a snapshot; manual changes to description/unit/rate detach provenance. Ledger schema validates the rate book. Existing contract calculations, output templates and original sources unchanged. Add tests for leading zeros, versioning and safe rates, plus actual Electron transfer of a registered total takeoff quantity into the existing financial calculation. Rate-book UI practical acceptance and official list import/coefficient policy are still pending.
+
+- Preserve fractional quantity display to three decimals in contract items and transferred statement rows (no silent integer/two-decimal display truncation). Linear rate history validation and actual Electron rate-book entry/snapshot test added.

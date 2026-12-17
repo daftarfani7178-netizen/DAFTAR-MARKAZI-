@@ -136,6 +136,21 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await run("App.go('contracts');void 0");
   await wait(()=>run("App.currentView()==='contracts'"));
   const ledger=require('../desktop/contract-ledger.cjs').createContractLedger(path.join(root,'profile','pilot-data','contracts','ledger'));
+  // Exercise the actual rate-book form, including fractional quantities, before the statement transfer.
+  await run("App.go('new');document.getElementById('w-subject').value='CI rate test';document.getElementById('w-subject').dispatchEvent(new Event('input'));document.getElementById('btn-next').click();void 0");
+  await wait(()=>run("!!document.getElementById('w-con')"));
+  await run("(()=>{const s=document.getElementById('w-con');s.selectedIndex=1;s.dispatchEvent(new Event('change'));document.getElementById('btn-next').click()})()");
+  await wait(()=>run("!!document.getElementById('dm-price-book-open')"));
+  await run("document.getElementById('dm-price-book-open').click();void 0");
+  await wait(()=>run("!!document.querySelector('#dm-price-book[open]')"));
+  await run("(()=>{const fields={list:'CI',year:'1405',code:'001',desc:'اجرای دیوار',unit:'مترمربع',price:'150000'};for(const [k,v] of Object.entries(fields))document.querySelector('[data-price-field='+k+']').value=v;document.querySelector('[data-price-save]').click();document.querySelector('[data-price-qty]').value='12.345';document.querySelector('[data-price-qty]').dispatchEvent(new Event('input'));document.querySelector('[data-price-apply]').click()})()");
+  await wait(()=>run("!document.querySelector('#dm-price-book[open]')&&Wizard.getDraft().items.some(r=>r.dmPriceRef?.code==='001')"));
+  assert.deepEqual(await run("(()=>{const r=Wizard.getDraft().items.find(x=>x.dmPriceRef?.code==='001');return [r.price,r.qty,r.dmPriceRef.revision,Store.get().dmPriceBook.rows.length]})()"),[150000,12.345,1,1]);
+  assert.equal(await run("(()=>{const i=Wizard.getDraft().items.findIndex(x=>x.dmPriceRef?.code==='001');return U.parseNum(document.querySelector('#items-tbl tr[data-i=\"'+i+'\"] input[data-k=qty]').value)})()"),12.345);
+  await run("document.getElementById('btn-save-draft').click();void 0");
+  await wait(()=>run("Store.get().contracts.some(c=>c.subject==='CI rate test'&&c.items.some(r=>r.dmPriceRef?.code==='001'))"));
+  await run("App.go('contracts');void 0");
+  console.log('PHASE4_PRICE_BOOK_PASS');
   // Seed a linked, synthetic statement and committed takeoff, then use the real import controls.
   const location=await run("(()=>{const c=Store.get().contracts.find(c=>c.subject==='CI linked');c.items=[{id:'ci-item',desc:'اجرای دیوار',unit:'مترمربع',qty:100,price:1000}];c.amount=100000;c.pay={};Store.get().statements.push({id:'ci-st',contractId:c.id,status:'draft',seq:1,no:1,date:'1405/09/26',riz:[],overrides:{},deductions:{}});return dmContractFlush()?c.dmProjectRef:null})()");
   assert.ok(location);

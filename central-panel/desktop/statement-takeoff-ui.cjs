@@ -60,8 +60,8 @@ function installStatementTakeoff(createModel){
   const anchor=view.querySelector('#st-save,#btn-new-st,#btn-new-empty');
   if(anchor&&!document.getElementById('dm-statement-takeoff-open')){const b=btn('ورود از متره کل',open);b.id='dm-statement-takeoff-open';anchor.after(b)}
   // A source-linked row is a historical snapshot, not editable geometry; remove and explicitly re-import if needed.
-  const linked=new Set(store.get().statements.flatMap(s=>(s.riz||[]).filter(r=>r.dmTakeoffRef).map(r=>r.id)));
-  for(const input of view.querySelectorAll('#riz-tbl input[data-r]'))if(linked.has(input.dataset.r)){input.readOnly=true;input.title='مقدار ثبت‌شده از متره کل؛ برای اصلاح، ردیف را حذف و دوباره وارد کنید'}
+  const linked=new Map(store.get().statements.flatMap(s=>(s.riz||[]).filter(r=>r.dmTakeoffRef).map(r=>[r.id,r])));
+  for(const input of view.querySelectorAll('#riz-tbl input[data-r]'))if(linked.has(input.dataset.r)){input.readOnly=true;input.title='مقدار ثبت‌شده از متره کل؛ برای اصلاح، ردیف را حذف و دوباره وارد کنید';if(input.dataset.k==='count')input.value=window.U.fmtNum(linked.get(input.dataset.r).count,3)}
  }
  const style=el('style');style.textContent='@media screen{.dm-st-link-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:14px 0}.dm-st-link-controls>.field{display:grid;gap:5px;min-width:0}.dm-st-link-controls select{width:100%;min-width:0;max-width:100%;height:36px}}';document.head.append(style);
  new MutationObserver(enhance).observe(view,{childList:true,subtree:true});enhance();

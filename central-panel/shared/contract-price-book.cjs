@@ -10,14 +10,14 @@ function createPriceBook(){
  function validate(raw){
   if(raw===undefined)return {version:1,rows:[]};
   if(!raw||raw.version!==1||!Array.isArray(raw.rows)||raw.rows.length>10000)throw Error('بانک نرخ نامعتبر');
-  const ids=new Set(),versions=new Set(),current=new Set(),rows=raw.rows.map(r=>{
+  const ids=new Map(),versions=new Set(),current=new Set(),rows=raw.rows.map(r=>{
    if(!r||!idOk(r.id)||!Number.isSafeInteger(r.revision)||r.revision<1||!text(r.list,120)||!text(r.year,20)||!text(r.code,80)||!text(r.desc,500)||!text(r.unit,40)||!rate(r.price)||typeof r.archived!=='boolean')throw Error('ردیف نرخ نامعتبر');
    const k=JSON.stringify([key(r.list),key(r.year),key(r.code)]),v=JSON.stringify([r.id,r.revision]);
    if(versions.has(v)||(!r.archived&&current.has(k)))throw Error('ردیف نرخ تکراری');
-   versions.add(v);if(!r.archived)current.add(k);ids.add(r.id);
+   versions.add(v);if(!r.archived)current.add(k);const group=ids.get(r.id)||{key:k,max:0,active:0};if(group.key!==k)throw Error('شناسه نرخ ناسازگار');group.max=Math.max(group.max,r.revision);if(!r.archived){if(group.active)throw Error('نسخه فعال تکراری');group.active=r.revision}ids.set(r.id,group);
    return {id:r.id,revision:r.revision,list:clean(r.list),year:clean(r.year),code:clean(r.code),desc:clean(r.desc),unit:clean(r.unit),price:r.price,archived:r.archived};
   });
-  for(const id of ids){const same=rows.filter(r=>r.id===id);if(same.filter(r=>!r.archived).length>1)throw Error('نسخه فعال تکراری');const active=same.find(r=>!r.archived);if(active&&active.revision!==Math.max(...same.map(r=>r.revision)))throw Error('نسخه فعال قدیمی')}
+  for(const group of ids.values())if(group.active&&group.active!==group.max)throw Error('نسخه فعال قدیمی');
   return {version:1,rows};
  }
  function put(book,raw,id){
