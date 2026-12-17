@@ -49,7 +49,7 @@ function continuation(){
  const section=node('section','section');section.append(node('h2','','ادامه کار'));
  const row=node('div','recent');section.append(row);section.hidden=true;
  if(window.centralPanel?.workItems)window.centralPanel.workItems().then(items=>{
-  if(!Array.isArray(items)||!items.length)return;
+  if(!section.isConnected||state.route!=='dashboard'||!Array.isArray(items)||!items.length)return;
   for(const item of items){if(!['rebar','correspondence'].includes(item.module)||!['exact','drafts'].includes(item.entry))continue;
    const b=button('','takeoff-resume',()=>go(item.module,item.module==='correspondence'&&/^correspondence:[a-f0-9-]{36}$/.test(item.id)?'drafts:'+item.id.slice('correspondence:'.length):item.entry));b.dataset.workId=item.id;b.append(node('strong','',item.title),node('small','muted',item.kind));row.append(b)}
   section.hidden=!row.children.length;
@@ -115,8 +115,8 @@ function takeoffLibrary(module=TAKEOFF_LIBRARY){
  }else v.append(node('p','footnote','برای این دسته هنوز زیرساخت کتابخانه مستقل وجود ندارد؛ هیچ داده یا رکورد صوری ایجاد نشده است.'));
  v.append(grid);return v
 }
-function refreshTakeoff(){const old=views.get(TAKEOFF_GROUP.id);if(!old)return;const next=takeoffHome(),scroll=old.scrollTop;next.hidden=state.route!==TAKEOFF_GROUP.id;old.replaceWith(next);views.set(TAKEOFF_GROUP.id,next);next.scrollTop=scroll}
-function refreshDashboard(){if(!views.has('dashboard'))return;const old=views.get('dashboard'),next=dashboard(),scroll=old.scrollTop;next.hidden=state.route!=='dashboard';old.replaceWith(next);views.set('dashboard',next);next.scrollTop=scroll}
+function refreshTakeoff(){if(state.route!==TAKEOFF_GROUP.id)return;const old=views.get(TAKEOFF_GROUP.id);if(!old)return;const next=takeoffHome(),scroll=old.scrollTop;next.hidden=state.route!==TAKEOFF_GROUP.id;old.replaceWith(next);views.set(TAKEOFF_GROUP.id,next);next.scrollTop=scroll}
+function refreshDashboard(){if(state.route!=='dashboard'||!views.has('dashboard'))return;const old=views.get('dashboard'),next=dashboard(),scroll=old.scrollTop;next.hidden=state.route!=='dashboard';old.replaceWith(next);views.set('dashboard',next);next.scrollTop=scroll}
 function placeholder(m){const v=node('section','page');v.append(head(m.label,m.description));const box=node('div','placeholder'),symbol=node('div','symbol large');symbol.innerHTML=ico(m.icon);box.append(symbol,node('h2','','فضای کاری '+m.label),node('p','muted','رابط و موتور اصلی در فاز '+fa(m.phase)+' منتقل خواهند شد.'),node('span','tag','هنوز به برنامه اصلی متصل نیست'));v.append(box,node('p','footnote','هیچ فیلد، تب، متن، محاسبه یا داده‌ای از برنامه اصلی تغییر نکرده است.'));return v}
 function fontSettings(){
  const section=node('section','font-settings');section.append(node('h2','','مدیریت فونت‌ها'));

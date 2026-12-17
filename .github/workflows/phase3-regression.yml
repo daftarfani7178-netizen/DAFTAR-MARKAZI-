@@ -38,6 +38,8 @@ jobs:
         run: npm ci
       - name: Unit and integration regression
         run: npm test
+      - name: Continuation synthetic performance benchmark
+        run: node tests/work-items-benchmark.cjs
       - name: Full 150002 row detailed workbook validation
         if: runner.os == 'Linux'
         shell: bash

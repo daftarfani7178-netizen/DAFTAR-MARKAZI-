@@ -17,7 +17,8 @@ else{
   win.setMenuBarVisibility(false);
   pilots=createPilots(win);
   const trusted=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
-  ipcMain.handle('panel:work-items',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return require('./work-items.cjs').listWork(app.getPath('userData'))});
+  const workItems=require('./work-items.cjs').createWorkItems(app.getPath('userData'));
+  ipcMain.handle('panel:work-items',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return workItems.list()});
   ipcMain.handle('panel:back',(e,id,entry)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.back(id,entry)});
   ipcMain.handle('panel:pilot', (e,payload)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.update(payload)});
   async function refreshFonts(){await require('./font-library.cjs').installPanelFonts(win.webContents,fontLibrary());await pilots.refreshFonts();}
