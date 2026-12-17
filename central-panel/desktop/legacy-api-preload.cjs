@@ -7,6 +7,7 @@ const api={
  statementTakeoff:p=>invoke('statement-takeoff',p),
  contractLedger:p=>ipcRenderer.sendSync('panel:contract-ledger',p),
  warehouseLedger:p=>ipcRenderer.sendSync('panel:warehouse-ledger',p),
+ warehouseOffice:p=>invoke('warehouse-office',p),
  saveBinary:(name,b64)=>invoke('save-binary',{name,b64}),
  saveText:(name,text)=>invoke('save-text',{name,text}),
  openText:()=>invoke('open-text'),

@@ -1,10 +1,12 @@
 'use strict';
 const {locationPickerExpression}=require('./project-location-picker.cjs');
 const {createWarehouseBalance}=require('../shared/warehouse-balance.cjs');
+const {createWarehouseImport}=require('../shared/warehouse-import.cjs');
 // Keep the original warehouse store and calculations; adapt only its isolated local persistence and chrome.
-function installWarehouse(pickLocation,createBalance){
+function installWarehouse(pickLocation,createBalance,createImport){
  const store=window.Store,app=window.App,db=store.get(),storage=localStorage,key='bana_material_v2',originalSet=Storage.prototype.setItem,read=p=>{const r=window.api.warehouseLedger(p);if(!r?.ok)throw Error(r?.error||'ذخیره ناموفق');return r.value};
  if(store.isServer())throw Error('Warehouse server mode blocked');
+ const importer=createImport();
  const balance=createBalance(window.U);store.balanceRows=filters=>balance.rows(store.get(),filters);store.stockOf=(n,s,c,u)=>balance.stock(store.get(),n,s,c,u);
  let state='saved',revision=0,committed='';
  const snapshot=read({op:'load'});
@@ -29,7 +31,7 @@ function installWarehouse(pickLocation,createBalance){
  const prior=store.save;store.save=function(...args){const result=prior.apply(this,args);paint();return result};
  window.dmWarehouseSaved=()=>state==='saved'&&JSON.stringify(store.get())===committed;
  window.dmWarehouseBack=()=>{
-  const pick=document.querySelector('.dm-project-choice[open]');if(pick){pick.close();return true}
+  const pick=document.querySelector('.dm-project-choice[open],#dm-warehouse-import[open]');if(pick){pick.close();return true}
   const modal=[...document.querySelectorAll('#modal-host .modal-overlay')].at(-1);if(modal){modal.querySelector('.close-x')?.click();return true}
   if(location.hash!=='#balance'){app.go('balance');return true}return false;
  };
@@ -40,9 +42,45 @@ function installWarehouse(pickLocation,createBalance){
  let collapsed=storage.getItem('dm-warehouse-rail')==='1';function rail(){shell.classList.toggle('dm-contract-collapsed',collapsed);toggle.title=collapsed?'باز کردن منو':'جمع کردن منو';toggle.setAttribute('aria-label',toggle.title);toggle.setAttribute('aria-expanded',String(!collapsed))}
  toggle.onclick=()=>{collapsed=!collapsed;try{storage.setItem('dm-warehouse-rail',collapsed?'1':'0')}catch{}rail()};rail();
  for(const b of nav.querySelectorAll('button'))b.title=b.textContent.trim();
- const note=document.createElement('div');note.id='dm-contract-pilot-notice';note.className='no-print';note.textContent='آزمایشی · داده محلی';note.title='اتصال پوشه مشترک، ورود فایل ASA و فرم Word سرور هنوز فعال نیست.';shell.querySelector('.main').insertBefore(note,document.getElementById('view'));
+ const note=document.createElement('div');note.id='dm-contract-pilot-notice';note.className='no-print';note.textContent='آزمایشی · داده محلی';note.title='داده محلی؛ ورود XLSX با سرستون مشخص و فرم Word عمومی. قالب رسمی سرور و RDF/XML هنوز پشتیبانی نمی‌شوند.';shell.querySelector('.main').insertBefore(note,document.getElementById('view'));
  const styles=document.createElement('style');styles.textContent='@media screen{.dm-warehouse-location-controls{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px;min-width:0;width:100%}.dm-warehouse-location-controls>.input{width:100%;min-width:0;max-width:100%;margin:0}.dm-warehouse-location-controls>.btn{white-space:nowrap;min-width:0;margin:0;height:var(--dm-control-height,36px)}@media(max-width:540px){.dm-warehouse-location-controls{grid-template-columns:minmax(0,1fr)}}}';document.head.append(styles);
  const selections=new WeakMap();
+ store.exportOrder=async order=>{const r=await window.api.warehouseOffice({op:'order',order});if(!r.saved)throw Error('ذخیره خروجی لغو شد');return r};
+ function importDialog(kind){
+  if(document.querySelector('dialog[open]'))return;
+  const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n};
+  const btn=(v,fn,cls='btn btn-ghost')=>{const n=el('button',v,cls);n.type='button';n.onclick=fn;return n};
+  const field=(v,n)=>{const l=el('label',undefined,'field');l.append(el('span',v),n);return l};
+  const d=el('dialog',undefined,'dm-contract-files');d.id='dm-warehouse-import';const h=el('header',undefined,'dm-cf-header');h.append(el('h2',kind==='materials'?'ورود مصالح از Excel':'ورود مصالح دریافتی از Excel'),btn('بازگشت',()=>d.close()));
+  const file=el('input',undefined,'input');file.type='file';file.accept='.xlsx';file.dataset.whImportFile='';
+  const controls=el('div',undefined,'dm-warehouse-import-fields');controls.append(field('فایل XLSX',file));
+  const date=el('input',undefined,'input'),order=el('select',undefined,'select');date.value=U.jStr(U.todayJ());order.add(new Option('بدون سفارش',''));
+  if(kind==='arrivals'){for(const o of store.get().orders)order.add(new Option(o.no||o.id,o.id));controls.append(field('تاریخ ورود',date),field('سفارش',order))}
+  const preview=el('div',undefined,'tbl-wrap'),status=el('p','','dm-cf-status');let parsed=null,generation=0;
+  const apply=btn('ثبت ردیف‌ها',()=>{
+   try{
+    if(!parsed||!d.open||!window.dmWarehouseSaved())throw Error('ابتدا وضعیت ذخیره را بررسی کنید');
+    if(kind==='arrivals'&&!U.jParse(date.value))throw Error('تاریخ معتبر وارد کنید');
+    const db=store.get(),before=JSON.parse(JSON.stringify(db)),next=importer.prepare(db,kind,parsed.rows,{date:U.jStr(date.value),orderId:order.value,hash:parsed.hash,fileName:parsed.fileName},()=>crypto.randomUUID());
+    for(const k of Object.keys(db))delete db[k];Object.assign(db,next);
+    if(!store.save(true)){for(const k of Object.keys(db))delete db[k];Object.assign(db,before);throw Error('ذخیره ناموفق؛ داده ثبت نشد')}
+    d.close();app.render();UI.toast('ردیف‌ها ثبت شدند','ok');
+   }catch(e){status.textContent=e.message}
+  },'btn btn-primary');apply.disabled=true;apply.dataset.whImportApply='';
+  file.onchange=async()=>{const g=++generation;parsed=null;preview.replaceChildren();apply.disabled=true;status.textContent='';const f=file.files[0];if(!f)return;
+   try{
+    if(f.size>16*1024*1024)throw Error('حداکثر حجم ۱۶ مگابایت');
+    const r=await window.api.warehouseOffice({op:'parse',kind,name:f.name,bytes:new Uint8Array(await f.arrayBuffer())});
+    if(g!==generation||!d.open)return;parsed=r;
+    const keys=kind==='materials'?['code','name','spec','unit','category']:['code','name','spec','unit','qty'],labels={code:'کد',name:'شرح',spec:'مشخصات',unit:'واحد',category:'گروه',qty:'مقدار'};
+    const table=el('table',undefined,'tbl tbl-compact'),head=table.createTHead().insertRow();for(const k of keys)head.append(el('th',labels[k]));
+    const body=table.createTBody();for(const r of parsed.rows){const tr=body.insertRow();for(const k of keys)tr.insertCell().textContent=String(r[k]??'')}
+    preview.append(table);status.textContent=U.toFa(parsed.rows.length)+' ردیف';apply.disabled=false;
+   }catch(e){if(g===generation)status.textContent=e.message}
+  };
+  d.append(h,controls,preview,status,apply);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
+ }
+ const style2=document.createElement('style');style2.textContent='@media screen{.dm-warehouse-import-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-block:14px}.dm-warehouse-import-fields>.field{display:grid;gap:5px;min-width:0}.dm-warehouse-import-fields :is(input,select){width:100%;min-width:0;max-width:100%}}';document.head.append(style2);
  function updateStockPreview(){
   for(const row of document.querySelectorAll('#o-rows tr')){
    const cell=row.querySelector('[data-stock]'),unit=row.querySelector('[data-r=unit]')?.value||'',mat=store.byId('materials',row.querySelector('[data-r=materialId]')?.value),spec=row.querySelector('[data-r=spec]')?.value||mat?.spec||'';
@@ -53,7 +91,14 @@ function installWarehouse(pickLocation,createBalance){
  }
  function enhance(){
   document.querySelectorAll('[data-act=backup]').forEach(b=>b.remove());
-  document.querySelectorAll('[data-act=open-data],[data-act=quit],[data-act=material-import],[data-act=arrival-import],[data-print]').forEach(b=>{b.hidden=true;b.style.display='none'});
+  document.querySelectorAll('[data-act=open-data],[data-act=quit]').forEach(b=>{b.hidden=true;b.style.display='none'});
+  for(const [selector,kind] of [['[data-act=material-import]','materials'],['[data-act=arrival-import]','arrivals']]){
+   const anchor=document.querySelector(selector);if(!anchor||anchor.dataset.dmImport)continue;
+   const b=anchor.cloneNode(false);b.removeAttribute('data-act');b.dataset.dmImport=kind;b.textContent='ورود Excel';b.onclick=()=>importDialog(kind);anchor.replaceWith(b);
+  }
+  const filters=document.querySelector('#view .filters');if(location.hash==='#balance'&&filters&&!filters.querySelector('[data-dm-balance-export]')){
+   const b=document.createElement('button');b.className='btn btn-sm';b.dataset.dmBalanceExport='';b.textContent='خروجی Excel';b.onclick=async()=>{try{if(!window.dmWarehouseSaved())throw Error('ابتدا اطلاعات را ذخیره کنید');await window.api.warehouseOffice({op:'balance',rows:store.balanceRows({})})}catch(e){UI.toast(e.message,'err')}};filters.append(b);
+  }
   const download=document.querySelector('[data-act=download-json]');if(download&&download.textContent!=='خروجی JSON')download.textContent='خروجی JSON';
   const sub=document.getElementById('page-sub');if(sub)sub.hidden=true;
   const settings=document.getElementById('set-datadir');if(settings){const badge=settings.parentElement.querySelector('.ttl');if(badge&&badge.textContent!=='ذخیره محلی · پشتیبان خودکار')badge.textContent='ذخیره محلی · پشتیبان خودکار'}
@@ -87,5 +132,5 @@ function installWarehouse(pickLocation,createBalance){
  new MutationObserver(records=>{if(records.some(r=>r.target===document.getElementById('modal-host')))enhance();else if(records.some(r=>r.target.closest?.('#o-rows')))updateStockPreview()}).observe(document.getElementById('modal-host'),{childList:true,subtree:true});
  new MutationObserver(enhance).observe(document.getElementById('view'),{childList:true,subtree:false});
 }
-const warehouseScript=()=>'('+installWarehouse.toString()+')('+locationPickerExpression()+','+createWarehouseBalance.toString()+');';
+const warehouseScript=()=>'('+installWarehouse.toString()+')('+locationPickerExpression()+','+createWarehouseBalance.toString()+','+createWarehouseImport.toString()+');';
 module.exports={warehouseScript};

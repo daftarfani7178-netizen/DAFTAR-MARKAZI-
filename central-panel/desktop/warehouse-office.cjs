@@ -1,0 +1,50 @@
+'use strict';
+const {createHash}=require('node:crypto'),path=require('node:path');
+const {excelParts,readExcelFile}=require('./excel-file.cjs');
+const {createGrid}=require('../shared/grid-core.cjs');
+const {createWarehouseImport}=require('../shared/warehouse-import.cjs');
+const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
+const {DOMParser}=require('@xmldom/xmldom');
+const {writeAtomic}=require('./atomic-output.cjs');
+const {currentFamily,selectedOfficeFont}=require('./office-font.cjs');
+const {lookup}=require('./pilot-policy.cjs');
+const {zip}=require(path.resolve(__dirname,'../..',path.dirname(path.dirname(lookup('correspondence').path)),'lib/zip.js'));
+const model=createWarehouseImport();
+function parseImport(p){
+ if(!['materials','arrivals'].includes(p?.kind)||typeof p.name!=='string'||!p.name.toLowerCase().endsWith('.xlsx')||!(p.bytes instanceof Uint8Array)||p.bytes.byteLength>16*1024*1024)throw Error('فقط فایل XLSX تا ۱۶ مگابایت');
+ const parts=excelParts(p.bytes);
+ if(Object.entries(parts).some(([k,v])=>k.includes('/worksheets/')&&/<(?:\w+:)?f(?:\s|>)/i.test(v)))throw Error('فرمول‌های Excel را ابتدا به مقدار ثابت تبدیل کنید');
+ const sheets=readExcelFile(parts,createGrid(),DOMParser).map(x=>x.sheet);
+ return {rows:model.parse(sheets,p.kind),hash:createHash('sha256').update(p.bytes).digest('hex'),fileName:path.basename(p.name)};
+}
+const text=v=>String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').slice(0,500);
+const xml=v=>text(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const docNS='http://schemas.openxmlformats.org/wordprocessingml/2006/main',relNS='http://schemas.openxmlformats.org/package/2006/relationships';
+function orderDocument(order){
+ if(!order||!Array.isArray(order.items)||!order.items.length||order.items.length>300||order.items.some(r=>!text(r.name).trim()||!text(r.unit).trim()||!Number.isFinite(Number(r.qty))||Number(r.qty)<=0))throw Error('ردیف سفارش نامعتبر');
+ const p=(v,b=false)=>'<w:p><w:pPr><w:bidi/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Tahoma" w:hAnsi="Tahoma" w:cs="Tahoma"/><w:rtl/>'+(b?'<w:b/><w:bCs/>':'')+'</w:rPr><w:t xml:space="preserve">'+xml(v)+'</w:t></w:r></w:p>';
+ const widths=[700,3000,1600,1100,1200,1800],row=(values,head=false)=>'<w:tr><w:trPr><w:cantSplit/>'+(head?'<w:tblHeader/>':'')+'</w:trPr>'+values.map((v,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+widths[i]+'" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'+p(v,head)+'</w:tc>').join('')+'</w:tr>';
+ const table='<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(x=>'<w:'+x+' w:val="single" w:sz="4"/>').join('')+'</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>'+row(['ردیف','شرح کالا','مشخصات','واحد','مقدار','محل مصرف'],true)+order.items.map((r,i)=>row([i+1,r.name,r.spec,r.unit,r.qty,r.dest||order.destination])).join('')+'</w:tbl>';
+ const body=p('فرم درخواست کالا',true)+p('شماره: '+text(order.no)+'    تاریخ: '+text(order.date))+p('درخواست‌کننده: '+text(order.requester)+'    واحد: '+text(order.unitName))+p('مقصد: '+text(order.destination))+table+p('درخواست‌کننده: ................     تأییدکننده: ................')+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:bottom="1134" w:left="1134" w:right="1134"/><w:bidi/></w:sectPr>';
+ const ct='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+ const rel='<Relationships xmlns="'+relNS+'"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+ return zip([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rel},{name:'word/document.xml',data:'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="'+docNS+'"><w:body>'+body+'</w:body></w:document>'}]);
+}
+function balanceWorkbook(rows){
+ if(!Array.isArray(rows)||rows.length>10000||rows.some(r=>!['ordered','arrived','consumed','onSite','remaining'].every(k=>Number.isFinite(r[k]))))throw Error('بالانس نامعتبر');
+ const data=[['کد','شرح','مشخصات','واحد','سفارش','ورود','مصرف','پای کار','مانده','وضعیت'],...rows.map(r=>[text(r.code),text(r.name),text(r.spec),text(r.unit),r.ordered,r.arrived,r.consumed,r.onSite,r.remaining,text(r.status)])];
+ return buildExactXlsx([{name:'بالانس',rows:data,report:true,rtl:true,center:true}],{fontFamily:currentFamily()});
+}
+function officeHandler(win,overrides={}){
+ const save=overrides.save||((ext,name)=>require('electron').dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:name,filters:[{name:ext.toUpperCase(),extensions:[ext]}]}));
+ return async p=>{
+  if(p?.op==='parse')return parseImport(p);
+  const ext=p?.op==='order'?'docx':p?.op==='balance'?'xlsx':null;if(!ext)throw Error('عملیات نامعتبر');
+  const bytes=ext==='docx'?await selectedOfficeFont(orderDocument(p.order),'docx'):balanceWorkbook(p.rows);
+  const dest=await save(ext,ext==='docx'?'درخواست کالا.docx':'بالانس انبار.xlsx');
+  if(dest.canceled||!dest.filePath)return {cancelled:true};
+  if(path.extname(dest.filePath).toLowerCase()!=='.'+ext)throw Error('پسوند نامعتبر');
+  await writeAtomic(dest.filePath,bytes);return {saved:true};
+ };
+}
+module.exports={parseImport,orderDocument,balanceWorkbook,officeHandler};
