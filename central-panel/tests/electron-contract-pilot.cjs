@@ -221,7 +221,7 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await wait(()=>wr("Store.get().materials.some(m=>m.code==='0002')&&!document.querySelector('#dm-warehouse-import[open]')"));
   assert.equal(await wr("dmWarehouseSaved()"),true);
   assert.equal((await wr("window.api.warehouseOffice({op:'balance',rows:Store.balanceRows({})})")).saved,true);
-  assert.equal((await wr("Store.exportOrder(Store.byId('orders','ci-o'))")).saved,true);
+  assert.equal((await wr("window.api.warehouseOffice({op:'order',order:Store.byId('orders','ci-o')})")).saved,true);
   const {readOfficeZip}=require('../desktop/office-font.cjs');
   const xlsx=readOfficeZip(fs.readFileSync(path.join(root,'warehouse-output.xlsx'))),docx=readOfficeZip(fs.readFileSync(path.join(root,'warehouse-output.docx')));
   assert.ok(xlsx.some(e=>e.name==='xl/worksheets/sheet1.xml'&&e.data.toString('utf8').includes('0002')));

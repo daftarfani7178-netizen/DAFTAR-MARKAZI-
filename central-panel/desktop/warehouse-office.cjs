@@ -1,12 +1,13 @@
 'use strict';
-const {createHash}=require('node:crypto'),path=require('node:path');
+const {createHash}=require('node:crypto'),path=require('node:path'),fs=require('node:fs/promises');
+const {inspect,fillTemplate}=require('./warehouse-word-template.cjs');
 const {excelParts,readExcelFile}=require('./excel-file.cjs');
 const {createGrid}=require('../shared/grid-core.cjs');
 const {createWarehouseImport}=require('../shared/warehouse-import.cjs');
 const {buildExactXlsx}=require('../shared/exact-xlsx.cjs');
 const {DOMParser}=require('@xmldom/xmldom');
 const {writeAtomic}=require('./atomic-output.cjs');
-const {currentFamily,selectedOfficeFont}=require('./office-font.cjs');
+const {currentFamily,selectedOfficeFont,readOfficeZip}=require('./office-font.cjs');
 const {lookup}=require('./pilot-policy.cjs');
 const {zip}=require(path.resolve(__dirname,'../..',path.dirname(path.dirname(lookup('correspondence').path)),'lib/zip.js'));
 const model=createWarehouseImport();
@@ -39,6 +40,19 @@ function officeHandler(win,overrides={}){
  const save=overrides.save||((ext,name)=>require('electron').dialog.showSaveDialog(win,{title:'ذخیره خروجی',defaultPath:name,filters:[{name:ext.toUpperCase(),extensions:[ext]}]}));
  return async p=>{
   if(p?.op==='parse')return parseImport(p);
+  if(p?.op==='order-template'){
+   const pick=overrides.pickTemplate||(()=>require('electron').dialog.showOpenDialog(win,{title:'انتخاب قالب تأییدشده درخواست کالا',properties:['openFile'],filters:[{name:'Word',extensions:['docx']}]}));
+   const chosen=await pick();if(chosen.canceled||!chosen.filePaths?.[0])return {cancelled:true};
+   const source=chosen.filePaths[0],stat=await fs.lstat(source);
+   if(path.extname(source).toLowerCase()!=='.docx'||!stat.isFile()||stat.isSymbolicLink()||stat.size>16*1024*1024)throw Error('فقط قالب DOCX تا ۱۶ مگابایت');
+   const original=await fs.readFile(source),entries=readOfficeZip(original);inspect(entries);
+   const select=overrides.chooseVariant||(()=>require('electron').dialog.showMessageBox(win,{type:'question',title:'انتخاب فرم',message:'کدام جدول مستقل قالب مبنای این سفارش باشد؟',detail:'برای بیش از ۸ قلم، همان فرم در صفحه بعد تکرار می‌شود؛ سفارش در دو فرم تکراری ثبت نمی‌شود.',buttons:['فرم اول','فرم دوم','انصراف'],defaultId:2,cancelId:2}));
+   const {response}=await select();if(![0,1].includes(response))return {cancelled:true};
+   const bytes=zip(fillTemplate(entries,p.order,response));
+   const dest=await save('docx','درخواست کالا.docx');if(dest.canceled||!dest.filePath)return {cancelled:true};
+   if(path.extname(dest.filePath).toLowerCase()!=='.docx'||path.resolve(dest.filePath).toLowerCase()===path.resolve(source).toLowerCase())throw Error('خروجی باید کپی مستقل قالب باشد');
+   await writeAtomic(dest.filePath,bytes);return {saved:true};
+  }
   const ext=p?.op==='order'?'docx':p?.op==='balance'?'xlsx':null;if(!ext)throw Error('عملیات نامعتبر');
   const bytes=ext==='docx'?await selectedOfficeFont(orderDocument(p.order),'docx'):await balanceWorkbook(p.rows);
   const dest=await save(ext,ext==='docx'?'درخواست کالا.docx':'بالانس انبار.xlsx');

@@ -45,7 +45,7 @@ function installWarehouse(pickLocation,createBalance,createImport){
  const note=document.createElement('div');note.id='dm-contract-pilot-notice';note.className='no-print';note.textContent='آزمایشی · داده محلی';note.title='داده محلی؛ ورود XLSX با سرستون مشخص و فرم Word عمومی. قالب رسمی سرور و RDF/XML هنوز پشتیبانی نمی‌شوند.';shell.querySelector('.main').insertBefore(note,document.getElementById('view'));
  const styles=document.createElement('style');styles.textContent='@media screen{.dm-warehouse-location-controls{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px;min-width:0;width:100%}.dm-warehouse-location-controls>.input{width:100%;min-width:0;max-width:100%;margin:0}.dm-warehouse-location-controls>.btn{white-space:nowrap;min-width:0;margin:0;height:var(--dm-control-height,36px)}@media(max-width:540px){.dm-warehouse-location-controls{grid-template-columns:minmax(0,1fr)}}}';document.head.append(styles);
  const selections=new WeakMap();
- store.exportOrder=async order=>{const r=await window.api.warehouseOffice({op:'order',order});if(!r.saved)throw Error('ذخیره خروجی لغو شد');return r};
+ store.exportOrder=async order=>{const r=await window.api.warehouseOffice({op:'order-template',order});if(!r.saved)throw Error('ذخیره خروجی لغو شد');return r};
  function matrixDialog(){
   if(document.querySelector('dialog[open]'))return;
   const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;if(cls)n.className=cls;return n};
