@@ -109,7 +109,7 @@ function createPilots(win,options={}){
    item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
-   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);await wc.executeJavaScript(contractLedgerScript());await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());}
+   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}
@@ -183,7 +183,8 @@ function createPilots(win,options={}){
    if(!item.bounds||Object.keys(bounds).some(k=>item.bounds[k]!==bounds[k])){item.view.setBounds(bounds);item.bounds=bounds;}
    if(active!==id){item.view.setVisible(true);active=id;}
    return {status:'ready',...(entryBlocked?{entryBlocked:true}:{})};
-  }catch{
+  }catch(error){
+   if(id==='contracts')console.error('Contract pilot initialization failed:',error.message);
    if(ticket===sequence&&!disposed){const item=entries.get(id);if(item){item.failed=true;if(!item.view.webContents.isDestroyed())item.view.setVisible(false)}signal(id,'failed')}
    return {status:'failed'};
   }

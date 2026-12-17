@@ -23,6 +23,7 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   const url=pathToFileURL(path.resolve(__dirname,'../..',lookup('contracts').path)).href;
   const wc=webContents.getAllWebContents().find(x=>x.getURL()===url);
   assert.ok(wc);
+  assert.equal(await wc.executeJavaScript('Array.isArray(Store.get().inquiries)'),true,'Legacy seed normalized before initial ledger commit');
   const run=code=>wc.executeJavaScript(code);
   await wait(()=>run("Boolean(window.Store?.get()&&document.querySelector('.nav-item.active'))"));
   for(const [mode,bg] of [['light','rgb(251, 250, 248)'],['dark','rgb(17, 18, 20)']]){

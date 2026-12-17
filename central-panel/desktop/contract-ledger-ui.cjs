@@ -15,6 +15,8 @@ function installContractLedger(){
  if(snapshot){
   rev=snapshot.rev;committed=snapshot.data;store.importJson(snapshot.data);last=JSON.stringify(store.get()); // normalize legacy defaults without creating a revision
  }else{
+  // The original fresh demo seed predates the inquiries collection; normalize through its own import path.
+  const initial=store.get();if(initial.inquiries===undefined)store.importJson(JSON.stringify({...initial,inquiries:[]}));
   last=JSON.stringify(store.get());const r=call({op:'save',expected:0,data:last});
   if(r?.status!=='saved')throw Error('Initial ledger not saved');rev=r.rev;committed=last;
  }
