@@ -201,7 +201,14 @@ async function verifyTakeoffShell(win,host){
   await wait(()=>rebar.executeJavaScript("!!document.querySelector('.dm-project-choice[open]')"),'Quick catalog picker');
   await rebar.executeJavaScript("document.querySelector('[data-shared-location]').selectedIndex=2;document.querySelector('[data-shared-location]').dispatchEvent(new Event('change'));document.querySelector('.dm-project-choice [data-apply]').click();void 0");
   await wait(()=>rebar.executeJavaScript("!document.querySelector('.dm-project-choice[open]')&&document.querySelector('.dm-grid-question[open] input').value==='پروژه آزمایشی'"),'Quick location selected');
-  await projectShot(rebar,'quick-shared-project');
+  const layoutCheck=()=>rebar.executeJavaScript("(()=>{const p=document.querySelector('.dm-grid-question[open]'),f=[...p.querySelectorAll('.dm-question-field')],a=f.map(x=>x.querySelector('input').getBoundingClientRect()),labels=f.map(x=>x.querySelector('.dm-question-label').getBoundingClientRect()),b=p.querySelector('[data-quick-project]').getBoundingClientRect(),r=p.getBoundingClientRect();return f.length===2&&Math.abs(a[0].right-a[1].right)<2&&Math.abs(a[0].height-a[1].height)<1&&labels.every((x,i)=>x.bottom<=a[i].top)&&Math.abs(a[0].top-b.top)<1&&Math.abs(a[0].height-b.height)<1&&b.left>=r.left&&a.every(x=>x.right<=r.right&&x.left>=r.left)&&p.scrollWidth<=p.clientWidth+1})()");
+  assert.equal(await layoutCheck(),true,'Aligned registration field labels, inputs and picker without overflow');
+  await projectShot(rebar,'quick-shared-project-aligned');
+  win.setSize(900,720);
+  await tick(300);
+  assert.equal(await layoutCheck(),true,'Aligned registration on narrower window');
+  await projectShot(rebar,'quick-shared-project-narrow');
+  win.setSize(1440,900);await tick(200);
   await rebar.executeJavaScript("document.querySelector('.dm-grid-question[open]').close();void 0");
   await run("document.querySelector('#nav [data-route=dashboard]').click();void 0");
   await wait(()=>run("!!document.querySelector('.page:not([hidden]) .metrics')"),'Return dashboard');

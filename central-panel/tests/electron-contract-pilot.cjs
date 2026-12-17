@@ -158,7 +158,10 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await wait(()=>wr("document.getElementById('o-dest').value.includes('پروژه آزمایشی')"));
   await screenshot(wh,'19-warehouse-order-location');
   assert.equal(await pilots.back('warehouse','home'),true);
-  assert.equal((await pilots.update({...payload,id:'warehouse',theme:'light',retry:true})).status,'ready');
+  const warehouseDisk=require('../desktop/warehouse-ledger.cjs').createWarehouseLedger(path.join(root,'profile','pilot-data','warehouse','ledger'));
+  assert.equal(JSON.parse(warehouseDisk.handle({op:'load'}).data).orders[0].id,'ci-o');
+  pilots.dispose();pilots=createPilots(win);
+  assert.equal((await pilots.update({...payload,id:'warehouse',theme:'light'})).status,'ready');
   const reopened=webContents.getAllWebContents().find(x=>x.getURL().split('#')[0]===whUrl);assert.ok(reopened);
   assert.equal(await reopened.executeJavaScript("Store.get().orders.some(x=>x.id==='ci-o')"),true);
   console.log('PHASE4_WAREHOUSE_PILOT_PASS');

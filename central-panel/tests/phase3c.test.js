@@ -19,5 +19,6 @@ test('all five screen-only theme adapters, no print or layout overrides',()=>{
    assert.equal(css.includes('@media print'),false);
   }
  }
- assert.throws(()=>theme.pilotTheme('warehouse','light'));
+ assert.throws(()=>theme.pilotTheme('unregistered','light'));
+ for(const mode of ['light','dark']){const css=theme.pilotTheme('warehouse',mode);assert.ok(css.startsWith('@media screen{'));assert.equal(css.includes('@media print'),false);assert.ok(css.includes('--dm-accent:'))}
 });

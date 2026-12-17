@@ -39,25 +39,28 @@ function installWarehouse(pickLocation){
  toggle.onclick=()=>{collapsed=!collapsed;try{storage.setItem('dm-warehouse-rail',collapsed?'1':'0')}catch{}rail()};rail();
  for(const b of nav.querySelectorAll('button'))b.title=b.textContent.trim();
  const note=document.createElement('div');note.id='dm-contract-pilot-notice';note.className='no-print';note.textContent='آزمایشی · داده محلی';note.title='اتصال پوشه مشترک، ورود فایل ASA و فرم Word سرور هنوز فعال نیست.';shell.querySelector('.main').insertBefore(note,document.getElementById('view'));
+ const styles=document.createElement('style');styles.textContent='@media screen{.dm-warehouse-location-controls{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px;min-width:0;width:100%}.dm-warehouse-location-controls>.input{width:100%;min-width:0;max-width:100%;margin:0}.dm-warehouse-location-controls>.btn{white-space:nowrap;min-width:0;margin:0;height:var(--dm-control-height,36px)}@media(max-width:540px){.dm-warehouse-location-controls{grid-template-columns:minmax(0,1fr)}}}';document.head.append(styles);
  const selections=new WeakMap();
  function enhance(){
-  document.querySelectorAll('[data-act=backup],[data-act=open-data],[data-act=quit],[data-act=material-import],[data-act=arrival-import],[data-print]').forEach(b=>{b.hidden=true;b.style.display='none'});
+  document.querySelectorAll('[data-act=backup]').forEach(b=>b.remove());
+  document.querySelectorAll('[data-act=open-data],[data-act=quit],[data-act=material-import],[data-act=arrival-import],[data-print]').forEach(b=>{b.hidden=true;b.style.display='none'});
   const download=document.querySelector('[data-act=download-json]');if(download&&download.textContent!=='خروجی JSON')download.textContent='خروجی JSON';
   const sub=document.getElementById('page-sub');if(sub)sub.hidden=true;
   const settings=document.getElementById('set-datadir');if(settings){const badge=settings.parentElement.querySelector('.ttl');if(badge&&badge.textContent!=='ذخیره محلی · پشتیبان خودکار')badge.textContent='ذخیره محلی · پشتیبان خودکار'}
-  const input=document.getElementById('o-dest');
+  for(const id of ['o-dest','u-dest']){
+  const input=document.getElementById(id);
   if(input&&!input.parentElement.querySelector('[data-warehouse-project]')){
    const b=document.createElement('button');b.type='button';b.className='btn btn-sm btn-ghost';b.dataset.warehouseProject='';b.textContent='انتخاب پروژه';
    b.onclick=async()=>{try{const r=await pickLocation(selections.get(input)?.dmProjectRef);if(!r||!input.isConnected)return;const label=[r.project,r.block&&'بلوک '+r.block,r.floor&&'طبقه '+r.floor,r.unit&&'واحد '+r.unit].filter(Boolean).join(' / ');input.value=label;selections.set(input,{label,dmProjectRef:r.dmProjectRef})}catch(e){window.UI.toast(e.message,'err')}};
-   input.addEventListener('input',()=>selections.delete(input));input.parentElement.append(b);
-  }
+   input.addEventListener('input',()=>selections.delete(input));const controls=document.createElement('div');controls.className='dm-warehouse-location-controls';input.replaceWith(controls);controls.append(input,b);
+  }}
   paint();
  }
  const upsert=store.upsert;store.upsert=function(coll,obj){
-  if(coll==='orders'){
-   const input=document.getElementById('o-dest'),selected=input&&selections.get(input),previous=obj.id&&store.byId(coll,obj.id);
-   if(selected&&selected.label===obj.destination)obj.dmProjectRef=selected.dmProjectRef;
-   else if(previous?.dmProjectRef&&previous.destination===obj.destination)obj.dmProjectRef=previous.dmProjectRef;
+  if(coll==='orders'||coll==='usages'){
+   const key=coll==='orders'?'destination':'dest',input=document.getElementById(coll==='orders'?'o-dest':'u-dest'),selected=input&&selections.get(input),previous=obj.id&&store.byId(coll,obj.id);
+   if(selected&&selected.label===obj[key])obj.dmProjectRef=selected.dmProjectRef;
+   else if(previous?.dmProjectRef&&previous[key]===obj[key])obj.dmProjectRef=previous.dmProjectRef;
   }
   return upsert.call(this,coll,obj);
  };
