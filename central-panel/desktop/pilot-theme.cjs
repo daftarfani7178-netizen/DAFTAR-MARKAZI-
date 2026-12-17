@@ -13,6 +13,7 @@ const screenFonts=[400,600,700].map(weight=>readFileSync(path.join(fontRoot,weig
 const contractTheme=require('./contract-theme.cjs');
 const maps={
  'contracts':contractTheme.mapping,
+ 'warehouse':contractTheme.mapping,
  'checklists-permit':'bg:bg panel:surface ink:text muted:muted line:border navy:text blue:accent soft:sidebar green:success gold:warning shadow:shadow',
  'checklists-asbuilt-shop':'bg:bg bg2:sidebar panel:surface panel2:sidebar line:border line2:control-border tx:text tx2:muted tx3:muted desc:muted green:success amber:warning red:danger blue:accent chip:sidebar hover:hover sel:accent-soft gold:accent gold-soft:accent shadow:shadow radius:radius-card radius-sm:radius',
  'rebar':'bg:bg panel:surface panel-2:sidebar line:border line-2:control-border txt:text muted:muted dim:muted accent:accent accent-2:accent accent-deep:accent-solid amber:warning green:success radius:radius-card',
@@ -27,6 +28,7 @@ const outsideSheet=':not(:where(#dm-grid-dialog *, .dm-grid-export *))';
 const checklistDivider='color-mix(in srgb,var(--dm-control-border) 45%,var(--dm-border))';
 const rules={
  'contracts':contractTheme.rules,
+ 'warehouse':contractTheme.rules,
  'checklists-permit':[
  ['body','background:var(--dm-bg)!important;color:var(--dm-text)!important;'],['.sidebar,.main,.tablewrap,.pinfo,.modal-card,.empty,.preset,.preview',surface],['.sidebar','background:var(--dm-sidebar)!important;'],['.hero,.btn.primary,.logo',primary],['.hero::after','background:none!important;'],['.btn:not(.primary):not(.ghost),.field input,.search input',field],
  ['.sec:not(.active):is(:hover,:focus-visible),.btn.ghost:not(:disabled):is(:hover,:focus-visible),tr.item:not(.checked):is(:hover,:focus-within) td','background:var(--dm-hover)!important;color:var(--dm-text)!important;'],

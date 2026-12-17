@@ -290,5 +290,64 @@
     ],
     "storage": "bsc_contracts_v1",
     "partition": "persist:dm-pilot-contracts-v1"
+  },
+  {
+    "id": "warehouse",
+    "path": "2-انبار/app/index.html",
+    "blob": "e96e6203ec18b53a33bbce05b8683a4c0cf527f3",
+    "resources": [
+      "2-انبار/app/assets/logo.png",
+      "2-انبار/app/css/app.css",
+      "2-انبار/app/css/office.css",
+      "2-انبار/app/js/app.js",
+      "2-انبار/app/js/office.js",
+      "2-انبار/app/js/pages.js",
+      "2-انبار/app/js/store.js",
+      "2-انبار/app/js/ui-common.js",
+      "2-انبار/app/js/util.js"
+    ],
+    "verified": [
+      {
+        "path": "2-انبار/app/assets/logo.png",
+        "blob": "4626eb607839fb997cebbf59aacc995e243cdc3c"
+      },
+      {
+        "path": "2-انبار/app/css/app.css",
+        "blob": "7590cbfe9cfb884d8fb6aee13ae64f1238cebb0e"
+      },
+      {
+        "path": "2-انبار/app/css/office.css",
+        "blob": "cdc5a834048a857ee4b79469455383b4c27ba346"
+      },
+      {
+        "path": "2-انبار/app/js/app.js",
+        "blob": "bded114fcea4d7e0c5f624b0f98da635633d53e9"
+      },
+      {
+        "path": "2-انبار/app/js/office.js",
+        "blob": "3579554313ee5f7f3ec544fc8ee18549eb2ee33d"
+      },
+      {
+        "path": "2-انبار/app/js/pages.js",
+        "blob": "eaa090d7b3d05a1773c040b82b7014f680e84cef"
+      },
+      {
+        "path": "2-انبار/app/js/store.js",
+        "blob": "3c6421501e55b12d13712cf03dda7166f73ad58b"
+      },
+      {
+        "path": "2-انبار/app/js/ui-common.js",
+        "blob": "811b0189b6e5a0de13d918759761eaaecb7c59f6"
+      },
+      {
+        "path": "2-انبار/app/js/util.js",
+        "blob": "7cb29459188c854936039b76db8f236026b28748"
+      }
+    ],
+    "extensions": [
+      "json"
+    ],
+    "storage": "bana_material_v2",
+    "partition": "persist:dm-pilot-warehouse-v1"
   }
 ]

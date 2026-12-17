@@ -12,6 +12,7 @@ function applyCentralTheme(id,mode){
    const main=document.querySelector('#app>.main'),view=document.getElementById('view');if(main&&view)main.insertBefore(notice,view);
   }
  }
+ if(id==='warehouse')document.getElementById('officeTheme')?.remove();
  if(id==='checklists-asbuilt-shop'){
   const button=document.getElementById('btnTheme');
   if(button)button.remove();
@@ -36,7 +37,7 @@ function applyCentralTheme(id,mode){
  }
 }
 function centralThemeScript(id,mode){
- if(!['rebar','concrete','checklists-permit','checklists-asbuilt-shop','correspondence','contracts'].includes(id))throw Error('Unknown pilot');
+ if(!['rebar','concrete','checklists-permit','checklists-asbuilt-shop','correspondence','contracts','warehouse'].includes(id))throw Error('Unknown pilot');
  if(!['light','dark'].includes(mode))throw Error('Unknown mode');
  return '('+applyCentralTheme.toString()+')('+JSON.stringify(id)+','+JSON.stringify(mode)+');';
 }

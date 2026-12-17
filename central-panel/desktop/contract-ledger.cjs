@@ -17,7 +17,7 @@ function atomic(file,raw,io){
  try{fd=io.openSync(temp,'wx',0o600);io.writeFileSync(fd,raw,'utf8');io.fsyncSync(fd);io.closeSync(fd);fd=undefined;io.renameSync(temp,file)}
  finally{if(fd!==undefined)io.closeSync(fd);try{io.unlinkSync(temp)}catch{}}
 }
-function createContractLedger(root,{io=fs}={}){
+function createContractLedger(root,{io=fs,validator=validateData}={}){
  const current=path.join(root,'state.json'),previous=path.join(root,'previous.json'),lock=path.join(root,'write.lock'),backupDir=path.join(root,'automatic-backups');
  let backupError=false;
  function read(file){
@@ -31,13 +31,13 @@ function createContractLedger(root,{io=fs}={}){
    if(n!==opened.size)throw Error('LEDGER_CHANGED');
    const entry=JSON.parse(bytes.subarray(0,n).toString('utf8'));
    if(entry?.version!==1||!Number.isSafeInteger(entry.rev)||entry.rev<1||typeof entry.data!=='string'||entry.hash!==sha(entry.data))throw Error('LEDGER_INVALID');
-   validateData(entry.data);return entry;
+   validator(entry.data);return entry;
   }catch(e){if(e.code==='ENOENT'&&fd===undefined)return null;throw e}
   finally{if(fd!==undefined)io.closeSync(fd)}
  }
  function commit(expected,data){
   if(!Number.isSafeInteger(expected)||expected<0)throw Error('LEDGER_REVISION');
-  validateData(data);
+  validator(data);
   io.mkdirSync(root,{recursive:true,mode:0o700});
   let fd;
   try{fd=io.openSync(lock,'wx',0o600)}catch(e){if(e.code==='EEXIST')return {status:'busy'};throw e}

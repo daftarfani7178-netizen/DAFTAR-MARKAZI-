@@ -15,6 +15,8 @@ const {contractShellScript}=require('./contract-shell.cjs');
 const {createContractLedger,startAutomaticBackups}=require('./contract-ledger.cjs');
 const {contractLedgerScript}=require('./contract-ledger-ui.cjs');
 const {contractProjectsScript}=require('./contract-projects-ui.cjs');
+const {createWarehouseLedger}=require('./warehouse-ledger.cjs');
+const {warehouseScript}=require('./warehouse-ui.cjs');
 const {numericFitScript}=require('../shared/numeric-fit.cjs');
 const {fontLibrary}=require('./font-library.cjs');
 const {selectedOfficeFont}=require('./office-font.cjs');
@@ -49,9 +51,14 @@ function createPilots(win,options={}){
  const stopBackups=startAutomaticBackups(ledger,{onError:()=>console.warn('Contract automatic backup failed'),...options.contractBackupClock});
  const ledgerListener=(e,p)=>{try{const item=entries.get('contracts');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted ledger sender');e.returnValue={ok:true,value:ledger.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:contract-ledger',ledgerListener);
+ const warehouse=createWarehouseLedger(path.join(app.getPath('userData'),'pilot-data','warehouse','ledger'));
+ const stopWarehouseBackups=startAutomaticBackups(warehouse,{onError:()=>console.warn('Warehouse automatic backup failed'),...options.warehouseBackupClock});
+ const isEntry=(e,item)=>e.senderFrame?.url===item.entry||item.module.id==='warehouse'&&e.senderFrame?.url.split('#')[0]===item.entry;
+ const warehouseListener=(e,p)=>{try{const item=entries.get('warehouse');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||!isEntry(e,item))throw Error('Untrusted warehouse sender');e.returnValue={ok:true,value:warehouse.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
+ ipcMain.on('panel:warehouse-ledger',warehouseListener);
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
   const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
-  if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
+  if(!item||e.senderFrame!==e.sender.mainFrame||!isEntry(e,item)||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
   if(name==='contract-files'&&active!==item.module.id)throw Error('Contract view is not active');
   const cadRequest=name==='exact-cad-read'||name==='exact-cad-probe'||name==='exact-cad-attributes'||name==='grid-cad-read'||name==='grid-cad-shapes'||name==='grid-cad-verify'||name==='exact-cad-cancel';
   if(cadRequest&&active!==item.module.id)return {status:'cancelled'};
@@ -77,7 +84,7 @@ function createPilots(win,options={}){
   ses.setPermissionCheckHandler(()=>false);
   ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,entry,resources)}));
   const exact=id==='rebar'||id==='concrete',checklists=id==='checklists-permit'||id==='checklists-asbuilt-shop';
-  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge||exact||checklists||id==='contracts'?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
+  const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge||exact||checklists||['contracts','warehouse'].includes(id)?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
   const item={view,ready:null,module,entry,failed:false,handlers:null,theme:null,themeKey:null,themeQueue:Promise.resolve()};
   entries.set(id,item);view.setVisible(false);win.contentView.addChildView(view);
   const wc=view.webContents;
@@ -112,6 +119,7 @@ function createPilots(win,options={}){
    item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
+   if(id==='warehouse'){item.handlers.set('project-catalog',()=>ledger.projectCatalog());await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Warehouse initialization timeout'));else setTimeout(tick,100)};tick()})`);await wc.executeJavaScript(warehouseScript());}
    if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());await wc.executeJavaScript(contractProjectsScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
@@ -193,7 +201,7 @@ function createPilots(win,options={}){
    return {status:'failed'};
   }
  }
- function dispose(){stopBackups();ipcMain.removeListener('panel:contract-ledger',ledgerListener);ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ function dispose(){stopBackups();stopWarehouseBackups();ipcMain.removeListener('panel:warehouse-ledger',warehouseListener);ipcMain.removeListener('panel:contract-ledger',ledgerListener);ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
  async function flushContract(wc){
   if(await wc.executeJavaScript('window.dmContractFlush?.()!==false'))return true;
   const {response}=await dialog.showMessageBox(win,{type:'warning',title:'قرارداد',message:'تغییرات روی دیسک ثبت نشده‌اند',detail:'برای حفظ تغییرات، از نشان ذخیره گزینه خروجی تغییرات را انتخاب کنید.',buttons:['ماندن','خروج بدون ذخیره'],defaultId:0,cancelId:0,noLink:true});
@@ -208,7 +216,15 @@ function createPilots(win,options={}){
   if(response===0)return false;if(response===1&&!await wc.executeJavaScript('window.dmContractSaveDraft?.()'))return false;
   if(response===2)await wc.executeJavaScript('window.dmContractDiscard?.()');return flushContract(wc);
  }
+ async function warehouseLeave(){const item=entries.get('warehouse');if(!item||item.failed||item.view.webContents.isDestroyed())return true;const wc=item.view.webContents;
+  const state=await wc.executeJavaScript("({saved:window.dmWarehouseSaved?.()!==false,modal:!!document.querySelector('#modal-host .modal-overlay,.dm-project-choice[open]')})");
+  if(!state.saved){await dialog.showMessageBox(win,{type:'warning',title:'انبار',message:'اطلاعات انبار ذخیره نشده است. ابتدا ذخیره را دوباره انجام دهید.',buttons:['ماندن']});return false}
+  if(state.modal){const r=await dialog.showMessageBox(win,{type:'warning',title:'انبار',message:'فرم باز است. بدون ثبت خارج شوید؟',buttons:['ماندن','خروج'],defaultId:0,cancelId:0});if(r.response!==1)return false;await wc.executeJavaScript("document.querySelector('.dm-project-choice[open]')?.close();document.querySelector('#modal-host .modal-overlay .close-x')?.click();void 0")}
+  return true;
+ }
  async function back(id,entry){
+  if(id==='warehouse'&&entry==='leave')return !(await warehouseLeave());
+  if(id==='warehouse'&&active===id){const wc=entries.get(id)?.view.webContents;return !!(wc&&!wc.isDestroyed()&&await wc.executeJavaScript('window.dmWarehouseBack?.()'))}
   if(id==='contracts'&&entry==='leave')return !(await contractLeave());
   if(!active||active!==id||!['correspondence','rebar','concrete','contracts'].includes(id))return false;
   const wc=entries.get(id)?.view.webContents;
@@ -219,7 +235,7 @@ function createPilots(win,options={}){
     "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";
   return !!await wc.executeJavaScript(code);
  }
- return {update,hide,dispose,refreshFonts,back,contractLeave,projectCatalog:()=>ledger.projectCatalog(),
+ return {update,hide,dispose,refreshFonts,back,contractLeave,warehouseLeave,projectCatalog:()=>ledger.projectCatalog(),
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
   totalCadVerify:(token,handles)=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token,handles),
   totalCadCancel:()=>totalCad.cancel(),totalCadSettle:()=>totalCad.settle()
