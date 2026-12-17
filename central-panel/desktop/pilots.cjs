@@ -14,6 +14,7 @@ const {contractFilesScript}=require('./contract-files-ui.cjs');
 const {contractShellScript}=require('./contract-shell.cjs');
 const {createContractLedger}=require('./contract-ledger.cjs');
 const {contractLedgerScript}=require('./contract-ledger-ui.cjs');
+const {contractProjectsScript}=require('./contract-projects-ui.cjs');
 const {fontLibrary}=require('./font-library.cjs');
 const {selectedOfficeFont}=require('./office-font.cjs');
 const {centralThemeScript}=require('./central-theme.cjs');
@@ -109,7 +110,7 @@ function createPilots(win,options={}){
    item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
-   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());}
+   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());await wc.executeJavaScript(contractProjectsScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}

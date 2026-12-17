@@ -91,8 +91,29 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await screenshot(wc,'08-context-archive');
   await wait(()=>run("!document.querySelector('#dm-contract-files .dm-cf-header button').disabled"));
   assert.equal(await pilots.back('contracts','home'),true);assert.equal(await pilots.back('contracts','home'),true);
+  await run("document.getElementById('dm-projects-open').click();void 0");
+  await wait(()=>run("!!document.querySelector('#dm-projects[open]')"));
+  for(const [kind,name] of [['project','پروژه آزمایشی'],['block','A'],['floor','۲'],['unit','۰۳']]){
+   await run("(()=>{const k=document.querySelector('[data-project-kind]');k.value="+JSON.stringify(kind)+";k.dispatchEvent(new Event('change'));const p=document.querySelector('[data-project-parent]');if(!p.disabled&&p.options.length>1)p.selectedIndex=1;document.querySelector('[data-project-name]').value="+JSON.stringify(name)+";document.querySelector('[data-project-add]').click()})()");
+  }
+  assert.equal(await run("Store.get().dmProjects.nodes.length"),4);
+  await screenshot(wc,'11-projects-dark');
+  assert.equal((await pilots.update({...payload,theme:'light'})).status,'ready');
+  await screenshot(wc,'12-projects-light');
+  await pilots.back('contracts','home');
+  await run("App.go('new');void 0");
+  await wait(()=>run("!!document.getElementById('dm-project-pick-open')"));
+  await run("document.getElementById('dm-project-pick-open').click();void 0");
+  await run("(()=>{for(const k of ['project','block','floor','unit']){const s=document.querySelector('[data-project-pick='+k+']');s.selectedIndex=1;s.dispatchEvent(new Event('change'))}})()");
+  await screenshot(wc,'13-project-location');
+  await run("window.confirm=()=>true;document.querySelector('[data-project-apply]').click();void 0");
+  assert.equal(await run("Wizard.getDraft().site"),'بلوک A / طبقه ۲ / واحد ۰۳');
+  await run("document.getElementById('w-subject').value='CI linked';document.getElementById('w-subject').dispatchEvent(new Event('input'));document.getElementById('btn-save-draft').click();void 0");
+  await wait(()=>run("Store.get().contracts.some(c=>c.subject==='CI linked'&&c.dmProjectRef?.locationId===Store.get().dmProjects.nodes[3].id)"));
+  await run("App.go('contracts');void 0");
+  await wait(()=>run("App.currentView()==='contracts'"));
   const ledger=require('../desktop/contract-ledger.cjs').createContractLedger(path.join(root,'profile','pilot-data','contracts','ledger'));
-  const saved=ledger.handle({op:'load'});assert.ok(saved.rev>1);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI draft'));assert.ok(ledger.handle({op:'previous'}));
+  const saved=ledger.handle({op:'load'});assert.ok(saved.rev>1);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI draft'));assert.ok(ledger.handle({op:'previous'}));assert.equal(JSON.parse(saved.data).dmProjects.nodes.length,4);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI linked'&&c.dmProjectRef));
   await run("document.getElementById('save-state').click();void 0");
   await screenshot(wc,'09-ledger-backup');
   await run("document.getElementById('dm-ledger-dialog').close();void 0");
