@@ -18,7 +18,7 @@ function installStatementTakeoff(createModel){
   const apply=btn('ثبت در ریز متره',async()=>{
    try{
     apply.disabled=true;status.textContent='';
-    const old=choices[Number(source.value)];if(!old||!it.value||!st.value)throw Error('همه فیلدها را انتخاب کنید');
+    const old=source.value===''?null:choices[Number(source.value)];if(!old||!it.value||!st.value)throw Error('همه فیلدها را انتخاب کنید');
     const request={statementId:st.value,itemId:it.value,recordId:old.recordId,revision:old.revision,index:old.index,key:old.key};
     const fresh=await window.api.statementTakeoff(request.statementId);
     if(!d.open)return;

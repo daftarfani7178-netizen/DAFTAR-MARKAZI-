@@ -2,6 +2,7 @@
 // Isolated local contract pilot only. No renderer paths, network shares or automatic production migration.
 const fs=require('node:fs'),path=require('node:path'),{createHash,randomUUID}=require('node:crypto');
 const projectModel=require('../shared/contract-projects.cjs').createProjectModel();
+const priceModel=require('../shared/contract-price-book.cjs').createPriceBook();
 const LIMIT=32*1024*1024,ENVELOPE_LIMIT=LIMIT*2+1024;
 const BACKUP_MS=300000,BACKUP_KEEP=24;
 const sha=s=>createHash('sha256').update(s,'utf8').digest('hex');
@@ -9,7 +10,7 @@ function validateData(raw){
  if(typeof raw!=='string'||Buffer.byteLength(raw,'utf8')>LIMIT)throw Error('LEDGER_LIMIT');
  const db=JSON.parse(raw);
  if(!db||typeof db!=='object'||Array.isArray(db)||!db.settings||typeof db.settings!=='object'||Array.isArray(db.settings)||!['contracts','contractors','statements','inquiries'].every(k=>Array.isArray(db[k])))throw Error('LEDGER_INVALID');
- projectModel.validate(db.dmProjects);
+ projectModel.validate(db.dmProjects);priceModel.validate(db.dmPriceBook);
  return db;
 }
 function atomic(file,raw,io){

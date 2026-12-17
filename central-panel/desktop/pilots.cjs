@@ -16,6 +16,7 @@ const {createContractLedger,startAutomaticBackups}=require('./contract-ledger.cj
 const {contractLedgerScript}=require('./contract-ledger-ui.cjs');
 const {contractProjectsScript}=require('./contract-projects-ui.cjs');
 const {statementTakeoffScript}=require('./statement-takeoff-ui.cjs');
+const {contractPriceScript}=require('./contract-price-ui.cjs');
 const statementTakeoff=require('../shared/statement-takeoff.cjs').createStatementTakeoff();
 const {createWarehouseLedger}=require('./warehouse-ledger.cjs');
 const {warehouseScript}=require('./warehouse-ui.cjs');
@@ -132,7 +133,7 @@ function createPilots(win,options={}){
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
    if(id==='warehouse'){item.handlers.set('project-catalog',()=>ledger.projectCatalog());await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Warehouse initialization timeout'));else setTimeout(tick,100)};tick()})`);await wc.executeJavaScript(warehouseScript());}
-   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());await wc.executeJavaScript(contractProjectsScript());await wc.executeJavaScript(statementTakeoffScript());}
+   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());await wc.executeJavaScript(contractProjectsScript());await wc.executeJavaScript(statementTakeoffScript());await wc.executeJavaScript(contractPriceScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}

@@ -136,6 +136,22 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await run("App.go('contracts');void 0");
   await wait(()=>run("App.currentView()==='contracts'"));
   const ledger=require('../desktop/contract-ledger.cjs').createContractLedger(path.join(root,'profile','pilot-data','contracts','ledger'));
+  // Seed a linked, synthetic statement and committed takeoff, then use the real import controls.
+  const location=await run("(()=>{const c=Store.get().contracts.find(c=>c.subject==='CI linked');c.items=[{id:'ci-item',desc:'اجرای دیوار',unit:'مترمربع',qty:100,price:1000}];c.amount=100000;c.pay={};Store.get().statements.push({id:'ci-st',contractId:c.id,status:'draft',seq:1,no:1,date:'1405/09/26',riz:[],overrides:{},deductions:{}});return dmContractFlush()?c.dmProjectRef:null})()");
+  assert.ok(location);
+  require('../desktop/grid-storage.cjs').createGridStorage(path.join(root,'profile','total-takeoff-store')).handle({op:'set',key:'dm-total-takeoff-v1',value:JSON.stringify({version:1,records:[{id:'ci-source',revision:1,dmProjectRef:location,project:'پروژه آزمایشی',rows:[{kind:'net',label:'سطح خالص',unit:'m²',value:12.5}]}]})});
+  await run("App.go('statements');void 0");
+  await wait(()=>run("!!document.getElementById('dm-statement-takeoff-open')"));
+  await run("document.getElementById('dm-statement-takeoff-open').click();void 0");
+  await wait(()=>run("!!document.querySelector('#dm-statement-takeoff[open]')"));
+  await run("(()=>{const s=document.querySelector('[data-st-link-statement]');s.value='ci-st';s.dispatchEvent(new Event('change'));const i=document.querySelector('[data-st-link-item]');i.value='ci-item';i.dispatchEvent(new Event('change'))})()");
+  await wait(()=>run("document.querySelector('[data-st-link-source]').options.length===2"));
+  await run("(()=>{const s=document.querySelector('[data-st-link-source]');s.selectedIndex=1;s.dispatchEvent(new Event('change'));document.querySelector('[data-st-link-apply]').click()})()");
+  await wait(()=>run("Store.get().statements.find(s=>s.id==='ci-st').riz.length===1&&!document.querySelector('#dm-statement-takeoff[open]')"));
+  assert.deepEqual(await run("(()=>{const s=Store.get().statements.find(s=>s.id==='ci-st'),c=Store.contractById(s.contractId);return [s.riz[0].count,s.riz[0].dmTakeoffRef.revision,Store.stCalc(c,s).grossClaimed]})()"),[12.5,1,12500]);
+  assert.equal(await run("JSON.parse(localStorage.getItem('bsc_contracts_v1')).statements.find(s=>s.id==='ci-st').riz[0].dmTakeoffRef.recordId"),'ci-source');
+  console.log('PHASE4_STATEMENT_TAKEOFF_PASS');
+  await run("App.go('contracts');void 0");
   const saved=ledger.handle({op:'load'});assert.ok(saved.rev>1);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI draft'));assert.ok(ledger.handle({op:'previous'}));assert.equal(JSON.parse(saved.data).dmProjects.nodes.length,4);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI linked'&&c.dmProjectRef));
   assert.equal(pilots.projectCatalog().nodes.length,4);
   backupNow+=backupMs;backupTick();assert.equal(ledger.handle({op:'automatic-backup'}).rev,saved.rev);
