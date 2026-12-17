@@ -15,6 +15,8 @@ const {contractShellScript}=require('./contract-shell.cjs');
 const {createContractLedger,startAutomaticBackups}=require('./contract-ledger.cjs');
 const {contractLedgerScript}=require('./contract-ledger-ui.cjs');
 const {contractProjectsScript}=require('./contract-projects-ui.cjs');
+const {statementTakeoffScript}=require('./statement-takeoff-ui.cjs');
+const statementTakeoff=require('../shared/statement-takeoff.cjs').createStatementTakeoff();
 const {createWarehouseLedger}=require('./warehouse-ledger.cjs');
 const {warehouseScript}=require('./warehouse-ui.cjs');
 const {numericFitScript}=require('../shared/numeric-fit.cjs');
@@ -45,6 +47,14 @@ function createPilots(win,options={}){
  async function notifyOpen(file){const error=await openProduced(file);if(error&&!win.isDestroyed())await dialog.showMessageBox(win,{type:'warning',title:'فایل ذخیره شد',message:'فایل ذخیره شد؛ باز شدن خودکار ناموفق بود.',detail:error,buttons:['تأیید']}).catch(()=>{});}
  const entries=new Map(), exactCad=createExactCad(),totalCad=createTotalCadSession(exactCad);let sequence=0,active=null,requestedId=null,cadEpoch=0,disposed=false;
  const storage=createGridStorage(path.join(app.getPath('userData'),'rebar-grid-store'));
+ const takeoffStorage=createGridStorage(path.join(app.getPath('userData'),'total-takeoff-store'));
+ function statementSource(request){
+  const committed=ledger.handle({op:'load'});if(!committed)throw Error('قرارداد ثبت‌شده یافت نشد');const db=JSON.parse(committed.data);
+  const raw=takeoffStorage.handle({op:'get',key:'dm-total-takeoff-v1'}),state=raw?JSON.parse(raw):{version:1,records:[]};
+  if(state.version!==1||!Array.isArray(state.records)||state.records.length>5000||state.records.some(r=>!r.id||!Number.isSafeInteger(r.revision)||!Array.isArray(r.rows)))throw Error('کتابخانه متره نامعتبر');
+  if(typeof request==='string'){const st=db.statements.find(x=>x.id===request),c=st&&db.contracts.find(x=>x.id===st.contractId);return st?.status==='draft'&&c&&c.status!=='canceled'?statementTakeoff.candidates(state.records,c,db.dmProjects):[]}
+  return statementTakeoff.prepare(db,state.records,request,require('node:crypto').randomUUID());
+ }
  const gridStorageListener=(e,p)=>{try{const item=entries.get('rebar');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted grid storage');e.returnValue={ok:true,value:storage.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:grid-storage',gridStorageListener);
  const ledger=createContractLedger(path.join(app.getPath('userData'),'pilot-data','contracts','ledger'));
@@ -117,12 +127,12 @@ function createPilots(win,options={}){
    if(checklists)item.handlers.set('report-preview',createLegacyPreview(win,wc));
    if(exact){item.handlers??=new Map();item.handlers.set('project-catalog',()=>ledger.projectCatalog());item.handlers.set('grid-output-setting',outputSetting);item.handlers.set('exact-pdf',createExactReportHandler(win));item.handlers.set('exact-pdf-preview',createExactReportHandler(win,true));item.handlers.set('report-preview',createLegacyPreview(win,wc));if(id==='rebar'){for(const [k,v] of gridHandlers(win))item.handlers.set(k,v);item.handlers.set('font-catalog',()=>fontLibrary().get());item.handlers.set('grid-cad-read',exactCad.table);item.handlers.set('grid-cad-shapes',exactCad.shapes);item.handlers.set('grid-cad-verify',exactCad.tableVerify);item.handlers.set('exact-cad-cancel',exactCad.cancel);}}
    if(id==='concrete'){item.handlers.set('exact-cad-read',exactCad.read);item.handlers.set('exact-cad-probe',exactCad.probe);item.handlers.set('exact-cad-cancel',exactCad.cancel);}
-   item.handlers??=new Map();if(id==='contracts')item.handlers.set('contract-files',contractFileHandler(win,path.join(app.getPath('userData'),'pilot-data','contracts','attachments'),options.contractFiles));item.handlers.set('font-catalog',()=>fontLibrary().get());
+   item.handlers??=new Map();if(id==='contracts')item.handlers.set('statement-takeoff',statementSource);if(id==='contracts')item.handlers.set('contract-files',contractFileHandler(win,path.join(app.getPath('userData'),'pilot-data','contracts','attachments'),options.contractFiles));item.handlers.set('font-catalog',()=>fontLibrary().get());
    item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
    if(id==='warehouse'){item.handlers.set('project-catalog',()=>ledger.projectCatalog());await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Warehouse initialization timeout'));else setTimeout(tick,100)};tick()})`);await wc.executeJavaScript(warehouseScript());}
-   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());await wc.executeJavaScript(contractProjectsScript());}
+   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());await wc.executeJavaScript(contractProjectsScript());await wc.executeJavaScript(statementTakeoffScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}
