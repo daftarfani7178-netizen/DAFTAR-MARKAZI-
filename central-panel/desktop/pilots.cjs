@@ -12,6 +12,8 @@ const {pilotTheme}=require('./pilot-theme.cjs');
 const {contractFileHandler}=require('./contract-files.cjs');
 const {contractFilesScript}=require('./contract-files-ui.cjs');
 const {contractShellScript}=require('./contract-shell.cjs');
+const {createContractLedger}=require('./contract-ledger.cjs');
+const {contractLedgerScript}=require('./contract-ledger-ui.cjs');
 const {fontLibrary}=require('./font-library.cjs');
 const {selectedOfficeFont}=require('./office-font.cjs');
 const {centralThemeScript}=require('./central-theme.cjs');
@@ -41,6 +43,9 @@ function createPilots(win,options={}){
  const storage=createGridStorage(path.join(app.getPath('userData'),'rebar-grid-store'));
  const gridStorageListener=(e,p)=>{try{const item=entries.get('rebar');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted grid storage');e.returnValue={ok:true,value:storage.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:grid-storage',gridStorageListener);
+ const ledger=createContractLedger(path.join(app.getPath('userData'),'pilot-data','contracts','ledger'));
+ const ledgerListener=(e,p)=>{try{const item=entries.get('contracts');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted ledger sender');e.returnValue={ok:true,value:ledger.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
+ ipcMain.on('panel:contract-ledger',ledgerListener);
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
   const item=[...entries.values()].find(x=>x.view.webContents===e.sender);
   if(!item||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry||!item.handlers?.has(name))throw Error('Untrusted legacy IPC');
@@ -104,7 +109,7 @@ function createPilots(win,options={}){
    item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
-   if(id==='contracts'){await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());}
+   if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);await wc.executeJavaScript(contractLedgerScript());await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
    if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}
@@ -183,13 +188,20 @@ function createPilots(win,options={}){
    return {status:'failed'};
   }
  }
- function dispose(){ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ function dispose(){ipcMain.removeListener('panel:contract-ledger',ledgerListener);ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ async function flushContract(wc){
+  if(await wc.executeJavaScript('window.dmContractFlush?.()!==false'))return true;
+  const {response}=await dialog.showMessageBox(win,{type:'warning',title:'قرارداد',message:'تغییرات روی دیسک ثبت نشده‌اند',detail:'برای حفظ تغییرات، از نشان ذخیره گزینه خروجی تغییرات را انتخاب کنید.',buttons:['ماندن','خروج بدون ذخیره'],defaultId:0,cancelId:0,noLink:true});
+  if(response!==1)return false;
+  // Discard only after explicit confirmation; reloading the committed data also clears pending legacy writes.
+  return !!await wc.executeJavaScript('window.dmContractReloadCommitted?.()');
+ }
  async function contractLeave(){
   const wc=entries.get('contracts')?.view.webContents;if(!wc||wc.isDestroyed())return true;
-  if(!await wc.executeJavaScript('Boolean(window.dmContractDirty?.())'))return true;
+  if(!await wc.executeJavaScript('Boolean(window.dmContractDirty?.())'))return flushContract(wc);
   const {response}=await dialog.showMessageBox(win,{type:'warning',title:'قرارداد',message:'تغییرات ذخیره نشده',buttons:['ماندن','ذخیره پیش‌نویس','خروج بدون ذخیره'],defaultId:0,cancelId:0,noLink:true});
   if(response===0)return false;if(response===1&&!await wc.executeJavaScript('window.dmContractSaveDraft?.()'))return false;
-  if(response===2)await wc.executeJavaScript('window.dmContractDiscard?.()');return true;
+  if(response===2)await wc.executeJavaScript('window.dmContractDiscard?.()');return flushContract(wc);
  }
  async function back(id,entry){
   if(id==='contracts'&&entry==='leave')return !(await contractLeave());

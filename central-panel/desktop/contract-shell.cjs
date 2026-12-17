@@ -34,7 +34,7 @@ function installContractShell(){
  const dirty=()=>current()==='new'&&!!baseline&&snapshot()!==baseline;
  function detach(){const d=wizard.getDraft(),i=store.get().contracts.findIndex(c=>c.id===d?.id);if(i>=0)store.get().contracts[i]=JSON.parse(JSON.stringify(store.get().contracts[i]));}
  for(const name of ['openNew','openEdit']){const original=wizard[name];wizard[name]=function(...args){const result=original.apply(this,args);baseline=snapshot();return result}}
- const upsert=store.upsertContract;store.upsertContract=function(c){const result=upsert.call(this,c);if(current()==='new'&&wizard.getDraft()?.id===c.id)queueMicrotask(()=>{try{store.save(true);const persisted=JSON.parse(localStorage.getItem('bsc_contracts_v1')||'null')?.contracts?.find(x=>x.id===c.id);if(JSON.stringify(persisted)===JSON.stringify(c)){baseline=snapshot();detach()}else UI.toast('ذخیره ناموفق؛ فرم باز می‌ماند','err')}catch{UI.toast('ذخیره ناموفق؛ فرم باز می‌ماند','err')}});return result};
+ const upsert=store.upsertContract;store.upsertContract=function(c){const result=upsert.call(this,c);if(current()==='new'&&wizard.getDraft()?.id===c.id)queueMicrotask(()=>{try{store.save(true);const persisted=window.dmContractCommitted?.()?.contracts?.find(x=>x.id===c.id);if(JSON.stringify(persisted)===JSON.stringify(c)){baseline=snapshot();detach()}else {detach();UI.toast('ذخیره ناموفق؛ فرم باز می‌ماند','err')}}catch{detach();UI.toast('ذخیره ناموفق؛ فرم باز می‌ماند','err')}});return result};
  async function saveDraft(){
   const b=document.querySelector('#btn-save-draft,#btn-save-only');if(!b)return false;b.click();await Promise.resolve();return !dirty();
  }

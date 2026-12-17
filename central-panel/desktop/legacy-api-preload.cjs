@@ -3,6 +3,7 @@ const {contextBridge,ipcRenderer}=require('electron');
 const invoke=(name,...args)=>ipcRenderer.invoke('panel:legacy-api',name,...args);
 const api={
  contractFiles:p=>invoke('contract-files',p),
+ contractLedger:p=>ipcRenderer.sendSync('panel:contract-ledger',p),
  saveBinary:(name,b64)=>invoke('save-binary',{name,b64}),
  saveText:(name,text)=>invoke('save-text',{name,text}),
  openText:()=>invoke('open-text'),
