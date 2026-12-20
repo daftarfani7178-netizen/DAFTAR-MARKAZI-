@@ -168,6 +168,29 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   console.log('PHASE4_STATEMENT_TAKEOFF_PASS');
   assert.deepEqual(await run("(()=>{const s=Store.get().statements.find(s=>s.id==='ci-st'),c=Store.contractById(s.contractId),b={...s,id:'next-ci',seq:2,no:2,riz:[{itemId:'ci-item',count:3}],status:'draft'},r=Store.stCalc(c,b);return [r.prevGross,r.grossApproved,r.cumGross,r.periodAmount,Store.cumulative(c.id).approved,Store.rizQty({count:3,len:0})]})()"),[12500,3000,15500,3000,0,0]);
   console.log('PHASE4_STATEMENT_FINANCE_PASS');
+  const grid=require('../shared/grid-core.cjs').createGrid();
+  const library=require('../shared/takeoff-library.cjs').createTakeoffLibrary(grid);
+  const exact=library.snapshot({project:'QA',title:'QA bars',dmProjectRef:location,sheets:[grid.sheet()]},'exact',{rows:[{diameter:16,kg:10,orderKg:11}]},'ci-rebar-12345',2,'2026-12-17');
+  require('../desktop/grid-storage.cjs').createGridStorage(path.join(root,'profile','rebar-grid-store')).handle({op:'set',key:'dm-takeoff-library-rebar-v1',value:JSON.stringify([exact])});
+  await run("Store.get().contracts.find(c=>c.subject==='CI linked').items.push({id:'ci-bar',desc:'میلگرد',unit:'کیلوگرم',qty:100,price:200});dmContractFlush();App.go('statements');void 0");
+  async function chooseBar(){
+   await wait(()=>run("!!document.getElementById('dm-statement-rebar-open')"));
+   await run("document.getElementById('dm-statement-rebar-open').click();void 0");
+   await wait(()=>run("!!document.querySelector('#dm-statement-takeoff[open]')"));
+   await run("(()=>{for(const [k,v] of [['statement','ci-st'],['item','ci-bar']]){const s=document.querySelector('[data-st-link-'+k+']');s.value=v;s.dispatchEvent(new Event('change'))}})()");
+   await wait(()=>run("document.querySelector('[data-st-link-source]').options.length===2"));
+   assert.equal(await run("document.querySelector('[data-st-link-item]').options.length"),2);
+   await run("(()=>{const s=document.querySelector('[data-st-link-source]');s.selectedIndex=1;s.dispatchEvent(new Event('change'));document.querySelector('[data-st-link-apply]').click()})()");
+  }
+  await chooseBar();
+  await wait(()=>run("Store.get().statements.find(s=>s.id==='ci-st').riz.length===2&&!document.querySelector('#dm-statement-takeoff[open]')"));
+  assert.deepEqual(await run("(()=>{const s=JSON.parse(localStorage.getItem('bsc_contracts_v1')).statements.find(s=>s.id==='ci-st'),r=s.riz[1];return [r.count,r.dmTakeoffRef.recordId,r.dmTakeoffRef.revision,Store.stCalc(Store.contractById(s.contractId),s).grossClaimed]})()"),[10,'rebar:ci-rebar-12345',2,14500]);
+  await chooseBar();
+  await wait(()=>run("document.querySelector('#dm-statement-takeoff').innerText.includes('قبلاً')"));
+  assert.equal(await run("Store.get().statements.find(s=>s.id==='ci-st').riz.length"),2);
+  await run("document.querySelector('#dm-statement-takeoff').close()");
+  console.log('EXACT_REBAR_STATEMENT_PASS');
+
   await run("App.go('contracts');void 0");
   const saved=ledger.handle({op:'load'});assert.ok(saved.rev>1);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI draft'));assert.ok(ledger.handle({op:'previous'}));assert.equal(JSON.parse(saved.data).dmProjects.nodes.length,4);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI linked'&&c.dmProjectRef));
   assert.equal(pilots.projectCatalog().nodes.length,4);

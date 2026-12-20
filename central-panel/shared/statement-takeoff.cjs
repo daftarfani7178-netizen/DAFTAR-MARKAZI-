@@ -28,7 +28,7 @@ function createStatementTakeoff(){
   if(db.statements.some(x=>x.contractId===c.id&&(x.riz||[]).some(r=>r.dmTakeoffRef?.recordId===q.recordId&&r.dmTakeoffRef?.key===q.key)))throw Error('این مقدار قبلاً در صورت‌وضعیت این قرارداد ثبت شده است');
   const quantity=Math.round(q.value*1000)/1000;
   if(!Number.isFinite(quantity)||quantity<=0||quantity>Number.MAX_SAFE_INTEGER/1000)throw Error('مقدار خارج از محدوده صورت‌وضعیت');
-  return {id,itemId:it.id,desc:[q.label,q.location,q.description].filter(Boolean).join(' / ').slice(0,500),unit:it.unit,count:quantity,len:'',wid:'',hgt:'',coef:'',note:'متره کل · '+q.recordId+' · v'+q.revision,dmTakeoffRef:{recordId:q.recordId,revision:q.revision,key:q.key,value:q.value,unit:q.unit,quantity}};
+  return {id,itemId:it.id,desc:[q.label,q.location,q.description].filter(Boolean).join(' / ').slice(0,500),unit:it.unit,count:quantity,len:'',wid:'',hgt:'',coef:'',note:(q.recordId.startsWith('rebar:')?'متره دقیق میلگرد · ':'متره کل · ')+q.recordId+' · v'+q.revision,dmTakeoffRef:{recordId:q.recordId,revision:q.revision,key:q.key,value:q.value,unit:q.unit,quantity}};
  }
  return {unit,candidates,prepare};
 }

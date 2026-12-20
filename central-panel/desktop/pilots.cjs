@@ -53,6 +53,17 @@ function createPilots(win,options={}){
  const takeoffStorage=createGridStorage(path.join(app.getPath('userData'),'total-takeoff-store'));
  function statementSource(request){
   const committed=ledger.handle({op:'load'});if(!committed)throw Error('قرارداد ثبت‌شده یافت نشد');const db=JSON.parse(committed.data);
+  if(request?.source==='exact-rebar'){
+   const raw=storage.handle({op:'get',key:'dm-takeoff-library-rebar-v1'});
+   const library=require('../shared/takeoff-library.cjs').createTakeoffLibrary(require('../shared/grid-core.cjs').createGrid());
+   const records=require('../shared/statement-rebar.cjs').exactRebarSources(raw?library.validateRecords(JSON.parse(raw)):[]);
+   if(request.op==='list'){
+    const st=db.statements.find(x=>x.id===request.statementId);
+    const c=st&&db.contracts.find(x=>x.id===st.contractId);
+    return st?.status==='draft'&&c&&c.status!=='canceled'?statementTakeoff.candidates(records,c,db.dmProjects):[];
+   }
+   return statementTakeoff.prepare(db,records,request,require('node:crypto').randomUUID());
+  }
   const raw=takeoffStorage.handle({op:'get',key:'dm-total-takeoff-v1'}),state=raw?JSON.parse(raw):{version:1,records:[]};
   if(state.version!==1||!Array.isArray(state.records)||state.records.length>5000||state.records.some(r=>!r.id||!Number.isSafeInteger(r.revision)||!Array.isArray(r.rows)))throw Error('کتابخانه متره نامعتبر');
   if(typeof request==='string'){const st=db.statements.find(x=>x.id===request),c=st&&db.contracts.find(x=>x.id===st.contractId);return st?.status==='draft'&&c&&c.status!=='canceled'?statementTakeoff.candidates(state.records,c,db.dmProjects):[]}
