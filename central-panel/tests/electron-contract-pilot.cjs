@@ -43,6 +43,7 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await screenshot(wc,'16-numeric-fit-light');
   await run("document.querySelector('.kpi .val').textContent="+JSON.stringify(originalKpi)+";window.dmNumericFit();void 0");
   assert.equal((await pilots.update({...payload,theme:'dark'})).status,'ready');
+  await run("window.dispatchEvent(new Event('resize'));void 0");
   assert.equal(await run("document.getElementById('dm-contract-collapse').getAttribute('aria-expanded')"),'true');
   await run("document.getElementById('dm-contract-collapse').click();void 0");
   assert.equal(await run("getComputedStyle(document.querySelector('#app')).gridTemplateColumns.split(' ')[0]"),'64px');
@@ -154,7 +155,7 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   // Seed a linked, synthetic statement and committed takeoff, then use the real import controls.
   const location=await run("(()=>{const c=Store.get().contracts.find(c=>c.subject==='CI linked');c.items=[{id:'ci-item',desc:'اجرای دیوار',unit:'مترمربع',qty:100,price:1000}];c.amount=100000;c.pay={};Store.get().statements.push({id:'ci-st',contractId:c.id,status:'draft',seq:1,no:1,date:'1405/09/26',riz:[],overrides:{},deductions:{}});return dmContractFlush()?c.dmProjectRef:null})()");
   assert.ok(location);
-  require('../desktop/grid-storage.cjs').createGridStorage(path.join(root,'profile','total-takeoff-store')).handle({op:'set',key:'dm-total-takeoff-v1',value:JSON.stringify({version:1,records:[{id:'ci-source',revision:1,dmProjectRef:location,project:'پروژه آزمایشی',rows:[{kind:'net',label:'سطح خالص',unit:'m²',value:12.5}]}]})});
+  require('../desktop/grid-storage.cjs').createGridStorage(path.join(root,'profile','total-takeoff-store')).handle({op:'set',key:'dm-total-takeoff-v1',value:JSON.stringify({version:1,records:[{id:'ci-source',revision:1,dmProjectRef:location,project:'پروژه آزمایشی',rows:[{kind:'net',label:'سطح خالص',unit:'m²',value:12.5},{kind:'consumption',label:'QA نظری',unit:'kg',value:20},{kind:'waste',label:'QA پرت',unit:'kg',value:1},{kind:'order',label:'QA سفارش',unit:'kg',value:21}]}]})});
   await run("App.go('statements');void 0");
   await wait(()=>run("!!document.getElementById('dm-statement-takeoff-open')"));
   await run("document.getElementById('dm-statement-takeoff-open').click();void 0");
@@ -190,6 +191,32 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   assert.equal(await run("Store.get().statements.find(s=>s.id==='ci-st').riz.length"),2);
   await run("document.querySelector('#dm-statement-takeoff').close()");
   console.log('EXACT_REBAR_STATEMENT_PASS');
+  const engineeringCatalog=await run("Store.get().dmProjects");
+  const engineering=require('../desktop/engineering-transfers.cjs').createTransfers(null,require('../desktop/grid-storage.cjs').createGridStorage(path.join(root,'profile','total-takeoff-store')),{projectCatalog:()=>engineeringCatalog});
+  const concreteRow={model:'waffle',label:'QA',member:'',mark:'',shape:'',reference:'S1',source:'site',count:1,waste:5,data:{length:4,width:3,height:2,deduct:1}};
+  const qaBook=()=>({version:1,name:'QA',dmProjectRef:{projectId:location.projectId,locationId:location.projectId},rows:[{...concreteRow,method:'area',unit:'m²'},{...concreteRow,method:'prism',unit:'m³'}]});
+  const publishQA=()=>engineering.publish({project:qaBook(),locationId:location.locationId});
+  assert.equal(publishQA(),1);assert.equal(publishQA(),1);
+  await run("Store.get().contracts.find(c=>c.subject==='CI linked').items.push({id:'ci-m3',desc:'بتن',unit:'متر مکعب',qty:100,price:25});dmContractFlush();App.go('statements');void 0");
+  async function selectConcrete(item){
+   await wait(()=>run("!!document.getElementById('dm-statement-concrete-open')"));
+   await run("document.getElementById('dm-statement-concrete-open').click();void 0");
+   await run("(()=>{for(const [k,v] of [['statement','ci-st'],['item','"+item+"']]){const s=document.querySelector('[data-st-link-'+k+']');s.value=v;s.dispatchEvent(new Event('change'))}})()");
+   await wait(()=>run("document.querySelector('[data-st-link-source]').options.length===2"));
+   await run("(()=>{const s=document.querySelector('[data-st-link-source]');s.selectedIndex=1;s.dispatchEvent(new Event('change'));document.querySelector('[data-st-link-apply]').click()})()");
+   await wait(()=>run("!document.querySelector('#dm-statement-takeoff[open]')"));
+  }
+  await selectConcrete('ci-item');await selectConcrete('ci-m3');
+  assert.deepEqual(await run("Store.get().statements.find(s=>s.id==='ci-st').riz.slice(-2).map(x=>x.count)"),[11,23]);
+  concreteRow.data.height=3;assert.equal(publishQA(),2);
+  await run("window.confirm=()=>true;void 0");
+  await selectConcrete('ci-m3');
+  assert.deepEqual(await run("(()=>{const a=Store.get().statements.find(s=>s.id==='ci-st').riz;return [a.length,a.at(-1).count,a.at(-1).dmRevisionHistory[0].quantity]})()"),[4,35,23]);
+  console.log('CONCRETE_STATEMENT_PASS');
+  await run("document.querySelector('#dm-amend-open').click();void 0");
+  await run("(()=>{const d=document.querySelector('#dm-amend'),[c,i]=d.querySelectorAll('select');c.value=Store.get().statements.find(s=>s.id==='ci-st').contractId;c.onchange();i.value='ci-m3';d.querySelector('input').value=5;d.querySelector('.btn-primary').click()})()");
+  assert.deepEqual(await run("(()=>{const st=Store.get().statements.find(s=>s.id==='ci-st'),c=Store.contractById(st.contractId);return [document.querySelector('#dm-amend[open] p')?.textContent||'',c.addenda?.at(-1)?.amountDelta,Store.stCalc(c,st).rows.at(-1).contractQty]})()"),['',125,105]);
+  console.log('QUANTITY_AMENDMENT_PASS');
 
   await run("App.go('contracts');void 0");
   const saved=ledger.handle({op:'load'});assert.ok(saved.rev>1);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI draft'));assert.ok(ledger.handle({op:'previous'}));assert.equal(JSON.parse(saved.data).dmProjects.nodes.length,4);assert.ok(JSON.parse(saved.data).contracts.some(c=>c.subject==='CI linked'&&c.dmProjectRef));
@@ -208,6 +235,16 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await run("document.getElementById('save-state').click();void 0");
   await screenshot(wc,'10-ledger-conflict');
   console.log('PHASE4_CONTRACT_LEDGER_PASS');
+  assert.equal((await pilots.update({...payload,id:'concrete',theme:'light'})).status,'ready');
+  const concreteUrl=pathToFileURL(path.resolve(__dirname,'../..',lookup('concrete').path)).href;
+  const cc=webContents.getAllWebContents().find(x=>x.getURL()===concreteUrl),cr=js=>cc.executeJavaScript(js);
+  await cr("window.confirm=()=>true;document.querySelector('#dm-exact-open').click();(()=>{const t=new DataTransfer(),f=document.querySelector('#dm-exact-dialog input[aria-label=\"بازیابی پشتیبان دقیق\"]');t.items.add(new File(["+JSON.stringify(JSON.stringify(qaBook()))+"],'qa.json'));f.files=t.files;f.dispatchEvent(new Event('change'))})()");
+  await wait(()=>cr("JSON.parse(localStorage.getItem('dm-exact-v1:concrete'))?.name==='QA'"));
+  await cr("[...document.querySelectorAll('#dm-exact-dialog button')].find(b=>b.textContent.includes('ثبت برای صورت‌وضعیت')).click();void 0");
+  await wait(()=>cr("!!document.querySelector('[data-shared-location]')"));
+  await cr("(()=>{const s=document.querySelector('[data-shared-location]');s.value="+JSON.stringify(location.locationId)+";s.onchange();document.querySelector('.dm-project-choice [data-apply]').click()})()");
+  await wait(()=>cr("document.querySelector('#dm-exact-dialog').textContent.includes('برای انتخاب در صورت‌وضعیت و سفارش آماده است')"));
+  console.log('CONCRETE_PUBLISH_UI_PASS');
   assert.equal((await pilots.update({...payload,id:'warehouse',theme:'light'})).status,'ready');
   const whUrl=pathToFileURL(path.resolve(__dirname,'../..',lookup('warehouse').path)).href;
   const wh=webContents.getAllWebContents().find(x=>x.getURL().split('#')[0]===whUrl);assert.ok(wh);
@@ -250,6 +287,41 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   assert.ok(xlsx.some(e=>e.name==='xl/worksheets/sheet1.xml'&&e.data.toString('utf8').includes('0002')));
   assert.ok(docx.some(e=>e.name==='word/document.xml'&&e.data.toString('utf8').includes('CI-01')));
   console.log('PHASE4_WAREHOUSE_OFFICE_PASS');
+  await wr("location.hash='orders';void 0");
+  await wait(()=>wr("!!document.getElementById('dm-order-transfer-open')"));
+  const stocks=await wr("JSON.stringify([Store.get().arrivals,Store.get().usages])");
+  await wr("document.getElementById('dm-order-transfer-open').click();window.chooseQa=(id,v)=>{let s=document.getElementById('dm-order-'+id);s.value=v;s.onchange()};chooseQa('kind','exact-rebar');void 0");
+  await wait(()=>wr("document.getElementById('dm-order-source').options.length===2"));
+  await wr("chooseQa('source','0');chooseQa('material','ci-m');window.confirm=()=>true;document.getElementById('dm-order-save').click();void 0");
+  await wait(()=>wr("!document.querySelector('#dm-order-transfer[open]')"));
+  assert.equal(await wr("Store.get().orders.at(-1).items[0].qty"),10);
+  assert.equal(await wr("JSON.stringify([Store.get().arrivals,Store.get().usages])"),stocks);
+  await wr("Store.upsert('materials',{id:'ci-c',code:'1002',name:'بتن',unit:'مترمکعب',active:true});void 0");
+  async function orderConcrete(){
+   await wait(()=>wr("!!document.querySelector('#dm-order-transfer-open')"));
+   await wr("document.querySelector('#dm-order-transfer-open').click();chooseQa('kind','concrete');void 0");
+   await wait(()=>wr("document.querySelector('#dm-order-source').options.length===3"));
+   await wr("chooseQa('source','1');chooseQa('material','ci-c');document.querySelector('#dm-order-save').click();void 0");
+   await wait(()=>wr("!document.querySelector('#dm-order-transfer[open]')"));
+  }
+  await orderConcrete();
+  assert.equal(await wr("Store.get().orders.at(-1).items[0].qty"),35);
+  concreteRow.data.height=4;assert.equal(publishQA(),3);
+  await orderConcrete();
+  assert.deepEqual(await wr("(()=>{const a=Store.get().orders;return [a.filter(o=>o.items[0]?.dmSource).length,a.at(-1).items[0].qty,a.at(-1).dmHistory.length]})()"),[2,47,1]);
+  assert.equal(await wr("JSON.stringify([Store.get().arrivals,Store.get().usages])"),stocks);
+  await wr("Store.upsert('usages',{id:'ci-u2',code:'1002',name:'بتن',unit:'مترمکعب',qty:45,dmProjectRef:Store.get().orders.at(-1).dmProjectRef});void 0");
+  await wait(()=>wr("!!document.querySelector('#dm-order-transfer-open')"));
+  await wr("document.querySelector('#dm-order-transfer-open').click();void 0");
+  assert.deepEqual(await wr("[...document.querySelector('#dm-order-transfer table').rows[2].cells].slice(-3).map(x=>x.textContent)"),['47','45','-2']);
+  await wr("document.querySelector('#dm-order-transfer').close();void 0");
+  await wait(()=>wr("!document.querySelector('#dm-order-transfer')"));
+  await wr("document.querySelector('#dm-order-transfer-open').click();void 0");
+  await wait(()=>wr("document.querySelector('#dm-order-source').options.length===2"));
+  await wr("chooseQa('source','0');chooseQa('material','ci-m');document.querySelector('#dm-order-save').click();void 0");
+  await wait(()=>wr("!document.querySelector('#dm-order-transfer[open]')"));
+  assert.deepEqual(await wr("(()=>{const i=Store.get().orders.at(-1).items[0];return [i.qty,i.dmSource.theoretical]})()"),[21,20]);
+  console.log('MATERIAL_ORDER_TRANSFER_PASS');
   const warehouseDisk=require('../desktop/warehouse-ledger.cjs').createWarehouseLedger(path.join(root,'profile','pilot-data','warehouse','ledger'));
   assert.equal(JSON.parse(warehouseDisk.handle({op:'load'}).data).orders[0].id,'ci-o');
   pilots.dispose();pilots=createPilots(win);

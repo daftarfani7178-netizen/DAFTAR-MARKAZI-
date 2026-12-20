@@ -12,12 +12,30 @@ function createStatementFinance(U){
   const n=a.reduce((n,v)=>n*(blank(v)?1:parse(v)),1);
   if(!Number.isFinite(n))throw Error('مقدار متره نامعتبر');return n;
  }
+ function effectiveQty(c,it,n){
+  const changes=(c.addenda||[]).map(a=>a.dmQuantity).filter(x=>x?.itemId===it.id&&x.fromSeq<=n);
+  if(!changes.length)return parse(it.qty);
+  const q=round(changes.reduce((v,x)=>v+parse(x.delta),parse(it.qty)),3);
+  if(q<0)throw Error('مقدار قرارداد نمی‌تواند منفی شود');
+  return q;
+ }
+ function amendment(c,it,statements,delta){
+  const locked=statements.filter(x=>x.contractId===c.id&&x.status!=='draft');
+  const fromSeq=1+locked.reduce((n,x)=>Math.max(n,seq(x)),0);
+  const before=effectiveQty(c,it,fromSeq);
+  delta=round(parse(delta),3);
+  if(!delta||!Number.isSafeInteger(fromSeq))throw Error('تغییر مقدار معتبر وارد کنید');
+  const after=round(before+delta,3);
+  if(after<0)throw Error('مقدار قرارداد نمی‌تواند منفی شود');
+  const price=parse(it.price);
+  return {before,after,dmQuantity:{itemId:it.id,fromSeq,delta},amountDelta:round(after*price)-round(before*price)};
+ }
  function period(contract,st){
   const qty=new Map();
   for(const r of st.riz||[])if(r.itemId)qty.set(r.itemId,(qty.get(r.itemId)||0)+rizQty(r));
   return (contract.items||[]).map(it=>{
    const q=round(qty.get(it.id)||0,3),price=parse(it.price),claimed=round(q*price),ov=st.overrides?.[it.id]?.approved;
-   return {item:it,qty:q,price,claimed,approved:blank(ov)?claimed:round(parse(ov)),contractQty:parse(it.qty),contractAmount:round(parse(it.qty)*price)};
+   return {item:it,qty:q,price,claimed,approved:blank(ov)?claimed:round(parse(ov)),contractQty:effectiveQty(contract,it,seq(st)),contractAmount:round(effectiveQty(contract,it,seq(st))*price)};
   });
  }
  function calc(contract,st,list){
@@ -45,6 +63,6 @@ function createStatementFinance(U){
   }
   return {approved,claimed,proposed,count,approvedCount,lastDate};
  }
- return {rizQty,period,calc,cumulative};
+ return {amendment,rizQty,period,calc,cumulative};
 }
 module.exports={createStatementFinance};

@@ -8,10 +8,12 @@ function installStatementTakeoff(createModel){
  const field=(label,input)=>{const n=el('label',undefined,'field');n.append(el('span',label),input);return n};
  const select=()=>el('select',undefined,'select');
  const opt=(s,label,value='')=>s.add(new Option(label,value));
- async function open(rebar=false){
-  const list=statementId=>window.api.statementTakeoff(rebar?{source:'exact-rebar',op:'list',statementId}:statementId);
-  const title=rebar?'ورود از متره دقیق میلگرد':'ورود از متره کل';
+ async function open(rebar=false,concrete=false){
+  const kind=concrete?'concrete':rebar?'exact-rebar':'total';
+  const list=statementId=>window.api.statementTakeoff(kind!=='total'?{source:kind,op:'list',statementId}:statementId);
+  const title=concrete?'ورود از بتن و سطوح':rebar?'ورود از متره دقیق میلگرد':'ورود از متره کل';
   if(document.querySelector('dialog[open]'))return;
+  document.getElementById('dm-statement-takeoff')?.remove();
   if(!window.dmContractFlush?.()){UI.toast('ابتدا ذخیره قراردادها را بررسی کنید','err');return}
   const d=el('dialog',undefined,'dm-contract-files');d.id='dm-statement-takeoff';
   const header=el('header',undefined,'dm-cf-header');header.append(el('h2',title),btn('بازگشت',()=>d.close()));
@@ -21,7 +23,12 @@ function installStatementTakeoff(createModel){
    try{
     apply.disabled=true;st.disabled=it.disabled=source.disabled=true;status.textContent='';
     const old=source.value===''?null:choices[Number(source.value)];if(!old||!it.value||!st.value)throw Error('همه فیلدها را انتخاب کنید');
-    const request={...(rebar?{source:'exact-rebar'}:{}),statementId:st.value,itemId:it.value,recordId:old.recordId,revision:old.revision,index:old.index,key:old.key};
+    const request={source:kind,statementId:st.value,itemId:it.value,recordId:old.recordId,revision:old.revision,index:old.index,key:old.key};
+    const previous=statements().find(s=>s.id===st.value)?.riz?.find(r=>r.itemId===it.value&&r.dmTakeoffRef?.recordId===old.recordId&&r.dmTakeoffRef.key===old.key);
+    if(previous&&previous.dmTakeoffRef.revision<old.revision){
+     if(!confirm('جایگزینی مقدار '+previous.count+' نسخه '+previous.dmTakeoffRef.revision+' با '+old.value+' '+old.unit+' نسخه '+old.revision+' در همین پیش‌نویس؟')){apply.disabled=false;st.disabled=it.disabled=source.disabled=false;return}
+     request.replaceId=previous.id;request.previousRevision=previous.dmTakeoffRef.revision;
+    }
     const fresh=await list(request.statementId);
     if(!d.open)return;
     const matching=fresh.find(x=>x.recordId===old.recordId&&x.revision===old.revision&&x.key===old.key&&x.index===old.index&&x.value===old.value&&x.unit===old.unit);
@@ -32,7 +39,7 @@ function installStatementTakeoff(createModel){
     if(row.dmTakeoffRef.value!==old.value)throw Error('مقدار مرجع تغییر کرده است؛ دوباره انتخاب کنید');
     const db=store.get(),target=db.statements.find(x=>x.id===request.statementId);
     if(!target||target.status!=='draft'||!window.dmContractFlush?.())throw Error('صورت‌وضعیت تغییر کرده است');
-    const before=JSON.parse(JSON.stringify(db)),next={...target,riz:[...(target.riz||[]),row]};
+    const before=JSON.parse(JSON.stringify(db)),next={...target,riz:request.replaceId?target.riz.map(r=>r.id===request.replaceId?row:r):[...(target.riz||[]),row]};
     db.statements=db.statements.map(x=>x.id===target.id?next:x);
     if(!window.dmContractFlush?.()){for(const k of Object.keys(db))delete db[k];Object.assign(db,before);throw Error('ذخیره ناموفق؛ ردیف ثبت نشد')}
     d.close();window.Statements.open(next.id);UI.toast('ردیف متره ثبت شد','ok');
@@ -59,9 +66,38 @@ function installStatementTakeoff(createModel){
   source.onchange=()=>{const q=source.value===''?null:choices[Number(source.value)];preview.textContent=q?'مقدار دوره: '+new Intl.NumberFormat('fa-IR',{maximumFractionDigits:3}).format(Math.round(q.value*1000)/1000)+' '+q.unit:'';apply.disabled=!q};
   update();
  }
+ function amend(){
+  if(document.querySelector('dialog[open]'))return;
+  const d=el('dialog',undefined,'dm-contract-files'),cs=select(),items=select(),delta=el('input'),msg=el('p');
+  d.id='dm-amend';delta.type='number';delta.step='0.001';delta.className='input';
+  opt(cs,'انتخاب کنید');
+  for(const c of store.get().contracts)if(c.status!=='canceled'&&c.items?.length)opt(cs,[c.no,c.subject].join(' / '),c.id);
+  cs.onchange=()=>{
+   items.replaceChildren();opt(items,'انتخاب کنید');
+   for(const i of store.contractById(cs.value)?.items||[])opt(items,[i.code,i.desc,i.unit].filter(Boolean).join(' / '),i.id);
+  };
+  const submit=btn('بررسی و ثبت الحاقیه',()=>{
+   try{
+    if(!window.dmContractFlush())throw Error('ذخیره قبلی کامل نشده است');
+    const c=store.contractById(cs.value),it=c?.items.find(i=>i.id===items.value);
+    if(!it||c.status==='canceled'||!delta.checkValidity())throw Error('قرارداد، آیتم و تغییر مقدار را بررسی کنید');
+    const a=store.quantityAmendment(c,it,store.get().statements,delta.valueAsNumber);
+    const note=it.desc+' از '+a.before+' به '+a.after+' '+it.unit+' از دوره '+a.dmQuantity.fromSeq;
+    if(!confirm(note+'، تغییر مبلغ '+a.amountDelta+' ریال. ثبت شود؟'))return;
+    const prev=c.addenda;
+    c.addenda=[...(prev||[]),{...a,no:String((prev||[]).length+1),id:crypto.randomUUID(),date:U.jStr(U.todayJ()),daysDelta:0,note}];
+    if(!window.dmContractFlush()){c.addenda=prev;throw Error('ذخیره ناموفق بود')}
+    d.close();App.rerender();UI.toast('الحاقیه ثبت شد','ok');
+   }catch(e){msg.textContent=e.message}
+  },'btn btn-primary');
+  const fields=el('div',undefined,'dm-st-link-controls');
+  fields.append(field('قرارداد',cs),field('آیتم',items),field('افزایش (+) یا کاهش (−)',delta));
+  d.append(el('h2','الحاقیه مقدار قرارداد'),fields,msg,submit,btn('انصراف',()=>d.close()));
+  document.body.append(d);d.onclose=()=>d.remove();d.showModal();
+ }
  function enhance(){
   const anchor=view.querySelector('#st-save,#btn-new-st,#btn-new-empty');
-  if(anchor&&!document.getElementById('dm-statement-takeoff-open')){const b=btn('ورود از متره کل',()=>open());const bar=btn('ورود از متره دقیق میلگرد',()=>open(true));bar.id='dm-statement-rebar-open';b.id='dm-statement-takeoff-open';anchor.after(b,bar)}
+  if(anchor&&!document.getElementById('dm-statement-takeoff-open')){const b=btn('ورود از متره کل',()=>open());const bar=btn('ورود از متره دقیق میلگرد',()=>open(true));bar.id='dm-statement-rebar-open';b.id='dm-statement-takeoff-open';const concrete=btn('ورود از بتن و سطوح',()=>open(false,true));concrete.id='dm-statement-concrete-open';const a=btn("الحاقیه مقدار",amend);a.id="dm-amend-open";anchor.after(b,bar,concrete,a)}
   // A source-linked row is a historical snapshot, not editable geometry; remove and explicitly re-import if needed.
   const linked=new Map(store.get().statements.flatMap(s=>(s.riz||[]).filter(r=>r.dmTakeoffRef).map(r=>[r.id,r])));
   for(const input of view.querySelectorAll('#riz-tbl input[data-r]'))if(linked.has(input.dataset.r)){input.readOnly=true;input.title='مقدار ثبت‌شده از متره؛ برای اصلاح، ردیف را حذف و دوباره وارد کنید';if(input.dataset.k==='count')input.value=window.U.fmtNum(linked.get(input.dataset.r).count,3)}

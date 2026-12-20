@@ -3,10 +3,12 @@ const {locationPickerExpression}=require('./project-location-picker.cjs');
 const {createWarehouseBalance}=require('../shared/warehouse-balance.cjs');
 const {createWarehouseImport}=require('../shared/warehouse-import.cjs');
 // Keep the original warehouse store and calculations; adapt only its isolated local persistence and chrome.
-function installWarehouse(pickLocation,createBalance,createImport){
+const {installOrderTransfer}=require('./order-transfer-ui.cjs');
+const {createStatementTakeoff}=require('../shared/statement-takeoff.cjs');
+function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,createModel){
  const store=window.Store,app=window.App,db=store.get(),storage=localStorage,key='bana_material_v2',originalSet=Storage.prototype.setItem,read=p=>{const r=window.api.warehouseLedger(p);if(!r?.ok)throw Error(r?.error||'ذخیره ناموفق');return r.value};
  if(store.isServer())throw Error('Warehouse server mode blocked');
- const importer=createImport();
+ const importer=createImport(),openTransfer=orderTransfer(store,createModel());
  const balance=createBalance(window.U);store.balanceRows=filters=>balance.rows(store.get(),filters);store.stockOf=(n,s,c,u)=>balance.stock(store.get(),n,s,c,u);
  let state='saved',revision=0,committed='';
  const snapshot=read({op:'load'});
@@ -154,7 +156,7 @@ function installWarehouse(pickLocation,createBalance,createImport){
    const anchor=document.querySelector(selector);if(!anchor||anchor.dataset.dmImport)continue;
    const b=anchor.cloneNode(false);b.removeAttribute('data-act');b.dataset.dmImport=kind;b.textContent='ورود Excel';b.onclick=()=>importDialog(kind);anchor.replaceWith(b);
   }
-  const filters=document.querySelector('#view .filters');if(location.hash==='#orders'&&filters&&!filters.querySelector('[data-dm-matrix-import]')){const b=document.createElement('button');b.className='btn btn-sm';b.dataset.dmMatrixImport='';b.textContent='ورود درخواست Excel';b.onclick=()=>matrixDialog();filters.append(b)}
+  const filters=document.querySelector('#view .filters');if(location.hash==='#orders'&&filters&&!filters.querySelector('[data-dm-matrix-import]')){const b=document.createElement('button');b.className='btn btn-sm';b.dataset.dmMatrixImport='';b.textContent='ورود درخواست Excel';b.onclick=()=>matrixDialog();const t=document.createElement('button');t.id='dm-order-transfer-open';t.className='btn btn-sm';t.textContent='درخواست از متره و مقایسه مصرف';t.onclick=openTransfer;filters.append(b,t)}
   if(location.hash==='#balance'&&filters&&!filters.querySelector('[data-dm-balance-export]')){
    const b=document.createElement('button');b.className='btn btn-sm';b.dataset.dmBalanceExport='';b.textContent='خروجی Excel';b.onclick=async()=>{try{if(!window.dmWarehouseSaved())throw Error('ابتدا اطلاعات را ذخیره کنید');await window.api.warehouseOffice({op:'balance',rows:store.balanceRows({})})}catch(e){UI.toast(e.message,'err')}};filters.append(b);
   }
@@ -180,6 +182,13 @@ function installWarehouse(pickLocation,createBalance,createImport){
   if(coll==='arrivals'&&obj.orderId){const order=store.byId('orders',obj.orderId);if(order?.dmProjectRef)obj.dmProjectRef={...order.dmProjectRef}}
   if(coll==='orders'||coll==='usages'){
    const key=coll==='orders'?'destination':'dest',input=document.getElementById(coll==='orders'?'o-dest':'u-dest'),selected=input&&selections.get(input),previous=obj.id&&store.byId(coll,obj.id);
+   if(coll==='orders'&&previous?.items?.some(i=>i.dmSource)){
+    const old=previous.items[0],next=obj.items?.[0];
+    if(obj.items.length!==1||next.code!==old.code||next.unit!==old.unit||Number(next.qty)!==Number(old.qty)||obj.destination!==previous.destination){
+     UI.toast('مقدار و کالای درخواست متصل را از مرجع متره تغییر دهید','err');return false;
+    }
+    next.dmSource=old.dmSource;next.materialId=old.materialId;obj.dmHistory=previous.dmHistory;
+   }
    if(selected&&selected.label===obj[key])obj.dmProjectRef=selected.dmProjectRef;
    else if(previous?.dmProjectRef&&previous[key]===obj[key])obj.dmProjectRef=previous.dmProjectRef;
   }
@@ -191,5 +200,5 @@ function installWarehouse(pickLocation,createBalance,createImport){
  new MutationObserver(records=>{if(records.some(r=>r.target===document.getElementById('modal-host')))enhance();else if(records.some(r=>r.target.closest?.('#o-rows')))updateStockPreview()}).observe(document.getElementById('modal-host'),{childList:true,subtree:true});
  new MutationObserver(enhance).observe(document.getElementById('view'),{childList:true,subtree:false});
 }
-const warehouseScript=()=>'('+installWarehouse.toString()+')('+locationPickerExpression()+','+createWarehouseBalance.toString()+','+createWarehouseImport.toString()+');';
+const warehouseScript=()=>'('+installWarehouse.toString()+')('+locationPickerExpression()+','+createWarehouseBalance.toString()+','+createWarehouseImport.toString()+','+installOrderTransfer.toString()+','+createStatementTakeoff.toString()+');';
 module.exports={warehouseScript};

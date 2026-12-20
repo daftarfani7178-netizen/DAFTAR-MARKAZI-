@@ -2,6 +2,13 @@
 const {createStatementFinance}=require('../shared/statement-finance.cjs');
 function installFinance(createModel){
  const store=window.Store,U=window.U,model=createModel(U),originalStats=store.stats;
+ store.quantityAmendment=model.amendment;
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-deladd]');
+  if(b&&store.get().contracts.some(c=>c.addenda?.some(a=>a.id===b.dataset.deladd&&a.dmQuantity))){
+   e.preventDefault();e.stopPropagation();UI.toast('برای اصلاح مقدار، الحاقیه معکوس ثبت کنید','err');
+  }
+ },true);
  store.rizQty=model.rizQty;
  store.stCalc=(c,s)=>model.calc(c,s,store.get().statements);
  store.cumulative=id=>{const c=store.contractById(id);return c?model.cumulative(c,store.get().statements):{approved:0,claimed:0,proposed:0,count:0,approvedCount:0,lastDate:''}};

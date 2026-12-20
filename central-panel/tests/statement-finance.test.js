@@ -16,3 +16,12 @@ test('period amount equals cumulative minus prior, advance recovery capped, draf
 test('sum of rounded period claims matches cumulative and signed deductions are not invented',()=>{
  const contract={...c,items:[{id:'i',price:3,qty:100}],pay:{}},a=st('a',1,.5),b=st('b',2,.5),r=m.calc(contract,b,[a,b]);assert.deepEqual([r.prevGross,r.grossApproved,r.cumGross,r.periodAmount],[2,2,4,2]);
 });
+
+test('quantity addendum respects locked periods and original prices',()=>{
+ const a=m.amendment(c,c.items[0],[st('s',1,10),st('t',2,3,'draft')],-10);
+ const next={...c,addenda:[{amountDelta:1},a]};
+ assert.equal(a.amountDelta,-10000);
+ assert.equal(m.period(next,st('s',1,10))[0].contractQty,100);
+ assert.equal(m.period(next,st('t',2,3))[0].contractAmount,90000);
+ assert.throws(()=>m.amendment(next,c.items[0],[st('s',1,10)],-91));
+});

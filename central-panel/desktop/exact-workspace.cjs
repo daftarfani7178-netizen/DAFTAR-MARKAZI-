@@ -70,7 +70,19 @@ function installExactWorkspace(createEngine,createTools,models,moduleId,makeXlsx
   }catch(e){status.textContent='ثبت قلم انجام نشد: '+(e.message.includes('Required label')?'شرح قلم و مرجع نقشه را وارد کنید.':e.message)}
  });
  save.classList.add('dm-exact-primary');
- const actions=el('div',undefined,{class:'dm-exact-actions'});actions.append(save,button('انصراف از ویرایش',reset),button('ذخیره نام پروژه',()=>commit({...project,name:name.value})));
+ const actions=el('div',undefined,{class:'dm-exact-actions'});
+ if(moduleId==='concrete'&&pickLocation&&window.api?.publishConcrete)actions.append(button('ثبت برای صورت‌وضعیت و سفارش',async()=>{
+  try{
+   if(loadError||!project.dmProjectRef||name.value!==project.name)throw Error('ابتدا پروژه دفترچه را انتخاب و ذخیره کنید');
+   const current=project,place=await pickLocation(project.dmProjectRef);
+   if(!place||current!==project)return;
+   if(place.dmProjectRef.projectId!==project.dmProjectRef.projectId)throw Error('محل باید متعلق به پروژه دفترچه باشد');
+   if(!confirm('تمام سطوح و حجم‌های ذخیره‌شده این دفترچه به عنوان آخرین نسخه محل '+[place.project,place.block,place.floor,place.unit].filter(Boolean).join(' / ')+' ثبت شوند؟'))return;
+   const rev=await window.api.publishConcrete({project,locationId:place.dmProjectRef.locationId});
+   status.textContent='نسخه '+rev+' برای انتخاب در صورت‌وضعیت و سفارش آماده است';
+  }catch(e){status.textContent=e.message}
+ }));
+actions.append(save,button('انصراف از ویرایش',reset),button('ذخیره نام پروژه',()=>commit({...project,name:name.value})));
  const downloads=el('div',undefined,{class:'dm-exact-actions'});
  async function download(filename,body,type){if(filename.endsWith('.xlsx'))body=await window.api.prepareWorkbook(body);const url=URL.createObjectURL(new Blob([body],{type}));const link=el('a',undefined,{href:url,download:filename});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  downloads.append(button('خروجی Excel',async()=>{try{const p=pt.parse({...project,name:name.value});await download('exact-takeoff.xlsx',makeXlsx([{name:'متره دقیق',report:true,title:'ریز متره اجرایی و لیستوفر',subtitle:'پروژه: '+p.name,rows:pt.table(p)},{name:'خلاصه اقلام',report:true,title:'خلاصه مقادیر و اقلام',subtitle:'پروژه: '+p.name,rows:pt.summaryTable(p)},{name:'تفکیک قطر',report:true,title:'خلاصه لیستوفر بر اساس قطر',subtitle:'پروژه: '+p.name,rows:pt.bbsTable(p)},{name:'ردیابی CAD',report:true,title:'مرجع و شناسه بلوک‌های برداشت‌شده',subtitle:'پروژه: '+p.name,rows:pt.sourceTable(p)}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}catch(e){status.textContent=e.message}}),button('خروجی CSV (Excel)',()=>{try{download('exact-takeoff.csv',pt.csv(pt.parse({...project,name:name.value})),'text/csv;charset=utf-8')}catch(e){status.textContent=e.message}}),button('پشتیبان JSON',()=>{try{download('exact-takeoff.json',JSON.stringify(pt.parse({...project,name:name.value}),null,2),'application/json')}catch(e){status.textContent=e.message}}));
