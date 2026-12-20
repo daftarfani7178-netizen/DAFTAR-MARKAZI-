@@ -76,7 +76,7 @@ function createContractLedger(root,{io=fs,validator=validateData}={}){
   const names=backupNames(),m=names[0]?.match(/^auto-(\d{13})-(\d+)\.json$/);
   return {at:m?Number(m[1]):null,rev:m?Number(m[2]):null,count:names.length,error:backupError};
  }
- function projectCatalog(){const state=readCurrent();return projectModel.validate(state?validateData(state.data).dmProjects:undefined)}
+ function projectCatalog(){const state=api.handle({op:"load"});return projectModel.validate(state?validateData(state.data).dmProjects:undefined)}
  function handle(p){
   if(p?.op==='load')return readCurrent();
   if(p?.op==='previous')return read(previous);
@@ -85,7 +85,7 @@ function createContractLedger(root,{io=fs,validator=validateData}={}){
   if(p?.op==='save')return commit(p.expected,p.data);
   throw Error('LEDGER_OPERATION');
  }
- return {handle,automaticBackup,projectCatalog};
+ const api={handle,automaticBackup,projectCatalog,sourceStat:()=>io.lstatSync(current,{bigint:true})};return api;
 }
 function startAutomaticBackups(ledger,{schedule=setInterval,cancel=clearInterval,now=Date.now,onError=()=>{}}={}){
  const tick=()=>{try{ledger.automaticBackup(now())}catch{onError()}};

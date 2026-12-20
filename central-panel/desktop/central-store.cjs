@@ -5,6 +5,14 @@ const {createHash}=require('node:crypto');
 function createCentralStore(root){
  const sources=new Map(),pending=new Set(),failed=new Set();
  let db,timer,closed=false;
+ const verified=new Map(),reads=new Map();
+ function stamp(store,id){
+  try{
+   const st=store.sourceStat(id);
+   if(st.isFile())return [st.dev,st.ino,st.size,st.ctimeNs,st.mtimeNs].join('/');
+  }catch{}
+  return null;
+ }
  function open(){
   if(db)return db;
   const {DatabaseSync}=require('node:sqlite');
@@ -16,8 +24,10 @@ function createCentralStore(root){
  }
  function sync(id){
   try{
-   const raw=sources.get(id)(),conn=open();
-   const previous=conn.prepare('SELECT digest FROM snapshots WHERE source=?').get(id);
+   verified.delete(id);
+   const {store,load,ledger}=sources.get(id);
+   const token=stamp(store,id),entry=load(),raw=ledger?entry?.data:entry,conn=open();
+   const previous=conn.prepare('SELECT digest,payload FROM snapshots WHERE source=?').get(id);
    if(raw==null){
     if(previous)throw Error('SOURCE_MISSING');
    }else{
@@ -26,7 +36,11 @@ function createCentralStore(root){
     if(id==='dm-total-takeoff-v1'&&(value.version!==1||!Array.isArray(value.records)))throw Error('INVALID_TOTAL');
     if(['dm-concrete-transfer-v1','dm-takeoff-library-rebar-v1'].includes(id)&&!Array.isArray(value))throw Error('INVALID_LIBRARY');
     const digest=createHash('sha256').update(raw).digest('hex');
-    if(previous?.digest!==digest)conn.prepare('INSERT INTO snapshots VALUES (?,1,?,?,?) ON CONFLICT(source) DO UPDATE SET revision=revision+1,digest=excluded.digest,payload=excluded.payload,updated=excluded.updated').run(id,digest,raw,Date.now());
+    if(previous?.digest!==digest||previous.payload!==raw)conn.prepare('INSERT INTO snapshots VALUES (?,1,?,?,?) ON CONFLICT(source) DO UPDATE SET revision=revision+1,digest=excluded.digest,payload=excluded.payload,updated=excluded.updated').run(id,digest,raw,Date.now());
+    if(token&&token===stamp(store,id)){
+     const meta=ledger?{...entry}:null;if(meta)delete meta.data;
+     verified.set(id,{token,digest,meta});
+    }
    }
    failed.delete(id);
   }catch{failed.add(id)}
@@ -45,10 +59,27 @@ function createCentralStore(root){
   const original=store.handle.bind(store);
   const ledger=typeof keys==='string';
   for(const id of ledger?[keys]:keys){
-   sources.set(id,()=>ledger?original({op:'load'})?.data:original({op:'get',key:id}));
+   sources.set(id,{store,ledger,load:()=>ledger?original({op:'load'}):original({op:'get',key:id})});
    schedule(id);
   }
   store.handle=p=>{
+   const id=ledger?keys:p?.key;
+   if(sources.get(id)?.store===store&&p?.op===(ledger?'load':'get')){
+    let state=verified.get(id);
+    if(pending.has(id)||!state||state.token!==stamp(store,id)){
+     pending.delete(id);sync(id);state=verified.get(id);
+    }
+    if(state){
+     try{
+      const row=db.prepare('SELECT payload FROM snapshots WHERE source=?').get(id);
+      if(row&&createHash('sha256').update(row.payload).digest('hex')===state.digest&&state.token===stamp(store,id)){
+       reads.set(id,(reads.get(id)||0)+1);
+       return ledger?{...state.meta,data:row.payload}:row.payload;
+      }
+     }catch{}
+     verified.delete(id);failed.add(id);schedule(id);
+    }
+   }
    const result=original(p);
    if(ledger?p?.op==='save':['set','remove'].includes(p?.op))schedule(ledger?keys:p.key);
    return result;
@@ -59,7 +90,7 @@ function createCentralStore(root){
   if(closed)throw Error('CLOSED');
   if(retry)for(const id of sources.keys())pending.add(id);
   flush();
-  return {failed:[...failed],sources:sources.size,rows:db?db.prepare('SELECT source,revision,updated FROM snapshots ORDER BY source').all():[]};
+  return {reads:Object.fromEntries(reads),failed:[...failed],sources:sources.size,rows:db?db.prepare('SELECT source,revision,updated FROM snapshots ORDER BY source').all():[]};
  }
  function close(){if(!closed){closed=true;flush();db?.close()}}
  return {watch,status,close};

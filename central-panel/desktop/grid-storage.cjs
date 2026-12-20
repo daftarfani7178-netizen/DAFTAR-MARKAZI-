@@ -10,6 +10,6 @@ function createGridStorage(root){
  }
  function remove(key){try{fs.unlinkSync(file(key))}catch(e){if(e.code!=='ENOENT')throw e}}
  function handle(p){if(!p||!limits.has(p.key))throw Error('Unknown grid storage key');if(p.op==='get')return get(p.key);if(p.op==='set'){set(p.key,p.value);return true}if(p.op==='remove'){remove(p.key);return true}throw Error('Unknown grid storage operation')}
- return {handle};
+ return {handle,sourceStat:key=>fs.lstatSync(file(key),{bigint:true})};
 }
 module.exports={createGridStorage};

@@ -321,6 +321,10 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   await wr("chooseQa('source','0');chooseQa('material','ci-m');document.querySelector('#dm-order-save').click();void 0");
   await wait(()=>wr("!document.querySelector('#dm-order-transfer[open]')"));
   assert.deepEqual(await wr("(()=>{const i=Store.get().orders.at(-1).items[0];return [i.qty,i.dmSource.theoretical]})()"),[21,20]);
+  const access=pilots.centralStatus().reads;
+  for(const key of ['contracts','dm-total-takeoff-v1','dm-concrete-transfer-v1','dm-takeoff-library-rebar-v1'])assert.ok(access[key]>0,key);
+  assert.ok(pilots.readStructure().some(x=>x.id==='ci-rebar-12345'));
+  console.log('CENTRAL_MODULE_READ_PASS');
   console.log('MATERIAL_ORDER_TRANSFER_PASS');
   const warehouseDisk=require('../desktop/warehouse-ledger.cjs').createWarehouseLedger(path.join(root,'profile','pilot-data','warehouse','ledger'));
   assert.equal(JSON.parse(warehouseDisk.handle({op:'load'}).data).orders[0].id,'ci-o');
@@ -330,6 +334,7 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   assert.equal(await reopened.executeJavaScript("Store.get().orders.some(x=>x.id==='ci-o')"),true);
   const mirror=pilots.centralStatus();
   assert.deepEqual(mirror.failed,[]);
+  assert.ok(mirror.reads.warehouse>0);
   for(const id of ['warehouse','contracts','dm-total-takeoff-v1','dm-concrete-transfer-v1','dm-takeoff-library-rebar-v1'])assert.ok(mirror.rows.some(r=>r.source===id));
   console.log('CENTRAL_REOPEN_PASS');
   console.log('PHASE4_WAREHOUSE_PILOT_PASS');
