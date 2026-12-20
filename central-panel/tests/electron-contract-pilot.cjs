@@ -328,6 +328,10 @@ const wait=async(fn)=>{for(let i=0;i<100;i++){const r=await fn();if(r)return r;a
   assert.equal((await pilots.update({...payload,id:'warehouse',theme:'light'})).status,'ready');
   const reopened=webContents.getAllWebContents().find(x=>x.getURL().split('#')[0]===whUrl);assert.ok(reopened);
   assert.equal(await reopened.executeJavaScript("Store.get().orders.some(x=>x.id==='ci-o')"),true);
+  const mirror=pilots.centralStatus();
+  assert.deepEqual(mirror.failed,[]);
+  for(const id of ['warehouse','contracts','dm-total-takeoff-v1','dm-concrete-transfer-v1','dm-takeoff-library-rebar-v1'])assert.ok(mirror.rows.some(r=>r.source===id));
+  console.log('CENTRAL_REOPEN_PASS');
   console.log('PHASE4_WAREHOUSE_PILOT_PASS');
   console.log('PHASE4_CONTRACT_FILES_PASS');
   console.log('PHASE4_CONTRACT_PILOT_PASS');

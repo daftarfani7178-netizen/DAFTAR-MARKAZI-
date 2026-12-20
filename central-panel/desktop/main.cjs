@@ -25,7 +25,8 @@ else{
   async function refreshFonts(){await require('./font-library.cjs').installPanelFonts(win.webContents,fontLibrary());await pilots.refreshFonts();}
   ipcMain.handle('panel:fonts',async(e,operation,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const lib=fontLibrary();if(operation==='list')return lib.get();if(operation==='import'){const r=await lib.importFont();if(r.status==='done')await refreshFonts();return r}if(operation==='default'){const r=await lib.setDefault(value);await refreshFonts();return r}throw Error('Invalid font operation')});
   ipcMain.handle('panel:output-setting',(e,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return require('./output-preferences.cjs').setting(value)});
-  const totalStorage=require('./grid-storage.cjs').createGridStorage(path.join(app.getPath('userData'),'total-takeoff-store'));
+  const totalStorage=pilots.totalStorage;
+  ipcMain.handle('panel:central-status',(e,retry)=>{if(!trusted(e))throw Error('Untrusted sender');return pilots.centralStatus(retry===true)});
   ipcMain.on('panel:total-storage',(e,operation,value,detail)=>{try{if(!trusted(e)||!['get','set'].includes(operation))throw Error('Invalid storage request');e.returnValue={ok:true,value:totalStorage.handle({op:operation,key:detail===true?'dm-detail-v1':'dm-total-takeoff-v1',value})}}catch(error){e.returnValue={ok:false,error:error.message}}});
   ipcMain.handle('panel:total-structure',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return require('./total-structure.cjs').readStructure(app.getPath('userData'))});
   ipcMain.handle('panel:total-engineering',(e,request)=>{if(!trusted(e))throw Error('Untrusted IPC sender');if(!request||JSON.stringify(request).length>2000000)throw Error('Invalid engineering input');return require('../shared/total-engineering.cjs').calculateGeometry(request)});
