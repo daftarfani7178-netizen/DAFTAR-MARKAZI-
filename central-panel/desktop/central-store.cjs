@@ -81,7 +81,13 @@ function createCentralStore(root){
     }
    }
    const result=original(p);
-   if(ledger?p?.op==='save':['set','remove'].includes(p?.op))schedule(ledger?keys:p.key);
+   if(sources.get(id)?.store===store&&(ledger?p?.op==='save'&&result.status==='saved':p?.op==='set')){
+    pending.delete(id);sync(id);
+    if(failed.has(id))schedule(id);
+   }else if(!ledger&&p?.op==='remove'&&sources.get(id)?.store===store){
+    verified.delete(id);pending.delete(id);
+    try{open().prepare('DELETE FROM snapshots WHERE source=?').run(id);failed.delete(id)}catch{failed.add(id)}
+   }
    return result;
   };
   return store;
@@ -93,6 +99,8 @@ function createCentralStore(root){
   return {reads:Object.fromEntries(reads),failed:[...failed],sources:sources.size,rows:db?db.prepare('SELECT source,revision,updated FROM snapshots ORDER BY source').all():[]};
  }
  function close(){if(!closed){closed=true;flush();db?.close()}}
- return {watch,status,close};
+ function copy(file){open().prepare('VACUUM INTO ?').run(file)}
+ function snapshot(id){return open().prepare('SELECT digest,payload FROM snapshots WHERE source=?').get(id)}
+ return {watch,status,close,copy,snapshot};
 }
 module.exports={createCentralStore};

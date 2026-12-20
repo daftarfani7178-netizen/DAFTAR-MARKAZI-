@@ -4,11 +4,11 @@ const fs=require('node:fs/promises'),path=require('node:path');
 const files={drafts:'pilot-data/correspondence/external-drafts/index.json',archive:'pilot-data/correspondence/archive.json',book:'rebar-grid-store/dm-grid-rebar-v1.json',library:'rebar-grid-store/dm-takeoff-library-rebar-v1.json'};
 const {createHash}=require('node:crypto');
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-function createWorkItems(root,{io=fs}={}){
+function createWorkItems(root,{io=fs,dataRoot=root}={}){
  // Store only the small derived status, never an entire workbook or library.
  const cache=new Map();let pending;
  async function stamp(relative){
-  try{const s=await io.stat(path.join(root,relative),{bigint:true});return s.isFile()?[s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':'):undefined}
+  try{const s=await io.stat(path.join(relative.startsWith('rebar-grid-store/')?dataRoot:root,relative),{bigint:true});return s.isFile()?[s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':'):undefined}
   catch(e){return e.code==='ENOENT'?null:undefined}
  }
  async function readSummary(relative,max,key,derive){
@@ -19,7 +19,7 @@ function createWorkItems(root,{io=fs}={}){
   try{
    if(before===undefined)throw Error('Invalid work file');
    const size=BigInt(before.split(':')[2]);if(size>BigInt(max))throw Error('Invalid work file');
-   const value=derive(JSON.parse(await io.readFile(path.join(root,relative),'utf8')));
+   const value=derive(JSON.parse(await io.readFile(path.join(relative.startsWith('rebar-grid-store/')?dataRoot:root,relative),'utf8')));
    if(await stamp(relative)===before){cache.set(relative,{stamp:before,key,value});return value}
   }catch{}
   return undefined;

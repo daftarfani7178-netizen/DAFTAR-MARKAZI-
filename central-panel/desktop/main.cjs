@@ -17,7 +17,7 @@ else{
   win.setMenuBarVisibility(false);
   pilots=createPilots(win);
   const trusted=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
-  const workItems=require('./work-items.cjs').createWorkItems(app.getPath('userData'));
+  const workItems=require('./work-items.cjs').createWorkItems(app.getPath('userData'),{dataRoot:pilots.dataRoot});
   ipcMain.handle('panel:work-items',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return workItems.list()});
   ipcMain.handle('panel:project-catalog',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.projectCatalog()});
   ipcMain.handle('panel:back',(e,id,entry)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.back(id,entry)});
@@ -48,6 +48,18 @@ else{
   ipcMain.handle('panel:total-export',async(e,rows)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const exporter=require('../shared/total-report-xlsx.cjs');exporter.validateRows(rows);const {dialog}=require('electron');const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath('documents'),'total-takeoff.xlsx'),filters:[{name:'Excel',extensions:['xlsx']}]});if(r.canceled||!r.filePath)return {status:'cancelled'};if(path.extname(r.filePath).toLowerCase()!=='.xlsx')throw Error('XLSX required');const bytes=exporter.buildTotalReport(rows,await require('./office-font.cjs').currentFamily());await require('./atomic-output.cjs').writeAtomic(r.filePath,bytes);const error=await require('./output-preferences.cjs').openProduced(r.filePath);if(error)dialog.showErrorBox('فایل ذخیره شد',error);return {status:'saved'}});
   ipcMain.handle('panel:total-pdf',async e=>{if(!trusted(e))throw Error('Untrusted IPC sender');if(totalPdfBusy)throw Error('Preview busy');totalPdfBusy=true;try{if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-print')"))throw Error('Report not visible');await win.webContents.executeJavaScript('document.fonts.ready.then(async()=>{await window.__dmPrepareTotalPrint?.();return true})');const bytes=await win.webContents.printToPDF({preferCSSPageSize:true,printBackground:true});return await require('./pdf-preview.cjs').showPdfPreview(win,bytes,'total-takeoff.pdf')}finally{try{await win.webContents.executeJavaScript('window.__dmClearTotalPrint?.();void 0')}finally{totalPdfBusy=false}}});
   let closing=false,closePending=false;
+  ipcMain.handle('panel:central-archive',async(e,op,name)=>{
+   if(!trusted(e)||closing||closePending)throw Error('BUSY');
+   if(op==='list')return pilots.archive.list();
+   if(!['backup','restore'].includes(op))throw Error('INVALID_OPERATION');
+   closePending=true;
+   try{
+    if(!await pilots.contractLeave()||!await pilots.warehouseLeave())throw Error('UNSAVED');
+    if(op==='backup')return pilots.archive.backup();
+    pilots.archive.restore(name);
+    closing=true;app.relaunch();win.close();return true;
+   }finally{closePending=false}
+  });
   win.on('close',e=>{if(closing){pilots?.dispose();return}e.preventDefault();if(closePending)return;closePending=true;Promise.resolve(pilots?.contractLeave()??true).then(ok=>ok&&(pilots?.warehouseLeave()??true)).then(ok=>{if(ok&&win&&!win.isDestroyed()){closing=true;win.close()}}).catch(()=>{}).finally(()=>{closePending=false})});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   for(const name of ['will-navigate','will-redirect','will-attach-webview'])win.webContents.on(name,e=>e.preventDefault());

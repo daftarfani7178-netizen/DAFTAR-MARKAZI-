@@ -56,3 +56,27 @@ test('validated SQLite reads track external changes and reject damaged snapshots
  assert.equal(db.status().reads[key],4);
  assert.deepEqual(db.status().failed,[key]);
 });
+
+test('unified archive survives restart, rejects damage, retains original and rotates only automatic copies',async t=>{
+ const {archive,activeRoot}=await import('../desktop/central-archive.cjs');
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'dm-archive-'));
+ const db=central.createCentralStore(home),key='dm-total-takeoff-v1';
+ t.after(()=>{db.close();fs.rmSync(home,{recursive:true,force:true})});
+ const store=db.watch(grid.createGridStorage(path.join(home,'total-takeoff-store')),[key]);
+ const a=archive(home,db);
+ const save=n=>store.handle({op:'set',key,value:JSON.stringify({version:1,records:[n]})});
+ save(1);
+ assert.equal(JSON.parse(db.snapshot(key).payload).records[0],1);
+ const first=a.backup();
+ for(let i=2;i<=9;i++){save(i);a.backup('auto')}
+ assert.equal(a.list().length,7);
+ const bad=a.list().find(x=>x.includes('-auto-'));
+ fs.appendFileSync(path.join(home,'central-backups',bad),'damaged');
+ assert.throws(()=>a.restore(bad),/DAMAGED/);
+ assert.equal(activeRoot(home),home);
+ assert.throws(()=>a.restore('../file'));
+ a.restore(first);
+ const restored=grid.createGridStorage(path.join(activeRoot(home),'total-takeoff-store'));
+ assert.equal(JSON.parse(restored.handle({op:'get',key})).records[0],1);
+ assert.equal(JSON.parse(store.handle({op:'get',key})).records[0],9);
+});

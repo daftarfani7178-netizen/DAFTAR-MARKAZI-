@@ -143,6 +143,31 @@ function settings(){const v=node('section','page');v.append(head('تنظیمات
   const sync=button('همگام‌سازی مجدد','btn',()=>refresh(true));
   box.append(node('h2','','پایگاه مرکزی محلی'),node('p','','فایل‌های اصلی مرجع هستند. همگام‌سازی فقط نسخهٔ محلی پایگاه را به‌روز می‌کند.'),status,sync);
   refresh(false);
+  if(window.centralPanel.centralArchive){
+   const versions=node('select',''),api=window.centralPanel.centralArchive;
+   const list=async()=>{
+    const names=await api('list'),selected=versions.value;
+    versions.replaceChildren(new Option('انتخاب پشتیبان',''));
+    for(const name of names){
+     const [time,type]=name.split('-');
+     versions.add(new Option(new Date(Number(time)).toLocaleString('fa-IR')+' • '+({manual:'دستی',auto:'خودکار',before:'پیش از بازیابی'})[type],name));
+    }
+    if(names.includes(selected))versions.value=selected;
+   };
+   const execute=async op=>{
+    if(op==='restore'&&(!versions.value||!window.confirm('تغییرات باز را ذخیره کنید. داده‌های پشتیبان در پوشه‌ای جدید فعال و برنامه مجدداً اجرا شود؟ نسخه قبلی محفوظ می‌ماند.')))return;
+    save.disabled=restore.disabled=true;
+    try{
+     await api(op,versions.value);
+     if(op==='backup'){await list();notify('پشتیبان محلی ثبت شد.')}
+    }catch{notify('عملیات کامل نشد. وضعیت ذخیره، فضای دیسک و سلامت پشتیبان را بررسی کنید.')}
+    finally{save.disabled=restore.disabled=false}
+   };
+   const save=button('ثبت پشتیبان','btn',()=>execute('backup')),restore=button('بازیابی و اجرای مجدد','btn',()=>execute('restore'));
+   box.append(node('h2','','پشتیبان یکپارچه'),node('p','','فقط داده‌های ثبت‌شدهٔ هشت منبع مرکزی، بدون فایل‌های پیوست. شش نسخه خودکار آخر با فاصله پنج دقیقه در صورت تغییر نگه داشته می‌شود. منابع خارج از نسخه حفظ می‌شوند.'),save,versions,restore);
+   box.append(button('به‌روزرسانی فهرست پشتیبان‌ها','btn',()=>list().catch(()=>notify('خطای خواندن پشتیبان‌ها'))));
+   list().catch(()=>notify('خطای خواندن پشتیبان‌ها'));
+  }
  }box.append(button('بازنشانی تنظیمات پنل','btn',()=>{dialog.returnValue='';dialog.showModal()}));v.append(box);return v}
 function show(){if(!views.has(state.route)){const v=state.route==='dashboard'?dashboard():state.route===TAKEOFF_GROUP.id?takeoffHome():state.route===TAKEOFF_LIBRARY.id?takeoffLibrary():TAKEOFF_CATEGORIES.some(m=>m.id===state.route)?takeoffCategory(findModule(state.route)):TAKEOFF_LIBRARY_CATEGORIES.some(m=>m.id===state.route)?takeoffLibrary(findModule(state.route)):state.route==='total-takeoff'?createTotalTakeoff({notify,navigate:go}):state.route==='settings'?settings():state.route==='design-system'?createDesignSystem({notify}):isPilot(state.route)?pilots.create(findModule(state.route)):placeholder(findModule(state.route));views.set(state.route,v);workspace.append(v)}if(state.route==='settings'&&window.centralPanel?.outputSetting){const box=document.getElementById('output-open-after');if(box)window.centralPanel.outputSetting().then(v=>box.checked=v).catch(()=>{})}for(const [id,v] of views)v.hidden=id!==state.route;pilots.sync()}
 function closeSearch(){input.value='';results.hidden=true;input.setAttribute('aria-expanded','false');pilots.sync()}

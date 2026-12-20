@@ -49,9 +49,10 @@ const repoRoot=path.resolve(__dirname,'..','..');
 function createPilots(win,options={}){
  async function notifyOpen(file){const error=await openProduced(file);if(error&&!win.isDestroyed())await dialog.showMessageBox(win,{type:'warning',title:'فایل ذخیره شد',message:'فایل ذخیره شد؛ باز شدن خودکار ناموفق بود.',detail:error,buttons:['تأیید']}).catch(()=>{});}
  const entries=new Map(), exactCad=createExactCad(),totalCad=createTotalCadSession(exactCad);let sequence=0,active=null,requestedId=null,cadEpoch=0,disposed=false;
- const central=require('./central-store.cjs').createCentralStore(app.getPath('userData'));
- const storage=createGridStorage(path.join(app.getPath('userData'),'rebar-grid-store'));
- const takeoffStorage=createGridStorage(path.join(app.getPath('userData'),'total-takeoff-store'));
+ const home=app.getPath('userData'),dataRoot=require('./central-archive.cjs').activeRoot(home);
+ const central=require('./central-store.cjs').createCentralStore(dataRoot);
+ const storage=createGridStorage(path.join(dataRoot,'rebar-grid-store'));
+ const takeoffStorage=createGridStorage(path.join(dataRoot,'total-takeoff-store'));
  function statementSource(request){
   const committed=ledger.handle({op:'load'});if(!committed)throw Error('قرارداد ثبت‌شده یافت نشد');const db=JSON.parse(committed.data);
   const records=transfers.records(request?.source||'total');
@@ -63,7 +64,7 @@ function createPilots(win,options={}){
  }
  const gridStorageListener=(e,p)=>{try{const item=entries.get('rebar');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted grid storage');e.returnValue={ok:true,value:storage.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:grid-storage',gridStorageListener);
- const ledger=createContractLedger(path.join(app.getPath('userData'),'pilot-data','contracts','ledger'));
+ const ledger=createContractLedger(path.join(dataRoot,'pilot-data','contracts','ledger'));
  central.watch(storage,['dm-takeoff-library-rebar-v1','dm-grid-rebar-v1','dm-bend-shapes-v1']);
  central.watch(takeoffStorage,['dm-total-takeoff-v1','dm-detail-v1','dm-concrete-transfer-v1']);
  central.watch(ledger,'contracts');
@@ -71,8 +72,17 @@ function createPilots(win,options={}){
  const stopBackups=startAutomaticBackups(ledger,{onError:()=>console.warn('Contract automatic backup failed'),...options.contractBackupClock});
  const ledgerListener=(e,p)=>{try{const item=entries.get('contracts');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==item.entry)throw Error('Untrusted ledger sender');e.returnValue={ok:true,value:ledger.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:contract-ledger',ledgerListener);
- const warehouse=createWarehouseLedger(path.join(app.getPath('userData'),'pilot-data','warehouse','ledger'));
+ const warehouse=createWarehouseLedger(path.join(dataRoot,'pilot-data','warehouse','ledger'));
  central.watch(warehouse,'warehouse');
+ const archive=require('./central-archive.cjs').archive(home,central);
+ let lastBackup='';
+ const automatic=(options.centralSchedule||setInterval)(()=>{
+  try{
+   const state=central.status(),signature=JSON.stringify(state.rows);
+   if(state.rows.length&&!state.failed.length&&signature!==lastBackup){archive.backup('auto');lastBackup=signature}
+  }catch{console.warn('Central backup unavailable')}
+ },300000);
+ automatic.unref();
  const stopWarehouseBackups=startAutomaticBackups(warehouse,{onError:()=>console.warn('Warehouse automatic backup failed'),...options.warehouseBackupClock});
  const isEntry=(e,item)=>e.senderFrame?.url===item.entry||item.module.id==='warehouse'&&e.senderFrame?.url.split('#')[0]===item.entry;
  const warehouseListener=(e,p)=>{try{const item=entries.get('warehouse');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||!isEntry(e,item))throw Error('Untrusted warehouse sender');e.returnValue={ok:true,value:warehouse.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
@@ -224,7 +234,7 @@ function createPilots(win,options={}){
    return {status:'failed'};
   }
  }
- function dispose(){central.close();stopBackups();stopWarehouseBackups();ipcMain.removeListener('panel:warehouse-ledger',warehouseListener);ipcMain.removeListener('panel:contract-ledger',ledgerListener);ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
+ function dispose(){clearInterval(automatic);central.close();stopBackups();stopWarehouseBackups();ipcMain.removeListener('panel:warehouse-ledger',warehouseListener);ipcMain.removeListener('panel:contract-ledger',ledgerListener);ipcMain.removeListener('panel:grid-storage',gridStorageListener);ipcMain.removeHandler('panel:legacy-api');disposed=true;sequence++;exactCad.cancel();for(const item of entries.values()){item.handlers?.dispose?.();item.detach?.();if(!item.view.webContents.isDestroyed())item.view.webContents.close()}entries.clear()}
  async function flushContract(wc){
   if(await wc.executeJavaScript('window.dmContractFlush?.()!==false'))return true;
   const {response}=await dialog.showMessageBox(win,{type:'warning',title:'قرارداد',message:'تغییرات روی دیسک ثبت نشده‌اند',detail:'برای حفظ تغییرات، از نشان ذخیره گزینه خروجی تغییرات را انتخاب کنید.',buttons:['ماندن','خروج بدون ذخیره'],defaultId:0,cancelId:0,noLink:true});
@@ -258,7 +268,7 @@ function createPilots(win,options={}){
     "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";
   return !!await wc.executeJavaScript(code);
  }
- return {readStructure:()=>require('./total-structure.cjs').readStructure(app.getPath('userData'),storage),centralStatus:central.status,totalStorage:takeoffStorage,update,hide,dispose,refreshFonts,back,contractLeave,warehouseLeave,projectCatalog:()=>ledger.projectCatalog(),
+ return {archive,dataRoot,readStructure:()=>require('./total-structure.cjs').readStructure(app.getPath('userData'),storage),centralStatus:central.status,totalStorage:takeoffStorage,update,hide,dispose,refreshFonts,back,contractLeave,warehouseLeave,projectCatalog:()=>ledger.projectCatalog(),
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
   totalCadVerify:(token,handles)=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token,handles),
   totalCadCancel:()=>totalCad.cancel(),totalCadSettle:()=>totalCad.settle()
