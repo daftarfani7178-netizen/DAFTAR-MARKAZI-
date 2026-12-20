@@ -30,3 +30,18 @@ test('unknown layout and external links rejected',()=>{
  const x=src.map(e=>({...e,data:Buffer.from(e.data.toString().replace('8391','16838'))}));assert.throws(()=>engine.fillTemplate(x,order(1),0),/قالب/);
  assert.throws(()=>engine.fillTemplate([...src,{name:'word/_rels/document.xml.rels',data:Buffer.from('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship TargetMode="External" Target="https://example.com"/></Relationships>')}],order(1),0),/خارجی/);
 });
+
+test('strip unused empty Word bibliography only, keep blocking other custom XML',()=>{
+ const bib='http://schemas.openxmlformats.org/officeDocument/2006/bibliography';
+ const ds='http://schemas.openxmlformats.org/officeDocument/2006/customXml';
+ const part=(name,s)=>({name:'customXml/'+name,data:Buffer.from(s)});
+ const parts=[
+  part('item1.xml','<Sources xmlns="'+bib+'"/>'),
+  part('itemProps1.xml','<d:datastoreItem xmlns:d="'+ds+'"><d:schemaRefs><d:schemaRef d:uri="'+bib+'"/></d:schemaRefs></d:datastoreItem>'),
+  part('_rels/item1.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="itemProps1.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps"/></Relationships>')
+ ];
+ assert.ok(!engine.fillTemplate([...fixture(),...parts],order(9),0).some(e=>e.name.startsWith('customXml/')));
+ for(const bad of ['<Sources xmlns="'+bib+'"><Source/></Sources>','<Sources/>']){
+  assert.throws(()=>engine.inspect([...fixture(),part('item1.xml',bad),...parts.slice(1)]),/محتوای فعال/);
+ }
+});

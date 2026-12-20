@@ -100,6 +100,14 @@ function createWarehouseImport(){
   next.orders.push({id:id(),no:meta.no,date:meta.date,destination:meta.destination,requester:meta.requester||'',unitName:meta.unitName||'',status:'ثبت‌شده',items,dmImportHash:meta.hash,dmMatrixBasis:basis,dmImportFile:meta.fileName,...(meta.dmProjectRef?{dmProjectRef:meta.dmProjectRef}:{}),createdAt:now,updatedAt:now});
   return next;
  }
- return {parse,prepare,parseMatrix,matrixRows,prepareMatrix};
+ function parseRequest(sheets,kind){
+  if(kind==='order-matrix')return {matrix:parseMatrix(sheets)};
+  const sheet=sheets[0];
+  if(sheets.length===1&&sheet.cells.length===17&&sheet.merges?.length===3){
+   try{return {matrix:parseMatrix(sheets)}}catch{/* Other layouts still require explicit column headers. */}
+  }
+  return {rows:parse(sheets,kind)};
+ }
+ return {parseRequest,parse,prepare,parseMatrix,matrixRows,prepareMatrix};
 }
 module.exports={createWarehouseImport};

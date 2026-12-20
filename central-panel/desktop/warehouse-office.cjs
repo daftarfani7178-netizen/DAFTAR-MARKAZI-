@@ -16,7 +16,7 @@ function parseImport(p){
  const parts=excelParts(p.bytes);
  const parsed=readExcelFile(parts,createGrid(),DOMParser,{cachedOnly:true});
  const sheets=parsed.map(x=>x.sheet),cachedFormulaCount=parsed.reduce((n,s)=>n+s.cachedFormulaCount,0);
- return {...(p.kind==='order-matrix'?{matrix:model.parseMatrix(sheets)}:{rows:model.parse(sheets,p.kind)}),cachedFormulaCount,hash:createHash('sha256').update(p.bytes).digest('hex'),fileName:path.basename(p.name)};
+ return {...model.parseRequest(sheets,p.kind),cachedFormulaCount,hash:createHash('sha256').update(p.bytes).digest('hex'),fileName:path.basename(p.name)};
 }
 const text=v=>String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').slice(0,500);
 const xml=v=>text(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

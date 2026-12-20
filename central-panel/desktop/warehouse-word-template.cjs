@@ -18,7 +18,34 @@ const gridSpec=[
  {widths:[603,1596,1597,1628,477,503,867,1124,633,1744],meta:[3,2,4,1],item:[1,3,2,1,3],sign:[2,2,4,2]}
 ];
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Word adds a bibliography even to blank forms. Strip only its empty,
+// unbound package; all other custom XML still goes through rejection.
+function withoutEmptyBibliography(entries){
+ const parts=entries.filter(e=>/^customXml\//i.test(e.name));
+ if(!parts.length)return entries;
+ const expected=['customXml/item1.xml','customXml/itemProps1.xml','customXml/_rels/item1.xml.rels'];
+ if(parts.length!==3||!expected.every(n=>parts.some(e=>e.name===n)))return entries;
+ const [sources,props,rels]=expected.map(n=>xml(parts.find(e=>e.name===n)).documentElement);
+ const bib='http://schemas.openxmlformats.org/officeDocument/2006/bibliography';
+ const ds='http://schemas.openxmlformats.org/officeDocument/2006/customXml';
+ const refs=props.getElementsByTagNameNS(ds,'schemaRef');
+ const links=rels.getElementsByTagNameNS(R,'Relationship');
+ if(sources.namespaceURI!==bib||sources.localName!=='Sources'||sources.textContent.trim()||sources.getElementsByTagName('*').length||
+    props.namespaceURI!==ds||props.localName!=='datastoreItem'||refs.length!==1||refs[0].getAttributeNS(ds,'uri')!==bib||
+    links.length!==1||links[0].getAttribute('TargetMode')||links[0].getAttribute('Target')!=='itemProps1.xml'||
+    !links[0].getAttribute('Type').endsWith('/customXmlProps'))return entries;
+ return entries.filter(e=>!parts.includes(e)).map(e=>{
+  if(!['word/_rels/document.xml.rels','[Content_Types].xml'].includes(e.name))return e;
+  const d=xml(e);
+  for(const n of Array.from(d.documentElement.childNodes).filter(n=>n.nodeType===1)){
+   if((n.localName==='Override'&&expected.includes((n.getAttribute('PartName')||'').slice(1)))||
+      (n.localName==='Relationship'&&!n.getAttribute('TargetMode')&&n.getAttribute('Target')==='../customXml/item1.xml'&&n.getAttribute('Type').endsWith('/customXml')))n.parentNode.removeChild(n);
+  }
+  return {...e,data:Buffer.from(new XMLSerializer().serializeToString(d))};
+ });
+}
 function inspect(entries){
+ entries=withoutEmptyBibliography(entries);
  const main=entries.find(e=>e.name==='word/document.xml');
  if(!main)throw Error('قالب DOCX معتبر نیست');
  for(const e of entries){
@@ -43,7 +70,7 @@ function inspect(entries){
   if(!equal(direct(rows[1],'tc').map(c=>norm(text(c))),['ردیف','شرحکالا','تعداددرخواستی','واحد','محلمصرف']))throw Error('عنوان ستون‌های قالب نامعتبر');
   if(!['نامدرخواستکننده','نامواحد','تاریخدرخواست','شمارهدرخواست'].every((v,j)=>norm(text(direct(rows[0],'tc')[j])).startsWith(v)))throw Error('مشخصات سربرگ جدول نامعتبر');
  }
- return {doc,body,tables,sec,main};
+ return {doc,body,tables,sec,main,entries};
 }
 function replaceCell(doc,cell,value){
  const ps=direct(cell,'p');if(!ps.length)throw Error('خانه بدون پاراگراف');
@@ -54,7 +81,7 @@ function replaceCell(doc,cell,value){
 function fillTemplate(entries,order,variant){
  if(![0,1].includes(variant)||!Array.isArray(order?.items)||!order.items.length||order.items.length>300)throw Error('فرم یا سفارش نامعتبر');
  if(order.items.some(r=>!clean(r.name).trim()||!clean(r.unit).trim()||!Number.isFinite(Number(r.qty))||Number(r.qty)<=0))throw Error('قلم سفارش نامعتبر');
- const {doc,body,tables,sec,main}=inspect(entries),source=tables[variant],tail=[];
+ const {doc,body,tables,sec,main,entries:output}=inspect(entries),source=tables[variant],tail=[];
  // Keep the selected form's adjacent non-table paragraphs only; never copy the second order's data.
  for(let p=source.nextSibling;p&&p!==sec&&!(p.nodeType===1&&p.namespaceURI===W&&p.localName==='tbl');p=p.nextSibling)if(p.nodeType===1&&p.namespaceURI===W&&p.localName==='p'&&text(p).trim())tail.push(p.cloneNode(true));
  const pages=Math.ceil(order.items.length/8);
@@ -74,6 +101,6 @@ function fillTemplate(entries,order,variant){
   body.insertBefore(table,sec);
   for(const p of tail){const clone=p.cloneNode(true);if(page)for(const n of [clone,...Array.from(clone.getElementsByTagName('*'))])for(const a of Array.from(n.attributes||[]))if(['paraId','textId'].includes(a.localName))n.removeAttributeNode(a);body.insertBefore(clone,sec)}
  }
- return entries.map(e=>e===main?{name:e.name,data:Buffer.from(new XMLSerializer().serializeToString(doc),'utf8')}:e);
+ return output.map(e=>e===main?{name:e.name,data:Buffer.from(new XMLSerializer().serializeToString(doc),'utf8')}:e);
 }
 module.exports={inspect,fillTemplate};
