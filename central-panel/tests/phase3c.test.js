@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import {MODULES,TOP_LEVEL_MODULES,CHECKLIST_SECTIONS,ROUTES,isChecklist} from '../src/modules/registry.js';
 import theme from '../desktop/pilot-theme.cjs';
 test('one checklist entry, both existing routes retained',()=>{
- assert.equal(TOP_LEVEL_MODULES.length,8);
+ assert.equal(TOP_LEVEL_MODULES.length,7);
  assert.deepEqual(CHECKLIST_SECTIONS.map(x=>x.id),['checklists-permit','checklists-asbuilt-shop']);
  assert.ok(CHECKLIST_SECTIONS.every(x=>ROUTES.includes(x.id)&&isChecklist(x.id)));
  assert.equal(MODULES.length,10);
  assert.equal(TOP_LEVEL_MODULES.filter(x=>x.group==='checklists').length,1);
+ assert.equal(TOP_LEVEL_MODULES.filter(x=>x.id==='tools').length,1);
+ for(const id of ['attribute-maker','coupler']){
+  assert.ok(ROUTES.includes(id));
+  assert.ok(!TOP_LEVEL_MODULES.some(x=>x.id===id));
+ }
 });
 test('all five screen-only theme adapters, no print or layout overrides',()=>{
  for(const id of ['checklists-permit','checklists-asbuilt-shop','rebar','concrete','correspondence']){
