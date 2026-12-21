@@ -589,7 +589,7 @@ tbody tr.drop-target td { background: rgba(56,189,248,.10); }
 .model-card:hover { border-color: var(--line-hover); transform: translateY(-2px); }
 .model-card.active {
   border-color: rgba(56,189,248,.7);
-  background: linear-gradient(170deg, rgba(56,189,248,.12), rgba(11,19,32,.92) 68%);
+  background: linear-gradient(170deg, rgba(56,189,248,.12), var(--card) 68%);
   box-shadow: 0 0 0 1px rgba(56,189,248,.2), 0 18px 40px -28px rgba(56,189,248,.9);
 }
 
@@ -694,12 +694,12 @@ tbody tr.drop-target td { background: rgba(56,189,248,.10); }
 }
 .busy.show { opacity: 1; pointer-events: all; }
 .busy-card {
-  display: flex; align-items: flex-start; gap: 14px;
-  width: 460px; height: 118px; box-sizing: border-box;
+  display: flex; gap: 14px;
+  width: 460px; min-height: 100px; box-sizing: border-box;
   background: var(--card-3); border: 1px solid rgba(56,189,248,.28);
-  border-radius: 16px; padding: 20px 20px 56px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  border-radius: 16px; align-items: center; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
 }
-.busy-cancel { display: none; margin-inline-start: 6px; }
+.busy-cancel { display: none; margin-inline-start: auto; flex: none; }
 .busy.cancellable .busy-cancel { display: inline-flex; }
 .busy-card b { display: block; font-size: 12.5px; }
 .busy-card small { display: block; color: var(--dim); font-size: 10.5px; margin-top: 2px; }
@@ -1071,66 +1071,6 @@ tbody tr.drop-target td { background: rgba(56,189,248,.10); }
    تم‌های رنگی
    ================================================================== */
 
-/* نیمه‌شب — آبی بنفش */
-html[data-theme="midnight"] {
-  --bg: #05060f;
-  --panel: #0e1024;
-  --panel-2: #0b0d1d;
-  --panel-grad: linear-gradient(180deg, rgba(22, 24, 52, 0.94), rgba(13, 15, 33, 0.94));
-  --card: #0a0c1d;
-  --card-2: #080a17;
-  --card-3: #121530;
-  --line: #1d2140;
-  --line-2: #2a2f57;
-  --line-hover: #3b4176;
-  --titlebar: rgba(5, 6, 15, 0.92);
-  --summary: rgba(7, 8, 20, 0.88);
-  --overlay: rgba(3, 4, 10, 0.76);
-  --overlay-2: rgba(3, 4, 10, 0.64);
-  --txt: #e9ebff;
-  --muted: #9a9dc4;
-  --dim: #6b6f9a;
-  --accent: #818cf8;
-  --accent-2: #a78bfa;
-  --accent-deep: #6366f1;
-  --accent-soft: #c4b5fd;
-  --glow-1: rgba(129, 140, 248, 0.13);
-  --glow-2: rgba(167, 139, 250, 0.07);
-  --glass-panel: rgba(14, 16, 36, 0.55);
-  --glass-line: rgba(140, 150, 220, 0.24);
-  --glass-title: rgba(5, 6, 15, 0.5);
-  --glass-summary: rgba(7, 8, 20, 0.42);
-}
-
-/* سنگی — خاکستری آرام */
-html[data-theme="slate"] {
-  --bg: #0b0d11;
-  --panel: #171b21;
-  --panel-2: #13161c;
-  --panel-grad: linear-gradient(180deg, rgba(33, 38, 46, 0.94), rgba(23, 27, 33, 0.94));
-  --card: #12161c;
-  --card-2: #0f1217;
-  --card-3: #1b2028;
-  --line: #262c35;
-  --line-2: #333b47;
-  --line-hover: #4a5566;
-  --titlebar: rgba(11, 13, 17, 0.92);
-  --summary: rgba(13, 16, 20, 0.9);
-  --overlay: rgba(8, 10, 13, 0.76);
-  --overlay-2: rgba(8, 10, 13, 0.64);
-  --txt: #e8ecf2;
-  --muted: #98a2b3;
-  --dim: #6b7686;
-  --accent: #60a5fa;
-  --accent-2: #93c5fd;
-  --accent-deep: #3b82f6;
-  --accent-soft: #bfdbfe;
-  --glow-1: rgba(96, 165, 250, 0.10);
-  --glow-2: rgba(148, 163, 184, 0.06);
-  --glass-panel: rgba(23, 27, 33, 0.55);
-  --glass-line: rgba(160, 175, 195, 0.22);
-}
-
 /* زمردی */
 html[data-theme="emerald"] {
   --bg: #04100c;
@@ -1158,35 +1098,6 @@ html[data-theme="emerald"] {
   --glow-2: rgba(251, 191, 36, 0.05);
   --glass-panel: rgba(10, 26, 21, 0.55);
   --glass-line: rgba(110, 200, 165, 0.22);
-}
-
-/* بنفش */
-html[data-theme="plum"] {
-  --bg: #0a0610;
-  --panel: #170f20;
-  --panel-2: #120b1a;
-  --panel-grad: linear-gradient(180deg, rgba(35, 22, 48, 0.94), rgba(23, 14, 32, 0.94));
-  --card: #120b19;
-  --card-2: #0e0814;
-  --card-3: #1d1229;
-  --line: #2a1c39;
-  --line-2: #3b2850;
-  --line-hover: #573a75;
-  --titlebar: rgba(10, 6, 16, 0.92);
-  --summary: rgba(13, 8, 20, 0.9);
-  --overlay: rgba(6, 3, 10, 0.76);
-  --overlay-2: rgba(6, 3, 10, 0.64);
-  --txt: #f2e9fb;
-  --muted: #b39cc9;
-  --dim: #7f6a95;
-  --accent: #e879f9;
-  --accent-2: #f0abfc;
-  --accent-deep: #c026d3;
-  --accent-soft: #f5d0fe;
-  --glow-1: rgba(232, 121, 249, 0.12);
-  --glow-2: rgba(251, 191, 36, 0.05);
-  --glass-panel: rgba(23, 15, 32, 0.55);
-  --glass-line: rgba(190, 150, 220, 0.22);
 }
 
 /* روشن */
@@ -1240,127 +1151,17 @@ html[data-office-theme="dark"] {
   --accent:#a5b4fc; --accent-2:#a5b4fc; --accent-deep:#929de9; --accent-soft:#a5b4fc; --glow-1:#a5b4fc13; --glow-2:#f0c2710a; --radius:8px;
 }
 
-/* ==================================================================
-   حالت شیشه‌ای
-   ================================================================== */
-/* شیشه: آلفا از رنگ پنل همان تم ساخته می‌شود تا در هر تم درست باشد */
-html[data-glass="1"] {
-  --glass-panel: color-mix(in srgb, var(--panel) 42%, transparent);
-  --glass-line: color-mix(in srgb, var(--accent) 26%, transparent);
-  --glass-title: color-mix(in srgb, var(--bg) 45%, transparent);
-  --glass-summary: color-mix(in srgb, var(--bg) 38%, transparent);
-  --glow-1: color-mix(in srgb, var(--accent) 26%, transparent);
-  --glow-2: color-mix(in srgb, var(--amber) 15%, transparent);
+/* Only the workspace scrolls. Keep the title, settings and drawing status in place. */
+body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.app-header, .summary-strip, .titlebar { flex: none; width: 100%; }
+.summary-strip { position: relative; top: auto; }
+#appMain { flex: 1; min-height: 0; overflow-y: auto; width: 100%; scrollbar-gutter: stable; }
+#appMain:has(.settings-menu) { padding-top: 0; }
+.settings-menu { position: sticky; top: 0; z-index: 10; padding: 16px 0; background: var(--bg); }
+.settings-menu .tabs { display: flex; margin: 0; background: var(--panel); }
+@media (max-height: 520px) {
+  .settings-menu { display: contents; }
+  .settings-menu .tabs { position: sticky; top: 0; z-index: 10; }
 }
-
-html[data-glass="1"] .panel,
-html[data-glass="1"] .type-card,
-html[data-glass="1"] .tool-card,
-html[data-glass="1"] .model-card,
-html[data-glass="1"] .section-bar,
-html[data-glass="1"] .shape-row,
-html[data-glass="1"] .choice,
-html[data-glass="1"] .kpi,
-html[data-glass="1"] .log-row,
-html[data-glass="1"] .field input,
-html[data-glass="1"] .field select,
-html[data-glass="1"] .text-input,
-html[data-glass="1"] .select {
-  background: var(--glass-panel) !important;
-  border-color: var(--glass-line) !important;
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-}
-html[data-glass="1"] .panel {
-  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-}
-html[data-glass="1"] .titlebar {
-  background: var(--glass-title) !important;
-  backdrop-filter: blur(18px) saturate(160%);
-}
-html[data-glass="1"] .summary-strip {
-  background: var(--glass-summary) !important;
-  backdrop-filter: blur(18px) saturate(160%);
-}
-html[data-glass="1"] .modal {
-  background: var(--glass-panel);
-  backdrop-filter: blur(28px) saturate(170%);
-  border-color: var(--glass-line);
-}
-
-/* بافت ریز پشت محتوا؛ پنل شیشه‌ای آن را محو می‌کند و حس شیشه می‌دهد */
-body::after {
-  content: "";
-  position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background-image:
-    repeating-linear-gradient(112deg, var(--grain) 0 1px, transparent 1px 26px),
-    repeating-linear-gradient(64deg, var(--grain) 0 1px, transparent 1px 38px);
-  opacity: 0;
-  transition: opacity .35s ease;
-}
-html[data-glass="1"] body::after { opacity: .8; }
-
-/* ==================================================================
-   عکس پس‌زمینه
-   ================================================================== */
-body::before {
-  content: "";
-  position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background-image: var(--bg-image);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  opacity: var(--bg-opacity);
-  filter: blur(var(--bg-blur));
-  transform: scale(1.05);
-  transition: opacity .3s ease;
-}
-#appMain { position: relative; z-index: 1; }
-
-/* ==================================================================
-   صفحهٔ ظاهر برنامه
-   ================================================================== */
-.theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.theme-card {
-  display: flex; flex-direction: column; gap: 8px; cursor: pointer;
-  padding: 10px; border-radius: 14px; font-family: inherit;
-  background: var(--card); border: 1px solid var(--line); color: var(--txt);
-  transition: .16s ease;
-}
-.theme-card:hover { border-color: var(--line-hover); transform: translateY(-2px); }
-.theme-card.active { border-color: rgba(56,189,248,.65); box-shadow: 0 0 0 1px rgba(56,189,248,.2); }
-.theme-swatches { display: flex; direction: ltr; height: 34px; border-radius: 9px; overflow: hidden; border: 1px solid var(--line-2); }
-.theme-swatches span { flex: 1; }
-.theme-name { font-size: 11.5px; font-weight: 600; }
-.theme-card.active .theme-name { color: var(--accent); }
-
-.bg-box {
-  display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: start;
-  padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
-}
-.bg-preview {
-  height: 96px; border-radius: 10px; overflow: hidden;
-  background: var(--card-2) center/cover no-repeat;
-  border: 1px dashed var(--line-2);
-  display: grid; place-items: center; color: var(--dim); font-size: 10.5px;
-}
-.bg-preview.has { border-style: solid; }
-.bg-controls { display: flex; flex-direction: column; gap: 10px; }
-.bg-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-
-.range-row { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 10px; }
-.range-row span { font-size: 11px; color: var(--muted); }
-.range-row b { font-size: 11px; color: var(--accent); direction: ltr; text-align: left; }
-.range-row input[type="range"] {
-  -webkit-appearance: none; appearance: none; height: 4px; border-radius: 999px;
-  background: var(--line-2); outline: none; cursor: pointer;
-}
-.range-row input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--accent); border: 2px solid var(--panel); cursor: pointer;
-}
-
-@media (max-width: 760px) {
-  .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bg-box { grid-template-columns: 1fr; }
-}
+.model-preview { background: #101822; }
+.model-preview img { width: 100%; height: 100%; min-height: 0; }

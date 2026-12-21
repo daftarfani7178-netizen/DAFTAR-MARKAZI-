@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Web.Script.Serialization;
 
 namespace AttributeMakerApp.Core
@@ -59,6 +60,13 @@ namespace AttributeMakerApp.Core
         public string LengthSymbol { get; set; } = "L=";
         /// <summary>واحد اعداد L= وقتی در متن واحد نوشته نشده باشد: mm / cm / m</summary>
         public string LengthUnit { get; set; } = "mm";
+        // CAD distances use drawing units. A bare L= value follows LengthUnit.
+        public string GeometryLength(double length)
+        {
+            string suffix = string.Equals(Unit, LengthUnit, StringComparison.OrdinalIgnoreCase) ? "" : Unit;
+            return "L=" + length.ToString("0.###", CultureInfo.InvariantCulture) + suffix;
+        }
+
         public string LPosMode { get; set; } = "auto";
         public bool AllowBareNumber { get; set; } = false;
 
@@ -326,6 +334,20 @@ namespace AttributeMakerApp.Core
             for (int i = 0; i < d.Length; i++)
                 r.Add(new BendRow { Diameter = d[i], ArcCm = 0, TailCm = 0, TotalCm = hook[i] });
             return r;
+        }
+
+        public string RoundedLength(string text)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(text ?? "", @"^\s*L\s*=", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                return text;
+            double meters = Listofer.ParseLengthCm(text, LongBar.LengthUnit) / 100.0;
+            if (meters <= 0) return text;
+            foreach (var rule in RoundRules)
+            {
+                if (meters >= rule.FromM - 1e-6 && meters < rule.ToM + 1e-6)
+                    return "L=" + (rule.ConsiderM * 100).ToString("0.##", CultureInfo.InvariantCulture) + "cm";
+            }
+            return text;
         }
 
         public double HookTotalCm(List<BendRow> table, int dia)

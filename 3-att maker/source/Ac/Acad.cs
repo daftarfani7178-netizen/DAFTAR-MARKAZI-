@@ -120,6 +120,13 @@ namespace AttributeMakerApp.Ac
         int _hwnd;
         Thread _pickWorker;
         bool _pickInProgress;
+        public bool StopLabelCreation()
+        {
+            Application.DoEvents();
+            if (DrawingHasFocus() && GetAsyncKeyState(27) < 0) CancelRequested = true;
+            return CancelRequested;
+        }
+
         public bool Picking { get { return _pickInProgress; } }
 
         [DllImport("user32.dll")]
@@ -159,7 +166,7 @@ namespace AttributeMakerApp.Ac
                 if (_hwnd == 0) CacheHwnd();
                 if (_hwnd == 0) return;
 
-                ShowWindow((IntPtr)_hwnd, 9);
+                if (IsIconic((IntPtr)_hwnd)) ShowWindow((IntPtr)_hwnd, 9);
                 SetForegroundWindow((IntPtr)_hwnd);
                 Thread.Sleep(120);
 
@@ -286,8 +293,7 @@ namespace AttributeMakerApp.Ac
             var list = new List<TextItem>();
             try
             {
-                dynamic ms = Doc.ModelSpace;
-                foreach (dynamic ent in ms)
+                foreach (dynamic ent in ModelEntities("TEXT,MTEXT"))
                 {
                     var ti = ToItem(ent, "");
                     if (ti != null) list.Add(ti);
@@ -303,27 +309,83 @@ namespace AttributeMakerApp.Ac
         /// </summary>
         public List<double[]> AllBlockBoxes()
         {
-            var list = new List<double[]>();
+            return ObstacleBoxes(false);
+        }
+
+        public List<double[]> ObstacleBoxes(bool includeText)
+        {
+            string types = includeText ? "TEXT,MTEXT,INSERT" : "INSERT";
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var boxes = new List<double[]>();
+            string file = Path.Combine(Path.GetTempPath(), "am_boxes_" + Guid.NewGuid().ToString("N") + ".txt");
             try
             {
-                dynamic ms = Doc.ModelSpace;
-                foreach (dynamic ent in ms)
+                // One in-process pass avoids a COM round trip for every drawing entity.
+                string command = @"((lambda (/ ss i f lo hi obj)
+                    (vl-load-com)
+                    (setq f (open ""$path"" ""w"") i 0)
+                    (if (setq ss (ssget ""_X"" '((0 . ""$types"") (410 . ""Model""))))
+                        (repeat (sslength ss)
+                            (setq obj (vlax-ename->vla-object (ssname ss (float i))) i (1+ i))
+                            (if (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-getboundingbox (list obj 'lo 'hi))))
+                                (write-line (strcat (rtos (vlax-safearray-get-element lo 0) 2 14) "" ""
+                                                    (rtos (vlax-safearray-get-element lo 1) 2 14) "" ""
+                                                    (rtos (vlax-safearray-get-element hi 0) 2 14) "" ""
+                                                    (rtos (vlax-safearray-get-element hi 1) 2 14)) f))))
+                    (write-line ""END"" f) (close f) (princ))) ";
+                command = command.Replace("$types", types).Replace("\r", "").Replace("\n", " ").Replace("$path", file.Replace('\\', '/'));
+                Doc.SendCommand(command);
+                bool complete = false;
+                foreach (string line in File.ReadLines(file))
                 {
-                    try
-                    {
-                        if ((string)ent.ObjectName != "AcDbBlockReference") continue;
-                        double[] mn, mx;
-                        if (!GetBox(ent, out mn, out mx)) continue;
-                        if (mn == null || mx == null) continue;
-                        if (mx[0] <= mn[0] || mx[1] <= mn[1]) continue;
-                        list.Add(new[] { mn[0], mn[1], mx[0], mx[1] });
-                    }
-                    catch { }
+                    if (line == "END") { complete = true; break; }
+                    string[] fields = line.Split(' ');
+                    var box = Array.ConvertAll(fields, value => double.Parse(value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
+                    if (box[2] > box[0] && box[3] > box[1]) boxes.Add(box);
+                }
+                if (!complete) throw new IOException("Incomplete block bounds");
+            }
+            catch (Exception ex)
+            {
+                Log.Write("bounds fallback: " + ex.Message);
+                boxes.Clear();
+                foreach (dynamic ent in ModelEntities(types))
+                {
+                    string type = ent.ObjectName;
+                    if (type != "AcDbBlockReference" && !(includeText && (type == "AcDbText" || type == "AcDbMText"))) continue;
+                    double[] mn, mx;
+                    if (GetBox(ent, out mn, out mx) && mx[0] > mn[0] && mx[1] > mn[1])
+                        boxes.Add(new[] { mn[0], mn[1], mx[0], mx[1] });
                 }
             }
-            catch (Exception ex) { Log.Write("AllBlockBoxes failed: " + ex.Message); }
-            Log.Write("block boxes: " + list.Count);
-            return list;
+            finally { try { File.Delete(file); } catch { } }
+            Log.Write(types + " boxes: " + boxes.Count + " in " + watch.ElapsedMilliseconds + " ms");
+            return boxes;
+        }
+
+        IEnumerable<object> ModelEntities(string types, bool attributesOnly = false)
+        {
+            dynamic doc = Doc;
+            dynamic selection = null;
+            try
+            {
+                try
+                {
+                    selection = doc.SelectionSets.Add("AM_" + Guid.NewGuid().ToString("N"));
+                    short[] codes = attributesOnly ? new short[] { 0, 410, 66 } : new short[] { 0, 410 };
+                    object[] values = attributesOnly ? new object[] { types, "Model", (short)1 } : new object[] { types, "Model" };
+                    selection.Select(5, Type.Missing, Type.Missing, codes, values);
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("selection filter: " + ex.Message);
+                    if (selection != null) try { selection.Delete(); } catch { }
+                    selection = null;
+                }
+                foreach (dynamic entity in selection ?? doc.ModelSpace)
+                    yield return entity;
+            }
+            finally { if (selection != null) try { selection.Delete(); } catch { } }
         }
 
         // ------------------------------------------------ texts inside blocks
@@ -397,12 +459,7 @@ namespace AttributeMakerApp.Ac
             if (depth > 3) return res;
             try
             {
-                dynamic target = null;
-                foreach (dynamic b in Doc.Blocks)
-                {
-                    try { if (string.Equals((string)b.Name, name, StringComparison.OrdinalIgnoreCase)) { target = b; break; } }
-                    catch { }
-                }
+                dynamic target = Doc.Blocks.Item(name);
                 if (target == null) return res;
 
                 foreach (dynamic e in target)
@@ -439,9 +496,10 @@ namespace AttributeMakerApp.Ac
 
             try
             {
-                dynamic ms = Doc.ModelSpace;
-                foreach (dynamic ent in ms)
+                int scanned = 0;
+                foreach (dynamic ent in ModelEntities("TEXT,MTEXT,INSERT"))
                 {
+                    if (++scanned % 32 == 0 && StopLabelCreation()) return new List<TextItem>();
                     var ti = ToItem(ent, "");
                     if (ti != null) { list.Add(ti); continue; }
 
@@ -762,35 +820,31 @@ namespace AttributeMakerApp.Ac
         {
             try
             {
-                foreach (dynamic b in Doc.Blocks)
+                dynamic b = Doc.Blocks.Item("buble");
+
+                dynamic nAtt = null;
+                bool hasPn = false;
+                foreach (dynamic e in b)
                 {
-                    if (!string.Equals((string)b.Name, "buble", StringComparison.OrdinalIgnoreCase)) continue;
-
-                    dynamic nAtt = null;
-                    bool hasPn = false;
-                    foreach (dynamic e in b)
-                    {
-                        try
-                        {
-                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
-                            string tag = ((string)e.TagString).ToUpperInvariant();
-                            if (tag == "PN") hasPn = true;
-                            if (tag == "N") nAtt = e;
-                        }
-                        catch { }
-                    }
-                    if (hasPn) return;
-
-                    double[] p = nAtt != null ? (double[])nAtt.InsertionPoint : new double[] { 0, -6, 0 };
-                    double h = nAtt != null ? (double)nAtt.Height : 1.9;
                     try
                     {
-                        b.AddAttribute(h, 0, "PN", new double[] { p[0], p[1] - h * 1.5, p[2] }, "PN", "1");
-                        Log.Write("block: PN attribute added to buble");
+                        if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                        string tag = ((string)e.TagString).ToUpperInvariant();
+                        if (tag == "PN") hasPn = true;
+                        if (tag == "N") nAtt = e;
                     }
-                    catch (Exception ex) { Log.Write("block: PN add failed: " + ex.Message); }
-                    return;
+                    catch { }
                 }
+                if (hasPn) return;
+
+                double[] p = nAtt != null ? (double[])nAtt.InsertionPoint : new double[] { 0, -6, 0 };
+                double h = nAtt != null ? (double)nAtt.Height : 1.9;
+                try
+                {
+                    b.AddAttribute(h, 0, "PN", new double[] { p[0], p[1] - h * 1.5, p[2] }, "PN", "1");
+                    Log.Write("block: PN attribute added to buble");
+                }
+                catch (Exception ex) { Log.Write("block: PN add failed: " + ex.Message); }
             }
             catch (Exception ex) { Log.Write("EnsurePartialAttribute: " + ex.Message); }
         }
@@ -812,17 +866,12 @@ namespace AttributeMakerApp.Ac
         {
             try
             {
-                foreach (dynamic b in Doc.Blocks)
-                {
-                    try { if (string.Equals((string)b.Name, name, StringComparison.OrdinalIgnoreCase)) return true; }
-                    catch { }
-                }
+                return Doc.Blocks.Item(name) != null;
             }
             catch { }
             return false;
         }
 
-        double _blockTextHeight;
         string _blockTextHeightDoc = "";
         readonly Dictionary<string, double> _blockHeights = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
@@ -869,34 +918,30 @@ namespace AttributeMakerApp.Ac
             // ارتفاع هر بلوک به ازای هر نقشه جداگانه کش می‌شود
             string docName = "";
             try { docName = (string)Doc.Name; } catch { }
-            if (_blockTextHeightDoc != docName) { _blockTextHeight = 0; _blockTextHeightDoc = docName; _blockHeights.Clear(); }
+            if (_blockTextHeightDoc != docName) { _blockTextHeightDoc = docName; _blockHeights.Clear(); }
 
             double cached;
             if (_blockHeights.TryGetValue(name ?? "", out cached) && cached > 0) return cached;
-            if (_blockTextHeight > 0 && string.Equals(name, "buble", StringComparison.OrdinalIgnoreCase)) return _blockTextHeight;
+            double height = 0;
             try
             {
-                foreach (dynamic b in Doc.Blocks)
+                dynamic b = Doc.Blocks.Item(name);
+                foreach (dynamic e in b)
                 {
-                    if (!string.Equals((string)b.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
-                    foreach (dynamic e in b)
+                    try
                     {
-                        try
-                        {
-                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
-                            double h = (double)e.Height;
-                            if (h > _blockTextHeight) _blockTextHeight = h;
-                        }
-                        catch { }
+                        if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                        double h = (double)e.Height;
+                        if (h > height) height = h;
                     }
-                    break;
+                    catch { }
                 }
             }
             catch { }
-            if (_blockTextHeight <= 0) _blockTextHeight = 1.9;
-            _blockHeights[name ?? ""] = _blockTextHeight;
-            Log.Write("label: block text height = " + _blockTextHeight + " (" + name + ")");
-            return _blockTextHeight;
+            if (height <= 0) height = 1.9;
+            _blockHeights[name ?? ""] = height;
+            Log.Write("label: block text height = " + height + " (" + name + ")");
+            return height;
         }
 
         /* ---------- جایگذاری هوشمند برچسب ---------- */
@@ -1180,42 +1225,36 @@ namespace AttributeMakerApp.Ac
 
             try
             {
-                foreach (dynamic b in Doc.Blocks)
+                dynamic b = Doc.Blocks.Item(name);
+
+                foreach (dynamic e in b)
                 {
-                    string bn = "";
-                    try { bn = (string)b.Name; } catch { }
-                    if (!string.Equals(bn, name, StringComparison.OrdinalIgnoreCase)) continue;
-
-                    foreach (dynamic e in b)
+                    double[] mn, mx;
+                    if (GetBox(e, out mn, out mx) && mn != null && mx != null && mn.Length >= 2 && mx.Length >= 2)
                     {
-                        double[] mn, mx;
-                        if (GetBox(e, out mn, out mx) && mn != null && mx != null && mn.Length >= 2 && mx.Length >= 2)
-                        {
-                            minx = Math.Min(minx, mn[0]);
-                            miny = Math.Min(miny, mn[1]);
-                            maxx = Math.Max(maxx, mx[0]);
-                            maxy = Math.Max(maxy, mx[1]);
-                            continue;
-                        }
-
-                        // GetBoundingBox برای ATTDEF داخل تعریف بلاک خطا می‌دهد؛
-                        // کادرش را از نقطهٔ درج و ارتفاع متن حساب می‌کنیم.
-                        try
-                        {
-                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
-                            double[] p = (double[])e.InsertionPoint;
-                            double h = (double)e.Height;
-                            string txt = (string)e.TextString ?? "";
-                            double w = Math.Max(txt.Length, 2) * h * 0.6;
-
-                            minx = Math.Min(minx, p[0]);
-                            maxx = Math.Max(maxx, p[0] + w);
-                            miny = Math.Min(miny, p[1] - h * 0.2);
-                            maxy = Math.Max(maxy, p[1] + h * 0.9);
-                        }
-                        catch { }
+                        minx = Math.Min(minx, mn[0]);
+                        miny = Math.Min(miny, mn[1]);
+                        maxx = Math.Max(maxx, mx[0]);
+                        maxy = Math.Max(maxy, mx[1]);
+                        continue;
                     }
-                    break;
+
+                    // GetBoundingBox برای ATTDEF داخل تعریف بلاک خطا می‌دهد؛
+                    // کادرش را از نقطهٔ درج و ارتفاع متن حساب می‌کنیم.
+                    try
+                    {
+                        if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                        double[] p = (double[])e.InsertionPoint;
+                        double h = (double)e.Height;
+                        string txt = (string)e.TextString ?? "";
+                        double w = Math.Max(txt.Length, 2) * h * 0.6;
+
+                        minx = Math.Min(minx, p[0]);
+                        maxx = Math.Max(maxx, p[0] + w);
+                        miny = Math.Min(miny, p[1] - h * 0.2);
+                        maxy = Math.Max(maxy, p[1] + h * 0.9);
+                    }
+                    catch { }
                 }
             }
             catch (Exception ex) { Log.Write("DefBoxExact(" + name + "): " + ex.Message); }
@@ -1404,30 +1443,24 @@ namespace AttributeMakerApp.Ac
             double minx = double.MaxValue, miny = double.MaxValue, maxx = double.MinValue, maxy = double.MinValue;
             try
             {
-                foreach (dynamic b in Doc.Blocks)
+                dynamic b = Doc.Blocks.Item(name);
+
+                foreach (dynamic e in b)
                 {
-                    string bn = "";
-                    try { bn = (string)b.Name; } catch { }
-                    if (!string.Equals(bn, name, StringComparison.OrdinalIgnoreCase)) continue;
-
-                    foreach (dynamic e in b)
+                    try
                     {
-                        try
-                        {
-                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
-                            double[] p = (double[])e.InsertionPoint;
-                            double h = (double)e.Height;
-                            string txt = (string)e.TextString ?? "";
-                            double w = Math.Max(txt.Length, 2) * h * 0.6;
+                        if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                        double[] p = (double[])e.InsertionPoint;
+                        double h = (double)e.Height;
+                        string txt = (string)e.TextString ?? "";
+                        double w = Math.Max(txt.Length, 2) * h * 0.6;
 
-                            minx = Math.Min(minx, p[0]);
-                            maxx = Math.Max(maxx, p[0] + w);
-                            miny = Math.Min(miny, p[1] - h * 0.3);
-                            maxy = Math.Max(maxy, p[1] + h * 0.9);
-                        }
-                        catch { }
+                        minx = Math.Min(minx, p[0]);
+                        maxx = Math.Max(maxx, p[0] + w);
+                        miny = Math.Min(miny, p[1] - h * 0.3);
+                        maxy = Math.Max(maxy, p[1] + h * 0.9);
                     }
-                    break;
+                    catch { }
                 }
             }
             catch (Exception ex) { Log.Write("BlockDefBox(" + name + "): " + ex.Message); }
@@ -1504,13 +1537,13 @@ namespace AttributeMakerApp.Ac
             try
             {
                 if (_app == null) return;
-                try { _app.Visible = true; } catch { }
+                try { if (!(bool)_app.Visible) _app.Visible = true; } catch { }
 
                 int hwnd = 0;
                 try { hwnd = (int)_app.HWND; } catch { }
                 if (hwnd == 0) return;
 
-                ShowWindow((IntPtr)hwnd, 9);            // SW_RESTORE
+                if (IsIconic((IntPtr)hwnd)) ShowWindow((IntPtr)hwnd, 9);
                 SetForegroundWindow((IntPtr)hwnd);
                 Log.Write("acad focused, hwnd=" + hwnd);
             }
@@ -1522,6 +1555,8 @@ namespace AttributeMakerApp.Ac
 
         [DllImport("user32.dll")]
         static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")]
+        static extern bool IsIconic(IntPtr hWnd);
 
         /// <summary>
         /// کاربر در اتوکد یک بلاک انتخاب می‌کند و مشخصاتش برمی‌گردد.
@@ -1530,8 +1565,6 @@ namespace AttributeMakerApp.Ac
         List<string> PickBlockModelHandles(int seconds = 120)
         {
             var handles = new List<string>();
-            FocusAcad();
-            Thread.Sleep(350);
 
             string expr = "(progn (sssetfirst nil (ssget '((0 . \"INSERT\")))) (princ)) ";
             if (!RunPickOffThread(expr, seconds * 1000)) return handles;
@@ -1641,31 +1674,25 @@ namespace AttributeMakerApp.Ac
 
             try
             {
-                foreach (dynamic b in Doc.Blocks)
+                dynamic b = Doc.Blocks.Item(name);
+
+                foreach (dynamic e in b)
                 {
-                    string bn = "";
-                    try { bn = (string)b.Name; } catch { }
-                    if (!string.Equals(bn, name, StringComparison.OrdinalIgnoreCase)) continue;
-
-                    foreach (dynamic e in b)
+                    try
                     {
-                        try
-                        {
-                            if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
-                            double[] p = (double[])e.InsertionPoint;
-                            double h = (double)e.Height;
-                            string tag = (string)e.TagString ?? "";
+                        if ((string)e.ObjectName != "AcDbAttributeDefinition") continue;
+                        double[] p = (double[])e.InsertionPoint;
+                        double h = (double)e.Height;
+                        string tag = (string)e.TagString ?? "";
 
-                            info.Tags.Add(new AttrTag { Tag = tag, X = p[0], Y = p[1], H = h });
+                        info.Tags.Add(new AttrTag { Tag = tag, X = p[0], Y = p[1], H = h });
 
-                            minx = Math.Min(minx, p[0]);
-                            maxx = Math.Max(maxx, p[0] + Math.Max(tag.Length, 2) * h * 0.55);
-                            miny = Math.Min(miny, p[1]);
-                            maxy = Math.Max(maxy, p[1] + h);
-                        }
-                        catch { }
+                        minx = Math.Min(minx, p[0]);
+                        maxx = Math.Max(maxx, p[0] + Math.Max(tag.Length, 2) * h * 0.55);
+                        miny = Math.Min(miny, p[1]);
+                        maxy = Math.Max(maxy, p[1] + h);
                     }
-                    break;
+                    catch { }
                 }
             }
             catch (Exception ex) { Log.Write("ReadBlockDefinition(" + name + "): " + ex.Message); }
@@ -1691,21 +1718,15 @@ namespace AttributeMakerApp.Ac
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 if (File.Exists(target)) File.Delete(target);
 
-                try { Doc.SendCommand("\x1B\x1B"); } catch { }
-                Thread.Sleep(150);
-
-                string tmpL = target.Replace("\\", "/");
-                string cmd = "(progn (command \"_.-WBLOCK\" \"" + tmpL + "\" \"" + name + "\") (princ)) ";
+                // Pickfirst would make -WBLOCK prompt for a base point instead of a block name.
+                string path = target.Replace('\\', '/');
+                if (name.IndexOfAny(new[] { '"', '\\', '\r', '\n' }) >= 0)
+                    throw new InvalidOperationException("نام بلاک برای ذخیره معتبر نیست.");
+                string cmd = "(progn (sssetfirst nil nil) (command-s \"_.-WBLOCK\" \"" +
+                             path + "\" \"" + name + "\") (princ)) ";
                 Retry(() => Doc.SendCommand(cmd));
-
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                while (sw.Elapsed.TotalSeconds < 12)
-                {
-                    Application.DoEvents();
-                    Thread.Sleep(150);
-                    var fi = new FileInfo(target);
-                    if (fi.Exists && fi.Length > 1024) return true;
-                }
+                var fi = new FileInfo(target);
+                if (fi.Exists && fi.Length > 1024) return true;
 
                 LastError = "ساخت فایل بلاک انجام نشد.";
                 return false;
@@ -1936,8 +1957,8 @@ namespace AttributeMakerApp.Ac
                     case "DES1": d1 = val; break;
                     case "DES2": d2 = val; break;
                     case "DES3": d3 = val; break;
-                    case "N1": if (string.IsNullOrEmpty(n)) n = val; break;
-                    case "N": n = val; break;
+                    case "N1": if (string.IsNullOrWhiteSpace(n)) n = val; break;
+                    case "N": if (!string.IsNullOrWhiteSpace(val)) n = val; break;
                 }
             }
             if (string.IsNullOrEmpty(d1) && string.IsNullOrEmpty(d2) && string.IsNullOrEmpty(d3)) return null;
@@ -1958,8 +1979,7 @@ namespace AttributeMakerApp.Ac
             var rows = new List<string[]>();
             try
             {
-                dynamic ms = Doc.ModelSpace;
-                foreach (dynamic ent in ms)
+                foreach (dynamic ent in ModelEntities("INSERT", true))
                 {
                     try
                     {
@@ -2033,6 +2053,7 @@ namespace AttributeMakerApp.Ac
                     if (handles.Count > 0)
                     {
                         Log.Write("pick(" + dxfTypes + "): pre-existing = " + handles.Count);
+                        if (releasePick) ClearInteractivePick((object)Doc);
                         return handles;
                     }
                 }
@@ -2163,20 +2184,7 @@ namespace AttributeMakerApp.Ac
 
                 if (info.Points.Count == 0) return null;
 
-                // نقطهٔ میانی: اول از اتوکد، اگر جواب نداد از هندسهٔ خودمان
-                bool found = false;
-                try
-                {
-                    double[] m = AsDoubles(e.GetPointAtDist(info.Length / 2.0));
-                    if (m != null && m.Length >= 2)
-                    {
-                        info.Mid = new Vec3(m[0], m[1], 0);
-                        found = true;
-                    }
-                }
-                catch (Exception ex) { Log.Write("ReadPolyline(" + handle + ") midpoint via COM failed: " + ex.Message); }
-
-                if (!found) info.Mid = MidpointByLength(info.Points, info.Bulges, info.Closed);
+                info.Mid = MidpointByLength(info.Points, info.Bulges, info.Closed);
 
                 return info;
             }
@@ -2218,8 +2226,18 @@ namespace AttributeMakerApp.Ac
                 if (acc + lens[i] >= half)
                 {
                     double t = lens[i] <= 1e-9 ? 0 : (half - acc) / lens[i];
-                    return new Vec3(p[i].X + (p[i + 1].X - p[i].X) * t,
-                                    p[i].Y + (p[i + 1].Y - p[i].Y) * t, 0);
+                    double dx = p[i + 1].X - p[i].X, dy = p[i + 1].Y - p[i].Y;
+                    double bulge = b[i];
+                    if (Math.Abs(bulge) <= 1e-9 || lens[i] <= 1e-9)
+                        return new Vec3(p[i].X + dx * t, p[i].Y + dy * t, 0);
+
+                    // Rotate the start radius by the signed fraction of the included angle.
+                    double offset = (1 - bulge * bulge) / (4 * bulge);
+                    double rx = -dx / 2 + dy * offset, ry = -dy / 2 - dx * offset;
+                    double angle = 4 * Math.Atan(bulge) * t;
+                    double sin = Math.Sin(angle), cosMinusOne = Math.Cos(angle) - 1;
+                    return new Vec3(p[i].X + rx * cosMinusOne - ry * sin,
+                                    p[i].Y + rx * sin + ry * cosMinusOne, 0);
                 }
                 acc += lens[i];
             }

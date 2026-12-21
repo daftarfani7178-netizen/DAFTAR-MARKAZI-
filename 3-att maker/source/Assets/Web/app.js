@@ -131,6 +131,11 @@
   if (hasWebView) {
     window.chrome.webview.addEventListener("message", (event) => {
       const msg = event.data;
+      if (typeof msg?.progress === "string") {
+        clearTimeout(busyTimer);
+        applyBusy(!!msg.progress, msg.progress, "", msg.cancellable);
+        return;
+      }
       if (!msg || msg.id == null) return;
       const p = pending.get(msg.id) || pending.get(Number(msg.id));
       if (!p) return;
@@ -224,11 +229,21 @@
     applyBusy(false);
   }
 
+  $("#busyCancel").onclick = async () => {
+    const button = $("#busyCancel");
+    button.disabled = true;
+    try { await call("cancel"); }
+    catch (err) { toast(err.message, true); }
+    finally { button.disabled = false; }
+  };
+
   function applyBusy(on, title, sub, cancellable) {
     const el = $("#busy");
     if (!el) return;
     if (title) $("#busyTitle").textContent = title;
-    if (sub) $("#busySub").textContent = sub;
+    $("#busySub").textContent = sub || "";
+    el.classList.toggle("cancellable", !!on && !!cancellable);
+    $("#busyCancel").disabled = !on || !cancellable;
     el.classList.toggle("show", !!on);
     el.setAttribute("aria-hidden", on ? "false" : "true");
   }
@@ -618,40 +633,12 @@
 
   /* ---------------- settings ---------------- */
   /* ---------------- تم و ظاهر ---------------- */
-  const THEMES = [
-    { id: "dark", name: "شبانه", sw: ["#070b12", "#0f1724", "#38bdf8"] },
-    { id: "midnight", name: "نیمه‌شب", sw: ["#05060f", "#0e1024", "#818cf8"] },
-    { id: "slate", name: "سنگی", sw: ["#0b0d11", "#171b21", "#60a5fa"] },
-    { id: "emerald", name: "زمردی", sw: ["#04100c", "#0a1a15", "#34d399"] },
-    { id: "plum", name: "بنفش", sw: ["#0a0610", "#170f20", "#e879f9"] },
-    { id: "light", name: "روشن", sw: ["#eef2f8", "#ffffff", "#0284c7"] }
-  ];
-  let officeTheme = new URLSearchParams(location.search).get("office-theme");
-  document.documentElement.dataset.embedded = new URLSearchParams(location.search).get("embedded") === "1" ? "1" : "0";
-  if (officeTheme !== "light" && officeTheme !== "dark") officeTheme = null;
-  const activeTheme = settings => officeTheme === "light" ? "light" : officeTheme === "dark" ? "emerald" :
-    THEMES.some(t => t.id === settings.Theme) ? settings.Theme : "dark";
-
-  /** تم، شیشه‌ای بودن و عکس پس‌زمینه را روی ریشهٔ صفحه اعمال می‌کند. */
   function applyAppearance() {
-    const s = state.settings || {};
+    const params = new URLSearchParams(location.search);
     const root = document.documentElement;
-
-    root.dataset.theme = activeTheme(s);
-    if (officeTheme) root.dataset.officeTheme = officeTheme;
-    else delete root.dataset.officeTheme;
-    root.dataset.glass = s.Glass ? "1" : "0";
-
-    const img = String(s.BackgroundImage || "").trim();
-    if (img) {
-      root.style.setProperty("--bg-image", `url("${img.replace(/"/g, "")}")`);
-      root.style.setProperty("--bg-opacity", String(Math.max(0, Math.min(100, Number(s.BackgroundOpacity) || 0)) / 100));
-      root.style.setProperty("--bg-blur", Math.max(0, Math.min(30, Number(s.BackgroundBlur) || 0)) + "px");
-    } else {
-      root.style.setProperty("--bg-image", "none");
-      root.style.setProperty("--bg-opacity", "0");
-      root.style.setProperty("--bg-blur", "0px");
-    }
+    root.dataset.embedded = params.get("embedded") === "1" ? "1" : "0";
+    root.dataset.officeTheme = params.get("office-theme") === "light" ? "light" : "dark";
+    root.dataset.theme = root.dataset.officeTheme === "light" ? "light" : "emerald";
   }
 
   /* ---------------- بخش‌های پروژه ---------------- */
@@ -716,11 +703,11 @@
     ["round", "رندسازی"],
     ["label", "برچسب"],
     ["attr", "اتریبیوت‌ها"],
-    ["appear", "ظاهر"]
   ];
 
   function settingsHtml() {
     return `<div class="view">
+      <div class="settings-menu">
       <div class="settings-hero">
         <div><h2>تنظیمات</h2><p>همان ساختار کارتی برنامهٔ مرجع؛ تغییرات با یک دکمه ذخیره می‌شوند.</p></div>
         <div class="header-actions">
@@ -730,6 +717,7 @@
         </div>
       </div>
       <div class="tabs">${TABS.map(([id, label]) => `<button class="tab ${state.settingsTab === id ? "active" : ""}" type="button" data-tab="${id}">${label}</button>`).join("")}</div>
+      </div>
       <div id="settingsBody">${settingsTabHtml()}</div>
       <div class="savebar"><button class="btn accent" type="button" data-action="save">${icon("check")} ذخیرهٔ تنظیمات</button><span class="saved" id="settingsSaved"></span></div>
     </div>`;
@@ -744,7 +732,6 @@
       case "round": return roundHtml();
       case "label": return labelHtml();
       case "attr": return attrHtml();
-      case "appear": return appearHtml();
       default: return longHtml();
     }
   }
@@ -909,54 +896,6 @@
       <div class="savebar"><button class="btn" type="button" data-action="rescale">اعمال روی برچسب‌های انتخاب‌شده</button></div>`);
   }
 
-  function appearHtml() {
-    const s = state.settings;
-    const img = String(s.BackgroundImage || "").trim();
-    const op = Number(s.BackgroundOpacity == null ? 100 : s.BackgroundOpacity);
-    const bl = Number(s.BackgroundBlur == null ? 0 : s.BackgroundBlur);
-
-    return `
-      ${settingsPanel("۱", "تم رنگی", "یک تم انتخاب کن؛ بلافاصله اعمال می‌شود", `
-        <div class="theme-grid">
-          ${THEMES.map((t) => `<button class="theme-card ${activeTheme(s) === t.id ? "active" : ""}" type="button" data-theme-id="${t.id}">
-            <span class="theme-swatches">${t.sw.map((c) => `<span style="background:${c}"></span>`).join("")}</span>
-            <span class="theme-name">${esc(t.name)}</span>
-          </button>`).join("")}
-        </div>`)}
-
-      ${settingsPanel("۲", "شیشه و مات", "پنل‌ها نیمه‌شفاف می‌شوند و پشتشان محو می‌شود", `
-        <div class="field-grid">
-          ${field("حالت شیشه‌ای", switchHtml("Glass", !!s.Glass, "پنل‌ها با بلور پشت"), "برای دیدن عکس پس‌زمینه زیر پنل‌ها مناسب است")}
-        </div>`)}
-
-      ${settingsPanel("۳", "عکس پس‌زمینه", "یک عکس انتخاب کن و شفافیت و محوش را تنظیم کن", `
-        <div class="bg-box">
-          <div class="bg-preview ${img ? "has" : ""}" id="bgPreview" ${img ? `style="background-image:url('${esc(img)}')"` : ""}>
-            ${img ? "" : "بدون عکس"}
-          </div>
-          <div class="bg-controls">
-            <div class="bg-actions">
-              <button class="btn accent small" type="button" data-bg-pick>${icon("plus")} انتخاب عکس</button>
-              ${img ? `<button class="btn ghost small" type="button" data-bg-clear>حذف عکس</button>` : ""}
-            </div>
-            <div class="range-row">
-              <span>شفافیت</span>
-              <input type="range" min="0" max="100" step="1" value="${op}" data-range="BackgroundOpacity">
-              <b id="bgOpVal">${op}%</b>
-            </div>
-            <div class="range-row">
-              <span>میزان محو</span>
-              <input type="range" min="0" max="30" step="1" value="${bl}" data-range="BackgroundBlur">
-              <b id="bgBlVal">${bl}px</b>
-            </div>
-          </div>
-        </div>`)}
-
-      <div class="savebar">
-        <button class="btn accent" type="button" data-action="save">${icon("check")} ذخیرهٔ تنظیمات ظاهر</button>
-      </div>`;
-  }
-
   function attrHtml() {
     const current = state.settings.AttributeBlock || "";
     const models = state.models || [];
@@ -1007,7 +946,7 @@
     const tags = m.Tags || [];
     const source = m.BuiltIn && m.Preview ? "assets/" + encodeURIComponent(m.Preview) :
       /^[a-f0-9]{32}\.png$/.test(m.Preview || "") ? "https://model-previews.local/" + m.Preview : "";
-    const preview = source ? `<img src="${esc(source)}" alt="پیش‌نمایش بلوک" style="${m.BuiltIn ? "" : "background:white;object-fit:contain"}">` :
+    const preview = source ? `<img src="${esc(source)}" alt="پیش‌نمایش بلوک" style="${m.BuiltIn ? "" : "filter:url(#cad-ink)"}">` :
       modelPreviewSvg(tags);
     const chips = tags.slice(0, 5).map((t) => `<span class="tag-chip">${esc(t.Tag)}</span>`).join("") +
       (tags.length > 5 ? `<span class="tag-chip more">+${tags.length - 5}</span>` : "");
@@ -1199,12 +1138,12 @@
       });
       if (state.settingsTab === el.dataset.tab) return;
       state.settingsTab = el.dataset.tab;
-      window.scrollTo(0, 0);
+      $("#appMain").scrollTo(0, 0);
       render();
     }));
     $$("#appMain [data-action]").forEach((el) => el.addEventListener("click", () => {
       const a = el.dataset.action;
-      if (a === "back") { state.view = "dashboard"; window.scrollTo(0, 0); render(); return; }
+      if (a === "back") { state.view = "dashboard"; $("#appMain").scrollTo(0, 0); render(); return; }
       if (a === "importStandalone") return importStandalone();
       if (a === "save") return saveSettings("settingsSaved");
       if (a === "rescale") return runAction("rescale", "اعمال اندازه");
@@ -1225,62 +1164,6 @@
       state.settings.Label.AutoSize = false;   // ScaleUp همان حالت فعلی می‌ماند
       render();
     }));
-
-    /* ---------- ظاهر ---------- */
-    $$("#appMain [data-theme-id]").forEach((el) => el.addEventListener("click", () => {
-      officeTheme = null;
-      state.settings.Theme = el.dataset.themeId;
-      applyAppearance();
-      render({ silent: true });
-      persistSettings();
-    }));
-
-    const glassEl = document.querySelector('#appMain [data-bind="Glass"]');
-    if (glassEl) {
-      glassEl.addEventListener("change", () => {
-        state.settings.Glass = !!glassEl.checked;
-        applyAppearance();
-        persistSettings();
-      });
-    }
-
-    $$("#appMain [data-bg-pick]").forEach((el) => el.addEventListener("click", async () => {
-      el.disabled = true;
-      try {
-        const r = await call("pickimage");
-        if (r && r.file) {
-          state.settings.BackgroundImage = r.file;
-          applyAppearance();
-          render({ silent: true });
-          toast("عکس پس‌زمینه تنظیم شد");
-        }
-      } catch (e) {
-        toast(e.message || "عکسی انتخاب نشد", true);
-      } finally {
-        el.disabled = false;
-      }
-    }));
-
-    $$("#appMain [data-bg-clear]").forEach((el) => el.addEventListener("click", () => {
-      state.settings.BackgroundImage = "";
-      applyAppearance();
-      render({ silent: true });
-      persistSettings();
-    }));
-
-    $$("#appMain [data-range]").forEach((el) => {
-      const path = el.dataset.range;
-      const out = document.getElementById(path === "BackgroundOpacity" ? "bgOpVal" : "bgBlVal");
-      const fmt = (v) => (path === "BackgroundOpacity" ? v + "%" : v + "px");
-
-      el.addEventListener("input", () => {
-        const v = Number(el.value) || 0;
-        state.settings[path] = v;
-        if (out) out.textContent = fmt(v);
-        applyAppearance();
-      });
-      el.addEventListener("change", () => persistSettings());
-    });
 
     $$("#appMain [data-model-select]").forEach((el) => el.addEventListener("click", (ev) => {
       if (ev.target.closest("[data-model-delete]")) return;
@@ -1458,120 +1341,50 @@
   }
 
   function openModelModal() {
-    let picked = null;
-
+    if (state.busy) return;
     const back = document.createElement("div");
     back.className = "modal-backdrop";
-    back.innerHTML = `<div class="modal">
+    back.innerHTML = `<div class="modal narrow">
       <div class="modal-head">
         <h3>افزودن مدل اتریبیوت</h3>
-        <p>بلاک را از اتوکد بگیر تا با همان چیدمان و رنگ داخل برنامه ذخیره شود.</p>
+        <p>یک بلاک دارای اتریبیوت را در اتوکد انتخاب کن و Enter بزن. مدل در فهرست ذخیره و فعال می‌شود.</p>
       </div>
       <div class="modal-body">
-        <div class="pick-box">
-          <div class="pick-icon">${icon("grid")}</div>
-          <b id="amPickTitle">هنوز بلاکی انتخاب نشده</b>
-          <span id="amPickSub">دکمه را بزن، بعد در اتوکد یک بلاک دارای اتریبیوت انتخاب کن.</span>
-          <div id="amPreview" class="model-preview" hidden></div>
-          <button class="btn accent" type="button" id="amPickBtn">انتخاب بلاک از اتوکد</button>
-        </div>
         <label class="modal-field">
-          <span>نام نمایشی مدل</span>
-          <input class="text-input" id="amTitle" type="text" placeholder="مثلاً مدل ۴ — خاموت" disabled>
+          <span>نام نمایشی مدل (اختیاری)</span>
+          <input class="text-input" id="amTitle" placeholder="نام بلاک در نقشه">
         </label>
-        <div class="model-tags" id="amTags"></div>
       </div>
       <div class="modal-foot">
-        <button class="btn accent" type="button" id="amCommit" disabled>ذخیره در برنامه</button>
+        <button class="btn accent" type="button" id="amPickBtn">انتخاب و افزودن از اتوکد</button>
         <button class="btn ghost" type="button" id="amCancel">انصراف</button>
       </div>
     </div>`;
-
-    const q = (s) => back.querySelector(s);
-    const close = () => back.remove();
-
-    back.addEventListener("click", (e) => { if (e.target === back) close(); });
-    q("#amCancel").addEventListener("click", () => {
-      if (q("#amPickBtn").disabled && !picked) call("cancel").catch(() => {});
-      close();
-    });
-
-    q("#amPickBtn").addEventListener("click", async () => {
-      const btn = q("#amPickBtn");
-      btn.disabled = true;
-      picked = null;
-      q("#amCommit").disabled = true;
-      q("#amPreview").hidden = true;
-      q("#amPreview").replaceChildren();
-      btn.textContent = "در اتوکد بلاک را انتخاب کن…";
-      q("#amPickTitle").textContent = "در حال انتظار برای انتخاب در اتوکد";
-      q("#amPickSub").textContent = "پنجرهٔ اتوکد فعال می‌شود؛ یک بلاک دارای اتریبیوت انتخاب کن.";
-
-      // یک لحظه صبر تا متن دکمه روی صفحه رسم شود؛ بعد از آن موتور برنامه
-      // تا پایان انتخاب در اتوکد منتظر می‌ماند.
-      await new Promise((r) => setTimeout(r, 180));
-
+    back.addEventListener("click", e => { if (e.target === back) back.remove(); });
+    back.querySelector("#amCancel").onclick = () => back.remove();
+    const pick = back.querySelector("#amPickBtn");
+    pick.onclick = async () => {
+      const title = back.querySelector("#amTitle").value.trim();
+      back.remove();
+      state.busy = true;
       try {
-        if (!back.isConnected) return;
-        const r = await call("modelpick", null, 180000);
-        picked = r;
-        q("#amPickTitle").textContent = `بلاک «${r.name}» خوانده شد`;
-        q("#amPickSub").textContent = `${r.count} اتریبیوت — آمادهٔ ذخیره در برنامه`;
-        if (r.preview && /^[A-Za-z0-9+/]+={0,2}$/.test(r.preview)) {
-          const img = document.createElement("img");
-          img.src = "data:image/png;base64," + r.preview;
-          img.alt = "پیش‌نمایش بلوک انتخاب‌شده";
-          img.style.background = "white";
-          q("#amPreview").appendChild(img);
-          q("#amPreview").hidden = false;
-        } else {
-          q("#amPickSub").textContent += " · تصویر واقعی در دسترس نیست.";
-        }
-        q("#amTags").innerHTML = (r.tags || []).map((t) => `<span class="tag-chip">${esc(t.Tag)}</span>`).join("");
-
-        const input = q("#amTitle");
-        input.disabled = false;
-        input.value = r.name;
-        input.focus();
-        input.select();
-
-        q("#amCommit").disabled = false;
-        btn.textContent = "انتخاب دوباره";
-      } catch (e) {
-        q("#amPickTitle").textContent = "انتخاب انجام نشد";
-        q("#amPickSub").textContent = e.message || "خطای نامشخص";
-        btn.textContent = "تلاش دوباره";
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    q("#amCommit").addEventListener("click", async () => {
-      if (!picked) return;
-      const commit = q("#amCommit");
-      commit.disabled = true;
-      commit.textContent = "در حال ذخیره…";
-
-      try {
-        const r = await call("modelcommit", { title: q("#amTitle").value.trim() || picked.name });
+        const r = await call("modelpick", title);
         if (!r?.active || !r.models?.some(m => m.Id === r.active))
           throw new Error("ثبت مدل در فهرست تأیید نشد.");
         state.models = r.models;
         state.settings.AttributeBlock = r.active;
-        close();
         render({ silent: true });
         document.querySelector('[data-model-select="' + CSS.escape(r.active) + '"]')?.scrollIntoView({block:"center"});
-        toast(r.message || "مدل اضافه شد");
+        toast(r.message);
         await refreshState();
       } catch (e) {
-        toast(e.message || "ذخیرهٔ مدل انجام نشد", true);
-        commit.disabled = false;
-        commit.textContent = "ذخیره در برنامه";
+        toast(e.message || "افزودن مدل انجام نشد.", true);
+      } finally {
+        state.busy = false;
       }
-    });
-
+    };
     document.body.appendChild(back);
-    setTimeout(() => q("#amPickBtn").focus(), 60);
+    pick.focus();
   }
 
   /* ---------------- شکل‌های دلخواه ---------------- */
@@ -1914,7 +1727,7 @@
         close();
         if (opt.shape) runAction("labels", opt.title, opt.code);
         else if (opt.id === "labels") runAction("labels", "میلگرد طولی");
-        else if (opt.id === "labelsone") runAction("labelsone", "میلگرد یک سر خم");
+        else if (opt.id === "labelsone") runAction("labelsone", "میلگرد یک سر خم", opt.code);
         else if (opt.id === "oneend") runAction("oneend", "یک سر خم");
         else if (opt.id === "twoend") runAction("twoend", "دو سر خم");
       });
@@ -2063,7 +1876,7 @@
   async function openSettings(tab) {
     state.view = "settings";
     state.settingsTab = tab || "long";
-    window.scrollTo(0, 0);
+    $("#appMain").scrollTo(0, 0);
     render();
   }
 
@@ -2130,7 +1943,8 @@
 
   async function runAction(action, label, arg) {
     if (state.busy) return;
-    setBusy(true, label || "در حال اجرا…", "در اتوکد انتخاب کن؛ برای انصراف دکمهٔ «لغو» را بزن", true);
+    if (["labels", "create", "labelsone", "stirrups"].includes(action)) state.busy = true;
+    else setBusy(true, label || "در حال اجرا…", "در اتوکد انتخاب کن؛ برای انصراف دکمهٔ «لغو» را بزن", true);
     try {
       const r = await call("action", arg === undefined ? action : { action, arg });
       if (["labels", "create", "labelsone", "stirrups"].includes(action) && !(r?.created > 0))

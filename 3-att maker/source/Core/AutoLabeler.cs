@@ -37,7 +37,6 @@ namespace AttributeMakerApp.Core
             public int NoSection;
             public int ExcludedStirrup;
             public int ExcludedLongitudinal;
-            public int AmbiguousCount;
             public List<string> Skips = new List<string>();
         }
 
@@ -96,7 +95,6 @@ namespace AttributeMakerApp.Core
                 }
             }
             stats.Callouts = callouts.Count;
-            var countOwners = CountOwners(items, callouts);
 
             // ۲) ساخت برچسب
             foreach (var c in callouts)
@@ -147,18 +145,8 @@ namespace AttributeMakerApp.Core
 
                     int count = c.Count;
                     int nEq;
-                    if (countOwners.TryGetValue(src, out nEq))
-                    {
-                        if (nEq <= 0)
-                        {
-                            stats.AmbiguousCount++;
-                            if (stats.Skips.Count < 40) stats.Skips.Add("ambiguous-N: " + c.Raw);
-                            continue;
-                        }
-                        count = nEq;
-                    }
+                    if (FindNEquals(items, src, out nEq)) count = nEq;
 
-                    double hook = s.HookTotalCm(s.LongBends, c.Diameter);
                     string shape = s.Shapes.Straight;
 
                     double labelHeight = LabelH(s, src, autoSize);
@@ -183,16 +171,7 @@ namespace AttributeMakerApp.Core
 
                     int count = c.Count;
                     int nEq;
-                    if (countOwners.TryGetValue(src, out nEq))
-                    {
-                        if (nEq <= 0)
-                        {
-                            stats.AmbiguousCount++;
-                            if (stats.Skips.Count < 40) stats.Skips.Add("ambiguous-N: " + c.Raw);
-                            continue;
-                        }
-                        count = nEq;
-                    }
+                    if (FindNEquals(items, src, out nEq)) count = nEq;
 
                     double total; string shape;
                     string code = string.IsNullOrWhiteSpace(stirrupCode) ? s.Shapes.Stirrup : stirrupCode.Trim();
@@ -202,8 +181,11 @@ namespace AttributeMakerApp.Core
                     if (hasSec)
                     {
                         double cover = CoverInMm(s);
-                        double big = (Math.Max(secA, secB) - 2 * cover) / 10.0;
-                        double small = (Math.Min(secA, secB) - 2 * cover) / 10.0;
+                        // DES3 follows the original block format: section spans in mm,
+                        // hook table entries in cm. DES2 must sum like units only.
+                        double bigMm = Math.Max(secA, secB) - 2 * cover;
+                        double smallMm = Math.Min(secA, secB) - 2 * cover;
+                        double big = bigMm / 10.0, small = smallMm / 10.0;
                         if (big <= 0 || small <= 0)
                         {
                             stats.NoSection++;
@@ -213,17 +195,17 @@ namespace AttributeMakerApp.Core
                         if (isCrosstie)
                         {
                             total = small + 2 * h135;
-                            shape = code + "," + Fmt(small) + "," + Fmt(h135) + "," + Fmt(h135);
+                            shape = code + "," + Fmt(smallMm) + "," + Fmt(h135) + "," + Fmt(h135);
                         }
                         else if (isCrosstie90)
                         {
                             total = small + h90 + h135;
-                            shape = code + "," + Fmt(small) + "," + Fmt(h90) + "," + Fmt(h135);
+                            shape = code + "," + Fmt(smallMm) + "," + Fmt(h90) + "," + Fmt(h135);
                         }
                         else
                         {
                             total = 2 * (big + small) + 2 * h135;
-                            shape = code + Fmt(big) + "," + Fmt(small);
+                            shape = code + Fmt(bigMm) + "," + Fmt(smallMm);
                         }
                     }
                     else
@@ -261,59 +243,6 @@ namespace AttributeMakerApp.Core
             stats.Made = plans.Count;
             stats.Skipped = stats.Callouts - plans.Count;
             return plans;
-        }
-
-        // A standalone N= may belong to only one nearby callout. A tie,
-        // conflicting counts or multiple callouts in one text require review.
-        public static Dictionary<TextItem, int> CountOwners(List<TextItem> items, List<BarCallout> callouts)
-        {
-            var owners = new Dictionary<TextItem, int>();
-            var groups = new Dictionary<TextItem, int>();
-            foreach (var c in callouts)
-            {
-                if (c.Source == null) continue;
-                int count;
-                groups.TryGetValue(c.Source, out count);
-                groups[c.Source] = count + 1;
-            }
-            var explicitSources = new HashSet<TextItem>();
-            foreach (var g in groups)
-            {
-                int n;
-                if (TextParser.TryParseNEquals(g.Key.Raw, out n))
-                {
-                    owners[g.Key] = g.Value == 1 ? n : 0;
-                    explicitSources.Add(g.Key);
-                }
-            }
-            foreach (var note in items)
-            {
-                int n;
-                if (groups.ContainsKey(note) || !TextParser.TryParseNEquals(note.Raw, out n)) continue;
-                double best = double.MaxValue;
-                var candidates = new List<TextItem>();
-                foreach (var g in groups)
-                {
-                    var src = g.Key;
-                    if (!string.Equals(src.Layer, note.Layer, StringComparison.OrdinalIgnoreCase) ||
-                        !string.Equals(src.BlockName, note.BlockName, StringComparison.OrdinalIgnoreCase)) continue;
-                    double distance = src.Position.DistanceTo(note.Position);
-                    if (distance > 40 * Math.Max(src.Height, 0.5)) continue;
-                    candidates.Add(src);
-                    best = Math.Min(best, distance);
-                }
-                var near = new List<TextItem>();
-                foreach (var src in candidates)
-                    if (src.Position.DistanceTo(note.Position) <= best + 0.5 * Math.Max(0.5, Math.Max(src.Height, note.Height))) near.Add(src);
-                foreach (var src in near)
-                {
-                    if (explicitSources.Contains(src)) continue;
-                    int prev;
-                    bool conflict = owners.TryGetValue(src, out prev) && prev != n;
-                    owners[src] = near.Count == 1 && groups[src] == 1 && !conflict ? n : 0;
-                }
-            }
-            return owners;
         }
 
         public static void AttachBlockObstacles(List<LabelPlan> plans, Func<List<double[]>> read)

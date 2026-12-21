@@ -23,38 +23,9 @@ namespace AttributeMakerApp.UI
         readonly string _officeTheme;
         readonly bool _embedded;
 
-        /// <summary>مدلی که از اتوکد خوانده شده و منتظر تأیید کاربر است.</summary>
-        class PendingModel
-        {
-            public Acad.BlockModelInfo Info;
-            public string File;
-        }
-        PendingModel _pendingModel;
-
-        void ClearPendingModel()
-        {
-            if (_pendingModel == null) return;
-            try { File.Delete(_pendingModel.File); } catch { }
-            try { Directory.Delete(Path.GetDirectoryName(_pendingModel.File)); } catch { }
-            if (!string.IsNullOrEmpty(_pendingModel.Info.PreviewFile))
-                try { File.Delete(_pendingModel.Info.PreviewFile); } catch { }
-            _pendingModel = null;
-        }
-
-        /// <summary>تا وقتی یک دستور در حال اجراست، دستور دوم پذیرفته نمی‌شود.</summary>
+        bool _drawingAction;
+        bool _addingModel;
         bool _busy;
-
-        /// <summary>
-        /// دکمهٔ لغوِ بومی. در حین انتظار برای انتخاب در اتوکد، رشتهٔ رابط کاربری
-        /// در انتظار است و پیام‌های WebView2 پردازش نمی‌شوند؛ پس این دکمهٔ WinForms
-        /// روی نوار انتظار گذاشته می‌شود تا کلیکش فوراً اثر کند.
-        /// </summary>
-        readonly Button _cancelPick;
-        sealed class PickBar : Form
-        {
-            protected override bool ShowWithoutActivation { get { return true; } }
-        }
-        PickBar _pickBar;
 
         public WebView2 Browser { get { return _web; } }
 
@@ -92,38 +63,12 @@ namespace AttributeMakerApp.UI
             _web = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(_web);
 
-            _cancelPick = new Button
-            {
-                Name = "btnCancelPick",
-                Text = "لغو",
-                Visible = false,
-                Size = new Size(140, 34),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(16, 26, 40),
-                ForeColor = Color.FromArgb(231, 238, 251),
-                Font = Theme.F(9.5f),
-                Cursor = Cursors.Hand,
-                TabStop = false
-            };
-            _cancelPick.FlatAppearance.BorderColor = Color.FromArgb(43, 74, 99);
-            _cancelPick.FlatAppearance.BorderSize = 1;
-            _cancelPick.FlatAppearance.MouseOverBackColor = Color.FromArgb(18, 30, 46);
-            _cancelPick.Region = RoundedRegion(_cancelPick.Size, 16);
-            _cancelPick.Click += (s2, e2) =>
-            {
-                _cancelPick.Enabled = false;
-                _cancelPick.Text = "در حال لغو…";
-                _engine.CancelCurrent();
-            };
-            Controls.Add(_cancelPick);
-            _cancelPick.BringToFront();
-
             _engine.PickStateChanged += OnPickState;
 
             Load += async (s, e) => await InitAsync();
             FormClosing += (s, e) =>
             {
-                ClearPendingModel();
+                if (_busy || _addingModel || _engine.Picking) { e.Cancel = true; return; }
                 try { _engine.Settings.Save(); } catch { }
                 try { _engine.Dispose(); } catch { }
             };
@@ -331,55 +276,33 @@ namespace AttributeMakerApp.UI
             {
                 if (InvokeRequired) { BeginInvoke(new Action<bool>(OnPickState), active); return; }
 
-                _cancelPick.Enabled = true;
-                _cancelPick.Text = "لغو";
                 if (active)
                 {
-                    var area = Screen.FromControl(this).WorkingArea;
-                    _pickBar = new PickBar { FormBorderStyle = FormBorderStyle.None,
-                        StartPosition = FormStartPosition.Manual, ShowInTaskbar = false,
-                        TopMost = true, ClientSize = _cancelPick.Size,
-                        Location = new Point(area.Right - _cancelPick.Width - 24, area.Bottom - 90),
-                        BackColor = _cancelPick.BackColor, KeyPreview = true };
-                    _pickBar.KeyDown += (sender, args) => { if (args.KeyCode == Keys.Escape) _engine.CancelCurrent(); };
-                    _pickBar.FormClosing += (sender, args) => {
-                        if (_engine.Picking && args.CloseReason == CloseReason.UserClosing)
-                        { args.Cancel = true; _engine.CancelCurrent(); }
-                    };
-                    _pickBar.Controls.Add(_cancelPick);
-                    _cancelPick.Dock = DockStyle.Fill;
-                    _cancelPick.Visible = true;
-                    _pickBar.Show();
+                    ShowProgress("انتخاب در اتوکد", true);
+                    if (!_drawingAction) _engine.FocusDrawing();
                 }
-                else if (_pickBar != null)
+                else if (_drawingAction && !_engine.SelectionCancelled)
+                    ShowProgress("در حال ساخت اتریبیوت…", true);
+                else if (_addingModel && !_engine.SelectionCancelled)
+                    ShowProgress("اتریبیوت در حال اضافه شدن به برنامه است…", false);
+                else
                 {
-                    _cancelPick.Visible = false;
-                    _cancelPick.Dock = DockStyle.None;
-                    Controls.Add(_cancelPick);
-                    _pickBar.Dispose();
-                    _pickBar = null;
+                    HideProgress();
+                    if (!_drawingAction && !_addingModel && _embedded) RestoreFocus();
                 }
-                if (_embedded)
-                {
-                    if (active) _engine.FocusDrawing();
-                    else RestoreFocus();
-                }
-
             }
             catch (Exception ex) { Log.Write("pick controls: " + ex.Message); }
         }
 
-        /// <summary>دکمهٔ لغو هنگام انتخاب.</summary>
-        static Region RoundedRegion(Size size, int radius)
+        void ShowProgress(string text, bool cancellable)
         {
-            var path = new System.Drawing.Drawing2D.GraphicsPath();
-            int d = radius * 2;
-            path.AddArc(0, 0, d, d, 180, 90);
-            path.AddArc(size.Width - d - 1, 0, d, d, 270, 90);
-            path.AddArc(size.Width - d - 1, size.Height - d - 1, d, d, 0, 90);
-            path.AddArc(0, size.Height - d - 1, d, d, 90, 90);
-            path.CloseFigure();
-            return new Region(path);
+            _web.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(
+                new { progress = text, cancellable }));
+        }
+
+        void HideProgress()
+        {
+            ShowProgress("", false);
         }
 
         void NotifyState()
@@ -515,13 +438,49 @@ namespace AttributeMakerApp.UI
                 uri.Host == "app.local" && uri.AbsolutePath == "/index.html";
         }
 
+        AttributeModel ImportDrawingModel(string title)
+        {
+            string error;
+            var info = _engine.PickModelFromCad(out error);
+            if (info == null) throw new InvalidOperationException(error ?? "بلاکی انتخاب نشد.");
+            string directory = Path.Combine(Path.GetTempPath(), "am_models_pending", Guid.NewGuid().ToString("N"));
+            string safe = info.Name;
+            foreach (char c in Path.GetInvalidFileNameChars()) safe = safe.Replace(c, '_');
+            string file = Path.Combine(directory, safe + ".dwg");
+            try
+            {
+                Directory.CreateDirectory(directory);
+                if (!_engine.ExportModelBlock(info.Name, file, out error))
+                    throw new IOException(error ?? "ساخت فایل بلاک انجام نشد.");
+                var model = AttributeLibrary.AddModel(file, string.IsNullOrWhiteSpace(title) ? info.Name : title,
+                                                      info.Tags, info.PreviewFile);
+                _engine.Settings.AttributeBlock = model.Id;
+                _engine.Settings.Save();
+                _engine.ReloadSettings();
+                return model;
+            }
+            finally
+            {
+                try { File.Delete(file); Directory.Delete(directory); } catch (IOException) { }
+                if (!string.IsNullOrEmpty(info.PreviewFile)) try { File.Delete(info.PreviewFile); } catch (IOException) { }
+            }
+        }
+
         void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             if (!IsLocalView(e.Source)) return;
+            // Leave the WebView callback before the CAD wait loop so Cancel can be delivered.
+            string json = e.WebMessageAsJson;
+            BeginInvoke(new Action(() => HandleMessage(json)));
+        }
+
+        void HandleMessage(string requestJson)
+        {
+            if (IsDisposed || Disposing) return;
             object id = "";
             try
             {
-                var msg = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(e.WebMessageAsJson);
+                var msg = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(requestJson);
                 if (msg == null) return;
 
                 // شناسه را با نوع اصلی‌اش نگه می‌داریم تا در پاسخ هم عدد بماند
@@ -529,7 +488,7 @@ namespace AttributeMakerApp.UI
                 string type = Convert.ToString(msg.ContainsKey("type") ? msg["type"] : "");
                 object payload = msg.ContainsKey("payload") ? msg["payload"] : null;
 
-                if (_engine.Picking && type != "cancel")
+                if ((_engine.Picking || _busy || _addingModel) && type != "cancel")
                     throw new InvalidOperationException("انتخاب در حال اجراست.");
                 if (type != "cancel") _engine.ResetCancellation();
                 object data = null;
@@ -603,10 +562,21 @@ namespace AttributeMakerApp.UI
                             }
                             else action = Convert.ToString(payload);
 
+                            bool labels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
+                            _drawingAction = labels;
                             _busy = true;
-                            try { message = _engine.RunWebAction(action, arg); }
-                            finally { _busy = false; }
-                            if ((action == "create" || action == "labels" || action == "labelsone" || action == "stirrups") && _engine.CreatedCount == 0)
+                            try
+                            {
+                                if (labels) ShowProgress("در حال آماده‌سازی…", true);
+                                message = _engine.RunWebAction(action, arg);
+                            }
+                            finally
+                            {
+                                HideProgress();
+                                _busy = false;
+                                _drawingAction = false;
+                            }
+                            if (labels && _engine.CreatedCount == 0)
                                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "برچسبی ثبت نشد." : message);
                             data = new { message = message, created = _engine.CreatedCount };
                             break;
@@ -699,26 +669,6 @@ namespace AttributeMakerApp.UI
                             break;
                         }
 
-                    case "pickimage":
-                        {
-                            using (var ofd = new OpenFileDialog
-                            {
-                                Filter = "تصویر|*.jpg;*.jpeg;*.png;*.bmp;*.webp|همهٔ فایل‌ها|*.*",
-                                Title = "انتخاب عکس پس‌زمینهٔ برنامه"
-                            })
-                            {
-                                if (ofd.ShowDialog(this) != DialogResult.OK) { data = new { file = "" }; break; }
-
-                                string name = _engine.SetBackgroundImage(ofd.FileName);
-                                if (string.IsNullOrEmpty(name)) throw new Exception("عکس ذخیره نشد.");
-
-                                RestoreFocus();
-                                data = new { file = name };
-                                message = "عکس پس‌زمینه تنظیم شد";
-                            }
-                            break;
-                        }
-
                     case "models":
                         {
                             data = new
@@ -731,72 +681,19 @@ namespace AttributeMakerApp.UI
 
                     case "modelpick":
                         {
-                            ClearPendingModel();
-                            string err;
-                            var info = _engine.PickModelFromCad(out err);
-                            RestoreFocus();
-                            if (info == null) throw new Exception(err ?? "بلاکی انتخاب نشد.");
-
-                            string dir = Path.Combine(Path.GetTempPath(), "am_models_pending", Guid.NewGuid().ToString("N"));
-                            Directory.CreateDirectory(dir);
-
-                            // نام فایل باید نام بلاک باشد، ولی نویسه‌های غیرمجاز مسیر پاک می‌شوند
-                            string safe = info.Name;
-                            foreach (char c in Path.GetInvalidFileNameChars()) safe = safe.Replace(c, '_');
-                            string file = Path.Combine(dir, safe + ".dwg");
-
-                            string exportErr;
-                            if (!_engine.ExportModelBlock(info.Name, file, out exportErr))
-                            {
-                                if (!string.IsNullOrEmpty(info.PreviewFile)) try { File.Delete(info.PreviewFile); } catch { }
-                                throw new Exception(exportErr ?? "ساخت فایل بلاک انجام نشد.");
-                            }
-
-                            _pendingModel = new PendingModel { Info = info, File = file };
-                            data = new
-                            {
-                                name = info.Name,
-                                tags = info.Tags,
-                                count = info.Tags.Count,
-                                width = Math.Round(info.MaxX - info.MinX, 3),
-                                height = Math.Round(info.MaxY - info.MinY, 3),
-                                preview = string.IsNullOrEmpty(info.PreviewFile) ? "" : Convert.ToBase64String(File.ReadAllBytes(info.PreviewFile))
-                            };
-                            message = "بلاک «" + info.Name + "» خوانده شد";
-                            break;
-                        }
-
-                    case "modelcommit":
-                        {
-                            if (_pendingModel == null)
-                                throw new Exception("اول یک بلاک از اتوکد انتخاب کن.");
-
-                            string title = "";
+                            _addingModel = true;
                             try
                             {
-                                var dict = payload as Dictionary<string, object>;
-                                if (dict != null && dict.ContainsKey("title"))
-                                    title = Convert.ToString(dict["title"]);
+                                var m = ImportDrawingModel(Convert.ToString(payload));
+                                message = "مدل «" + m.Title + "» اضافه شد";
+                                data = new { models = AttributeLibrary.Load(), active = m.Id, message };
                             }
-                            catch { }
-
-                            var m = AttributeLibrary.AddModel(_pendingModel.File, title, _pendingModel.Info.Tags, _pendingModel.Info.PreviewFile);
-                            ClearPendingModel();
-
-                            if (AttributeLibrary.Find(m.Id) == null || string.IsNullOrEmpty(AttributeLibrary.TemplateFor(m.Id)))
-                                throw new InvalidOperationException("مدل در فهرست ثبت نشد.");
-                            // مدل تازه بلافاصله فعال می‌شود
-                            _engine.Settings.AttributeBlock = m.Id;
-                            _engine.Settings.Save();
-                            _engine.ReloadSettings();
-
-                            data = new
+                            finally
                             {
-                                models = AttributeLibrary.Load(),
-                                active = m.Id,
-                                message = "مدل «" + m.Title + "» اضافه شد"
-                            };
-                            message = "مدل «" + m.Title + "» اضافه شد";
+                                _addingModel = false;
+                                HideProgress();
+                                RestoreFocus();
+                            }
                             break;
                         }
 

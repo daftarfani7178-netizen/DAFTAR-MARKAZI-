@@ -408,7 +408,7 @@ namespace AttributeMakerApp.UI
         {
             try
             {
-                if (!_acad.Picking) return;
+                if (!_acad.Picking && !_creatingLabels) return;
                 _acad.CancelRequested = true;
                 Log.Write("cancel requested from UI");
             }
@@ -487,6 +487,7 @@ namespace AttributeMakerApp.UI
 
         /* ---------- ساخت اتریبیوت از خط و پلی‌لاین ---------- */
 
+        bool _creatingLabels;
         public int CreatedCount { get; private set; }
         public bool Picking { get { return _acad.Picking; } }
         public bool SelectionCancelled { get { return _acad.CancelRequested; } }
@@ -559,20 +560,7 @@ namespace AttributeMakerApp.UI
 
             double h = _settings.Label.AutoSize ? 2.5 : _settings.Label.DrawingHeight(_settings.LongBar.Unit);
 
-            // همهٔ متن‌های نقشه به‌عنوان مانع، تا برچسب روی هیچ متنی نیفتد
-            List<double[]> obstacles = null;
-            try
-            {
-                var texts = _acad.AllTexts();
-                obstacles = new List<double[]>(texts.Count + 32);
-                foreach (var t in texts)
-                {
-                    t.EnsureBox();
-                    obstacles.Add(new[] { t.MinX, t.MinY, t.MaxX, t.MaxY });
-                }
-                foreach (var b in _acad.AllBlockBoxes()) obstacles.Add(b);
-            }
-            catch { }
+            var obstacles = _acad.ObstacleBoxes(true);
 
             Func<string, string, string> val = (k, def) =>
             {
@@ -591,7 +579,7 @@ namespace AttributeMakerApp.UI
                 {
                     Position = val("PO", "//"),
                     Diameter = val("DES1", ""),
-                    Length = "L=" + len.ToString("0"),
+                    Length = _settings.LongBar.GeometryLength(len),
                     Shape = val("DES3", ""),
                     Count = val("N1", val("N", "1")),
                     Partial = val("PN", "1"),
@@ -675,6 +663,8 @@ namespace AttributeMakerApp.UI
                 // هر دستوری که به اتوکد نیاز دارد، خودش وصل می‌شود
                 if (!_acad.Connected) TryConnect(true);
 
+                _creatingLabels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
+                if (_creatingLabels) _acad.FocusAcad();
                 switch ((action ?? "").ToLowerInvariant())
                 {
                     case "labels":
@@ -685,7 +675,7 @@ namespace AttributeMakerApp.UI
                     case "create": MakeLabels(false); break;
                     case "oneend": LabelsToOneEnd(); break;
                     case "twoend": LabelsToTwoEnd(); break;
-                    case "labelsone": MakeLabelsOneEnd(); break;
+                    case "labelsone": MakeLabelsOneEnd(arg); break;
                     case "delete": Delete(); break;
                     case "plrebar": PlToRebar(); break;
                     case "plstirrup": PlToStirrup(); break;
@@ -704,9 +694,10 @@ namespace AttributeMakerApp.UI
                 LastMessage = "خطا: " + ex.Message;
                 Log.Write("web action " + action + ": " + ex);
             }
+            _creatingLabels = false;
             if (_acad.CancelRequested)
             {
-                LastMessage = "لغو شد";
+                LastMessage = CreatedCount > 0 ? "عملیات متوقف شد. تعداد ثبت‌شده: " + CreatedCount : "لغو شد";
                 _acad.CancelRequested = false;
             }
 
@@ -718,43 +709,6 @@ namespace AttributeMakerApp.UI
         {
             _settings = AmSettings.Load();
             RefreshStats();
-        }
-
-        /// <summary>
-        /// عکس پس‌زمینهٔ انتخابی را داخل پوشهٔ وب برنامه کپی می‌کند و نامش را برمی‌گرداند.
-        /// عکس قبلی پاک می‌شود تا پوشه بزرگ نشود.
-        /// </summary>
-        public string SetBackgroundImage(string source)
-        {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(source) || !File.Exists(source)) return null;
-
-                string root = ProfilePaths.DirectoryFor(Environment.SpecialFolder.LocalApplicationData, "web");
-                Directory.CreateDirectory(root);
-
-                foreach (var f in Directory.GetFiles(root, "bg_*"))
-                {
-                    try { File.Delete(f); } catch { }
-                }
-
-                string ext = Path.GetExtension(source).ToLowerInvariant();
-                if (ext == ".jpeg") ext = ".jpg";
-                if (ext.Length < 2) ext = ".jpg";
-
-                string name = "bg_" + DateTime.Now.Ticks + ext;
-                File.Copy(source, Path.Combine(root, name), true);
-
-                _settings.BackgroundImage = name;
-                _settings.Save();
-                Log.Write("background image: " + name);
-                return name;
-            }
-            catch (Exception ex)
-            {
-                Log.Write("SetBackgroundImage: " + ex.Message);
-                return null;
-            }
         }
 
         /* ---------- لایهٔ بخش‌ها ---------- */
@@ -843,15 +797,10 @@ namespace AttributeMakerApp.UI
         string _forcedShape;
 
         /// <summary>همان ساخت میلگرد طولی، ولی کد شکلِ یک سر خم نوشته می‌شود.</summary>
-        void MakeLabelsOneEnd()
+        void MakeLabelsOneEnd(string code)
         {
-            string old = _settings.LongBar.BentMode;
-            try
-            {
-                _settings.LongBar.BentMode = "one";
-                MakeLabelsCore();
-            }
-            finally { _settings.LongBar.BentMode = old; }
+            if (string.IsNullOrWhiteSpace(code)) code = _settings.Shapes.OneEnd;
+            MakeLabelsForced(string.IsNullOrWhiteSpace(code) ? "TL" : code);
         }
 
         /// <summary>متن‌های ورودی: یا انتخاب کاربر، یا کل نقشه (بسته به تنظیمات).</summary>
@@ -880,6 +829,7 @@ namespace AttributeMakerApp.UI
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Longitudinal,
                                           _settings.Label.AutoSize, 0, null,
                                           null, out st);
+            if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
             if (_forcedShape != null)
@@ -888,15 +838,16 @@ namespace AttributeMakerApp.UI
             int made = 0, failed = 0;
             foreach (var p in plans)
             {
+                if (_acad.StopLabelCreation()) break;
                 if (CreateLabelSmart(p.Data)) made++;
                 else failed++;
             }
 
             CreatedCount = made;
             Log.Write("labels: made=" + made + " failed=" + failed + " callouts=" + st.Callouts +
-                      " noL=" + st.NoLength + " noSec=" + st.NoSection + " excludedStirrup=" + st.ExcludedStirrup + " ambiguousN=" + st.AmbiguousCount);
-            string msg = string.Format("{0} برچسب ساخته شد؛ {1} بدون طول، {2} خاموت خارج از حالت طولی، {3} تعداد مبهم، {4} خطای درج.",
-                                       made, st.NoLength, st.ExcludedStirrup, st.AmbiguousCount, failed);
+                      " noL=" + st.NoLength + " noSec=" + st.NoSection + " excludedStirrup=" + st.ExcludedStirrup);
+            string msg = string.Format("{0} برچسب ساخته شد؛ {1} بدون طول، {2} خاموت خارج از حالت طولی، {3} خطای درج.",
+                                       made, st.NoLength, st.ExcludedStirrup, failed);
             Info(made > 0 ? msg : failed > 0 ? "درج برچسب انجام نشد. " + _acad.LastError :
                 "متن انتخاب‌شده مشخصات کافی برای ساخت برچسب ندارد.");
         }
@@ -1130,11 +1081,13 @@ namespace AttributeMakerApp.UI
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Stirrup,
                                           _settings.Label.AutoSize, 0, code,
                                           null, out st);
+            if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
             int made = 0, failed = 0;
             foreach (var p in plans)
             {
+                if (_acad.StopLabelCreation()) break;
                 if (CreateLabelSmart(p.Data, "cross")) made++;
                 else failed++;
             }
@@ -1147,15 +1100,15 @@ namespace AttributeMakerApp.UI
                 return;
             }
             Log.Write("stirrups: made=" + made + " failed=" + failed + " noSec=" + st.NoSection);
-            Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع/طول، {2} طولی خارج از حالت عرضی، {3} تعداد مبهم، {4} خطای درج.",
-                               made, st.NoSection, st.ExcludedLongitudinal, st.AmbiguousCount, failed));
+            Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع/طول، {2} طولی خارج از حالت عرضی، {3} خطای درج.",
+                               made, st.NoSection, st.ExcludedLongitudinal, failed));
         }
 
         void PlToRebar()
         {
             if (!RequireAcad()) return;
             SelectInAcad();
-            var handles = _acad.PickHandles("LWPOLYLINE,POLYLINE", "AcDbPolyline,AcDb2dPolyline");
+            var handles = _acad.PickHandles("LWPOLYLINE,POLYLINE", "AcDbPolyline,AcDb2dPolyline", true);
             if (handles.Count == 0) { Info("پلی‌لاینی انتخاب نشد."); return; }
 
             int made = 0, pieces = 0;
@@ -1212,7 +1165,7 @@ namespace AttributeMakerApp.UI
         {
             if (!RequireAcad()) return;
             SelectInAcad();
-            var handles = _acad.PickHandles("LWPOLYLINE,POLYLINE", "AcDbPolyline,AcDb2dPolyline");
+            var handles = _acad.PickHandles("LWPOLYLINE,POLYLINE", "AcDbPolyline,AcDb2dPolyline", true);
             if (handles.Count == 0) { Info("پلی‌لاینی انتخاب نشد."); return; }
 
             int made = 0;
@@ -1230,7 +1183,7 @@ namespace AttributeMakerApp.UI
                 double hook = _settings.HookTotalCm(_settings.StirrupBends, (int)_settings.Pl.Diameter);
                 double total = cm + 2 * hook;
 
-                if (_acad.CreateLabel(new LabelData
+                if (CreateLabelSmart(new LabelData
                 {
                     Position = "//",
                     Diameter = _settings.Pl.Symbol + _settings.Pl.Diameter.ToString("0"),
@@ -1240,7 +1193,7 @@ namespace AttributeMakerApp.UI
                     InsertPoint = new Vec3(pl.Mid.X, pl.Mid.Y + Math.Max(pl.Length * 0.03, 10), 0),
                     TextHeight = 2.5,
                     Layer = pl.Layer
-                })) made++;
+                }, "cross")) made++;
             }
 
             Log.Write("pl2stirrup: made=" + made);
@@ -1303,18 +1256,9 @@ namespace AttributeMakerApp.UI
             {
                 if (!_acad.IsAppLabel(h)) continue;
                 var data = _acad.ReadLabelByHandle(h);
-                if (data == null || !System.Text.RegularExpressions.Regex.IsMatch(data[1] ?? "", @"^\s*L\s*=", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
-                double cm = Listofer.ParseLengthCm(data[1], _settings.LongBar.LengthUnit);
-                if (cm <= 0) continue;
-                foreach (var r in _settings.RoundRules)
-                {
-                    if (cm / 100.0 >= r.FromM - 1e-6 && cm / 100.0 < r.ToM + 1e-6)
-                    {
-                        string next = "L=" + (r.ConsiderM * 100).ToString("0.##", CultureInfo.InvariantCulture) + "cm";
-                        if (next != data[1]) plan.Add(Tuple.Create(h,data[1],next));
-                        break;
-                    }
-                }
+                if (data == null) continue;
+                string next = _settings.RoundedLength(data[1]);
+                if (next != data[1]) plan.Add(Tuple.Create(h, data[1], next));
             }
             if (plan.Count == 0) { Info("برچسب معتبر قابل رند یافت نشد."); return; }
             if (MessageBox.Show("تعداد برچسب منتخب قابل رند: " + plan.Count + "\nنمونه: " + plan[0].Item2 + " → " + plan[0].Item3 + "\nفقط همین برچسب‌ها تغییر کنند؟", "تأیید رند", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
