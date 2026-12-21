@@ -29,7 +29,7 @@ namespace AttributeMakerApp.Core
         /// <summary>مدل‌های همراه برنامه در exe جاسازی شده‌اند و پاک‌شدنشان فایل را از بین نمی‌برد.</summary>
         public bool BuiltIn { get; set; }
 
-        /// <summary>نام تصویر پیش‌نمایش برای مدل‌های داخلی؛ برای مدل‌های کاربر خالی است.</summary>
+        /// <summary>نام تصویر پیش‌نمایش؛ تصاویر کاربر در پوشه پیش‌نمایش مدل نگهداری می‌شوند.</summary>
         public string Preview { get; set; }
 
         public List<AttrTag> Tags { get; set; }
@@ -61,15 +61,22 @@ namespace AttributeMakerApp.Core
         {
             get
             {
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "AttributeMaker", "models");
+                string dir = ProfilePaths.DirectoryFor(Environment.SpecialFolder.LocalApplicationData, "models");
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 return dir;
             }
         }
 
         public static string IndexPath { get { return Path.Combine(Root, "models.json"); } }
+        public static string PreviewRoot
+        {
+            get
+            {
+                string dir = Path.Combine(Root, "previews");
+                Directory.CreateDirectory(dir);
+                return dir;
+            }
+        }
 
         public static string FullPath(AttributeModel m)
         {
@@ -291,17 +298,21 @@ namespace AttributeMakerApp.Core
             return list;
         }
 
-        public static void Save(List<AttributeModel> list)
+        public static void Save(List<AttributeModel> list, bool strict = false)
         {
+            string temp = Path.Combine(Root, ".models-" + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
                 var idx = new Index { Version = 1, Models = list ?? new List<AttributeModel>() };
                 string json = new JavaScriptSerializer().Serialize(idx);
-                File.WriteAllText(IndexPath, json, Encoding.UTF8);
+                File.WriteAllText(temp, json, Encoding.UTF8);
+                if (File.Exists(IndexPath)) File.Replace(temp, IndexPath, null);
+                else File.Move(temp, IndexPath);
                 _cache = idx.Models;
                 _cacheStamp = File.GetLastWriteTimeUtc(IndexPath);
             }
-            catch (Exception ex) { Log.Write("models save: " + ex.Message); }
+            catch (Exception ex) { Log.Write("models save: " + ex.Message); if (strict) throw; }
+            finally { try { if (File.Exists(temp)) File.Delete(temp); } catch { } }
         }
 
         /* ---------- عملیات ---------- */
@@ -336,7 +347,7 @@ namespace AttributeMakerApp.Core
         /// یک مدل تازه از فایل DWG می‌سازد (فایل معمولاً خروجی WBLOCK از اتوکد است).
         /// نام فایل عیناً نام بلاک می‌شود، چون درج DWG در اتوکد بلاک را به نام فایل می‌سازد.
         /// </summary>
-        public static AttributeModel AddModel(string sourceDwg, string title, List<AttrTag> tags)
+        public static AttributeModel AddModel(string sourceDwg, string title, List<AttrTag> tags, string previewFile = null)
         {
             lock (Sync)
             {
@@ -347,26 +358,43 @@ namespace AttributeMakerApp.Core
                 string baseId = CleanId(Path.GetFileNameWithoutExtension(sourceDwg));
                 string id = baseId;
                 int n = 2;
-                while (list.Exists(m => Same(m.Id, id))) id = baseId + n++;
+                while (list.Exists(m => Same(m.Id, id)) || File.Exists(Path.Combine(Root, id + ".dwg"))) id = baseId + n++;
 
                 string dest = Path.Combine(Root, id + ".dwg");
-                File.Copy(sourceDwg, dest, true);
-
-                var model = new AttributeModel
+                string preview = "";
+                AttributeModel model = null;
+                bool copied = false;
+                try
                 {
-                    Id = id,
-                    Title = string.IsNullOrWhiteSpace(title) ? id : title.Trim(),
-                    File = id + ".dwg",
-                    BuiltIn = false,
-                    Preview = "",
-                    Tags = tags ?? new List<AttrTag>(),
-                    AddedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
-                };
-
-                list.Add(model);
-                Save(list);
-                Log.Write("attribute model added: " + id + " (" + dest + ")");
-                return model;
+                    File.Copy(sourceDwg, dest);
+                    copied = true;
+                    if (!string.IsNullOrEmpty(previewFile) && File.Exists(previewFile))
+                    {
+                        preview = Guid.NewGuid().ToString("N") + ".png";
+                        File.Copy(previewFile, Path.Combine(PreviewRoot, preview));
+                    }
+                    model = new AttributeModel
+                    {
+                        Id = id,
+                        Title = string.IsNullOrWhiteSpace(title) ? id : title.Trim(),
+                        File = id + ".dwg",
+                        BuiltIn = false,
+                        Preview = preview,
+                        Tags = tags ?? new List<AttrTag>(),
+                        AddedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
+                    };
+                    list.Add(model);
+                    Save(list, true);
+                    Log.Write("attribute model added: " + id + " (" + dest + ")");
+                    return model;
+                }
+                catch
+                {
+                    if (model != null) list.Remove(model);
+                    if (copied) try { File.Delete(dest); } catch { }
+                    if (preview != "") try { File.Delete(Path.Combine(PreviewRoot, preview)); } catch { }
+                    throw;
+                }
             }
         }
 
@@ -383,6 +411,8 @@ namespace AttributeMakerApp.Core
                 {
                     try { File.Delete(FullPath(m)); }
                     catch { /* اگر اتوکد فایل را گرفته باشد، SweepOrphans بعداً پاکش می‌کند */ }
+                    if (!string.IsNullOrEmpty(m.Preview) && System.Text.RegularExpressions.Regex.IsMatch(m.Preview, @"^[a-f0-9]{32}\.png$"))
+                        try { File.Delete(Path.Combine(PreviewRoot, m.Preview)); } catch { }
                 }
                 Save(list);
                 SweepOrphans(list);

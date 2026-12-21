@@ -47,6 +47,10 @@ namespace AttributeMakerApp
             string officeTheme = args != null && args.Length == 2 && args[0] == "--office-theme" &&
                 (args[1] == "light" || args[1] == "dark") ? args[1] : null;
             var shell = NewShell(officeTheme);
+            string hostFile = Environment.GetEnvironmentVariable("DM_NATIVE_HWND_FILE");
+            if (!string.IsNullOrWhiteSpace(hostFile))
+                shell.Shown += (sender, e) => File.WriteAllText(hostFile,
+                    shell.Handle.ToInt64() + "|" + System.Diagnostics.Process.GetCurrentProcess().Id);
             Application.Run(shell);
 
             // اگر WebView2 در دسترس نبود، رابط کلاسیک اجرا می‌شود
@@ -64,7 +68,7 @@ namespace AttributeMakerApp
         [MethodImpl(MethodImplOptions.NoInlining)]
         static UI.WebShellForm NewShell(string officeTheme)
         {
-            return new UI.WebShellForm(officeTheme);
+            return new UI.WebShellForm(officeTheme, !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DM_NATIVE_HWND_FILE")));
         }
     }
 

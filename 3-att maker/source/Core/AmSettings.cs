@@ -342,7 +342,7 @@ namespace AttributeMakerApp.Core
         {
             get
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AttributeMaker");
+                var dir = ProfilePaths.DirectoryFor(Environment.SpecialFolder.ApplicationData);
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 return dir;
             }

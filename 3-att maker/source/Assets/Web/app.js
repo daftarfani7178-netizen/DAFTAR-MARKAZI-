@@ -996,7 +996,10 @@
   function modelCard(m, current) {
     const active = (m.Id || "") === current;
     const tags = m.Tags || [];
-    const preview = m.Preview ? `<img src="assets/${esc(m.Preview)}" alt="">` : modelPreviewSvg(tags);
+    const source = m.BuiltIn && m.Preview ? "assets/" + encodeURIComponent(m.Preview) :
+      /^[a-f0-9]{32}\.png$/.test(m.Preview || "") ? "https://model-previews.local/" + m.Preview : "";
+    const preview = source ? `<img src="${esc(source)}" alt="پیش‌نمایش بلوک" style="${m.BuiltIn ? "" : "background:white;object-fit:contain"}">` :
+      modelPreviewSvg(tags);
     const chips = tags.slice(0, 5).map((t) => `<span class="tag-chip">${esc(t.Tag)}</span>`).join("") +
       (tags.length > 5 ? `<span class="tag-chip more">+${tags.length - 5}</span>` : "");
 
@@ -1456,6 +1459,7 @@
           <div class="pick-icon">${icon("grid")}</div>
           <b id="amPickTitle">هنوز بلاکی انتخاب نشده</b>
           <span id="amPickSub">دکمه را بزن، بعد در اتوکد یک بلاک دارای اتریبیوت انتخاب کن.</span>
+          <div id="amPreview" class="model-preview" hidden></div>
           <button class="btn accent" type="button" id="amPickBtn">انتخاب بلاک از اتوکد</button>
         </div>
         <label class="modal-field">
@@ -1479,6 +1483,10 @@
     q("#amPickBtn").addEventListener("click", async () => {
       const btn = q("#amPickBtn");
       btn.disabled = true;
+      picked = null;
+      q("#amCommit").disabled = true;
+      q("#amPreview").hidden = true;
+      q("#amPreview").replaceChildren();
       btn.textContent = "در اتوکد بلاک را انتخاب کن…";
       q("#amPickTitle").textContent = "در حال انتظار برای انتخاب در اتوکد";
       q("#amPickSub").textContent = "پنجرهٔ اتوکد فعال می‌شود؛ یک بلاک دارای اتریبیوت انتخاب کن.";
@@ -1492,6 +1500,16 @@
         picked = r;
         q("#amPickTitle").textContent = `بلاک «${r.name}» خوانده شد`;
         q("#amPickSub").textContent = `${r.count} اتریبیوت — آمادهٔ ذخیره در برنامه`;
+        if (r.preview && /^[A-Za-z0-9+/]+={0,2}$/.test(r.preview)) {
+          const img = document.createElement("img");
+          img.src = "data:image/png;base64," + r.preview;
+          img.alt = "پیش‌نمایش بلوک انتخاب‌شده";
+          img.style.background = "white";
+          q("#amPreview").appendChild(img);
+          q("#amPreview").hidden = false;
+        } else {
+          q("#amPickSub").textContent += " · تصویر واقعی در دسترس نیست.";
+        }
         q("#amTags").innerHTML = (r.tags || []).map((t) => `<span class="tag-chip">${esc(t.Tag)}</span>`).join("");
 
         const input = q("#amTitle");

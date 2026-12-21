@@ -93,7 +93,8 @@ export const TAKEOFF_CATEGORIES=Object.freeze([
 ].map(Object.freeze));
 export const TAKEOFF_LIBRARY_CATEGORIES=Object.freeze(TAKEOFF_CATEGORIES.map(m=>Object.freeze({...m,id:m.id.replace('takeoff-','takeoff-library-'),label:'کتابخانه '+m.label,icon:'folder',kind:'library-category'})));
 export const isTakeoff=id=>id===TAKEOFF_GROUP.id||id===TAKEOFF_LIBRARY.id||[...TAKEOFF_SECTIONS,...TAKEOFF_CATEGORIES,...TAKEOFF_LIBRARY_CATEGORIES].some(m=>m.id===id);
-export const SEARCH_MODULES=Object.freeze([...MODULES,TAKEOFF_GROUP,TAKEOFF_LIBRARY,...TAKEOFF_CATEGORIES,...TAKEOFF_LIBRARY_CATEGORIES]);
+export const TOOLS_GROUP=Object.freeze({id:"tools",group:"tools",label:"ابزار",description:"ATT Maker و کوپلر",icon:"pen",phase:5,kind:"group"});
+export const SEARCH_MODULES=Object.freeze([...MODULES,TOOLS_GROUP,TAKEOFF_GROUP,TAKEOFF_LIBRARY,...TAKEOFF_CATEGORIES,...TAKEOFF_LIBRARY_CATEGORIES]);
 export const ROUTES=Object.freeze(['dashboard',...SEARCH_MODULES.map(m=>m.id),'design-system','settings']);
 export const findModule=id=>SEARCH_MODULES.find(m=>m.id===id);
 
@@ -102,4 +103,4 @@ export const CHECKLIST_SECTIONS=Object.freeze([
  Object.freeze({id:'checklists-asbuilt-shop',label:'دفتر فنی · ازبیلت و شاپ'})
 ]);
 export const isChecklist=id=>CHECKLIST_SECTIONS.some(m=>m.id===id);
-export const TOP_LEVEL_MODULES=Object.freeze(MODULES.flatMap(m=>m.id==='rebar'?[TAKEOFF_GROUP]:m.group==='takeoff'||m.id==='checklists-asbuilt-shop'?[]:[m]));
+export const TOP_LEVEL_MODULES=Object.freeze(MODULES.flatMap(m=>m.id==='attribute-maker'?[TOOLS_GROUP]:m.id==='coupler'?[]:m.id==='rebar'?[TAKEOFF_GROUP]:m.group==='takeoff'||m.id==='checklists-asbuilt-shop'?[]:[m]));

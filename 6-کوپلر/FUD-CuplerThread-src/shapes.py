@@ -28,6 +28,10 @@ def app_dir():
 
 def data_dir():
     """Next to the exe (portable); falls back to %APPDATA% if not writable."""
+    profile = os.environ.get('DM_COUPLER_PROFILE')
+    if profile:
+        os.makedirs(profile, exist_ok=True)
+        return os.path.abspath(profile)
     d = app_dir()
     try:
         probe = os.path.join(d, '.fud_probe')

@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,session}=require('electron');
+const {app,BrowserWindow,ipcMain,session,screen}=require('electron');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {createPilots}=require('./pilots.cjs');
@@ -33,6 +33,12 @@ else{
   ipcMain.handle('panel:total-clipboard',async(e,op,value)=>{if(!trusted(e)||!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-batch')"))throw Error('Grid not active');const {clipboard}=require('electron');if(op==='read'){const s=clipboard.readText();if(s.length>1000000)throw Error('Clipboard limit');return s}if(op==='write'&&typeof value==='string'&&value.length<=1000000){clipboard.writeText(value);return true}throw Error('Invalid clipboard operation')});
   ipcMain.handle('panel:total-grid',async(e,request)=>{if(!trusted(e))throw Error('Untrusted IPC sender');if(!await win.webContents.executeJavaScript("!!document.querySelector('.total-takeoff:not([hidden]) .total-batch')"))throw Error('Grid not active');return require('./total-grid.cjs').totalGrid(request)});
   let totalCadRequestEpoch=0;
+  const nativeCad=require('./native-cad-tools.cjs').createNativeCadTools({win,profileRoot:path.join(app.getPath('userData'),'pilot-data'),scaleFactor:()=>screen.getDisplayMatching(win.getBounds()).scaleFactor});
+  ipcMain.handle('panel:open-native-cad',async(e,id,theme)=>{
+   if(!trusted(e)||!['attribute-maker','coupler'].includes(id))throw Error('Invalid native tool');
+   if(!await win.webContents.executeJavaScript(`!!document.querySelector('[data-native-cad="${id}"]:not([hidden])')`))return {status:'failed'};
+   return nativeCad.open(id,theme);
+  });
   ipcMain.handle('panel:total-cad',async(e,request)=>{
    if(!trusted(e))throw Error('Untrusted IPC sender');
    if(request?.op==='cancel'){totalCadRequestEpoch++;return pilots.totalCadCancel()}
@@ -56,11 +62,12 @@ else{
    try{
     if(!await pilots.contractLeave()||!await pilots.warehouseLeave())throw Error('UNSAVED');
     if(op==='backup')return pilots.archive.backup();
+    if(!await nativeCad.closeAll())throw Error('UNSAVED');
     pilots.archive.restore(name);
     closing=true;app.relaunch();win.close();return true;
    }finally{closePending=false}
   });
-  win.on('close',e=>{if(closing){pilots?.dispose();return}e.preventDefault();if(closePending)return;closePending=true;Promise.resolve(pilots?.contractLeave()??true).then(ok=>ok&&(pilots?.warehouseLeave()??true)).then(ok=>{if(ok&&win&&!win.isDestroyed()){closing=true;win.close()}}).catch(()=>{}).finally(()=>{closePending=false})});
+  win.on('close',e=>{if(closing){nativeCad.dispose();pilots?.dispose();return}e.preventDefault();if(closePending)return;closePending=true;Promise.resolve(pilots?.contractLeave()??true).then(ok=>ok&&(pilots?.warehouseLeave()??true)).then(ok=>ok&&nativeCad.closeAll()).then(ok=>{if(ok&&win&&!win.isDestroyed()){closing=true;win.close()}}).catch(()=>{}).finally(()=>{closePending=false})});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   for(const name of ['will-navigate','will-redirect','will-attach-webview'])win.webContents.on(name,e=>e.preventDefault());
   ipcMain.handle('panel:info',e=>{if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==allowedURL)throw Error('Untrusted IPC sender');return {version:app.getVersion(),platform:process.platform,phase:3};});

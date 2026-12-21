@@ -28,6 +28,7 @@ import acad
 import engine
 import exporter
 import shapes
+from office_theme import office_style
 
 ACCENT = '#38bdf8'
 VIOLET = '#a78bfa'
@@ -1150,8 +1151,9 @@ class ReadDialog(QDialog):
 # --------------------------------------------------------------------------- #
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, office_theme=None):
         super().__init__()
+        self.office_theme = office_theme
         self.setWindowTitle('FUD Cupler Thread')
         self.resize(1240, 940)
         self.setMinimumSize(1060, 700)
@@ -1217,8 +1219,8 @@ class MainWindow(QMainWindow):
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        scroll.setStyleSheet('QScrollArea { border: none; background: #070b12; }'
-                             'QScrollArea > QWidget > QWidget { background: #070b12; }')
+        scroll.setStyleSheet(office_style('QScrollArea { border: none; background: #070b12; }'
+                             'QScrollArea > QWidget > QWidget { background: #070b12; }', self.office_theme))
         scroll.setWidget(page)
         outer.addWidget(scroll, 1)
 

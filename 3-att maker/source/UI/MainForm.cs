@@ -395,6 +395,8 @@ namespace AttributeMakerApp.UI
 
         /// <summary>پل ارتباطی UI وب با همان موتور قبلی؛ هیچ منطق تکراری ساخته نمیشود.</summary>
         /// <summary>شروع/پایان انتظار انتخاب در اتوکد.</summary>
+        internal void FocusDrawing() { _acad.FocusAcad(); }
+
         public event Action<bool> PickStateChanged
         {
             add { _acad.PickStateChanged += value; }
@@ -710,9 +712,7 @@ namespace AttributeMakerApp.UI
             {
                 if (string.IsNullOrWhiteSpace(source) || !File.Exists(source)) return null;
 
-                string root = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "AttributeMaker", "web");
+                string root = ProfilePaths.DirectoryFor(Environment.SpecialFolder.LocalApplicationData, "web");
                 Directory.CreateDirectory(root);
 
                 foreach (var f in Directory.GetFiles(root, "bg_*"))

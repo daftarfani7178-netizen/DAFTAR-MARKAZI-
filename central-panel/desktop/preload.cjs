@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
  totalClipboard:(op,value)=>ipcRenderer.invoke('panel:total-clipboard',op,value),
  totalGrid:request=>ipcRenderer.invoke('panel:total-grid',request),
  totalCad:request=>ipcRenderer.invoke('panel:total-cad',request),
+ openNativeCad:(id,theme)=>ipcRenderer.invoke('panel:open-native-cad',id,theme),
  totalExport:rows=>ipcRenderer.invoke('panel:total-export',rows),
  totalPdf:()=>ipcRenderer.invoke('panel:total-pdf'),
  fonts:(operation,value)=>ipcRenderer.invoke('panel:fonts',operation,value),

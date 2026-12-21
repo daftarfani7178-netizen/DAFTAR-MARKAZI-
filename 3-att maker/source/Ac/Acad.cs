@@ -1449,6 +1449,7 @@ namespace AttributeMakerApp.Ac
             public string Handle;
             public double MinX, MinY, MaxX, MaxY;
             public List<AttrTag> Tags = new List<AttrTag>();
+            public string PreviewFile;
         }
 
         /// <summary>
@@ -1523,6 +1524,7 @@ namespace AttributeMakerApp.Ac
             error = null;
             var handles = PickBlockModelHandles();
             if (handles.Count == 0) { error = "بلاکی انتخاب نشد."; return null; }
+            if (handles.Count != 1) { error = "فقط یک بلاک دارای اتریبیوت انتخاب کن."; return null; }
 
             dynamic ent = null;
             try { ent = Retry(() => Doc.HandleToObject(handles[0])); }
@@ -1545,7 +1547,46 @@ namespace AttributeMakerApp.Ac
                 error = "بلاک «" + name + "» هیچ اتریبیوتی ندارد.";
                 return null;
             }
+            info.PreviewFile = CaptureModelPreview(info.Handle);
             return info;
+        }
+
+        string CaptureModelPreview(string handle)
+        {
+            string temp = Path.Combine(Path.GetTempPath(), "am_preview_" + Guid.NewGuid().ToString("N"));
+            string wmf = temp + ".wmf", png = temp + ".png";
+            dynamic doc = Doc;
+            bool zoomed = false;
+            try
+            {
+                dynamic selected = doc.PickfirstSelectionSet;
+                if ((int)selected.Count != 1 || !string.Equals((string)selected.Item(0).Handle, handle, StringComparison.OrdinalIgnoreCase))
+                    return null;
+                dynamic block = selected.Item(0);
+                object minimum = null, maximum = null;
+                block.GetBoundingBox(out minimum, out maximum);
+                var lo = (double[])minimum;
+                var hi = (double[])maximum;
+                double margin = Math.Max(hi[0] - lo[0], hi[1] - lo[1]) * 0.15;
+                if (margin <= 0) return null;
+                _app.ZoomWindow(new[] { lo[0] - margin, lo[1] - margin, lo[2] },
+                    new[] { hi[0] + margin, hi[1] + margin, hi[2] });
+                zoomed = true;
+                doc.Export(temp, "WMF", selected);
+                if (!File.Exists(wmf)) return null;
+                BlockPreview.RenderPng(wmf, png);
+                return png;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("model preview: " + ex.Message);
+                return null;
+            }
+            finally
+            {
+                if (zoomed) try { _app.ZoomPrevious(); } catch (Exception ex) { Log.Write("preview zoom restore: " + ex.Message); }
+                try { if (File.Exists(wmf)) File.Delete(wmf); } catch { }
+            }
         }
 
         /// <summary>تگ و مختصات اتریبیوت‌های یک تعریف بلاک در نقشه.</summary>

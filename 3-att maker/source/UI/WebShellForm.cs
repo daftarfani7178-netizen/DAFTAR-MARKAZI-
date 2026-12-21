@@ -31,6 +31,16 @@ namespace AttributeMakerApp.UI
         }
         PendingModel _pendingModel;
 
+        void ClearPendingModel()
+        {
+            if (_pendingModel == null) return;
+            try { File.Delete(_pendingModel.File); } catch { }
+            try { Directory.Delete(Path.GetDirectoryName(_pendingModel.File)); } catch { }
+            if (!string.IsNullOrEmpty(_pendingModel.Info.PreviewFile))
+                try { File.Delete(_pendingModel.Info.PreviewFile); } catch { }
+            _pendingModel = null;
+        }
+
         /// <summary>تا وقتی یک دستور در حال اجراست، دستور دوم پذیرفته نمی‌شود.</summary>
         bool _busy;
 
@@ -108,6 +118,7 @@ namespace AttributeMakerApp.UI
             Load += async (s, e) => await InitAsync();
             FormClosing += (s, e) =>
             {
+                ClearPendingModel();
                 try { _engine.Settings.Save(); } catch { }
                 try { _engine.Dispose(); } catch { }
             };
@@ -213,11 +224,20 @@ namespace AttributeMakerApp.UI
         static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         /// <summary>بعد از انتخاب بلاک در اتوکد، پنجرهٔ برنامه دوباره جلو می‌آید.</summary>
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
         void RestoreFocus()
         {
             try
             {
                 if (!IsHandleCreated) return;
+                if (_embedded)
+                {
+                    SetForegroundWindow(GetAncestor(Handle, 2));
+                    _web.Focus();
+                    return;
+                }
                 ShowWindow(Handle, 9);   // SW_RESTORE
                 SetForegroundWindow(Handle);
                 Activate();
@@ -310,6 +330,11 @@ namespace AttributeMakerApp.UI
                 _cancelPick.Enabled = true;
                 _cancelPick.Text = "لغو";
                 _cancelPick.Visible = active;
+                if (_embedded)
+                {
+                    if (active) _engine.FocusDrawing();
+                    else RestoreFocus();
+                }
                 if (active)
                 {
                     PositionCancel();
@@ -364,10 +389,12 @@ namespace AttributeMakerApp.UI
                 // (مثل Electron؛ برنامه دیگر به نصب‌بودن Runtime روی سیستم وابسته نیست)
                 CoreWebView2Environment env = null;
                 string localRuntime = FindLocalRuntime();
-                if (localRuntime != null)
+                string profile = Environment.GetEnvironmentVariable("DM_ATT_PROFILE");
+                if (localRuntime != null || !string.IsNullOrWhiteSpace(profile))
                 {
                     Log.Write("using local WebView2 runtime: " + localRuntime);
-                    env = await CoreWebView2Environment.CreateAsync(localRuntime, null, null);
+                    env = await CoreWebView2Environment.CreateAsync(localRuntime,
+                        string.IsNullOrWhiteSpace(profile) ? null : Path.Combine(Path.GetFullPath(profile), "browser"), null);
                 }
 
                 await _web.EnsureCoreWebView2Async(env);
@@ -381,6 +408,8 @@ namespace AttributeMakerApp.UI
 
                 core.SetVirtualHostNameToFolderMapping(
                     "app.local", _webRoot, CoreWebView2HostResourceAccessKind.Deny);
+                core.SetVirtualHostNameToFolderMapping(
+                    "model-previews.local", AttributeLibrary.PreviewRoot, CoreWebView2HostResourceAccessKind.DenyCors);
 
                 core.NavigationStarting += (s2, e2) => e2.Cancel = !IsLocalView(e2.Uri);
                 core.NewWindowRequested += (s2, e2) => e2.Handled = true;
@@ -424,9 +453,7 @@ namespace AttributeMakerApp.UI
 
         static string EnsureWebAssets()
         {
-            string root = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "AttributeMaker", "web");
+            string root = ProfilePaths.DirectoryFor(Environment.SpecialFolder.LocalApplicationData, "web");
             string fonts = Path.Combine(root, "fonts");
             string assets = Path.Combine(root, "assets");
             Directory.CreateDirectory(root);
@@ -678,12 +705,13 @@ namespace AttributeMakerApp.UI
 
                     case "modelpick":
                         {
+                            ClearPendingModel();
                             string err;
                             var info = _engine.PickModelFromCad(out err);
                             RestoreFocus();
                             if (info == null) throw new Exception(err ?? "بلاکی انتخاب نشد.");
 
-                            string dir = Path.Combine(Path.GetTempPath(), "am_models_pending");
+                            string dir = Path.Combine(Path.GetTempPath(), "am_models_pending", Guid.NewGuid().ToString("N"));
                             Directory.CreateDirectory(dir);
 
                             // نام فایل باید نام بلاک باشد، ولی نویسه‌های غیرمجاز مسیر پاک می‌شوند
@@ -693,7 +721,10 @@ namespace AttributeMakerApp.UI
 
                             string exportErr;
                             if (!_engine.ExportModelBlock(info.Name, file, out exportErr))
+                            {
+                                if (!string.IsNullOrEmpty(info.PreviewFile)) try { File.Delete(info.PreviewFile); } catch { }
                                 throw new Exception(exportErr ?? "ساخت فایل بلاک انجام نشد.");
+                            }
 
                             _pendingModel = new PendingModel { Info = info, File = file };
                             data = new
@@ -702,7 +733,8 @@ namespace AttributeMakerApp.UI
                                 tags = info.Tags,
                                 count = info.Tags.Count,
                                 width = Math.Round(info.MaxX - info.MinX, 3),
-                                height = Math.Round(info.MaxY - info.MinY, 3)
+                                height = Math.Round(info.MaxY - info.MinY, 3),
+                                preview = string.IsNullOrEmpty(info.PreviewFile) ? "" : Convert.ToBase64String(File.ReadAllBytes(info.PreviewFile))
                             };
                             message = "بلاک «" + info.Name + "» خوانده شد";
                             break;
@@ -722,8 +754,8 @@ namespace AttributeMakerApp.UI
                             }
                             catch { }
 
-                            var m = AttributeLibrary.AddModel(_pendingModel.File, title, _pendingModel.Info.Tags);
-                            _pendingModel = null;
+                            var m = AttributeLibrary.AddModel(_pendingModel.File, title, _pendingModel.Info.Tags, _pendingModel.Info.PreviewFile);
+                            ClearPendingModel();
 
                             // مدل تازه بلافاصله فعال می‌شود
                             _engine.Settings.AttributeBlock = m.Id;

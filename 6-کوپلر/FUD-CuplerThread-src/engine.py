@@ -789,7 +789,7 @@ def analyze(model, cfg):
         base = m['couplers_symbols'] if mode == 'symbols' else m['couplers_ends']
         # تخمین هندسی سر رزوه: هر کوپلر میانی دو سر و هر کوپلر انتهایی یک سر
         m['ends_attr'] = int(m['ends'])
-        m['ends_geo'] = int(2 * uniq_mid.get(m['pos'], 0) + uniq_end.get(m['pos'], 0))
+        m['ends_geo'] = int(2 * uniq_mid.get(m['key'], 0) + uniq_end.get(m['key'], 0))
         if geom_w > 0 and mode == 'ends':
             m['ends'] = int(round((1 - geom_w) * m['ends_attr'] + geom_w * m['ends_geo']))
             m['couplers'] = int(round((1 - geom_w) * base + geom_w * m['couplers_uniq']))
@@ -814,6 +814,7 @@ def analyze(model, cfg):
     for m in marks:
         k = m.get('key', m['pos'])
         m['couplers_uniq'] = int(uniq_r.get(k, 0))
+        m['couplers_symbols'] = m['couplers_uniq']
         m['couplers_ends'] = int(half_r.get(k, 0))
         if mode == 'symbols':
             m['couplers'] = m['couplers_uniq']

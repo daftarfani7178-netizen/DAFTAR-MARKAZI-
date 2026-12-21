@@ -11,6 +11,7 @@ if (process.platform === 'win32') {
     console.log('Windows .NET Framework compiler unavailable; live CAD and native Excel clipboard formats are unavailable.');
   } else {
     mkdirSync(directory, { recursive: true });
+    compile('native-window', ['native-window.cs'], []);
     compile('exact-cad-reader', ['exact-cad-reader.cs', 'exact-cad-regions.cs'], ['System.Web.Extensions.dll']);
     compile('excel-clipboard-reader', ['excel-clipboard-reader.cs'], ['System.Web.Extensions.dll', 'System.Windows.Forms.dll']);
   }

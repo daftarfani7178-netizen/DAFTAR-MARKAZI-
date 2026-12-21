@@ -6,6 +6,7 @@ running AutoCAD instance from that thread's own COM apartment.
 """
 
 import math
+import os
 import time
 
 import engine
@@ -223,6 +224,28 @@ def has_pickfirst(doc):
         return False
 
 
+def _select_on_screen(doc, ss, ftype, fdata):
+    previous = None
+    if os.environ.get('DM_NATIVE_HWND_FILE'):
+        import win32gui
+        try:
+            previous = win32gui.GetForegroundWindow()
+            hwnd = int(doc.Application.HWND)
+            if win32gui.IsIconic(hwnd):
+                win32gui.ShowWindow(hwnd, 9)
+            win32gui.SetForegroundWindow(hwnd)
+        except Exception:
+            pass
+    try:
+        _retry(lambda: ss.SelectOnScreen(ftype, fdata), tries=1)
+    finally:
+        if previous:
+            try:
+                win32gui.SetForegroundWindow(previous)
+            except Exception:
+                pass
+
+
 def pick_selection(doc):
     """(selection_set, temp_name).  Uses the objects already selected in AutoCAD,
     otherwise asks the user to select on screen."""
@@ -247,7 +270,7 @@ def pick_selection(doc):
             _retry(lambda: doc.Activate(), tries=4)
         except Exception:
             pass
-        _retry(lambda: ss.SelectOnScreen(ftype, fdata), tries=1)
+        _select_on_screen(doc, ss, ftype, fdata)
     except Exception as exc:
         try:
             ss.Delete()
@@ -651,7 +674,7 @@ def pick_shape(app, doc_name=None):
             _retry(lambda: doc.Activate(), tries=4)
         except Exception:
             pass
-        _retry(lambda: ss.SelectOnScreen(ftype, fdata), tries=1)
+        _select_on_screen(doc, ss, ftype, fdata)
     except Exception as exc:
         try:
             ss.Delete()

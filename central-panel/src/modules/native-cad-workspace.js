@@ -1,0 +1,32 @@
+import {button, element} from '../design-system/components.js';
+
+export function createNativeCadWorkspace(module){
+ const root=element('section','page native-cad-page');
+ root.dataset.nativeCad=module.id;
+ const status=element('p','dm-caption');
+ status.setAttribute('role','status');
+ const viewport=element('div');
+ viewport.dataset.nativeViewport='true';
+ const retry=button('تلاش دوباره',{variant:'primary',onClick:()=>root.openNative()});
+ retry.hidden=true;
+ root.append(status,retry,viewport);
+ let pending=false;
+ root.openNative=async()=>{
+  if(pending||root.hidden)return;
+  retry.hidden=true;
+  status.hidden=false;
+  if(!window.centralPanel?.openNativeCad){
+   status.textContent='این ابزار در نسخهٔ دسکتاپ ویندوز اجرا می‌شود.';
+   return;
+  }
+  pending=true;
+  status.textContent='در حال اجرای '+module.label+'…';
+  try{
+   const {status:result}=await window.centralPanel.openNativeCad(module.id,document.documentElement.dataset.theme);
+   if(['opened','running'].includes(result)){status.hidden=true;return}
+   status.textContent=result==='missing'?'فایل اجرایی یا پیش‌نیاز برنامه پیدا نشد.':'اجرای برنامه انجام نشد.';
+  }catch{status.textContent='ارتباط با پنل برقرار نشد.'}
+  finally{pending=false;retry.hidden=status.hidden}
+ };
+ return root;
+}
