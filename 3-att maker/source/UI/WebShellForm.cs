@@ -50,6 +50,11 @@ namespace AttributeMakerApp.UI
         /// روی نوار انتظار گذاشته می‌شود تا کلیکش فوراً اثر کند.
         /// </summary>
         readonly Button _cancelPick;
+        sealed class PickBar : Form
+        {
+            protected override bool ShowWithoutActivation { get { return true; } }
+        }
+        PickBar _pickBar;
 
         public WebView2 Browser { get { return _web; } }
 
@@ -317,7 +322,6 @@ namespace AttributeMakerApp.UI
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            if (_cancelPick != null && _cancelPick.Visible) PositionCancel();
             NotifyState();
         }
 
@@ -329,22 +333,43 @@ namespace AttributeMakerApp.UI
 
                 _cancelPick.Enabled = true;
                 _cancelPick.Text = "لغو";
-                _cancelPick.Visible = active;
+                if (active)
+                {
+                    var area = Screen.FromControl(this).WorkingArea;
+                    _pickBar = new PickBar { FormBorderStyle = FormBorderStyle.None,
+                        StartPosition = FormStartPosition.Manual, ShowInTaskbar = false,
+                        TopMost = true, ClientSize = _cancelPick.Size,
+                        Location = new Point(area.Right - _cancelPick.Width - 24, area.Bottom - 90),
+                        BackColor = _cancelPick.BackColor, KeyPreview = true };
+                    _pickBar.KeyDown += (sender, args) => { if (args.KeyCode == Keys.Escape) _engine.CancelCurrent(); };
+                    _pickBar.FormClosing += (sender, args) => {
+                        if (_engine.Picking && args.CloseReason == CloseReason.UserClosing)
+                        { args.Cancel = true; _engine.CancelCurrent(); }
+                    };
+                    _pickBar.Controls.Add(_cancelPick);
+                    _cancelPick.Dock = DockStyle.Fill;
+                    _cancelPick.Visible = true;
+                    _pickBar.Show();
+                }
+                else if (_pickBar != null)
+                {
+                    _cancelPick.Visible = false;
+                    _cancelPick.Dock = DockStyle.None;
+                    Controls.Add(_cancelPick);
+                    _pickBar.Dispose();
+                    _pickBar = null;
+                }
                 if (_embedded)
                 {
                     if (active) _engine.FocusDrawing();
                     else RestoreFocus();
                 }
-                if (active)
-                {
-                    PositionCancel();
-                    _cancelPick.BringToFront();
-                }
+
             }
-            catch { }
+            catch (Exception ex) { Log.Write("pick controls: " + ex.Message); }
         }
 
-        /// <summary>دکمهٔ لغو، قرص‌شکل و داخل کارت انتظار.</summary>
+        /// <summary>دکمهٔ لغو هنگام انتخاب.</summary>
         static Region RoundedRegion(Size size, int radius)
         {
             var path = new System.Drawing.Drawing2D.GraphicsPath();
@@ -355,16 +380,6 @@ namespace AttributeMakerApp.UI
             path.AddArc(0, size.Height - d - 1, d, d, 90, 90);
             path.CloseFigure();
             return new Region(path);
-        }
-
-        void PositionCancel()
-        {
-            // دکمه دقیقاً روی لبهٔ پایین کارت انتظار می‌نشیند تا یک واحد دیده شود
-            int x = (ClientSize.Width - _cancelPick.Width) / 2;
-            int y = TitleBarHeight + (ClientSize.Height - TitleBarHeight) / 2 + 14;
-            if (y + _cancelPick.Height > ClientSize.Height - 8)
-                y = ClientSize.Height - _cancelPick.Height - 8;
-            _cancelPick.Location = new Point(x, y);
         }
 
         void NotifyState()
@@ -514,6 +529,9 @@ namespace AttributeMakerApp.UI
                 string type = Convert.ToString(msg.ContainsKey("type") ? msg["type"] : "");
                 object payload = msg.ContainsKey("payload") ? msg["payload"] : null;
 
+                if (_engine.Picking && type != "cancel")
+                    throw new InvalidOperationException("انتخاب در حال اجراست.");
+                if (type != "cancel") _engine.ResetCancellation();
                 object data = null;
                 string message = null;
 
@@ -532,6 +550,13 @@ namespace AttributeMakerApp.UI
                         break;
 
                     case "settings":
+                        data = _engine.Settings;
+                        break;
+
+                    case "importstandalone":
+                        if (!_embedded || _busy) throw new InvalidOperationException("ورود تنظیمات اکنون ممکن نیست.");
+                        AmSettings.ImportStandalone();
+                        _engine.ReloadSettings();
                         data = _engine.Settings;
                         break;
 
@@ -559,7 +584,7 @@ namespace AttributeMakerApp.UI
 
                     case "cancel":
                         _engine.CancelCurrent();
-                        message = "لغو شد";
+                        message = "درخواست لغو";
                         break;
 
                     case "action":
@@ -581,8 +606,9 @@ namespace AttributeMakerApp.UI
                             _busy = true;
                             try { message = _engine.RunWebAction(action, arg); }
                             finally { _busy = false; }
-
-                            data = new { message = message };
+                            if ((action == "create" || action == "labels" || action == "labelsone" || action == "stirrups") && _engine.CreatedCount == 0)
+                                throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "برچسبی ثبت نشد." : message);
+                            data = new { message = message, created = _engine.CreatedCount };
                             break;
                         }
 
@@ -614,7 +640,7 @@ namespace AttributeMakerApp.UI
                                 foreach (var kv in dict) values[kv.Key] = Convert.ToString(kv.Value);
 
                             message = _engine.CreateGeometryLabels(values);
-                            data = new { message = message };
+                            data = new { message = message, created = _engine.CreatedCount };
                             break;
                         }
 
@@ -757,6 +783,8 @@ namespace AttributeMakerApp.UI
                             var m = AttributeLibrary.AddModel(_pendingModel.File, title, _pendingModel.Info.Tags, _pendingModel.Info.PreviewFile);
                             ClearPendingModel();
 
+                            if (AttributeLibrary.Find(m.Id) == null || string.IsNullOrEmpty(AttributeLibrary.TemplateFor(m.Id)))
+                                throw new InvalidOperationException("مدل در فهرست ثبت نشد.");
                             // مدل تازه بلافاصله فعال می‌شود
                             _engine.Settings.AttributeBlock = m.Id;
                             _engine.Settings.Save();
@@ -846,11 +874,12 @@ namespace AttributeMakerApp.UI
                         throw new Exception("دستور ناشناخته: " + type);
                 }
 
+                if (type != "cancel" && _engine.SelectionCancelled) throw new OperationCanceledException();
                 Reply(id, true, data, message);
             }
             catch (Exception ex)
             {
-                Reply(id, false, null, ex.Message);
+                Reply(id, false, null, _engine.SelectionCancelled ? "لغو شد" : ex.Message);
             }
         }
 

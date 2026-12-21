@@ -350,13 +350,56 @@ namespace AttributeMakerApp.Core
 
         public static string FilePath { get { return Path.Combine(Folder, "settings.json"); } }
 
+        internal static string StandalonePath
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                      "AttributeMaker", "settings.json"); }
+        }
+
         public static AmSettings Load()
+        {
+            if (!File.Exists(FilePath) && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DM_ATT_PROFILE"))
+                && File.Exists(StandalonePath))
+            {
+                try { return ImportStandalone(); }
+                catch (Exception ex) { Log.Write("Standalone settings: " + ex.Message); }
+            }
+            return ReadSettings(FilePath, false);
+        }
+
+        internal static AmSettings ImportStandalone()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DM_ATT_PROFILE")) || !File.Exists(StandalonePath))
+                throw new InvalidOperationException("تنظیمات نسخهٔ مستقل پیدا نشد.");
+            var settings = ReadSettings(StandalonePath, true);
+            AttributeLibrary.ImportStandaloneModels(settings);
+            if (File.Exists(FilePath))
+            {
+                var current = ReadSettings(FilePath, false);
+                settings.Theme = current.Theme;
+                settings.BackgroundImage = current.BackgroundImage;
+                settings.BackgroundOpacity = current.BackgroundOpacity;
+                settings.BackgroundBlur = current.BackgroundBlur;
+            }
+            else settings.BackgroundImage = "";
+            string temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, new JavaScriptSerializer().Serialize(settings), System.Text.Encoding.UTF8);
+                if (File.Exists(FilePath)) File.Replace(temp, FilePath, FilePath + ".before-import");
+                else File.Move(temp, FilePath);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+            return settings;
+        }
+
+        static AmSettings ReadSettings(string path, bool importing)
         {
             try
             {
-                if (File.Exists(FilePath))
+                if (File.Exists(path))
                 {
-                    var json = File.ReadAllText(FilePath, System.Text.Encoding.UTF8);
+                    var json = File.ReadAllText(path, System.Text.Encoding.UTF8);
                     var s = new JavaScriptSerializer().Deserialize<AmSettings>(json);
                     if (s != null)
                     {
@@ -417,12 +460,13 @@ namespace AttributeMakerApp.Core
                             // لایهٔ بخش‌ها اضافه شد؛ مدل فعلی برای همهٔ بخش‌ها پیش‌فرض می‌ماند
                             s.Version = 10;
                         }
-                        if (s.Version >= 7) s.Save();
+                        if (!importing && s.Version >= 7) s.Save();
                         return s;
                     }
                 }
             }
             catch { }
+            if (importing) throw new InvalidOperationException("فایل تنظیمات نسخهٔ مستقل معتبر نیست.");
             return new AmSettings();
         }
 

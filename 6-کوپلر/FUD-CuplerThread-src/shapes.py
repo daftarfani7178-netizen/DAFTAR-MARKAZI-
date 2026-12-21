@@ -55,7 +55,15 @@ def json_path():
 
 def load():
     try:
-        with open(json_path(), 'r', encoding='utf-8') as fh:
+        path = json_path()
+        if os.environ.get('DM_COUPLER_PROFILE') and not os.path.exists(path):
+            for folder in (os.path.dirname(app_dir()), app_dir(),
+                           os.path.join(os.getenv('APPDATA', ''), 'FUD', 'CuplerThread')):
+                candidate = os.path.join(folder, 'coupler_shapes.json')
+                if os.path.isfile(candidate):
+                    path = candidate
+                    break
+        with open(path, 'r', encoding='utf-8') as fh:
             data = json.load(fh)
         return data if isinstance(data, dict) else {}
     except Exception:

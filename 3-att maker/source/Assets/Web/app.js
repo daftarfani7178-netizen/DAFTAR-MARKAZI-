@@ -140,17 +140,25 @@
     });
   }
 
+  const picks = new Set(["action", "geompick", "picktext", "modelpick"]);
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || ![...pending.values()].some(p => picks.has(p.type))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) call("cancel").catch(() => {});
+  }, true);
+
   function call(type, payload, timeoutMs) {
     if (!hasWebView) return Promise.resolve(mockCall(type, payload));
     return new Promise((resolve, reject) => {
       const id = ++seq;
-      pending.set(id, { resolve, reject });
+      pending.set(id, { resolve, reject, type });
       window.chrome.webview.postMessage({ id, type, payload });
       setTimeout(() => {
         if (!pending.has(id)) return;
         pending.delete(id);
         reject(new Error("پاسخی از موتور برنامه نرسید"));
-      }, timeoutMs || 120000);
+      }, timeoutMs || (picks.has(type) ? 320000 : 120000));
     });
   }
 
@@ -717,6 +725,7 @@
         <div><h2>تنظیمات</h2><p>همان ساختار کارتی برنامهٔ مرجع؛ تغییرات با یک دکمه ذخیره می‌شوند.</p></div>
         <div class="header-actions">
           <button class="btn ghost" type="button" data-action="back">بازگشت به داشبورد</button>
+          ${document.documentElement.dataset.embedded === "1" ? '<button class="btn ghost" type="button" data-action="importStandalone">ورود تنظیمات نسخهٔ مستقل</button>' : ""}
           <button class="btn accent" type="button" data-action="save">ذخیرهٔ تنظیمات</button>
         </div>
       </div>
@@ -1185,6 +1194,9 @@
 
   function bindSettings() {
     $$("#appMain [data-tab]").forEach((el) => el.addEventListener("click", () => {
+      if (el.dataset.tab === "attr") loadModels().then(() => {
+        if (state.view === "settings" && state.settingsTab === "attr") render({ silent: true });
+      });
       if (state.settingsTab === el.dataset.tab) return;
       state.settingsTab = el.dataset.tab;
       window.scrollTo(0, 0);
@@ -1193,6 +1205,7 @@
     $$("#appMain [data-action]").forEach((el) => el.addEventListener("click", () => {
       const a = el.dataset.action;
       if (a === "back") { state.view = "dashboard"; window.scrollTo(0, 0); render(); return; }
+      if (a === "importStandalone") return importStandalone();
       if (a === "save") return saveSettings("settingsSaved");
       if (a === "rescale") return runAction("rescale", "اعمال اندازه");
     }));
@@ -1380,7 +1393,7 @@
       state.models = (r && r.models) || [];
       if (r && typeof r.active === "string") state.settings.AttributeBlock = r.active;
     } catch (_) {
-      state.models = hasWebView ? [] : MOCK_MODELS.slice();
+      toast("به‌روزرسانی فهرست مدل‌ها انجام نشد.", true);
     }
   }
 
@@ -1478,7 +1491,10 @@
     const close = () => back.remove();
 
     back.addEventListener("click", (e) => { if (e.target === back) close(); });
-    q("#amCancel").addEventListener("click", close);
+    q("#amCancel").addEventListener("click", () => {
+      if (q("#amPickBtn").disabled && !picked) call("cancel").catch(() => {});
+      close();
+    });
 
     q("#amPickBtn").addEventListener("click", async () => {
       const btn = q("#amPickBtn");
@@ -1496,6 +1512,7 @@
       await new Promise((r) => setTimeout(r, 180));
 
       try {
+        if (!back.isConnected) return;
         const r = await call("modelpick", null, 180000);
         picked = r;
         q("#amPickTitle").textContent = `بلاک «${r.name}» خوانده شد`;
@@ -1537,11 +1554,14 @@
 
       try {
         const r = await call("modelcommit", { title: q("#amTitle").value.trim() || picked.name });
-        if (r && r.models) state.models = r.models;
-        if (r && typeof r.active === "string") state.settings.AttributeBlock = r.active;
+        if (!r?.active || !r.models?.some(m => m.Id === r.active))
+          throw new Error("ثبت مدل در فهرست تأیید نشد.");
+        state.models = r.models;
+        state.settings.AttributeBlock = r.active;
         close();
-        render();
-        toast((r && r.message) || "مدل اضافه شد");
+        render({ silent: true });
+        document.querySelector('[data-model-select="' + CSS.escape(r.active) + '"]')?.scrollIntoView({block:"center"});
+        toast(r.message || "مدل اضافه شد");
         await refreshState();
       } catch (e) {
         toast(e.message || "ذخیرهٔ مدل انجام نشد", true);
@@ -1835,6 +1855,7 @@
 
       try {
         const r = await call("geomcreate", values);
+        if (!(r?.created > 0)) throw new Error("اتریبیوتی ثبت نشد.");
         close();
         toast((r && r.message) || "ساخته شد");
         addLog("ساخت از هندسه", (r && r.message) || "");
@@ -2073,6 +2094,23 @@
     if (!state.settings.Shapes) state.settings.Shapes = MOCK.Shapes;
   }
 
+  async function importStandalone() {
+    if (!await askConfirm("ورود تنظیمات نسخهٔ مستقل",
+      "تنظیمات محاسبه و مدل‌های فعال پنل جایگزین می‌شوند. نسخهٔ پشتیبان از تنظیمات ذخیره‌شده تهیه می‌شود. ادامه می‌دهید؟")) return;
+    try {
+      const settings = await call("importstandalone");
+      if (!settings?.LongBar) throw new Error("تنظیمات خوانده نشد.");
+      state.settings = settings;
+      state.fromEngine = true;
+      await loadModels();
+      await refreshState();
+      render({ silent: true });
+      toast("تنظیمات نسخهٔ مستقل وارد شد.");
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
   async function saveSettings(savedId) {
     if (hasWebView && !state.fromEngine) {
       toast("تنظیمات از موتور برنامه خوانده نشد؛ ذخیره انجام نشد.", true);
@@ -2095,6 +2133,8 @@
     setBusy(true, label || "در حال اجرا…", "در اتوکد انتخاب کن؛ برای انصراف دکمهٔ «لغو» را بزن", true);
     try {
       const r = await call("action", arg === undefined ? action : { action, arg });
+      if (["labels", "create", "labelsone", "stirrups"].includes(action) && !(r?.created > 0))
+        throw new Error(r?.message || "برچسبی ثبت نشد.");
       const msg = (r && r.message) || "انجام شد";
       addLog(label || action, msg);
       toast(msg);

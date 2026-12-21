@@ -317,6 +317,35 @@ namespace AttributeMakerApp.Core
 
         /* ---------- عملیات ---------- */
 
+        internal static void ImportStandaloneModels(AmSettings settings)
+        {
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                         "AttributeMaker", "models");
+            string index = Path.Combine(folder, "models.json");
+            var missing = new List<AttributeModel>();
+            if (File.Exists(index))
+            {
+                var source = new JavaScriptSerializer().Deserialize<Index>(File.ReadAllText(index));
+                foreach (var model in source.Models)
+                {
+                    if (model.BuiltIn || Find(model.Id) != null) continue;
+                    if (model.File != Path.GetFileName(model.File) || !Same(model.File, model.Id + ".dwg"))
+                        continue;
+                    if (File.Exists(Path.Combine(folder, model.File))) missing.Add(model);
+                }
+            }
+            foreach (var model in missing)
+            {
+                string preview = string.IsNullOrEmpty(model.Preview) ? null :
+                    Path.Combine(folder, "previews", Path.GetFileName(model.Preview));
+                AddModel(Path.Combine(folder, model.File), model.Title, model.Tags, preview);
+            }
+            var ids = new List<string>(settings.SectionModels.Values) { settings.AttributeBlock };
+            foreach (var id in ids)
+                if (!string.IsNullOrWhiteSpace(id) && !Same(id, "buble") && string.IsNullOrEmpty(TemplateFor(id)))
+                    throw new InvalidOperationException("فایل مدل در دسترس نیست: " + id);
+        }
+
         public static AttributeModel Find(string id)
         {
             if (string.IsNullOrWhiteSpace(id)) return null;

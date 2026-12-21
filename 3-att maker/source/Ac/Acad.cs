@@ -120,6 +120,22 @@ namespace AttributeMakerApp.Ac
         int _hwnd;
         Thread _pickWorker;
         bool _pickInProgress;
+        public bool Picking { get { return _pickInProgress; } }
+
+        [DllImport("user32.dll")]
+        static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")]
+        static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+        bool DrawingHasFocus()
+        {
+            uint foreground, cad;
+            GetWindowThreadProcessId(GetForegroundWindow(), out foreground);
+            GetWindowThreadProcessId((IntPtr)_hwnd, out cad);
+            return cad != 0 && foreground == cad;
+        }
 
         void CacheHwnd()
         {
@@ -149,6 +165,7 @@ namespace AttributeMakerApp.Ac
 
                 for (int i = 0; i < 2; i++)
                 {
+                    if (!DrawingHasFocus() || !_pickWorker.IsAlive) break;
                     keybd_event(0x1B, 0, 0, UIntPtr.Zero);
                     Thread.Sleep(50);
                     keybd_event(0x1B, 0, 2, UIntPtr.Zero);   // KEYEVENTF_KEYUP
@@ -214,10 +231,13 @@ namespace AttributeMakerApp.Ac
             while (worker.IsAlive && sw.ElapsedMilliseconds < timeoutMs)
             {
                 Application.DoEvents();
+                if (DrawingHasFocus() && GetAsyncKeyState(27) < 0)
+                    CancelRequested = true;
                 if (CancelRequested) { PressEsc(); break; }
                 Thread.Sleep(25);
             }
 
+            if (worker.IsAlive && !CancelRequested) { CancelRequested = true; PressEsc(); }
             // پس از لغو کمی فرصت بده تا SendCommand برگردد
             var sw2 = System.Diagnostics.Stopwatch.StartNew();
             while (worker.IsAlive && sw2.ElapsedMilliseconds < 6000)
@@ -230,13 +250,31 @@ namespace AttributeMakerApp.Ac
             _pickInProgress = false;
 
             if (worker.IsAlive) { CancelRequested = true; LastError = "اتوکد پاسخ نداد."; return false; }
-            if (err != null) { LastError = err.Message; return false; }
-            if (CancelRequested) return false;
+            if (!CancelRequested && err != null) { LastError = err.Message; return false; }
             try {
                 dynamic actual = _app.ActiveDocument;
                 if (Convert.ToInt64((object)_app.HWND) != expectedApp || Convert.ToInt64((object)actual.HWND) != expectedDoc || !String.Equals((string)actual.FullName, expectedName, StringComparison.OrdinalIgnoreCase)) { LastError = "نقشه یا نمونه اتوکد تغییر کرده است."; return false; }
+                // Esc can end ssget between two UI ticks, including in AutoCAD's floating prompt.
+                if (CancelRequested || (!lisp.Contains("ssget \"X\"") && (int)actual.PickfirstSelectionSet.Count == 0))
+                {
+                    CancelRequested = true;
+                    LastError = "لغو شد";
+                    ClearInteractivePick((object)actual);
+                    return false;
+                }
             } catch (Exception ex) { LastError = ex.Message; return false; }
             return true;
+        }
+
+        static void ClearInteractivePick(object drawing)
+        {
+            try
+            {
+                dynamic doc = drawing;
+                if ((int)doc.PickfirstSelectionSet.Count > 0)
+                    doc.SendCommand("(sssetfirst nil nil) (princ) ");
+            }
+            catch (Exception ex) { Log.Write("pick cleanup: " + ex.Message); }
         }
 
         static double[] Pt(Vec3 p) { return new double[] { p.X, p.Y, p.Z }; }
@@ -518,6 +556,8 @@ namespace AttributeMakerApp.Ac
                         var ti = ToItem(ent, "");
                         if (ti != null) result.Add(ti);
                     }
+                    // Do not reuse a completed interactive text pick as the next input.
+                    if (!wholeDatabase) ClearInteractivePick((object)Doc);
                 }
             }
             catch (Exception ex) { Log.Write("pick: reading selection failed: " + ex.Message); }
@@ -1290,6 +1330,7 @@ namespace AttributeMakerApp.Ac
 
         bool CreateCustomLabel(LabelData d, string blockName)
         {
+            dynamic br = null;
             try
             {
                 dynamic ms = Doc.ModelSpace;
@@ -1297,7 +1338,7 @@ namespace AttributeMakerApp.Ac
                 double target = d.TextHeight > 0 ? d.TextHeight : 0.1;
                 double scale = target / Math.Max(refH, 1e-9);
 
-                dynamic br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
+                br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
                                                          blockName, scale, scale, scale, 0));
 
                 if (br.HasAttributes)
@@ -1337,10 +1378,12 @@ namespace AttributeMakerApp.Ac
                 PlaceInserted(br, d, ref scale, out ip);
 
                 try { br.Update(); } catch { }
+                VerifyInserted((object)br);
                 return true;
             }
             catch (Exception ex)
             {
+                if (br != null) try { br.Delete(); } catch (Exception cleanup) { Log.Write("rollback: " + cleanup.Message); }
                 Log.Write("custom label: FAILED " + ex.Message);
                 LastError = ex.Message;
                 return false;
@@ -1776,6 +1819,7 @@ namespace AttributeMakerApp.Ac
 
         bool CreateLabelCore(LabelData d)
         {
+            dynamic br = null;
             try
             {
                 if (!EnsureLabelBlock()) return false;
@@ -1785,7 +1829,7 @@ namespace AttributeMakerApp.Ac
                 double target = d.TextHeight > 0 ? d.TextHeight : 0.1;
                 double scale = target / Math.Max(refH, 1e-9);
 
-                dynamic br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
+                br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
                                                          "buble", scale, scale, scale, 0));
 
                 if (br.HasAttributes)
@@ -1827,10 +1871,12 @@ namespace AttributeMakerApp.Ac
                 double[] ip;
                 PlaceInserted(br, d, ref scale, out ip);
                 try { br.Update(); } catch { }
+                VerifyInserted((object)br);
                 return true;
             }
             catch (Exception ex)
             {
+                if (br != null) try { br.Delete(); } catch (Exception cleanup) { Log.Write("rollback: " + cleanup.Message); }
                 Log.Write("label: FAILED " + ex);
                 LastError = ex.Message;
                 return false;
@@ -1876,6 +1922,37 @@ namespace AttributeMakerApp.Ac
             }
         }
 
+        static string[] ReadLabelRow(dynamic ent)
+        {
+            string po = "", d1 = "", d2 = "", d3 = "", n = "";
+            var atts = (System.Array)ent.GetAttributes();
+            foreach (dynamic a in atts)
+            {
+                string tag = ((string)a.TagString).ToUpperInvariant();
+                string val = (string)a.TextString;
+                switch (tag)
+                {
+                    case "PO": po = val; break;
+                    case "DES1": d1 = val; break;
+                    case "DES2": d2 = val; break;
+                    case "DES3": d3 = val; break;
+                    case "N1": if (string.IsNullOrEmpty(n)) n = val; break;
+                    case "N": n = val; break;
+                }
+            }
+            if (string.IsNullOrEmpty(d1) && string.IsNullOrEmpty(d2) && string.IsNullOrEmpty(d3)) return null;
+            return new[] { po, d1, d2, d3, n };
+        }
+
+        void VerifyInserted(object reference)
+        {
+            dynamic block = reference;
+            string handle = (string)block.Handle;
+            dynamic saved = Retry(() => Doc.HandleToObject(handle));
+            if (!(bool)saved.HasAttributes || ReadLabelRow((object)saved) == null)
+                throw new InvalidOperationException("بلوک درج‌شده فاقد مشخصات قابل خواندن در لیستوفر است.");
+        }
+
         public List<string[]> ReadLabels()
         {
             var rows = new List<string[]>();
@@ -1889,23 +1966,8 @@ namespace AttributeMakerApp.Ac
                         if ((string)ent.ObjectName != "AcDbBlockReference") continue;
                         if (!(bool)ent.HasAttributes) continue;
 
-                        string po = "", d1 = "", d2 = "", d3 = "", n = "";
-                        var atts = (System.Array)ent.GetAttributes();
-                        foreach (dynamic a in atts)
-                        {
-                            string tag = ((string)a.TagString).ToUpperInvariant();
-                            string val = (string)a.TextString;
-                            switch (tag)
-                            {
-                                case "PO": po = val; break;
-                                case "DES1": d1 = val; break;
-                                case "DES2": d2 = val; break;
-                                case "DES3": d3 = val; break;
-                                case "N": n = val; break;
-                            }
-                        }
-                        if (string.IsNullOrEmpty(d1) && string.IsNullOrEmpty(d2) && string.IsNullOrEmpty(d3)) continue;
-                        rows.Add(new[] { po, d1, d2, d3, n });
+                        var row = ReadLabelRow((object)ent);
+                        if (row != null) rows.Add(row);
                     }
                     catch { }
                 }
@@ -1946,7 +2008,7 @@ namespace AttributeMakerApp.Ac
         /// <summary>
         /// انتخاب عمومی از اتوکد: اول انتخاب قبلی کاربر، بعد درخواست ssget با فیلتر نوع موجودیت.
         /// </summary>
-        public List<string> PickHandles(string dxfTypes, string objectNames)
+        public List<string> PickHandles(string dxfTypes, string objectNames, bool releasePick = false)
         {
             var handles = new List<string>();
             var names = string.IsNullOrEmpty(objectNames)
@@ -2002,6 +2064,7 @@ namespace AttributeMakerApp.Ac
             }
             catch (Exception ex) { Log.Write("pick(" + dxfTypes + "): read failed: " + ex.Message); }
 
+            if (releasePick) ClearInteractivePick((object)Doc);
             Log.Write("pick(" + dxfTypes + "): " + handles.Count + " entities");
             return handles;
         }

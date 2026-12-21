@@ -408,6 +408,7 @@ namespace AttributeMakerApp.UI
         {
             try
             {
+                if (!_acad.Picking) return;
                 _acad.CancelRequested = true;
                 Log.Write("cancel requested from UI");
             }
@@ -437,14 +438,17 @@ namespace AttributeMakerApp.UI
         /// </summary>
         bool CreateLabelSmart(LabelData d, string role)
         {
-            var model = AttributeLibrary.Find(_settings.ModelFor(_settings.ActiveSection, role));
-            if (model == null) return _acad.CreateLabel(d);
+            string id = _settings.ModelFor(_settings.ActiveSection, role);
+            if (string.IsNullOrWhiteSpace(id) || string.Equals(id, "buble", StringComparison.OrdinalIgnoreCase))
+                return _acad.CreateLabel(d);
+            var model = AttributeLibrary.Find(id);
+            if (model == null) { _acad.LastError = "مدل انتخاب‌شده در فهرست نیست."; return false; }
 
             string tpl = AttributeLibrary.TemplateFor(model.Id);
             if (string.IsNullOrEmpty(tpl))
             {
-                Log.Write("label: model " + model.Id + " has no file — using default block");
-                return _acad.CreateLabel(d);
+                _acad.LastError = "فایل مدل انتخاب‌شده در دسترس نیست.";
+                return false;
             }
             return _acad.CreateLabel(d, model.Id, tpl);
         }
@@ -483,6 +487,11 @@ namespace AttributeMakerApp.UI
 
         /* ---------- ساخت اتریبیوت از خط و پلی‌لاین ---------- */
 
+        public int CreatedCount { get; private set; }
+        public bool Picking { get { return _acad.Picking; } }
+        public bool SelectionCancelled { get { return _acad.CancelRequested; } }
+        public void ResetCancellation() { if (!_acad.Picking) _acad.CancelRequested = false; }
+        string _geomDrawing;
         readonly List<string> _geomHandles = new List<string>();
         readonly List<double> _geomLengths = new List<double>();
         readonly List<double[]> _geomBoxes = new List<double[]>();
@@ -500,7 +509,8 @@ namespace AttributeMakerApp.UI
                 return null;
             }
 
-            var handles = _acad.PickHandles("LINE,LWPOLYLINE,POLYLINE", "AcDbLine,AcDbPolyline,AcDb2dPolyline");
+            _geomDrawing = (string)_acad.Doc.FullName;
+            var handles = _acad.PickHandles("LINE,LWPOLYLINE,POLYLINE", "AcDbLine,AcDbPolyline,AcDb2dPolyline", true);
             if (handles.Count == 0)
             {
                 error = _acad.LastError == "لغو شد" ? "لغو شد" : "خط یا پلی‌لاینی انتخاب نشد.";
@@ -523,10 +533,11 @@ namespace AttributeMakerApp.UI
                 return null;
             }
 
-            var model = AttributeLibrary.Find(_settings.AttributeBlock);
+            var model = AttributeLibrary.Find(_settings.ModelFor(_settings.ActiveSection, "geom"));
             var tags = new List<string>();
             if (model != null && model.Tags != null)
                 foreach (var t in model.Tags) tags.Add(t.Tag);
+            if (model == null) tags.Add("N");
 
             return new
             {
@@ -542,7 +553,9 @@ namespace AttributeMakerApp.UI
         /// <summary>با مقادیر فرم، برای هر هندسهٔ انتخاب‌شده یک برچسب می‌سازد.</summary>
         public string CreateGeometryLabels(Dictionary<string, string> values)
         {
-            if (_geomHandles.Count == 0) return "هندسه‌ای انتخاب نشده است.";
+            CreatedCount = 0;
+            if (_geomHandles.Count == 0 || _geomDrawing != (string)_acad.Doc.FullName)
+                throw new InvalidOperationException("هندسه را دوباره در نقشهٔ فعال انتخاب کنید.");
 
             double h = _settings.Label.AutoSize ? 2.5 : _settings.Label.DrawingHeight(_settings.LongBar.Unit);
 
@@ -608,7 +621,11 @@ namespace AttributeMakerApp.UI
             }
 
             Log.Write("geom labels: " + made + " از " + _geomHandles.Count);
-            return made + " اتریبیوت ساخته شد.";
+            if (made == 0) throw new InvalidOperationException("درج انجام نشد. " + _acad.LastError);
+            CreatedCount = made;
+            int failed = _geomHandles.Count - made;
+            _geomHandles.Clear();
+            return made + " اتریبیوت ثبت شد." + (failed > 0 ? " خطای درج: " + failed : "");
         }
 
         /// <summary>یک متن را در اتوکد انتخاب می‌کند و مقدارش را برمی‌گرداند (برای پر کردن فیلدها).</summary>
@@ -651,6 +668,7 @@ namespace AttributeMakerApp.UI
 
         public string RunWebAction(string action, string arg = null)
         {
+            CreatedCount = 0;
             LastMessage = null;
             try
             {
@@ -874,15 +892,13 @@ namespace AttributeMakerApp.UI
                 else failed++;
             }
 
+            CreatedCount = made;
             Log.Write("labels: made=" + made + " failed=" + failed + " callouts=" + st.Callouts +
                       " noL=" + st.NoLength + " noSec=" + st.NoSection + " excludedStirrup=" + st.ExcludedStirrup + " ambiguousN=" + st.AmbiguousCount);
             string msg = string.Format("{0} برچسب ساخته شد؛ {1} بدون طول، {2} خاموت خارج از حالت طولی، {3} تعداد مبهم، {4} خطای درج.",
                                        made, st.NoLength, st.ExcludedStirrup, st.AmbiguousCount, failed);
-            Info(msg);
-            if (made == 0)
-                MessageBox.Show("هیچ برچسبی ساخته نشد.\n\n" + items.Count + " متن خوانده شد، " +
-                                st.Callouts + " فراخوان میلگرد پیدا شد.\nلاگ: " + Log.Path,
-                                "Attribute Maker", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Info(made > 0 ? msg : failed > 0 ? "درج برچسب انجام نشد. " + _acad.LastError :
+                "متن انتخاب‌شده مشخصات کافی برای ساخت برچسب ندارد.");
         }
 
         void OpenSettings(int page)
@@ -1123,6 +1139,13 @@ namespace AttributeMakerApp.UI
                 else failed++;
             }
 
+            CreatedCount = made;
+            if (made == 0)
+            {
+                Info(failed > 0 ? "درج برچسب عرضی انجام نشد. " + _acad.LastError :
+                     "متن انتخاب‌شده مشخصات کافی برای ساخت برچسب عرضی ندارد.");
+                return;
+            }
             Log.Write("stirrups: made=" + made + " failed=" + failed + " noSec=" + st.NoSection);
             Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع/طول، {2} طولی خارج از حالت عرضی، {3} تعداد مبهم، {4} خطای درج.",
                                made, st.NoSection, st.ExcludedLongitudinal, st.AmbiguousCount, failed));

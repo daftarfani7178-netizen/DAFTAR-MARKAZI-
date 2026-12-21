@@ -198,6 +198,8 @@ class GlowFrame(QFrame):
         self.g_aim = QPointF(-1e5, -1e5)
         self.g_pos = QPointF(-1e5, -1e5)
         self._painted = None
+        if QApplication.instance().property("officeTheme"):
+            return
         GlowFrame._frames.append(self)
         GlowFrame._ensure_timer()
 
@@ -1154,6 +1156,7 @@ class MainWindow(QMainWindow):
     def __init__(self, office_theme=None):
         super().__init__()
         self.office_theme = office_theme
+        QApplication.instance().setProperty("officeTheme", office_theme)
         self.setWindowTitle('FUD Cupler Thread')
         self.resize(1240, 940)
         self.setMinimumSize(1060, 700)
@@ -1237,7 +1240,7 @@ class MainWindow(QMainWindow):
         bl.addWidget(self.counts_lbl)
         outer.addWidget(bar)
 
-        self.glow = GlowOverlay(root)
+        self.glow = None if self.office_theme else GlowOverlay(root)
 
     def _build_header(self):
         head = QFrame()
@@ -1656,10 +1659,22 @@ class MainWindow(QMainWindow):
         self.help_dlg.activateWindow()
 
     # ---------------- config ----------------
+    @staticmethod
+    def _settings_store():
+        from PySide6.QtCore import QSettings
+        profile = os.environ.get('DM_COUPLER_PROFILE')
+        if not profile:
+            return QSettings('FUD', 'CuplerThread')
+        return QSettings(os.path.join(profile, 'settings.ini'), QSettings.IniFormat)
+
     def _load_cfg(self):
         try:
             from PySide6.QtCore import QSettings
-            s = QSettings('FUD', 'CuplerThread')
+            s = self._settings_store()
+            # The original named constructor uses the Windows registry even in INI mode.
+            seed = os.environ.get('DM_COUPLER_PROFILE') and not s.childGroups()
+            if seed:
+                s = QSettings('FUD', 'CuplerThread')
             for k in self.cfg:
                 v = s.value('cfg/' + k)
                 if v is not None:
@@ -1675,14 +1690,15 @@ class MainWindow(QMainWindow):
             if s.value('cfg/cfg_version') is None:
                 self.cfg['coupler_mode'] = 'symbols'
                 self.cfg['cfg_version'] = 2
+                seed = True
+            if seed:
                 self._save_cfg()
         except Exception:
             pass
 
     def _save_cfg(self):
         try:
-            from PySide6.QtCore import QSettings
-            s = QSettings('FUD', 'CuplerThread')
+            s = self._settings_store()
             for k, v in self.cfg.items():
                 s.setValue('cfg/' + k, v)
         except Exception:

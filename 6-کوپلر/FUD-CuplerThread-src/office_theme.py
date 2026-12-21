@@ -27,6 +27,19 @@ def office_style(stylesheet, theme):
     stylesheet = re.sub(r'#[a-fA-F0-9]{6}\b',
                         lambda match: palette.get(match.group().lower(), match.group()),
                         stylesheet)
+    surface, border, hover, focus = (
+        ('#ffffff', '#dedbd5', '#aaa69f', '#4b5bd6') if light else
+        ('#202226', '#383b42', '#707681', '#a5b4fc'))
+    fields = ('QLineEdit', 'QComboBox', 'QSpinBox', 'QDoubleSpinBox')
+    for state, color in (('', border), (':hover', hover), (':focus', focus)):
+        selectors = ', '.join(field + state for field in fields)
+        stylesheet += (f'\n{selectors} {{ background: {surface}; border: 1px solid {color}; '
+                       'border-radius: 8px; }')
+    stylesheet += """
+    QSpinBox QLineEdit, QDoubleSpinBox QLineEdit {
+        border: none; background: transparent; padding: 0; border-radius: 0;
+    }
+    """
     if light:
         stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.62)', '#ffffff')
         stylesheet = stylesheet.replace('rgba(16, 25, 39, 0.50)', '#f4f3f0')
