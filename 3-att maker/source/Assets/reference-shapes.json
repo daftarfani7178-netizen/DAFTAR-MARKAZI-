@@ -43,7 +43,43 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "2780",
+          "position": [
+            1327.38,
+            -840.091
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1315.68,
+            -846.164
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1340.87,
+            -844.362
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "450",
+          "position": [
+            1318.97,
+            -845.131
+          ]
+        }
+      ],
+      "sampleSegmentSum": 4030.0,
+      "sampleSumStatus": "requires-geometric-rule"
     },
     {
       "code": "AA",
@@ -93,7 +129,56 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "6400",
+          "position": [
+            1324.85,
+            -861.814
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "300",
+          "position": [
+            1343.77,
+            -868.988
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1334.57,
+            -864.533
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "300",
+          "position": [
+            1316.89,
+            -868.936
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1319.19,
+            -867.142
+          ]
+        }
+      ],
+      "sampleSegmentSum": 7800.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d3,d2,d3,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "AB",
@@ -136,7 +221,48 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "900",
+          "position": [
+            1325.62,
+            -883.065
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1313.93,
+            -886.384
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1336.34,
+            -881.879
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "1400",
+          "position": [
+            1336.68,
+            -891.065
+          ]
+        }
+      ],
+      "sampleSegmentSum": 2800.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2,d3,d4",
+        "LengthSegments": "d1,d2,d3,d4",
+        "sampleOnly": true
+      }
     },
     {
       "code": "BD",
@@ -172,7 +298,35 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1314.22,
+            -242.73
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1326.55,
+            -241.078
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1339.98,
+            -246.993
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "requires-geometric-rule"
     },
     {
       "code": "BF",
@@ -208,7 +362,35 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1311.57,
+            -219.997
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1324.88,
+            -219.888
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1336.97,
+            -221.057
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "BGM",
@@ -272,7 +454,72 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L3",
+          "value": "300",
+          "position": [
+            1335.23,
+            -55.0674
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1342.04,
+            -51.0203
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1341.64,
+            -56.9972
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1311.68,
+            -56.9972
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1311.56,
+            -51.0203
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "300",
+          "position": [
+            1319.16,
+            -52.3831
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "2000",
+          "position": [
+            1325.97,
+            -55.627
+          ]
+        }
+      ],
+      "sampleSegmentSum": 3200.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2,d3",
+        "LengthSegments": "d3,d2,d1,d1,d2,d3,d4",
+        "sampleOnly": true
+      }
     },
     {
       "code": "BM",
@@ -308,7 +555,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1315.27,
+            -600.961
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1326.85,
+            -597.946
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1341.22,
+            -604.01
+          ]
+        }
+      ],
+      "sampleSegmentSum": 600.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "BN",
@@ -337,7 +617,32 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1316.84,
+            -578.996
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1328.85,
+            -575.803
+          ]
+        }
+      ],
+      "sampleSegmentSum": 400.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "BNN",
@@ -373,7 +678,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1316.02,
+            -556.271
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1325.75,
+            -553.737
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1336.87,
+            -555.929
+          ]
+        }
+      ],
+      "sampleSegmentSum": 900.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "BP",
@@ -409,7 +747,40 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "600",
+          "position": [
+            1326.17,
+            -125.773
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1336.11,
+            -130.739
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1316.41,
+            -131.921
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1200.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "BS",
@@ -473,7 +844,67 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1000",
+          "position": [
+            1325.32,
+            -485.678
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1336.19,
+            -483.841
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1316.09,
+            -486.274
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1345.99,
+            -491.601
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1314.28,
+            -491.696
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "100",
+          "position": [
+            1336.38,
+            -490.512
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "100",
+          "position": [
+            1315.8,
+            -490.512
+          ]
+        }
+      ],
+      "sampleSegmentSum": 2400.0,
+      "sampleSumStatus": "requires-geometric-rule"
     },
     {
       "code": "BV",
@@ -502,7 +933,34 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "",
+          "position": [
+            1317.47,
+            -196.179
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1327.74,
+            -196.013
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1341.41,
+            -201.88
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "BX",
@@ -559,7 +1017,64 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1332.75,
+            -104.356
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1322.54,
+            -104.356
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1332.17,
+            -112.15
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "125",
+          "position": [
+            1325.96,
+            -106.981
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "125",
+          "position": [
+            1326.3,
+            -106.579
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1322.54,
+            -110.38
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1450.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d1,d1,d1,d2,d2,d1",
+        "sampleOnly": true
+      }
     },
     {
       "code": "BXV",
@@ -595,7 +1110,58 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "600",
+          "position": [
+            1433.55,
+            -236.239
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "600",
+          "position": [
+            1436.98,
+            -233.835
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1440.51,
+            -232.378
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1445.36,
+            -231.498
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200~400",
+          "position": [
+            1430.68,
+            -238.659
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200~400",
+          "position": [
+            1445.85,
+            -242.55
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "BY",
@@ -631,7 +1197,35 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "200",
+          "position": [
+            1316.31,
+            -157.348
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "600",
+          "position": [
+            1322.63,
+            -151.778
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1336.82,
+            -152.69
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1000.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "BZ",
@@ -674,7 +1268,42 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1331.67,
+            -91.0884
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "",
+          "position": [
+            1325.0,
+            -93.8813
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "",
+          "position": [
+            1333.0,
+            -96.2235
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "125",
+          "position": [
+            1325.15,
+            -95.8752
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "C",
@@ -720,7 +1349,40 @@
         "bend135",
         "bend135"
       ],
-      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions."
+      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions.",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "800",
+          "position": [
+            1326.32,
+            -261.809
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1339.58,
+            -268.766
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1314.1,
+            -264.483
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1000.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d1,d2,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "CH",
@@ -784,7 +1446,67 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "400",
+          "position": [
+            1440.89,
+            -64.6501
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "150",
+          "position": [
+            1428.21,
+            -62.1759
+          ]
+        },
+        {
+          "tag": "L5",
+          "value": "150",
+          "position": [
+            1433.56,
+            -59.224
+          ]
+        },
+        {
+          "tag": "L6",
+          "value": "150",
+          "position": [
+            1440.89,
+            -60.7525
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "300",
+          "position": [
+            1423.83,
+            -64.4458
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1433.03,
+            -65.498
+          ]
+        },
+        {
+          "tag": "L6",
+          "value": "150",
+          "position": [
+            1436.95,
+            -62.3956
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1700.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "CHO",
@@ -827,7 +1549,43 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L4",
+          "value": "100",
+          "position": [
+            1423.83,
+            -91.3887
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1433.7,
+            -86.167
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "300",
+          "position": [
+            1428.32,
+            -89.0278
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "400",
+          "position": [
+            1440.89,
+            -91.5931
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1200.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "CI",
@@ -863,7 +1621,35 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 1
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1260",
+          "position": [
+            1318.34,
+            -537.193
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1327.69,
+            -532.942
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1326.28,
+            -530.756
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1460.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "E",
@@ -906,7 +1692,43 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1340.26,
+            -353.305
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1331.7,
+            -350.341
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1321.27,
+            -352.144
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "100",
+          "position": [
+            1313.12,
+            -351.608
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "GK",
@@ -956,7 +1778,56 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L4",
+          "value": "250",
+          "position": [
+            1308.82,
+            -965.549
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "250",
+          "position": [
+            1341.34,
+            -965.245
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "2250",
+          "position": [
+            1335.55,
+            -971.524
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "950",
+          "position": [
+            1314.31,
+            -969.217
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "1100",
+          "position": [
+            1323.58,
+            -969.2
+          ]
+        }
+      ],
+      "sampleSegmentSum": 4800.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2,d3,d4",
+        "LengthSegments": "d4,d4,d3,d2,d1",
+        "sampleOnly": true
+      }
     },
     {
       "code": "GL",
@@ -992,7 +1863,40 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1313.08,
+            -914.981
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "800",
+          "position": [
+            1323.2,
+            -914.753
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1335.73,
+            -914.981
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1000.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d2,d1,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "GZ",
@@ -1021,7 +1925,32 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1375",
+          "position": [
+            1321.19,
+            -942.626
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "150",
+          "position": [
+            1333.49,
+            -942.855
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1525.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d1,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "H",
@@ -1050,7 +1979,32 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1330.55,
+            -177.407
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1318.44,
+            -174.041
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d1,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "J",
@@ -1093,7 +2047,48 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1315.28,
+            -464.962
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "50",
+          "position": [
+            1324.87,
+            -464.272
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "500",
+          "position": [
+            1331.43,
+            -460.478
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "70",
+          "position": [
+            1343.51,
+            -465.047
+          ]
+        }
+      ],
+      "sampleSegmentSum": 720.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2,d3",
+        "LengthSegments": "d1,d2,d3,d4",
+        "sampleOnly": true
+      }
     },
     {
       "code": "K",
@@ -1129,7 +2124,40 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "500",
+          "position": [
+            1326.26,
+            -790.502
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1313.6,
+            -795.736
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1338.85,
+            -795.94
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1000.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "KHA",
@@ -1179,7 +2207,50 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "L1",
+          "position": [
+            1426.46,
+            -286.686
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "L2",
+          "position": [
+            1431.16,
+            -283.971
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "L3",
+          "position": [
+            1435.32,
+            -281.052
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "L4",
+          "position": [
+            1442.31,
+            -283.433
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "L5",
+          "position": [
+            1443.26,
+            -287.393
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "KK",
@@ -1215,7 +2286,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "500",
+          "position": [
+            1326.27,
+            -646.092
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1312.37,
+            -650.729
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1341.3,
+            -647.378
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1000.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "L",
@@ -1263,7 +2367,40 @@
         "bend90",
         "bend135"
       ],
-      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions."
+      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions.",
+      "referenceDimensions": [
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1339.81,
+            -383.24
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1311.64,
+            -380.035
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "600",
+          "position": [
+            1325.84,
+            -375.858
+          ]
+        }
+      ],
+      "sampleSegmentSum": 900.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2,d3",
+        "LengthSegments": "d3,d2,d1",
+        "sampleOnly": true
+      }
     },
     {
       "code": "LB",
@@ -1299,7 +2436,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "2000",
+          "position": [
+            1434.95,
+            -12.4354
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "600",
+          "position": [
+            1425.97,
+            -13.8876
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "400",
+          "position": [
+            1420.15,
+            -13.3166
+          ]
+        }
+      ],
+      "sampleSegmentSum": 3000.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "LL",
@@ -1328,7 +2498,32 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "200",
+          "position": [
+            1435.5,
+            -146.357
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1427.43,
+            -148.074
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d1,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "LUN",
@@ -1364,7 +2559,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "300",
+          "position": [
+            1417.35,
+            -166.028
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "600",
+          "position": [
+            1448.83,
+            -167.862
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "1200",
+          "position": [
+            1432.07,
+            -162.637
+          ]
+        }
+      ],
+      "sampleSegmentSum": 2100.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "LV",
@@ -1400,7 +2628,34 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1447.39,
+            29.0933
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1419.88,
+            31.8219
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "600~700",
+          "position": [
+            1429.5,
+            36.0501
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "M",
@@ -1436,7 +2691,40 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "200",
+          "position": [
+            1326.25,
+            -327.507
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "150",
+          "position": [
+            1334.89,
+            -326.492
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "150",
+          "position": [
+            1318.18,
+            -323.767
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d1,d2,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "N",
@@ -1486,7 +2774,51 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "200",
+          "position": [
+            1326.3,
+            -302.03
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1337.12,
+            -301.454
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1315.54,
+            -304.904
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1342.05,
+            -303.974
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1314.32,
+            -310.035
+          ]
+        }
+      ],
+      "sampleSegmentSum": 600.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "NN",
@@ -1522,7 +2854,35 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L3",
+          "value": "250",
+          "position": [
+            1450.76,
+            -115.494
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "8880",
+          "position": [
+            1434.18,
+            -111.407
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "250",
+          "position": [
+            1421.73,
+            -115.621
+          ]
+        }
+      ],
+      "sampleSegmentSum": 9380.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "OT",
@@ -1579,7 +2939,59 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "400",
+          "position": [
+            1441.12,
+            -259.801
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1433.26,
+            -260.649
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "300",
+          "position": [
+            1424.47,
+            -260.029
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "150",
+          "position": [
+            1431.26,
+            -255.956
+          ]
+        },
+        {
+          "tag": "L5",
+          "value": "225",
+          "position": [
+            1441.12,
+            -255.025
+          ]
+        },
+        {
+          "tag": "L5",
+          "value": "225",
+          "position": [
+            1437.18,
+            -256.668
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1700.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "OTH",
@@ -1650,7 +3062,75 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "320",
+          "position": [
+            1318.87,
+            -767.888
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "320",
+          "position": [
+            1333.52,
+            -768.708
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1326.36,
+            -768.717
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1323.12,
+            -763.663
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1331.54,
+            -763.599
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "100",
+          "position": [
+            1326.25,
+            -763.367
+          ]
+        },
+        {
+          "tag": "L5",
+          "value": "90",
+          "position": [
+            1333.25,
+            -765.701
+          ]
+        },
+        {
+          "tag": "L5",
+          "value": "90",
+          "position": [
+            1329.78,
+            -766.005
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1420.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "OV",
@@ -1707,7 +3187,58 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "125",
+          "position": [
+            1333.98,
+            -509.992
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "500",
+          "position": [
+            1318.9,
+            -512.104
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "1000",
+          "position": [
+            1325.82,
+            -516.426
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "",
+          "position": [
+            1334.91,
+            -512.566
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "",
+          "position": [
+            1328.98,
+            -507.872
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "",
+          "position": [
+            1332.52,
+            -507.698
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "Q",
@@ -1750,7 +3281,43 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1340.54,
+            -428.216
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1331.45,
+            -428.566
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1321.73,
+            -430.253
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "100",
+          "position": [
+            1313.25,
+            -429.923
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "matches"
     },
     {
       "code": "R",
@@ -1772,7 +3339,24 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "100",
+          "position": [
+            1325.32,
+            -997.37
+          ]
+        }
+      ],
+      "sampleSegmentSum": 100.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d1",
+        "sampleOnly": true
+      }
     },
     {
       "code": "S",
@@ -1808,7 +3392,40 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "200",
+          "position": [
+            1326.35,
+            -72.7185
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "150",
+          "position": [
+            1317.09,
+            -72.5533
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "150",
+          "position": [
+            1337.57,
+            -78.2073
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "SB",
@@ -1851,7 +3468,48 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1500",
+          "position": [
+            1434.7,
+            -36.6732
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "200",
+          "position": [
+            1447.61,
+            -33.2817
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1426.26,
+            -37.8904
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "150",
+          "position": [
+            1420.37,
+            -36.9248
+          ]
+        }
+      ],
+      "sampleSegmentSum": 2250.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2,d3",
+        "LengthSegments": "d1,d4,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "SHW",
@@ -1901,7 +3559,50 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "LI",
+          "position": [
+            1313.4,
+            -748.962
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "L2",
+          "position": [
+            1320.5,
+            -749.598
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "L3",
+          "position": [
+            1326.94,
+            -751.233
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "L4",
+          "position": [
+            1333.9,
+            -750.894
+          ]
+        },
+        {
+          "tag": "L5",
+          "value": "L5",
+          "position": [
+            1340.56,
+            -749.254
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "TC",
@@ -1937,7 +3638,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "400",
+          "position": [
+            1326.22,
+            -37.5289
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "150",
+          "position": [
+            1316.87,
+            -42.4941
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "150",
+          "position": [
+            1335.97,
+            -42.4941
+          ]
+        }
+      ],
+      "sampleSegmentSum": 700.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d2",
+        "LengthSegments": "d1,d2,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "TI",
@@ -1965,7 +3699,24 @@
       "lengthSegments": [
         "length"
       ],
-      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions."
+      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions.",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1500",
+          "position": [
+            1324.19,
+            32.5591
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1500.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "",
+        "LengthSegments": "d1",
+        "sampleOnly": true
+      }
     },
     {
       "code": "TL",
@@ -1994,7 +3745,32 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1500",
+          "position": [
+            1325.12,
+            19.5862
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1310.4,
+            16.1955
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1700.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d2",
+        "LengthSegments": "d1,d2",
+        "sampleOnly": true
+      }
     },
     {
       "code": "TO",
@@ -2044,7 +3820,35 @@
         "bend135",
         "bend135"
       ],
-      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions."
+      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions.",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "600",
+          "position": [
+            1326.04,
+            -27.1233
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "400",
+          "position": [
+            1317.77,
+            -25.5633
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "150",
+          "position": [
+            1333.95,
+            -24.0034
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1150.0,
+      "sampleSumStatus": "requires-geometric-rule"
     },
     {
       "code": "TS",
@@ -2080,7 +3884,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1500",
+          "position": [
+            1325.12,
+            -9.59961
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1310.4,
+            -12.9903
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "400",
+          "position": [
+            1341.89,
+            -9.05996
+          ]
+        }
+      ],
+      "sampleSegmentSum": 2200.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d2,d3",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "TU",
@@ -2116,7 +3953,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1500",
+          "position": [
+            1325.12,
+            5.51499
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "300",
+          "position": [
+            1310.4,
+            2.12433
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "400",
+          "position": [
+            1341.89,
+            2.12433
+          ]
+        }
+      ],
+      "sampleSegmentSum": 2200.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d2,d3",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "U",
@@ -2166,7 +4036,51 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "400",
+          "position": [
+            1325.65,
+            -287.685
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1342.39,
+            -287.146
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1316.64,
+            -287.146
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1334.12,
+            -283.943
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "100",
+          "position": [
+            1318.69,
+            -280.043
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1000.0,
+      "sampleSumStatus": "requires-geometric-rule"
     },
     {
       "code": "UL",
@@ -2216,7 +4130,56 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "400",
+          "position": [
+            1434.08,
+            -135.991
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1424.07,
+            -136.083
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "300",
+          "position": [
+            1450.49,
+            -135.682
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "100",
+          "position": [
+            1442.91,
+            -131.164
+          ]
+        },
+        {
+          "tag": "L4",
+          "value": "100",
+          "position": [
+            1426.69,
+            -128.676
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1100.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2,d3",
+        "LengthSegments": "d1,d2,d3,d4,d4",
+        "sampleOnly": true
+      }
     },
     {
       "code": "UN",
@@ -2252,7 +4215,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1200",
+          "position": [
+            1432.44,
+            -184.56
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "200",
+          "position": [
+            1420.89,
+            -188.023
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "700",
+          "position": [
+            1429.22,
+            -189.163
+          ]
+        }
+      ],
+      "sampleSegmentSum": 2100.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "UNN",
@@ -2288,7 +4284,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1000",
+          "position": [
+            1432.44,
+            -208.185
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "250",
+          "position": [
+            1420.89,
+            -211.649
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "200",
+          "position": [
+            1429.22,
+            -212.789
+          ]
+        }
+      ],
+      "sampleSegmentSum": 1450.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2",
+        "LengthSegments": "d1,d2,d3",
+        "sampleOnly": true
+      }
     },
     {
       "code": "US",
@@ -2338,7 +4367,50 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "L1",
+          "position": [
+            1424.8,
+            -328.856
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "L2",
+          "position": [
+            1434.2,
+            -330.988
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "L2",
+          "position": [
+            1434.2,
+            -325.727
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "L3",
+          "position": [
+            1443.65,
+            -330.794
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "L3",
+          "position": [
+            1443.65,
+            -326.53
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "UU",
@@ -2374,7 +4446,40 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1350",
+          "position": [
+            1432.32,
+            10.4999
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "2000",
+          "position": [
+            1420.03,
+            11.6403
+          ]
+        },
+        {
+          "tag": "L1",
+          "value": "1350",
+          "position": [
+            1432.32,
+            15.1035
+          ]
+        }
+      ],
+      "sampleSegmentSum": 4700.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1",
+        "LengthSegments": "d1,d2,d1",
+        "sampleOnly": true
+      }
     },
     {
       "code": "UUV",
@@ -2410,7 +4515,34 @@
         "LWPOLYLINE": 0,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "350",
+          "position": [
+            1313.87,
+            -691.297
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "675~825",
+          "position": [
+            1323.0,
+            -687.621
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "675~825",
+          "position": [
+            1323.0,
+            -692.225
+          ]
+        }
+      ],
+      "sampleSumStatus": "incomplete-or-variable"
     },
     {
       "code": "V",
@@ -2439,7 +4571,27 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "400",
+          "position": [
+            1324.89,
+            -822.778
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "100",
+          "position": [
+            1334.64,
+            -827.743
+          ]
+        }
+      ],
+      "sampleSegmentSum": 500.0,
+      "sampleSumStatus": "requires-geometric-rule"
     },
     {
       "code": "W",
@@ -2489,7 +4641,56 @@
         "LWPOLYLINE": 1,
         "CIRCLE": 0
       },
-      "status": "requires-mapping"
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        {
+          "tag": "L1",
+          "value": "1000",
+          "position": [
+            1325.89,
+            -405.889
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "500",
+          "position": [
+            1339.93,
+            -404.606
+          ]
+        },
+        {
+          "tag": "L2",
+          "value": "500",
+          "position": [
+            1314.05,
+            -404.605
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "250",
+          "position": [
+            1339.93,
+            -400.204
+          ]
+        },
+        {
+          "tag": "L3",
+          "value": "250",
+          "position": [
+            1311.56,
+            -400.204
+          ]
+        }
+      ],
+      "sampleSegmentSum": 2500.0,
+      "sampleSumStatus": "matches",
+      "suggestedDefinition": {
+        "DimensionMapping": "d1,d2,d3",
+        "LengthSegments": "d1,d2,d2,d3,d3",
+        "sampleOnly": true
+      }
     }
   ]
 }

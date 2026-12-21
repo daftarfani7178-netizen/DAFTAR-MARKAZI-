@@ -31,6 +31,36 @@ public class CalculationChecks
 
     static void Main(string[] args)
     {
+        if (args.Contains("--catalog"))
+        {
+            var catalog = new System.Web.Script.Serialization.JavaScriptSerializer()
+                .Deserialize<Dictionary<string,object>>(System.IO.File.ReadAllText("reference-shapes.json"));
+            int validated=0;
+            foreach (Dictionary<string,object> item in (System.Collections.ArrayList)catalog["shapes"])
+            {
+                if (!item.ContainsKey("suggestedDefinition")) continue;
+                var definition=(Dictionary<string,object>)item["suggestedDefinition"];
+                var settings=new AmSettings();
+                settings.LongBar.Unit="mm";
+                string code=(string)item["code"];
+                settings.ShapePresets.Add(new ShapePreset { Code=code,Kind="long",
+                    NotationExample=(string)item["notation"],
+                    DimensionMapping=(string)definition["DimensionMapping"],
+                    LengthSegments=(string)definition["LengthSegments"] });
+                var dimensions=new Dictionary<string,double>();
+                foreach (Dictionary<string,object> dimension in (System.Collections.ArrayList)item["referenceDimensions"])
+                    dimensions["d"+((string)dimension["tag"]).Substring(1)]=double.Parse((string)dimension["value"],System.Globalization.CultureInfo.InvariantCulture);
+                var texts=new List<TextItem>{new TextItem{Raw="4Ø12 L=100",Height=20,Position=new Vec3(0,0,0)}};
+                AutoLabeler.Stats stats;
+                var result=AutoLabeler.Build(texts,settings,LabelMode.Longitudinal,true,0,null,null,out stats,null,code,name=>dimensions[name]).Single().Data;
+                Equal((string)item["notation"],result.Shape);
+                Equal(Listofer.ParseLengthCm((string)item["length"],"mm"),Listofer.ParseLengthCm(result.Length,"mm"));
+                validated++;
+            }
+            Equal(34,validated);
+            Console.WriteLine(validated+" catalog sample definitions passed");
+            return;
+        }
         if (args.Contains("--custom-map"))
         {
             var settings=new AmSettings();

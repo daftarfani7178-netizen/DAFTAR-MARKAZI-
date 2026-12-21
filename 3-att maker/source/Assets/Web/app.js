@@ -1402,6 +1402,7 @@
             <input class="text-input" id="shapeCode" type="text" placeholder="S3" maxlength="12">
           </label>
           <label class="modal-field"><span>نمونه‌های نقشه مرجع</span><select class="select" id="shapeReference"><option value="">انتخاب نمونه (اختیاری)</option></select></label>
+          <p class="modal-hint" id="shapeReferenceDetails"></p>
           <label class="modal-field"><span>نمونه نوشتار شکل خم</span><input class="text-input" id="shapeNotation" placeholder="S,200,100"></label>
           <label class="modal-field"><span>نگاشت هر عدد، به‌ترتیب</span><input class="text-input" id="shapeMapping" placeholder="wide,bend90"></label>
           <label class="modal-field"><span>اجزای طول برش (هر قطعه را جداگانه بنویس)</span><input class="text-input" id="shapeSegments" placeholder="wide,bend90,bend90"></label>
@@ -1440,8 +1441,12 @@
         if (!item) return;
         back.querySelector("#shapeCode").value = item.code;
         back.querySelector("#shapeNotation").value = item.notation;
-        back.querySelector("#shapeMapping").value = "";
-        back.querySelector("#shapeSegments").value = "";
+        const suggested = item.suggestedDefinition;
+        back.querySelector("#shapeMapping").value = suggested?.DimensionMapping || "";
+        back.querySelector("#shapeSegments").value = suggested?.LengthSegments || "";
+        const details = (item.referenceDimensions || []).map(d=>d.tag+"="+d.value).join(" ، ");
+        toast(suggested ? "نمونه مرجع با جمع قطعات سازگار است؛ نگاشت و دسته را تأیید کن." : "نگاشت این نمونه نیاز به تعیین دستی دارد.");
+        back.querySelector("#shapeReferenceDetails").textContent = details;
       };
     }).catch(()=>{});
     back.querySelector("#shapeAdd").addEventListener("click", async () => {
