@@ -29,7 +29,12 @@ namespace AttributeMakerApp.Core
         public string LengthUnit { get; set; } = "mm"; // legacy unit of old unitless labels
         public string LengthFromMm(double mm)
         {
-            return "L=" + (mm / LabelSettings.UnitFactor(Unit)).ToString("0.#########", CultureInfo.InvariantCulture) + Unit;
+            return "L=" + DimensionFromMm(mm) + Unit;
+        }
+
+        public string DimensionFromMm(double mm)
+        {
+            return (mm / LabelSettings.UnitFactor(Unit)).ToString("0.#########", CultureInfo.InvariantCulture);
         }
 
         public string GeometryLength(double length)

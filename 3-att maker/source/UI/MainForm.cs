@@ -972,16 +972,16 @@ namespace AttributeMakerApp.UI
         }
 
         /// <summary>کد شکل با پارامتر خم: مثلاً TL,140</summary>
-        static string ShapeHook(string code, double hook)
+        string ShapeHook(string code, double hook)
         {
-            return code + "," + hook.ToString("0");
+            return code + "," + _settings.LongBar.DimensionFromMm(hook * 10);
         }
 
         string ShapeText(string code, double total)
         {
             if (string.Equals(code, _settings.Shapes.Straight, StringComparison.OrdinalIgnoreCase))
                 return code;
-            return code + "," + total.ToString("0");
+            return code + "," + _settings.LongBar.DimensionFromMm(total * 10);
         }
 
         void ConvertToOneEnd()
@@ -1254,7 +1254,7 @@ namespace AttributeMakerApp.UI
                 var data = new List<object[]>();
                 int i = 1;
                 foreach (var r in list)
-                    data.Add(new object[] { i++, r.Pos, r.Diameter, r.Shape, Math.Round(r.LengthCm, 1), r.Count, Math.Round(r.WeightKg, 2), r.Note });
+                    data.Add(new object[] { i++, r.Pos, r.Diameter, r.Shape, r.LengthCm, r.Count, Math.Round(r.WeightKg, 2), r.Note });
                 Listofer.ExportXlsx(sfd.FileName, new[] { "#", "پوز", "قطر", "شکل", "طول (cm)", "تعداد", "وزن (kg)", "یادداشت" }, data, "Listofer");
                 Info("ذخیره شد: " + Path.GetFileName(sfd.FileName));
             }

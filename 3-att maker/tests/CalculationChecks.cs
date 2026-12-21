@@ -135,6 +135,7 @@ public class CalculationChecks
             s.LongBar.Unit = unit;
             double factor = LabelSettings.UnitFactor(unit);
             Equal("L=" + (4060/factor).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + unit, s.LongBar.LengthFromMm(4060));
+            Equal((4062.5/factor).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture), s.LongBar.DimensionFromMm(4062.5));
             Equal(406.0, Listofer.ParseLengthCm(s.LongBar.LengthFromMm(4060), unit));
             string section = unit=="mm"?"800×1000":unit=="cm"?"80*100":"0.8 x 1";
             var texts = new List<TextItem> {
