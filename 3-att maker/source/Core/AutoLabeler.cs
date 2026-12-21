@@ -37,6 +37,7 @@ namespace AttributeMakerApp.Core
             public int NoSection;
             public int ExcludedStirrup;
             public int ExcludedLongitudinal;
+            public int AmbiguousCount;
             public List<string> Skips = new List<string>();
         }
 
@@ -53,7 +54,7 @@ namespace AttributeMakerApp.Core
         /// <summary>کادر همهٔ متن‌های نقشه؛ همهٔ برچسب‌ها باید از آن‌ها دوری کنند.</summary>
         public static List<LabelPlan> Build(List<TextItem> items, AmSettings s, LabelMode mode,
                                             bool autoSize, int maxLabels, string stirrupCode,
-                                            List<double[]> blockBoxes, out Stats stats)
+                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null)
         {
             stats = new Stats { Texts = items == null ? 0 : items.Count };
             var plans = new List<LabelPlan>();
@@ -95,6 +96,7 @@ namespace AttributeMakerApp.Core
                 }
             }
             stats.Callouts = callouts.Count;
+            var countOwners = CountOwners(items, callouts);
 
             // ۲) ساخت برچسب
             foreach (var c in callouts)
@@ -109,6 +111,9 @@ namespace AttributeMakerApp.Core
                 {
                     // در حالت عرضی فقط خاموت/سنجاقی
                     bool tie = c.HasSpacing || c.Legs > 0 || c.Suffix == "Ties";
+                    double sectionA, sectionB;
+                    if (!tie && !c.HasLength)
+                        tie = FindSection(items, src, out sectionA, out sectionB, cfg.Unit);
                     if (!tie) { stats.ExcludedLongitudinal++; continue; }
                     wantStirrup = true;
                 }
@@ -145,9 +150,21 @@ namespace AttributeMakerApp.Core
 
                     int count = c.Count;
                     int nEq;
-                    if (FindNEquals(items, src, out nEq)) count = nEq;
+                    if (countOwners.TryGetValue(src,out nEq))
+                    {
+                        if (nEq <= 0) { stats.AmbiguousCount++; continue; }
+                        count = nEq;
+                    }
 
-                    string shape = s.Shapes.Straight;
+                    string shape = longShape ?? s.Shapes.Straight;
+                    double lengthMm = TextParser.ToCm(lenRaw, lenUnit, cfg) * 10;
+                    var custom = s.ShapePresets.Find(p => p.Kind == "long" && Same(p.Code, shape));
+                    if (custom != null)
+                    {
+                        var mapped = ShapeDefinition.Resolve(custom, s, c.Diameter, lengthMm, 0, 0, readDimension);
+                        shape = mapped.Item1;
+                        lengthMm = mapped.Item2;
+                    }
 
                     double labelHeight = LabelH(s, src, autoSize);
                     plans.Add(new LabelPlan
@@ -155,7 +172,7 @@ namespace AttributeMakerApp.Core
                         Kind = "long",
                         Callout = c,
                         Data = MakeData(s, src, c,
-                            LengthText(lenText, lenUnit),
+                            cfg.LengthFromMm(lengthMm),
                             shape,
                             count,
                             labelHeight, obstacles)
@@ -165,16 +182,23 @@ namespace AttributeMakerApp.Core
                 else
                 {
                     double secA, secB;
-                    bool hasSec = FindSection(items, src, out secA, out secB);
+                    bool hasSec = FindSection(items, src, out secA, out secB, cfg.Unit);
                     double h90 = s.HookTotalCm(s.StirrupBends, c.Diameter);
                     double h135 = s.HookTotalCm(s.StirrupBends135, c.Diameter);
 
                     int count = c.Count;
                     int nEq;
-                    if (FindNEquals(items, src, out nEq)) count = nEq;
+                    if (countOwners.TryGetValue(src,out nEq))
+                    {
+                        if (nEq <= 0) { stats.AmbiguousCount++; continue; }
+                        count = nEq;
+                    }
 
                     double total; string shape;
                     string code = string.IsNullOrWhiteSpace(stirrupCode) ? s.Shapes.Stirrup : stirrupCode.Trim();
+                    var preset = s.ShapePresets.Find(p => p.Kind == "cross" && Same(p.Code, code));
+                    if (preset == null && !Same(code, s.Shapes.Stirrup) && !Same(code, s.Shapes.Crosstie) && !Same(code, s.Shapes.Crosstie90))
+                        throw new InvalidOperationException("تعریف هندسی این شکل در دسترس نیست.");
                     bool isCrosstie = Same(code, s.Shapes.Crosstie);
                     bool isCrosstie90 = Same(code, s.Shapes.Crosstie90);
 
@@ -192,26 +216,36 @@ namespace AttributeMakerApp.Core
                             if (stats.Skips.Count < 40) stats.Skips.Add("cover>sec: " + c.Raw);
                             continue;
                         }
-                        if (isCrosstie)
+                        if (preset != null)
                         {
-                            total = small + 2 * h135;
-                            shape = code + "," + Fmt(smallMm) + "," + Fmt(h135) + "," + Fmt(h135);
+                            var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, c.HasLength ? TextParser.ToCm(c.Length.Value, c.LengthUnit, cfg) * 10 : 0, bigMm, smallMm, readDimension);
+                            shape = mapped.Item1; total = mapped.Item2 / 10;
                         }
-                        else if (isCrosstie90)
+                        else if (isCrosstie || isCrosstie90)
                         {
-                            total = small + h90 + h135;
-                            shape = code + "," + Fmt(smallMm) + "," + Fmt(h90) + "," + Fmt(h135);
+                            if (Math.Abs(secA-secB) > 1e-6)
+                            {
+                                if (choosePinDimension == null)
+                                    throw new InvalidOperationException("بُعد سنجاقی را مشخص کنید.");
+                                double selected = choosePinDimension(secA,secB);
+                                if (selected != secA && selected != secB) throw new OperationCanceledException();
+                                smallMm = selected - 2 * cover; small = smallMm / 10;
+                            }
+                            total = small + h135 + (isCrosstie ? h135 : h90);
+                            double unitFactor = LabelSettings.UnitFactor(cfg.Unit);
+                            shape = code + "," + Fmt(smallMm / unitFactor);
+                            if (isCrosstie90) shape += "," + Fmt(h90 * 10 / unitFactor) + "," + Fmt(h135 * 10 / unitFactor);
                         }
                         else
                         {
                             total = 2 * (big + small) + 2 * h135;
-                            shape = code + Fmt(bigMm) + "," + Fmt(smallMm);
+                            shape = code + Fmt(bigMm / LabelSettings.UnitFactor(cfg.Unit)) + "," + Fmt(smallMm / LabelSettings.UnitFactor(cfg.Unit));
                         }
                     }
                     else
                     {
                         // در حالت خودکار، خاموت بدون مقطع ساخته نمی‌شود (L= ممکن است اندازهٔ نقشه باشد)
-                        if (mode == LabelMode.Auto)
+                        if (preset == null)
                         {
                             stats.NoSection++;
                             if (stats.Skips.Count < 40) stats.Skips.Add("noSec-auto: " + c.Raw);
@@ -225,8 +259,13 @@ namespace AttributeMakerApp.Core
                             continue;
                         }
                         double hooks = isCrosstie ? 2 * h135 : (isCrosstie90 ? h90 + h135 : 2 * h90);
-                        total = TextParser.ToCm(lenRaw, lenUnit, cfg) + hooks;
-                        shape = code + Fmt(total);
+                        double mm = TextParser.ToCm(lenRaw, lenUnit, cfg) * 10;
+                        if (preset != null)
+                        {
+                            var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, mm, 0, 0, readDimension);
+                            shape = mapped.Item1; total = mapped.Item2 / 10;
+                        }
+                        else { total = mm / 10 + hooks; shape = code + Fmt(total); }
                     }
 
                     double labelHeightS = LabelH(s, src, autoSize);
@@ -234,7 +273,7 @@ namespace AttributeMakerApp.Core
                     {
                         Kind = "stirrup",
                         Callout = c,
-                        Data = MakeData(s, src, c, "L=" + Fmt(total) + "cm", shape, count, labelHeightS, obstacles)
+                        Data = MakeData(s, src, c, cfg.LengthFromMm(total * 10), shape, count, labelHeightS, obstacles)
                     });
                     stats.Stirrup++;
                 }
@@ -243,6 +282,59 @@ namespace AttributeMakerApp.Core
             stats.Made = plans.Count;
             stats.Skipped = stats.Callouts - plans.Count;
             return plans;
+        }
+
+        // A standalone N= may belong to only one nearby callout. A tie,
+        // conflicting counts or multiple callouts in one text require review.
+        public static Dictionary<TextItem, int> CountOwners(List<TextItem> items, List<BarCallout> callouts)
+        {
+            var owners = new Dictionary<TextItem, int>();
+            var groups = new Dictionary<TextItem, int>();
+            foreach (var c in callouts)
+            {
+                if (c.Source == null) continue;
+                int count;
+                groups.TryGetValue(c.Source, out count);
+                groups[c.Source] = count + 1;
+            }
+            var explicitSources = new HashSet<TextItem>();
+            foreach (var g in groups)
+            {
+                int n;
+                if (TextParser.TryParseNEquals(g.Key.Raw, out n))
+                {
+                    owners[g.Key] = g.Value == 1 ? n : 0;
+                    explicitSources.Add(g.Key);
+                }
+            }
+            foreach (var note in items)
+            {
+                int n;
+                if (groups.ContainsKey(note) || !TextParser.TryParseNEquals(note.Raw, out n)) continue;
+                double best = double.MaxValue;
+                var candidates = new List<TextItem>();
+                foreach (var g in groups)
+                {
+                    var src = g.Key;
+                    if (!string.Equals(src.Layer, note.Layer, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(src.BlockName, note.BlockName, StringComparison.OrdinalIgnoreCase)) continue;
+                    double distance = src.Position.DistanceTo(note.Position);
+                    if (distance > 40 * Math.Max(src.Height, 0.5)) continue;
+                    candidates.Add(src);
+                    best = Math.Min(best, distance);
+                }
+                var near = new List<TextItem>();
+                foreach (var src in candidates)
+                    if (src.Position.DistanceTo(note.Position) <= best + 0.5 * Math.Max(0.5, Math.Max(src.Height, note.Height))) near.Add(src);
+                foreach (var src in near)
+                {
+                    if (explicitSources.Contains(src)) continue;
+                    int prev;
+                    bool conflict = owners.TryGetValue(src, out prev) && prev != n;
+                    owners[src] = near.Count == 1 && groups[src] == 1 && !conflict ? n : 0;
+                }
+            }
+            return owners;
         }
 
         public static void AttachBlockObstacles(List<LabelPlan> plans, Func<List<double[]>> read)
@@ -271,6 +363,7 @@ namespace AttributeMakerApp.Core
                 TextHeight = labelHeight,
                 Layer = src.Layer,
                 Placement = s.Label.Placement,
+                PlacementGapFactor = s.Label.PlacementGapFactor,
                 AvoidMinX = src.MinX, AvoidMaxX = src.MaxX,
                 AvoidMinY = src.MinY, AvoidMaxY = src.MaxY,
                 Obstacles = obstacles
@@ -350,9 +443,9 @@ namespace AttributeMakerApp.Core
             return n > 0;
         }
 
-        public static bool FindSection(List<TextItem> items, TextItem self, out double a, out double b)
+        public static bool FindSection(List<TextItem> items, TextItem self, out double a, out double b, string unit = "mm")
         {
-            if (TextParser.TryParseSection(self.Raw, out a, out b)) return true;
+            if (TextParser.TryParseSection(self.Raw, out a, out b, unit)) return true;
             a = 0; b = 0;
             double h = Math.Max(self.Height, 0.5);
             double maxD = 40 * h;
@@ -361,7 +454,7 @@ namespace AttributeMakerApp.Core
             {
                 if (o == self) continue;
                 double x, y;
-                if (!TextParser.TryParseSection(o.Raw, out x, out y)) continue;
+                if (!TextParser.TryParseSection(o.Raw, out x, out y, unit)) continue;
                 double dx = o.X - self.X, dy = o.Y - self.Y;
                 double dist = Math.Sqrt(dx * dx + dy * dy);
                 if (dist > maxD || dist >= best) continue;
@@ -380,7 +473,7 @@ namespace AttributeMakerApp.Core
             }
         }
 
-        static string Fmt(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture); }
+        static string Fmt(double v) { return v.ToString("0.#########", CultureInfo.InvariantCulture); }
 
         static bool Same(string a, string b)
         {
@@ -389,8 +482,7 @@ namespace AttributeMakerApp.Core
 
         static double LabelH(AmSettings s, TextItem src, bool autoSize)
         {
-            if (autoSize) return Math.Max(src.Height, 0.0001);
-            return Math.Max(s.Label.DrawingHeight(s.LongBar.Unit), 0.0001);
+            return Math.Max(src.Height * s.Label.TextMultiplier, 0.0001);
         }
     }
 }

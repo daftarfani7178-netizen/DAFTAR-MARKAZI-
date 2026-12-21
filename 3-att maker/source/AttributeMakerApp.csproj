@@ -36,6 +36,7 @@
     <EmbeddedResource Include="Assets\Web\index.html" />
     <EmbeddedResource Include="Assets\Web\styles.css" />
     <EmbeddedResource Include="Assets\Web\app.js" />
+    <EmbeddedResource Include="Assets\reference-shapes.json" />
     <EmbeddedResource Include="Assets\app.ico" LogicalName="AttributeMakerApp.Assets.app.ico" />
   </ItemGroup>
 

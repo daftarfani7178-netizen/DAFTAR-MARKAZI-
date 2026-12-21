@@ -321,12 +321,11 @@ namespace AttributeMakerApp.UI
         Control PageSettings()
         {
             return Page("تنظیمات", "همهٔ تنظیمات در یک پوستهٔ مرتب و یکپارچه",
-                Card("میلگرد طولی", "واحد، قلاب، وصله و نمادها", "gear", () => OpenSettings(0)),
+                Card("میلگرد طولی", "واحد و نمادها", "gear", () => OpenSettings(0)),
                 Card("دورگیر و سنجاقی", "کاور، محدوده و کد شکل عرضی", "circle", () => OpenSettings(1)),
                 Card("تنظیمات خم", "جدول خم ۹۰، ۱۳۵ و ۱۸۰ برای هر سایز", "hook", () => OpenSettings(2)),
-                Card("رندسازی طول", "تبدیل بازهٔ طول به مقدار محاسبه", "grid", () => OpenSettings(3)),
-                Card("تنظیمات برچسب", "مقیاس، ارتفاع و محل قرارگیری", "tag", () => OpenSettings(4)),
-                Card("اتریبیوت ها", "انتخاب مدل اتریبیوت برای درج", "bubble", () => OpenSettings(5)));
+                Card("تنظیمات برچسب", "مقیاس، ارتفاع و محل قرارگیری", "tag", () => OpenSettings(3)),
+                Card("اتریبیوت ها", "انتخاب مدل اتریبیوت برای درج", "bubble", () => OpenSettings(4)));
         }
 
         Control PageTools()
@@ -335,16 +334,13 @@ namespace AttributeMakerApp.UI
                 Card("حذف", "پاک‌کردن موجودیت‌های انتخاب‌شده", "trash", Delete, true),
                 Card("تبدیل PL به میلگرد", "پلی‌لاین را به میلگرد تبدیل کن", "swap", PlToRebar),
                 Card("تبدیل PL به خاموت", "پلی‌لاین را به خاموت تبدیل کن", "swap", PlToStirrup),
-                Card("تبدیل f به خطوط", "متن f را به خط تبدیل کن", "text", F2Lines),
-                Card("Text به Mtext", "تبدیل متن ساده به چندخطی", "mtext", TextToMText),
                 Card("Mtext به Text", "تبدیل متن چندخطی به ساده", "text", MTextToText));
         }
 
         Control PageOutput()
         {
-            return Page("خروجی", "لیستوفر، رندسازی و فایل اکسل",
+            return Page("خروجی", "لیستوفر و فایل اکسل",
                 Card("لیستوفرگیری", "جمع‌بندی وزن و تعداد برچسب‌ها", "list", ShowListofer),
-                Card("رندسازی", "گرد کردن طول و تعداد", "circle", Round),
                 Card("خروجی اکسل", "ساخت فایل اکسل از لیستوفر", "grid", Excel));
         }
 
@@ -523,7 +519,7 @@ namespace AttributeMakerApp.UI
                 var g = _acad.GeometryInfo(h);
                 if (g == null || g.Length <= 0) continue;
                 _geomHandles.Add(h);
-                _geomLengths.Add(Math.Round(g.Length, 3));
+                _geomLengths.Add(g.Length * _settings.Pl.MeasurementFactor);
                 _geomBoxes.Add(new[] { g.MinX, g.MinY, g.MaxX, g.MaxY });
                 _geomMids.Add(g.Mid);
             }
@@ -555,6 +551,7 @@ namespace AttributeMakerApp.UI
         public string CreateGeometryLabels(Dictionary<string, string> values)
         {
             CreatedCount = 0;
+            _acad.FocusAcad();
             if (_geomHandles.Count == 0 || _geomDrawing != (string)_acad.Doc.FullName)
                 throw new InvalidOperationException("هندسه را دوباره در نقشهٔ فعال انتخاب کنید.");
 
@@ -587,6 +584,7 @@ namespace AttributeMakerApp.UI
                     TextHeight = h,
                     Layer = "",
                     Placement = _settings.Label.Placement,
+                    PlacementGapFactor = _settings.Label.PlacementGapFactor,
                     AvoidMinX = box[0] - h * 0.3,
                     AvoidMaxX = box[2] + h * 0.3,
                     AvoidMinY = box[1] - h * 0.3,
@@ -679,11 +677,8 @@ namespace AttributeMakerApp.UI
                     case "delete": Delete(); break;
                     case "plrebar": PlToRebar(); break;
                     case "plstirrup": PlToStirrup(); break;
-                    case "f2lines": F2Lines(); break;
-                    case "texttomtext": TextToMText(); break;
                     case "mtexttotext": MTextToText(); break;
                     case "listofer": ShowListofer(); break;
-                    case "round": Round(); break;
                     case "excel": Excel(); break;
                     case "rescale": RescaleSelectedLabels(); break;
                     default: LastMessage = "دستور ناشناخته: " + action; break;
@@ -779,6 +774,7 @@ namespace AttributeMakerApp.UI
         /// </summary>
         bool SelectInAcad()
         {
+            _acad.FocusAcad();
             return true;
         }
 
@@ -828,12 +824,10 @@ namespace AttributeMakerApp.UI
             AutoLabeler.Stats st;
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Longitudinal,
                                           _settings.Label.AutoSize, 0, null,
-                                          null, out st);
+                                          null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension);
             if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
-            if (_forcedShape != null)
-                foreach (var p in plans) p.Data.Shape = _forcedShape;
 
             int made = 0, failed = 0;
             foreach (var p in plans)
@@ -847,7 +841,7 @@ namespace AttributeMakerApp.UI
             Log.Write("labels: made=" + made + " failed=" + failed + " callouts=" + st.Callouts +
                       " noL=" + st.NoLength + " noSec=" + st.NoSection + " excludedStirrup=" + st.ExcludedStirrup);
             string msg = string.Format("{0} برچسب ساخته شد؛ {1} بدون طول، {2} خاموت خارج از حالت طولی، {3} خطای درج.",
-                                       made, st.NoLength, st.ExcludedStirrup, failed);
+                                       made, st.NoLength, st.ExcludedStirrup, failed) + (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : "");
             Info(made > 0 ? msg : failed > 0 ? "درج برچسب انجام نشد. " + _acad.LastError :
                 "متن انتخاب‌شده مشخصات کافی برای ساخت برچسب ندارد.");
         }
@@ -1060,6 +1054,46 @@ namespace AttributeMakerApp.UI
         }
 
         /// <summary>اگر کد شکل از رابط آمده باشد، پنجرهٔ WinForms باز نمی‌شود.</summary>
+        double ReadShapeDimension(string name)
+        {
+            using (var dialog = new Form { Text = "اندازه واقعی " + name + " (" + _settings.LongBar.Unit + ")",
+                Width = 360, Height = 150, StartPosition = FormStartPosition.CenterScreen,
+                FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox=false, MinimizeBox=false, RightToLeft=RightToLeft.Yes })
+            {
+                var input = new NumericUpDown { Dock=DockStyle.Top, DecimalPlaces=4, Minimum=0.0001m, Maximum=100000000m, Value=1 };
+                var accept = new Button { Text="تأیید", Dock=DockStyle.Bottom, DialogResult=DialogResult.OK };
+                dialog.Controls.Add(input);
+                dialog.Controls.Add(accept);
+                dialog.AcceptButton=accept;
+                var result=dialog.ShowDialog();
+                _acad.FocusAcad();
+                if (result!=DialogResult.OK) throw new OperationCanceledException();
+                return (double)input.Value * LabelSettings.UnitFactor(_settings.LongBar.Unit);
+            }
+        }
+
+        double ChoosePinDimension(double a, double b)
+        {
+            using (var form = new Form { Text = "سنجاقی برای کدام بُعد ساخته شود؟", Width = 360, Height = 140,
+                StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true })
+            {
+                double chosen = 0;
+                var row = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+                foreach (double dimension in new[] { a, b })
+                {
+                    var button = new Button { Width = 145, Height = 42,
+                        Text = (dimension / LabelSettings.UnitFactor(_settings.LongBar.Unit)).ToString("0.###") + " " + _settings.LongBar.Unit };
+                    button.Click += (sender, args) => { chosen = dimension; form.DialogResult = DialogResult.OK; };
+                    row.Controls.Add(button);
+                }
+                form.Controls.Add(row);
+                form.ShowDialog();
+                _acad.FocusAcad();
+                return chosen;
+            }
+        }
+
         void Stirrups(string code)
         {
             if (!RequireAcad()) return;
@@ -1080,7 +1114,7 @@ namespace AttributeMakerApp.UI
             AutoLabeler.Stats st;
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Stirrup,
                                           _settings.Label.AutoSize, 0, code,
-                                          null, out st);
+                                          null, out st, ChoosePinDimension, null, ReadShapeDimension);
             if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
@@ -1101,7 +1135,7 @@ namespace AttributeMakerApp.UI
             }
             Log.Write("stirrups: made=" + made + " failed=" + failed + " noSec=" + st.NoSection);
             Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع/طول، {2} طولی خارج از حالت عرضی، {3} خطای درج.",
-                               made, st.NoSection, st.ExcludedLongitudinal, failed));
+                               made, st.NoSection, st.ExcludedLongitudinal, failed) + (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : ""));
         }
 
         void PlToRebar()
@@ -1121,13 +1155,11 @@ namespace AttributeMakerApp.UI
                 double dev = PlGeom.DevelopedLength(pl.Points, pl.Bulges, pl.Closed, out turns);
                 if (dev <= 0) continue;
 
-                double scale = _settings.Pl.Scale <= 0 ? 1 : _settings.Pl.Scale;
-                double totalCm = dev / scale * 100.0 + _settings.Pl.SumByLengthM * 100.0;
+                double factor = _settings.Pl.MeasurementFactor * LabelSettings.UnitFactor(_settings.LongBar.Unit) / 10.0;
+                double totalCm = dev * factor + _settings.Pl.SumByLengthM * 100.0;
 
                 double stockCm = _settings.Pl.StockLengthM * 100.0;
-                double lapCm = _settings.LongBar.LapFixedCm;
-
-                var list = PlGeom.Split(totalCm, stockCm, lapCm);
+                var list = PlGeom.Split(totalCm, stockCm, 0);
 
                 // کد شکل از تنظیمات خوانده می‌شود، نه از کد ثابت
                 string kind = PlGeom.ShapeKind(turns);
@@ -1140,13 +1172,13 @@ namespace AttributeMakerApp.UI
                 for (int i = 0; i < list.Count; i++)
                 {
                     var pc = list[i];
-                    double cut = pc.LengthCm + (pc.HasLap ? lapCm : 0);
+                    double cut = pc.LengthCm;
 
                     if (CreateLabelSmart(new LabelData
                     {
                         Position = "//",
                         Diameter = _settings.Pl.Symbol + _settings.Pl.Diameter.ToString("0"),
-                        Length = "L=" + cut.ToString("0.##", CultureInfo.InvariantCulture) + "cm",
+                        Length = _settings.LongBar.LengthFromMm(cut * 10),
                         Shape = ShapeText(shape, cut),
                         Count = "1",
                         InsertPoint = new Vec3(pl.Mid.X, pl.Mid.Y + offset + i * offset * 1.6, 0),
@@ -1178,8 +1210,8 @@ namespace AttributeMakerApp.UI
                 double dev = PlGeom.DevelopedLength(pl.Points, pl.Bulges, pl.Closed, out turns);
                 if (dev <= 0) continue;
 
-                double scale = _settings.Pl.Scale <= 0 ? 1 : _settings.Pl.Scale;
-                double cm = dev / scale * 100.0;
+                double factor = _settings.Pl.MeasurementFactor * LabelSettings.UnitFactor(_settings.LongBar.Unit) / 10.0;
+                double cm = dev * factor;
                 double hook = _settings.HookTotalCm(_settings.StirrupBends, (int)_settings.Pl.Diameter);
                 double total = cm + 2 * hook;
 
@@ -1187,7 +1219,7 @@ namespace AttributeMakerApp.UI
                 {
                     Position = "//",
                     Diameter = _settings.Pl.Symbol + _settings.Pl.Diameter.ToString("0"),
-                    Length = "L=" + total.ToString("0.##", CultureInfo.InvariantCulture) + "cm",
+                    Length = _settings.LongBar.LengthFromMm(total * 10),
                     Shape = ShapeText(_settings.Shapes.Stirrup, total),
                     Count = Math.Max(1, Math.Round(_settings.Stirrup.TypeCount)).ToString(),
                     InsertPoint = new Vec3(pl.Mid.X, pl.Mid.Y + Math.Max(pl.Length * 0.03, 10), 0),
@@ -1198,24 +1230,6 @@ namespace AttributeMakerApp.UI
 
             Log.Write("pl2stirrup: made=" + made);
             Info(made + " خاموت ساخته شد.");
-        }
-
-        void F2Lines()
-        {
-            if (!RequireAcad()) return;
-            SelectInAcad();
-            var handles = _acad.PickHandles("INSERT", "AcDbBlockReference");
-            if (handles.Count == 0) { Info("بلوکی انتخاب نشد."); return; }
-
-            int ok = 0, failed = 0;
-            foreach (var h in handles)
-            {
-                if (_acad.ExplodeBlock(h) >= 0) ok++;
-                else failed++;
-            }
-
-            Log.Write("f2lines: exploded=" + ok + " failed=" + failed);
-            Info(string.Format("{0} بلوک به خطوط تبدیل شد، {1} مورد رد شد.", ok, failed));
         }
 
         void ShowListofer()
@@ -1246,44 +1260,6 @@ namespace AttributeMakerApp.UI
             }
         }
 
-        void Round()
-        {
-            if (!RequireAcad()) return;
-            SelectInAcad();
-            var handles = _acad.PickBlockHandles();
-            var plan = new List<Tuple<string,string,string>>();
-            foreach (var h in handles)
-            {
-                if (!_acad.IsAppLabel(h)) continue;
-                var data = _acad.ReadLabelByHandle(h);
-                if (data == null) continue;
-                string next = _settings.RoundedLength(data[1]);
-                if (next != data[1]) plan.Add(Tuple.Create(h, data[1], next));
-            }
-            if (plan.Count == 0) { Info("برچسب معتبر قابل رند یافت نشد."); return; }
-            if (MessageBox.Show("تعداد برچسب منتخب قابل رند: " + plan.Count + "\nنمونه: " + plan[0].Item2 + " → " + plan[0].Item3 + "\nفقط همین برچسب‌ها تغییر کنند؟", "تأیید رند", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            int changed = 0;
-            dynamic doc = _acad.Doc;
-            bool undo = false;
-            try
-            {
-                doc.StartUndoMark(); undo = true;
-                foreach (var entry in plan)
-                {
-                    try
-                    {
-                        if (!_acad.IsAppLabel(entry.Item1)) continue;
-                        var data = _acad.ReadLabelByHandle(entry.Item1);
-                        if (data == null || data[1] != entry.Item2) continue;
-                        if (_acad.UpdateLabelByHandle(entry.Item1, entry.Item3, data[2])) changed++;
-                    }
-                    catch (Exception ex) { Log.Write("Round: " + ex.Message); }
-                }
-            }
-            finally { if (undo) doc.EndUndoMark(); }
-            Info(changed + " برچسب رند شد؛ " + (plan.Count - changed) + " مورد تغییر نکرد.");
-        }
-
         /// <summary>
         /// فقط بلوک‌های برچسبی که خود برنامه ساخته را پاک می‌کند.
         /// هیچ متن، خط یا بلوک دیگری دست نمی‌خورد.
@@ -1311,26 +1287,6 @@ namespace AttributeMakerApp.UI
 
             Log.Write("delete: removed=" + removed + " skipped=" + skipped);
             Info(removed + " برچسب حذف شد" + (skipped > 0 ? "، " + skipped + " مورد دست‌نخورده ماند." : "."));
-        }
-
-        void TextToMText()
-        {
-            if (!RequireAcad()) return;
-            SelectInAcad();
-            var items = _acad.PickTexts("TEXT");
-            int n = 0;
-            foreach (var it in items)
-            {
-                try
-                {
-                    dynamic e = _acad.Doc.HandleToObject(it.Handle);
-                    _acad.CreateText(it.Raw, it.Position, it.Height);
-                    e.Delete();
-                    n++;
-                }
-                catch { }
-            }
-            Info(n + " متن تبدیل شد.");
         }
 
         void MTextToText()

@@ -46,12 +46,12 @@ namespace AttributeMakerApp.UI
             int w = Math.Min(1360, (int)(wa.Width * 0.94));
             int h = Math.Min(900, (int)(wa.Height * 0.94));
             ClientSize = new Size(w, h);
-            MinimumSize = new Size(1000, 660);
+            MinimumSize = embedded ? Size.Empty : new Size(1000, 660);
             BackColor = Color.FromArgb(7, 11, 18);
             FormBorderStyle = FormBorderStyle.None;   // قاب اختصاصی داخل HTML
             MaximizeBox = true;
             MinimizeBox = true;
-            ShowInTaskbar = true;
+            ShowInTaskbar = !embedded;
 
             try
             {
@@ -104,7 +104,7 @@ namespace AttributeMakerApp.UI
 
         void ApplyDarkFrame()
         {
-            if (!IsHandleCreated) return;
+            if (!IsHandleCreated || _embedded) return;
             try
             {
                 int on = 1;
@@ -406,6 +406,7 @@ namespace AttributeMakerApp.UI
                 if (name.EndsWith("index.html", StringComparison.OrdinalIgnoreCase)) file = "index.html";
                 else if (name.EndsWith("styles.css", StringComparison.OrdinalIgnoreCase)) file = "styles.css";
                 else if (name.EndsWith("app.js", StringComparison.OrdinalIgnoreCase)) file = "app.js";
+                else if (name.EndsWith("reference-shapes.json", StringComparison.OrdinalIgnoreCase)) file = "reference-shapes.json";
                 else if (name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) &&
                          name.IndexOf("Vazirmatn", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
@@ -534,6 +535,9 @@ namespace AttributeMakerApp.UI
                             if (string.IsNullOrWhiteSpace(s.ActiveSection))
                                 s.ActiveSection = _engine.Settings.ActiveSection;
 
+                            s.NormalizePhase3();
+                            var validatedFactor = s.Pl.MeasurementFactor;
+                            if (!(validatedFactor > 0) || double.IsInfinity(validatedFactor)) throw new ArgumentException("نسبت برداشت نامعتبر است.");
                             s.Save();
                             _engine.ReloadSettings();
                             data = new { message = "ذخیره شد" };
@@ -563,7 +567,7 @@ namespace AttributeMakerApp.UI
                             else action = Convert.ToString(payload);
 
                             bool labels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
-                            _drawingAction = labels;
+                            _drawingAction = true;
                             _busy = true;
                             try
                             {

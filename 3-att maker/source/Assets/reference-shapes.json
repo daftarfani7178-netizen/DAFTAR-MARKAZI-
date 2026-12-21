@@ -1,0 +1,2495 @@
+{
+  "version": 1,
+  "source": "(All Shapes) (2) (1).dwg",
+  "shapes": [
+    {
+      "code": "A",
+      "notation": "A,2800,400,450",
+      "length": "L=3650",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.449337,
+            2.23461
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -12.144,
+            -3.83802
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            13.0407,
+            -2.03635
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -8.85754,
+            -2.80497
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "AA",
+      "notation": "AA,6400,400",
+      "length": "L=7800",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.0811061,
+            2.56178
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            14.9861,
+            -4.61151
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            8.31733,
+            -1.48243
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -11.8982,
+            -4.55961
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -7.06297,
+            -1.44108
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 5,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "AB",
+      "notation": "AB,900,300,200,1400",
+      "length": "L=2800",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            0.649863,
+            2.65216
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -8.46467,
+            -0.667445
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            9.93835,
+            1.36313
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            8.85611,
+            -2.18632
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BD",
+      "notation": "BD,300,100",
+      "length": "L=400",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -10.2351,
+            0.291858
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            1.94985,
+            1.56153
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            15.2247,
+            -3.94758
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BF",
+      "notation": "BF,100,200",
+      "length": "L=500",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -14.0535,
+            1.90655
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -2.20923,
+            2.00904
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            10.4134,
+            -0.56815
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BGM",
+      "notation": "BGM,100,200,300",
+      "length": "L=3200",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L3",
+          "position": [
+            8.52843,
+            -0.424766
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            15.6878,
+            1.99877
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            15.0835,
+            -3.22054
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            -15.0066,
+            -3.43517
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -14.7943,
+            1.99877
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -7.53397,
+            -0.648856
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            0.563941,
+            -2.41776
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BM",
+      "notation": "BM,300,100",
+      "length": "L=600",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -11.6045,
+            -0.207802
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            0.157807,
+            1.56153
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            14.4327,
+            -3.94758
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BN",
+      "notation": "BN,300,100",
+      "length": "L=400",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -10.0354,
+            -0.385415
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            2.15781,
+            1.56153
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 2,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BNN",
+      "notation": "BNN,300,400",
+      "length": "L=900",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -11.8311,
+            -0.853322
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            0.36213,
+            1.09362
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            14.31,
+            -1.11753
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BP",
+      "notation": "BP,600,400",
+      "length": "L=1200",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.0804338,
+            1.31695
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            9.81011,
+            -3.64821
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -13.3275,
+            -2.07371
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BS",
+      "notation": "BS,100,200,300,400",
+      "length": "L=1900",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.289733,
+            0.987703
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            10.5034,
+            2.02305
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -10.1118,
+            2.22803
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            16.0514,
+            -2.9678
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -16.1534,
+            -2.664
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            11.2383,
+            -4.27224
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            -10.2781,
+            -3.91034
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BV",
+      "notation": "BV,300,100",
+      "length": "L=400",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -1.0212,
+            2.51437
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            14.6235,
+            -3.12113
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BX",
+      "notation": "BX,300",
+      "length": "L=1450",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            5.01926,
+            3.47812
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            -5.18966,
+            3.47812
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            5.01926,
+            -2.54602
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -0.195222,
+            1.35291
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -2.86153,
+            0.755877
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            -5.18966,
+            -2.54602
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 6,
+        "ARC": 4,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BXV",
+      "notation": "BXV,600,100",
+      "length": "L=1800~2200",
+      "diameter": "T8",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.21501,
+            -2.62001
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            4.78805,
+            1.76726
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -6.57589,
+            4.84442
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 6,
+        "ARC": 4,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BY",
+      "notation": "BY,200,600,200",
+      "length": "L=1000",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -13.1196,
+            -1.39354
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -3.17634,
+            2.12075
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            10.1396,
+            -0.393307
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "BZ",
+      "notation": "BZ,300",
+      "length": "L=850",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            1.91061,
+            2.33622
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            -4.29367,
+            -0.703144
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            2.71445,
+            -2.88826
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -2.40507,
+            -3.07538
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "C",
+      "notation": "C,800",
+      "length": "L=1000",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            0.0171584,
+            1.80459
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            12.5426,
+            -3.0306
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -12.4723,
+            -3.45487
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 2,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "built-in-topology-verified",
+      "category": "cross",
+      "dimensionMapping": [
+        "selected-column-dimension"
+      ],
+      "lengthSegments": [
+        "selected-column-dimension",
+        "bend135",
+        "bend135"
+      ],
+      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions."
+    },
+    {
+      "code": "CH",
+      "notation": "CH,400,400,300,150,150",
+      "length": "L=1700",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            4.78805,
+            -2.75972
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            -5.58187,
+            1.62607
+          ]
+        },
+        {
+          "tag": "L5",
+          "position": [
+            0.452852,
+            2.66637
+          ]
+        },
+        {
+          "tag": "L6",
+          "position": [
+            4.78805,
+            1.13788
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -6.84698,
+            -2.55538
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -0.21501,
+            -3.60756
+          ]
+        },
+        {
+          "tag": "L6",
+          "position": [
+            0.841735,
+            -0.505181
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 7,
+        "ARC": 5,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "CHO",
+      "notation": "CHO,400,400,300",
+      "length": "L=1200",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L4",
+          "position": [
+            -6.84698,
+            -2.55538
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            0.452852,
+            2.66637
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -5.58187,
+            1.62607
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            4.78805,
+            -2.75972
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 4,
+        "ARC": 3,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "CI",
+      "notation": "CI,1260,100",
+      "length": "L=1460",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -10.8602,
+            -4.19378
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -1.50853,
+            0.0574781
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -0.748008,
+            2.24364
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 2,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 1
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "E",
+      "notation": "E,100,200,100",
+      "length": "L=500",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            15.6247,
+            -1.33368
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            6.70843,
+            1.61772
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -3.32541,
+            0.926308
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            -9.91464,
+            0.321989
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "GK",
+      "notation": "GK,1100,950,2250,250",
+      "length": "L=4800",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L4",
+          "position": [
+            -16.1534,
+            0.663999
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            16.3748,
+            0.967796
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            11.257,
+            -3.87565
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -10.8654,
+            -4.08062
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            -0.289733,
+            -2.9877
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 5,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "GL",
+      "notation": "GL,800",
+      "length": "L=1000",
+      "diameter": "T32",
+      "dimensionTags": [
+        {
+          "tag": "L2",
+          "position": [
+            -11.2747,
+            -1.38613
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            -1.76565,
+            -1.15743
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            12.0104,
+            -1.38613
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "GZ",
+      "notation": "GZ,1375",
+      "length": "L=1525",
+      "diameter": "T32",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -2.68758,
+            -0.547323
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            11.0884,
+            -0.776024
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "H",
+      "notation": "H,100",
+      "length": "L=500",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            4.50143,
+            -1.47971
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -8.38389,
+            0.880175
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 2,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "J",
+      "notation": "J,100,50,500",
+      "length": "L=720",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -15.4109,
+            -2.13891
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -7.54674,
+            -1.54672
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -0.0978274,
+            2.50948
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            11.4064,
+            -1.99972
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "K",
+      "notation": "k,500,300",
+      "length": "L=1000",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            1.26888,
+            2.14144
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -14.2286,
+            -2.7341
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            11.0288,
+            -2.93837
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "KHA",
+      "notation": "KHA,70,120,240",
+      "length": "L=1700",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -8.70709,
+            -3.21638
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -3.79048,
+            -0.501368
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            0.370541,
+            2.41809
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            7.3959,
+            0.0367403
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            8.30415,
+            -3.92336
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "KK",
+      "notation": "KK,500,300",
+      "length": "L=1000",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.284997,
+            1.74244
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -16.8902,
+            -3.34403
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            12.0399,
+            0.00716303
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "L",
+      "notation": "L,600,200,100",
+      "length": "L=900",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L3",
+          "position": [
+            12.7774,
+            -3.15864
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -12.0938,
+            -2.07502
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            -0.408332,
+            2.10147
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 2,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "built-in-topology-verified",
+      "category": "cross",
+      "dimensionMapping": [
+        "selected-column-dimension",
+        "bend90",
+        "bend135"
+      ],
+      "lengthSegments": [
+        "selected-column-dimension",
+        "bend90",
+        "bend135"
+      ],
+      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions."
+    },
+    {
+      "code": "LB",
+      "notation": "LB,2000,600",
+      "length": "L=3000",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            2.60346,
+            0.428685
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -7.39871,
+            -2.15877
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -10.9487,
+            -1.5878
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "LL",
+      "notation": "LL,200",
+      "length": "L=500",
+      "diameter": "T18",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            1.44528,
+            0.703556
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -4.06299,
+            -1.01269
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 2,
+        "ARC": 1,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "LUN",
+      "notation": "LUN,300,600",
+      "length": "L=2100",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -13.3275,
+            -1.20168
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            12.7298,
+            -3.03564
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -0.0804338,
+            2.18897
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 2,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "LV",
+      "notation": "LV,100,200",
+      "length": "L=900~1000",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            13.0929,
+            -2.9461
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -11.4416,
+            -2.12671
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -0.408332,
+            2.10147
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 2,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "M",
+      "notation": "M,200",
+      "length": "L=500",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.283519,
+            -2.00388
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            7.31683,
+            0.197974
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -7.86175,
+            0.0898189
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "N",
+      "notation": "N,200,100,100",
+      "length": "L=600",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.0221422,
+            -3.76374
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            10.9778,
+            -2.44721
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -10.935,
+            -2.45823
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -13.9468,
+            1.39932
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            15.8204,
+            0.627436
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "NN",
+      "notation": "NN,8880,250",
+      "length": "L=9380",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L3",
+          "position": [
+            14.6548,
+            -2.58085
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            1.70834,
+            0.348785
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -14.3742,
+            -2.70803
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "OT",
+      "notation": "OT,400,400,300,150",
+      "length": "L=1700",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            4.78805,
+            -2.75972
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -0.21501,
+            -3.60756
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -6.43917,
+            -2.98754
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            -2.19398,
+            1.92549
+          ]
+        },
+        {
+          "tag": "L5",
+          "position": [
+            4.78805,
+            2.01647
+          ]
+        },
+        {
+          "tag": "L5",
+          "position": [
+            0.841735,
+            0.373409
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 6,
+        "ARC": 4,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "OTH",
+      "notation": "OTH,320,300,100,100",
+      "length": "L=1420",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -6.52837,
+            -2.94111
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            6.35092,
+            -3.96574
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            0.254288,
+            -3.9769
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -5.15099,
+            2.33968
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            5.38254,
+            2.42025
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            0.264359,
+            2.70972
+          ]
+        },
+        {
+          "tag": "L5",
+          "position": [
+            6.0171,
+            -0.207638
+          ]
+        },
+        {
+          "tag": "L5",
+          "position": [
+            1.67932,
+            -0.58686
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 2,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "OV",
+      "notation": "ov,125,500",
+      "length": "L=3050~2390",
+      "diameter": "T8",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            4.78805,
+            2.30752
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -5.95421,
+            0.195245
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -0.21501,
+            -4.12635
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            5.71509,
+            -0.2673
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -0.21501,
+            4.42695
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            3.32714,
+            4.60117
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 6,
+        "ARC": 4,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "Q",
+      "notation": "Q,100,200,100",
+      "length": "L=500",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            15.7276,
+            1.55956
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            5.82037,
+            1.67268
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -3.46996,
+            0.875517
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            -9.41089,
+            0.389552
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "R",
+      "notation": "R,100",
+      "length": "L=100",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            0.495942,
+            -2.42723
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 1,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "S",
+      "notation": "S,200,150",
+      "length": "L=500",
+      "diameter": "T8",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            0.0201317,
+            0.631383
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -7.68786,
+            3.68231
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            8.39761,
+            -5.15511
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "SB",
+      "notation": "SB,1500,400,150",
+      "length": "L=2250",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            2.36392,
+            -0.547934
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            11.5044,
+            1.66568
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -7.27776,
+            -2.94299
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -10.8495,
+            -1.9774
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 4,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "SHW",
+      "notation": "SHW,60,12,200,12,60",
+      "length": "L=344",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -14.0658,
+            -0.919923
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -6.48607,
+            -2.23818
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            0.0906893,
+            -3.19133
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            6.95996,
+            -2.1527
+          ]
+        },
+        {
+          "tag": "L5",
+          "position": [
+            13.7126,
+            -1.21184
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "TC",
+      "notation": "TC150",
+      "length": "L=700",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.0804338,
+            1.31695
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -9.28526,
+            -3.64821
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            9.81011,
+            -3.64821
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 2,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "TI",
+      "notation": "TI",
+      "length": "L=1500",
+      "diameter": "T16",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -1.01793,
+            -0.30793
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 1,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "built-in-topology-verified",
+      "category": "long",
+      "dimensionMapping": [],
+      "lengthSegments": [
+        "length"
+      ],
+      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions."
+    },
+    {
+      "code": "TL",
+      "notation": "TL200",
+      "length": "L=1700",
+      "diameter": "T18",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.0804338,
+            1.06172
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -13.3275,
+            -2.32894
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 2,
+        "ARC": 1,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "TO",
+      "notation": "TO600,400",
+      "length": "L=2300",
+      "diameter": "T8",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.21501,
+            -2.62001
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -5.95421,
+            -1.06004
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            4.78805,
+            0.499902
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 6,
+        "ARC": 4,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "built-in-topology-verified",
+      "category": "cross",
+      "dimensionMapping": [
+        "wide",
+        "narrow"
+      ],
+      "lengthSegments": [
+        "wide",
+        "wide",
+        "narrow",
+        "narrow",
+        "bend135",
+        "bend135"
+      ],
+      "note": "Reference geometry and notation verified; user cover and bend-table values supply physical dimensions."
+    },
+    {
+      "code": "TS",
+      "notation": "TS300,400",
+      "length": "L=2200",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.0804338,
+            0.561101
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -13.3275,
+            -2.82955
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            12.7298,
+            1.10076
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 2,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "TU",
+      "notation": "TU300,400",
+      "length": "L=2200",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.0804338,
+            1.33312
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -13.3275,
+            -2.05753
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            12.7298,
+            -2.05753
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 2,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "U",
+      "notation": "U2,50",
+      "length": "L=150",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            0.0171584,
+            -3.27321
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            13.5706,
+            -0.106295
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -12.8441,
+            -0.106295
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            7.01435,
+            2.32941
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -8.09478,
+            2.20841
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "UL",
+      "notation": "UL,400,200,300",
+      "length": "L=1100",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            0.0171584,
+            -4.27754
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -12.8441,
+            -1.51236
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            13.5706,
+            -1.11063
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            7.31904,
+            3.40474
+          ]
+        },
+        {
+          "tag": "L4",
+          "position": [
+            -8.48278,
+            0.599574
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "UN",
+      "notation": "UN,1200,200",
+      "length": "L=2100",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.834879,
+            1.62738
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -13.2347,
+            -1.83581
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -4.90341,
+            -2.97625
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "UNN",
+      "notation": "UNN,1000,250",
+      "length": "L=1450",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.834879,
+            1.62738
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -13.2347,
+            -1.83581
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -4.90341,
+            -2.97625
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 2,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "US",
+      "notation": "US,70,120,15",
+      "length": "L=340",
+      "diameter": "T10",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -10.3715,
+            -1.05998
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -0.75627,
+            -3.19202
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -0.75627,
+            2.06886
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            8.69274,
+            -2.99819
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            8.69274,
+            1.26588
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "UU",
+      "notation": "UU,1350",
+      "length": "L=4700",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.948726,
+            -3.38211
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -15.0395,
+            -2.08614
+          ]
+        },
+        {
+          "tag": "L1",
+          "position": [
+            -0.948726,
+            1.8493
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "UUV",
+      "notation": "UUV,350",
+      "length": "L=1700~2000",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -11.1849,
+            -2.04871
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -0.834879,
+            1.62738
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -0.834879,
+            -2.97625
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 3,
+        "ARC": 0,
+        "LWPOLYLINE": 0,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "V",
+      "notation": "V1,50",
+      "length": "L=100",
+      "diameter": "T22",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.309513,
+            1.64215
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            8.9546,
+            -3.64665
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    },
+    {
+      "code": "W",
+      "notation": "W,1000,500,250",
+      "length": "L=2500",
+      "diameter": "T20",
+      "dimensionTags": [
+        {
+          "tag": "L1",
+          "position": [
+            -0.424631,
+            -3.46552
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            11.0381,
+            -2.46692
+          ]
+        },
+        {
+          "tag": "L2",
+          "position": [
+            -9.67536,
+            -2.45133
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            16.2027,
+            2.09864
+          ]
+        },
+        {
+          "tag": "L3",
+          "position": [
+            -12.1695,
+            2.09864
+          ]
+        }
+      ],
+      "geometry": {
+        "LINE": 0,
+        "ARC": 0,
+        "LWPOLYLINE": 1,
+        "CIRCLE": 0
+      },
+      "status": "requires-mapping"
+    }
+  ]
+}

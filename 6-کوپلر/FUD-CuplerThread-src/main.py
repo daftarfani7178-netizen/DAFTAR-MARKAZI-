@@ -44,6 +44,8 @@ def main():
     host_file = os.environ.get('DM_NATIVE_HWND_FILE')
     if host_file:
         win.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        win.setWindowFlag(Qt.WindowType.NoDropShadowWindowHint)
+        win.setMinimumSize(0, 0)
     win.show()
     if host_file:
         with open(host_file, 'w', encoding='ascii') as handle:

@@ -144,3 +144,19 @@ jobs:
         run: dotnet build "3-att maker/source/AttributeMakerApp.csproj" -c Release
       - name: ATT Maker label ownership and numeric audit
         run: dotnet run --project central-panel/tests/standalone/att-audit/AttAudit.csproj -c Release
+      - name: ATT Maker Phase 3 calculation, placement and shape checks
+        shell: pwsh
+        run: |
+          $testDir = Join-Path $env:RUNNER_TEMP 'att-phase3-checks'
+          New-Item -ItemType Directory -Path $testDir -Force | Out-Null
+          Copy-Item '3-att maker/source/bin/Release/AttributeMaker.exe' $testDir
+          Copy-Item '3-att maker/tests/CalculationChecks.cs' $testDir
+          Push-Location $testDir
+          try {
+            & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /r:AttributeMaker.exe /r:System.Web.Extensions.dll CalculationChecks.cs
+            if ($LASTEXITCODE -ne 0) { throw 'Calculation checks compilation failed' }
+            foreach ($mode in @('all','--placement','--custom-map')) {
+              & .\CalculationChecks.exe $mode
+              if ($LASTEXITCODE -ne 0) { throw "Calculation checks failed: $mode" }
+            }
+          } finally { Pop-Location }

@@ -14,42 +14,9 @@ namespace AttributeMakerApp.Core
         public double TotalCm { get; set; }
     }
 
-    public class RoundRule
-    {
-        public double FromM { get; set; }
-        public double ToM { get; set; }
-        public double InDrawingM { get; set; }
-        public double ConsiderM { get; set; }
-
-        public static List<RoundRule> Defaults()
-        {
-            var r = new List<RoundRule>();
-            double[,] d = {
-                {4.2,4.5,4.5,4.5},{4.5,4.8,4.8,4.8},{4.8,5.0,5.0,5.0},
-                {5.0,5.2,5.2,5.2},{5.2,5.5,5.5,5.5},{5.5,6.0,6.0,6.0}
-            };
-            for (int i = 0; i < d.GetLength(0); i++)
-                r.Add(new RoundRule { FromM = d[i, 0], ToM = d[i, 1], InDrawingM = d[i, 2], ConsiderM = d[i, 3] });
-            return r;
-        }
-    }
-
     public class LongBarSettings
     {
         public string Unit { get; set; } = "mm";
-        public string BentMode { get; set; } = "two";
-        public double HookFactor { get; set; } = 10;
-        public int HookAngle { get; set; } = 90;
-
-        public bool Over12Enabled { get; set; } = true;
-        public double Over12ThresholdM { get; set; } = 12;
-        public string LapMode { get; set; } = "fixed";
-        public double LapFixedCm { get; set; } = 100;
-        public double LapMinCm { get; set; } = 250;
-        public double Fc { get; set; } = 25;
-        public double Fy { get; set; } = 400;
-        public double PsiFactor { get; set; } = 1;
-
         public string SectionCountSymbol { get; set; } = "No.=";
         public bool SectionCountAuto { get; set; } = true;
         public string RebarSymbol { get; set; } = "T";
@@ -59,12 +26,15 @@ namespace AttributeMakerApp.Core
         public string SpacingSymbol { get; set; } = "@";
         public string LengthSymbol { get; set; } = "L=";
         /// <summary>واحد اعداد L= وقتی در متن واحد نوشته نشده باشد: mm / cm / m</summary>
-        public string LengthUnit { get; set; } = "mm";
-        // CAD distances use drawing units. A bare L= value follows LengthUnit.
+        public string LengthUnit { get; set; } = "mm"; // legacy unit of old unitless labels
+        public string LengthFromMm(double mm)
+        {
+            return "L=" + (mm / LabelSettings.UnitFactor(Unit)).ToString("0.#########", CultureInfo.InvariantCulture) + Unit;
+        }
+
         public string GeometryLength(double length)
         {
-            string suffix = string.Equals(Unit, LengthUnit, StringComparison.OrdinalIgnoreCase) ? "" : Unit;
-            return "L=" + length.ToString("0.###", CultureInfo.InvariantCulture) + suffix;
+            return LengthFromMm(length * LabelSettings.UnitFactor(Unit));
         }
 
         public string LPosMode { get; set; } = "auto";
@@ -100,7 +70,19 @@ namespace AttributeMakerApp.Core
         public double Diameter { get; set; } = 18;
         public bool UseLayer { get; set; }
         public string LayerName { get; set; } = "";
-        public double Scale { get; set; } = 100;
+        public double Scale { get; set; } = 100; // legacy ratio denominator
+        public double ScaleNumerator { get; set; } = 1;
+        public double ScaleDenominator { get; set; } = 1;
+        public double MeasurementFactor
+        {
+            get
+            {
+                if (!(ScaleNumerator > 0) || !(ScaleDenominator > 0) ||
+                    double.IsInfinity(ScaleNumerator) || double.IsInfinity(ScaleDenominator))
+                    throw new ArgumentException("نسبت برداشت باید مثبت و معتبر باشد.");
+                return ScaleDenominator / ScaleNumerator;
+            }
+        }
         public double SumByLengthM { get; set; }
         public double SpacingCm { get; set; } = 15;
         public double StockLengthM { get; set; } = 12;
@@ -112,6 +94,10 @@ namespace AttributeMakerApp.Core
         public string Id { get; set; }
         public string Title { get; set; }
         public string Code { get; set; }
+        public string NotationExample { get; set; } = "";
+        public string DimensionMapping { get; set; } = "";
+        public string LengthSegments { get; set; } = "";
+        public int DefinitionVersion { get; set; } = 1;
 
         /// <summary>long = میلگرد اصلی ، cross = میلگرد عرضی</summary>
         public string Kind { get; set; } = "cross";
@@ -137,6 +123,7 @@ namespace AttributeMakerApp.Core
     {
         /// <summary>اگر روشن باشد، اندازهٔ برچسب از ارتفاع متنِ خودِ نقشه گرفته می‌شود.</summary>
         public bool AutoSize { get; set; } = false;
+        public double TextMultiplier { get; set; } = 0.5;
 
         /// <summary>مخرج مقیاس نقشه: ۱ یعنی 1:1، ۱۰۰ یعنی 1:100</summary>
         public int Scale { get; set; } = 100;
@@ -148,7 +135,8 @@ namespace AttributeMakerApp.Core
         public double PaperHeightMm { get; set; } = 2.5;
 
         /// <summary>محل نشستن برچسب نسبت به متن: right | left | top</summary>
-        public string Placement { get; set; } = "right";
+        public string Placement { get; set; } = "auto";
+        public double PlacementGapFactor { get; set; } = 0.55;
 
         public static int[] Scales = { 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500 };
 
@@ -210,7 +198,7 @@ namespace AttributeMakerApp.Core
 
     public class AmSettings
     {
-        public int Version { get; set; } = 0;
+        public int Version { get; set; } = 11;
 
         /// <summary>نام بلوک برچسب انتخاب‌شده در بخش «اتریبیوت ها». خالی = بلوک پیش‌فرض برنامه (buble).</summary>
         public string AttributeBlock { get; set; } = "";
@@ -271,7 +259,6 @@ namespace AttributeMakerApp.Core
         public LongBarSettings LongBar { get; set; } = new LongBarSettings();
         public StirrupSettings Stirrup { get; set; } = new StirrupSettings();
         public PlSettings Pl { get; set; } = new PlSettings();
-        public List<RoundRule> RoundRules { get; set; } = RoundRule.Defaults();
         // میلگرد عرضی — سه زاویه
         public List<BendRow> StirrupBends { get; set; } = DefaultStirrupBends();          // ۹۰
         public List<BendRow> StirrupBends135 { get; set; } = DefaultStirrupBends135();
@@ -334,20 +321,6 @@ namespace AttributeMakerApp.Core
             for (int i = 0; i < d.Length; i++)
                 r.Add(new BendRow { Diameter = d[i], ArcCm = 0, TailCm = 0, TotalCm = hook[i] });
             return r;
-        }
-
-        public string RoundedLength(string text)
-        {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(text ?? "", @"^\s*L\s*=", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-                return text;
-            double meters = Listofer.ParseLengthCm(text, LongBar.LengthUnit) / 100.0;
-            if (meters <= 0) return text;
-            foreach (var rule in RoundRules)
-            {
-                if (meters >= rule.FromM - 1e-6 && meters < rule.ToM + 1e-6)
-                    return "L=" + (rule.ConsiderM * 100).ToString("0.##", CultureInfo.InvariantCulture) + "cm";
-            }
-            return text;
         }
 
         public double HookTotalCm(List<BendRow> table, int dia)
@@ -444,44 +417,9 @@ namespace AttributeMakerApp.Core
                         if (string.IsNullOrWhiteSpace(s.ActiveSection)) s.ActiveSection = "column";
                         if (s.LongBar == null) s.LongBar = new LongBarSettings();
 
-                        if (s.Version < 2)
-                        {
-                            s.Shapes.Stirrup = "TO";
-                            s.Shapes.Crosstie = "C";
-                            s.Version = 2;
-                        }
-                        if (s.Version < 4)
-                        {
-                            s.LongBends = DefaultLongBends();
-                            s.Version = 4;
-                        }
-                        if (s.Version < 5)
-                        {
-                            s.StirrupBends = DefaultStirrupBends();
-                            s.Version = 5;
-                        }
-                        if (s.Version < 6)
-                        {
-                            s.LongBends = DefaultLongBends();
-                            s.Version = 6;
-                        }
-                        if (s.Version < 7)
-                        {
-                            s.StirrupBends = DefaultStirrupBends();
-                            s.Version = 7;
-                        }
-                        if (s.Version < 9)
-                        {
-                            // کد دو سر خم از TL به TU تغییر کرد تا با یک سر خم قاطی نشود
-                            if (string.Equals(s.Shapes.TwoEnd, "TL", StringComparison.OrdinalIgnoreCase))
-                                s.Shapes.TwoEnd = "TU";
-                            s.Version = 9;
-                        }
-                        if (s.Version < 10)
-                        {
-                            // لایهٔ بخش‌ها اضافه شد؛ مدل فعلی برای همهٔ بخش‌ها پیش‌فرض می‌ماند
-                            s.Version = 10;
-                        }
+                        if (json.IndexOf("\"Version\"", StringComparison.OrdinalIgnoreCase) < 0)
+                            s.Version = 0;
+                        s.NormalizePhase3();
                         if (!importing && s.Version >= 7) s.Save();
                         return s;
                     }
@@ -490,6 +428,24 @@ namespace AttributeMakerApp.Core
             catch { }
             if (importing) throw new InvalidOperationException("فایل تنظیمات نسخهٔ مستقل معتبر نیست.");
             return new AmSettings();
+        }
+
+        public void NormalizePhase3()
+        {
+            if (Pl == null) Pl = new PlSettings();
+            if (Stirrup == null) Stirrup = new StirrupSettings();
+            if (Version < 11)
+            {
+                Label.TextMultiplier = 1;
+                if (Pl.Scale > 0) { Pl.ScaleNumerator = Pl.Scale * LabelSettings.UnitFactor(LongBar.Unit) / 1000.0; Pl.ScaleDenominator = 1; }
+                Version = 11;
+            }
+            if (!string.IsNullOrWhiteSpace(Stirrup.CoverUnit) && Stirrup.CoverUnit != "cm")
+            {
+                Stirrup.CoverCm *= LabelSettings.UnitFactor(Stirrup.CoverUnit) / 10.0;
+                Stirrup.CoverUnit = "cm";
+            }
+            else if (string.IsNullOrWhiteSpace(Stirrup.CoverUnit)) Stirrup.CoverUnit = "cm";
         }
 
         public void Save()

@@ -12,7 +12,7 @@ public class CalculationChecks
     static int checks;
     static void Equal(object expected, object actual)
     {
-        if (!object.Equals(expected, actual))
+        if (!(expected is double && actual is double ? Math.Abs((double)expected-(double)actual)<1e-8 : object.Equals(expected, actual)))
             throw new Exception("Expected " + expected + ", got " + actual);
         checks++;
     }
@@ -31,6 +31,61 @@ public class CalculationChecks
 
     static void Main(string[] args)
     {
+        if (args.Contains("--custom-map"))
+        {
+            var settings=new AmSettings();
+            settings.LongBar.Unit="mm";
+            settings.ShapePresets.Add(new ShapePreset{Id="qa",Code="TB",Kind="long",NotationExample="TB,200,100",DimensionMapping="d1,d2",LengthSegments="d1,d2,d2"});
+            var json=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(settings);
+            var restored=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<AmSettings>(json);
+            int calls=0;
+            var input=new List<TextItem>{new TextItem{Raw="4Ø12 L=500",Height=20,Position=new Vec3(0,0,0)}};
+            AutoLabeler.Stats stats;
+            var plan=AutoLabeler.Build(input,restored,LabelMode.Longitudinal,true,0,null,null,out stats,null,"TB",name=>{calls++;return name=="d1"?300:80;}).Single().Data;
+            Equal("TB,300,80",plan.Shape);
+            Equal("L=460mm",plan.Length);
+            Equal(2,calls);
+            Equal("qa",restored.ShapePresets[0].Id);
+            Console.WriteLine(checks+" custom shape checks passed");
+            return;
+        }
+        if (args.Contains("--placement"))
+        {
+            var sides = typeof(Acad).GetMethod("SideOrder", BindingFlags.NonPublic|BindingFlags.Static);
+            var candidates = typeof(Acad).GetMethod("Candidates", BindingFlags.NonPublic|BindingFlags.Static);
+            var overlaps = typeof(Acad).GetMethod("Overlaps", BindingFlags.NonPublic|BindingFlags.Static);
+            var source = new LabelData { AvoidMinX=0, AvoidMinY=0, AvoidMaxX=20, AvoidMaxY=10 };
+            var directions = (string[])sides.Invoke(null,new object[]{"auto"});
+            Equal(8,directions.Distinct().Count());
+            foreach (string direction in directions)
+            {
+                Equal(direction, ((string[])sides.Invoke(null,new object[]{direction})).Single());
+                var positions=(IEnumerable<double[]>)candidates.Invoke(null,new object[]{direction,source,8d,4d,2d,10d,5d});
+                foreach (var point in positions)
+                {
+                    var box=new[]{point[0],point[1],point[0]+8,point[1]+4};
+                    Equal(false, overlaps.Invoke(null,new object[]{box,new double[]{0,0,20,10},0d}));
+                    Equal(true, overlaps.Invoke(null,new object[]{box,new[]{point[0]+1,point[1],point[0]+1,point[1]+4},.01d}));
+                }
+            }
+            Equal(false, overlaps.Invoke(null,new object[]{new double[]{0,8,2,10},new double[]{0,0,10,10,0,0,10,10},.01d}));
+            Equal(true, overlaps.Invoke(null,new object[]{new double[]{4,4,6,6},new double[]{0,0,10,10,0,0,10,10},.01d}));
+            var settings = new AmSettings();
+            settings.StirrupBends135 = new List<BendRow>{new BendRow{Diameter=8,TotalCm=15}};
+            settings.Stirrup.CoverCm=4;
+            foreach (string unit in new[]{"mm","cm","m"})
+            {
+                settings.LongBar.Unit=unit;
+                string dimension=unit=="mm"?"1000x1040":unit=="cm"?"100x104":"1x1.04";
+                var input=new List<TextItem>{new TextItem{Raw="4Ø8@10",Height=20,Position=new Vec3(0,0,0)},new TextItem{Raw=dimension,Height=20,Position=new Vec3(5,20,0)}};
+                AutoLabeler.Stats stats;
+                var plan=AutoLabeler.Build(input,settings,LabelMode.Stirrup,true,0,"TO",null,out stats).Single();
+                Equal("L="+(4060/LabelSettings.UnitFactor(unit)).ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+unit,plan.Data.Length);
+            }
+            Console.WriteLine(checks+" placement and 406cm checks passed");
+            return;
+        }
+
         var midpoint = typeof(Acad).GetMethod("MidpointByLength", BindingFlags.NonPublic | BindingFlags.Static);
         foreach (double bulge in new[] { -1.0, -0.5, 0.0, 0.5, 2.0 })
         {
@@ -42,40 +97,63 @@ public class CalculationChecks
         if (args.Contains("--midpoint")) { Console.WriteLine(checks + " midpoint checks passed"); return; }
 
         var s = new AmSettings();
-        foreach (var drawing in new[] { "mm", "cm", "m" })
-        foreach (var unit in new[] { "mm", "cm", "m" })
+        s.Stirrup.CoverCm = 4;
+        s.StirrupBends = new List<BendRow> { new BendRow { Diameter=8, TotalCm=9 } };
+        s.StirrupBends135 = new List<BendRow> { new BendRow { Diameter=8, TotalCm=15 } };
+        foreach (var unit in new[] {"mm","cm","m"})
         {
-            s.LongBar.Unit = drawing;
-            s.LongBar.LengthUnit = unit;
-            double raw = drawing == "mm" ? 4525 : drawing == "cm" ? 452.5 : 4.525;
-            string label = s.LongBar.GeometryLength(raw);
-            Equal(452.5, Math.Round(Listofer.ParseLengthCm(label, unit), 6));
-            Equal("L=480cm", s.RoundedLength(label));
+            s.LongBar.Unit = unit;
+            double factor = LabelSettings.UnitFactor(unit);
+            Equal("L=" + (4060/factor).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + unit, s.LongBar.LengthFromMm(4060));
+            Equal(406.0, Listofer.ParseLengthCm(s.LongBar.LengthFromMm(4060), unit));
+            string section = unit=="mm"?"800×1000":unit=="cm"?"80*100":"0.8 x 1";
+            var texts = new List<TextItem> {
+                new TextItem { Raw="6Ø8@12", Height=20, Position=new Vec3(5,0,0) },
+                new TextItem { Raw=section, Height=20, Position=new Vec3(5,20,0) }
+            };
+            foreach (double multiplier in new[]{0.25,0.5,2.0,4.0})
+            {
+                s.Label.TextMultiplier=multiplier;
+                AutoLabeler.Stats st;
+                var data=AutoLabeler.Build(texts,s,LabelMode.Stirrup,true,0,"TO",null,out st).Single().Data;
+                Equal(358.0,Listofer.ParseLengthCm(data.Length,unit));
+                Equal(20*multiplier,data.TextHeight);
+                Equal("TO"+(920/factor).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)+","+(720/factor).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture),data.Shape);
+                Equal(true, data.InsertPoint.Y < 20);
+            }
+            AutoLabeler.Stats st2;
+            var pin=AutoLabeler.Build(texts,s,LabelMode.Stirrup,true,0,"C",null,out st2,(a,b)=>Math.Max(a,b)).Single().Data;
+            Equal(122.0,Listofer.ParseLengthCm(pin.Length,unit));
+            var mixed=AutoLabeler.Build(texts,s,LabelMode.Stirrup,true,0,"L",null,out st2,(a,b)=>Math.Min(a,b)).Single().Data;
+            Equal(96.0,Listofer.ParseLengthCm(mixed.Length,unit));
+            s.ShapePresets = new List<ShapePreset>{new ShapePreset{ Code="TB", Kind="cross", NotationExample="S,200,100", DimensionMapping="wide,bend90", LengthSegments="wide,bend90,bend90" }};
+            var custom=AutoLabeler.Build(texts,s,LabelMode.Stirrup,true,0,"TB",null,out st2).Single().Data;
+            Equal(110.0,Listofer.ParseLengthCm(custom.Length,unit));
+            Equal("S,"+(920/factor).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)+","+(90/factor).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture),custom.Shape);
+            double x,y;
+            Equal(true,TextParser.TryParseSection(section,out x,out y,unit));
+            Equal(800.0,x); Equal(1000.0,y);
+            Equal(false,TextParser.TryParseSection("2x12Ø18",out x,out y,unit));
         }
-        s.LongBar.LengthUnit = "mm";
-        foreach (var pair in new[] {
-            "4199|4199", "4200|450cm", "4500|450cm", "4501|480cm", "4801|500cm",
-            "5001|520cm", "5201|550cm", "5501|600cm", "6000|600cm", "6001|6001" })
-        {
-            var parts = pair.Split('|');
-            Equal("L=" + parts[1], s.RoundedLength("L=" + parts[0]));
-        }
-        Equal("P=4800", s.RoundedLength("P=4800"));
-
-        // DES3 carries the original section spans in mm, DES2 is the total in cm.
-        var texts = new List<TextItem> {
-            new TextItem { Raw = "6Ø8@12", Height = 10, Position = new Vec3(5,0,0) },
-            new TextItem { Raw = "65x45cm", Height = 10, Position = new Vec3(5,20,0) }
+        s.LongBar.Unit="mm"; s.LongBar.LengthUnit="cm";
+        s.Pl.ScaleNumerator=1; s.Pl.ScaleDenominator=50;
+        Equal("L=4000mm",s.LongBar.GeometryLength(80*s.Pl.MeasurementFactor));
+        Equal("L=80mm",s.LongBar.GeometryLength(80));
+        Equal(452.3,Listofer.ParseLengthCm(s.LongBar.LengthFromMm(4523),"mm"));
+        var previous = new AmSettings { Version=10 };
+        previous.Stirrup.CoverCm=40; previous.Stirrup.CoverUnit="mm";
+        previous.NormalizePhase3();
+        Equal(4.0,previous.Stirrup.CoverCm); Equal("cm",previous.Stirrup.CoverUnit);
+        previous.NormalizePhase3(); Equal(4.0,previous.Stirrup.CoverCm);
+        var pickCalls=0;
+        var equalText=new List<TextItem>{
+          new TextItem{Raw="۱۰Ø۸",Height=10,Position=new Vec3(0,0,0)},
+          new TextItem{Raw="۸۰۰×۸۰۰",Height=10,Position=new Vec3(0,20,0)}
         };
-        foreach (var expected in new[] { "TO570,370|212", "C,370,12,12|61", "L,370,9,12|58", "ZX570,370|212" })
-        {
-            var parts = expected.Split('|');
-            string code = new string(parts[0].TakeWhile(char.IsLetter).ToArray());
-            AutoLabeler.Stats stats;
-            var data = AutoLabeler.Build(texts, s, LabelMode.Stirrup, true, 0, code, null, out stats).Single().Data;
-            Equal(parts[0], data.Shape);
-            Equal("L=" + parts[1] + "cm", data.Length);
-        }
+        AutoLabeler.Stats equalStats;
+        var equal=AutoLabeler.Build(equalText,s,LabelMode.Stirrup,true,0,"C",null,out equalStats,(a,b)=>{pickCalls++;return a;}).Single().Data;
+        Equal(0,pickCalls);
+        Equal(102.0,Listofer.ParseLengthCm(equal.Length,"mm"));
 
         var rowReader = typeof(Acad).GetMethod("ReadLabelRow", BindingFlags.NonPublic | BindingFlags.Static);
         foreach (var tags in new[] {

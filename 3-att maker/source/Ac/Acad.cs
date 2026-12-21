@@ -21,7 +21,8 @@ namespace AttributeMakerApp.Ac
         public string Layer = "";
 
         /// <summary>right | left | top | none — برچسب کجا نسبت به متن بنشیند</summary>
-        public string Placement = "right";
+        public string Placement = "auto";
+        public double PlacementGapFactor = 0.55;
         public double AvoidMinX, AvoidMaxX, AvoidMinY, AvoidMaxY;
         public List<double[]> Avoid;   // کادر بقیهٔ متن‌ها که برچسب نباید رویشان بیفتد
 
@@ -314,26 +315,42 @@ namespace AttributeMakerApp.Ac
 
         public List<double[]> ObstacleBoxes(bool includeText)
         {
-            string types = includeText ? "TEXT,MTEXT,INSERT" : "INSERT";
+            _placed.Clear();
+            string types = "TEXT,MTEXT,INSERT,LINE,LWPOLYLINE,POLYLINE,DIMENSION,ARC,CIRCLE";
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var boxes = new List<double[]>();
             string file = Path.Combine(Path.GetTempPath(), "am_boxes_" + Guid.NewGuid().ToString("N") + ".txt");
             try
             {
                 // One in-process pass avoids a COM round trip for every drawing entity.
-                string command = @"((lambda (/ ss i f lo hi obj)
+                string command = @"((lambda (/ ss i f lo hi obj e typ layer j n p q)
                     (vl-load-com)
                     (setq f (open ""$path"" ""w"") i 0)
                     (if (setq ss (ssget ""_X"" '((0 . ""$types"") (410 . ""Model""))))
                         (repeat (sslength ss)
-                            (setq obj (vlax-ename->vla-object (ssname ss (float i))) i (1+ i))
-                            (if (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-getboundingbox (list obj 'lo 'hi))))
+                            (setq e (ssname ss i) i (1+ i)
+                                  typ (cdr (assoc 0 (entget e))) layer (tblsearch ""LAYER"" (cdr (assoc 8 (entget e)))))
+                            (if (and (>= (cdr (assoc 62 layer)) 0) (= 0 (logand 1 (cdr (assoc 70 layer)))))
+                              (if (= typ ""LINE"")
+                                (progn (setq p (cdr (assoc 10 (entget e))) q (cdr (assoc 11 (entget e))))
+                                  (write-line (strcat (rtos (min (car p) (car q)) 2 14) "" "" (rtos (min (cadr p) (cadr q)) 2 14) "" ""
+                                    (rtos (max (car p) (car q)) 2 14) "" "" (rtos (max (cadr p) (cadr q)) 2 14) "" ""
+                                    (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" "" (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14)) f))
+                              (if (and (= typ ""LWPOLYLINE"") (not (vl-some '(lambda (x) (and (= (car x) 42) (/= (cdr x) 0.0))) (entget e))))
+                                (progn
+                                  (setq j 0 n (fix (vlax-curve-getEndParam e)))
+                                  (repeat n
+                                    (setq p (vlax-curve-getPointAtParam e j) q (vlax-curve-getPointAtParam e (1+ j)) j (1+ j))
+                                    (write-line (strcat (rtos (min (car p) (car q)) 2 14) "" "" (rtos (min (cadr p) (cadr q)) 2 14) "" ""
+                                                        (rtos (max (car p) (car q)) 2 14) "" "" (rtos (max (cadr p) (cadr q)) 2 14) "" ""
+                                                        (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" "" (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14)) f)))
+                            (if (and (setq obj (vlax-ename->vla-object e)) (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-getboundingbox (list obj 'lo 'hi)))))
                                 (write-line (strcat (rtos (vlax-safearray-get-element lo 0) 2 14) "" ""
                                                     (rtos (vlax-safearray-get-element lo 1) 2 14) "" ""
                                                     (rtos (vlax-safearray-get-element hi 0) 2 14) "" ""
-                                                    (rtos (vlax-safearray-get-element hi 1) 2 14)) f))))
+                                                    (rtos (vlax-safearray-get-element hi 1) 2 14)) f) (progn (close f) (quit))))))))
                     (write-line ""END"" f) (close f) (princ))) ";
-                command = command.Replace("$types", types).Replace("\r", "").Replace("\n", " ").Replace("$path", file.Replace('\\', '/'));
+                command = System.Text.RegularExpressions.Regex.Replace(command, @"\s+", " ").Replace("$types", types).Replace("$path", file.Replace('\\', '/'));
                 Doc.SendCommand(command);
                 bool complete = false;
                 foreach (string line in File.ReadLines(file))
@@ -341,7 +358,7 @@ namespace AttributeMakerApp.Ac
                     if (line == "END") { complete = true; break; }
                     string[] fields = line.Split(' ');
                     var box = Array.ConvertAll(fields, value => double.Parse(value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
-                    if (box[2] > box[0] && box[3] > box[1]) boxes.Add(box);
+                    if (box[2] >= box[0] && box[3] >= box[1]) boxes.Add(box);
                 }
                 if (!complete) throw new IOException("Incomplete block bounds");
             }
@@ -352,9 +369,34 @@ namespace AttributeMakerApp.Ac
                 foreach (dynamic ent in ModelEntities(types))
                 {
                     string type = ent.ObjectName;
-                    if (type != "AcDbBlockReference" && !(includeText && (type == "AcDbText" || type == "AcDbMText"))) continue;
+                    try
+                    {
+                        dynamic layer = Doc.Layers.Item((string)ent.Layer);
+                        if (!(bool)layer.LayerOn || (bool)layer.Freeze || !(bool)ent.Visible) continue;
+                    }
+                    catch { }
+                    if (type == "AcDbLine")
+                    {
+                        double[] a=AsDoubles((object)ent.StartPoint), b=AsDoubles((object)ent.EndPoint);
+                        boxes.Add(new[] { Math.Min(a[0],b[0]), Math.Min(a[1],b[1]), Math.Max(a[0],b[0]), Math.Max(a[1],b[1]), a[0], a[1], b[0], b[1] });
+                        continue;
+                    }
+                    if (type == "AcDbPolyline")
+                    {
+                        var line = ReadPolyline((string)ent.Handle);
+                        if (line != null && line.Bulges.TrueForAll(b => Math.Abs(b) < 1e-9))
+                        {
+                            int count = line.Closed ? line.Points.Count : line.Points.Count - 1;
+                            for (int i = 0; i < count; i++)
+                            {
+                                var a = line.Points[i]; var b = line.Points[(i + 1) % line.Points.Count];
+                                boxes.Add(new[] { Math.Min(a.X,b.X), Math.Min(a.Y,b.Y), Math.Max(a.X,b.X), Math.Max(a.Y,b.Y), a.X,a.Y,b.X,b.Y });
+                            }
+                            continue;
+                        }
+                    }
                     double[] mn, mx;
-                    if (GetBox(ent, out mn, out mx) && mx[0] > mn[0] && mx[1] > mn[1])
+                    if (GetBox(ent, out mn, out mx) && mx[0] >= mn[0] && mx[1] >= mn[1])
                         boxes.Add(new[] { mn[0], mn[1], mx[0], mx[1] });
                 }
             }
@@ -948,45 +990,30 @@ namespace AttributeMakerApp.Ac
 
         static bool Overlaps(double[] a, double[] b, double margin)
         {
-            return a[0] < b[2] + margin && a[2] > b[0] - margin &&
-                   a[1] < b[3] + margin && a[3] > b[1] - margin;
+            if (!(a[0] < b[2] + margin && a[2] > b[0] - margin &&
+                   a[1] < b[3] + margin && a[3] > b[1] - margin)) return false;
+            if (b.Length < 8) return true;
+            double dx = b[6] - b[4], dy = b[7] - b[5], lo = 0, hi = 1;
+            return Clip(-dx, b[4] - a[0] + margin, ref lo, ref hi)
+                && Clip(dx, a[2] + margin - b[4], ref lo, ref hi)
+                && Clip(-dy, b[5] - a[1] + margin, ref lo, ref hi)
+                && Clip(dy, a[3] + margin - b[5], ref lo, ref hi);
         }
 
-        static double OverlapAreaOf(double[] a, double[] b)
+        static bool Clip(double p, double q, ref double lo, ref double hi)
         {
-            double w = Math.Min(a[2], b[2]) - Math.Max(a[0], b[0]);
-            double h = Math.Min(a[3], b[3]) - Math.Max(a[1], b[1]);
-            return (w > 0 && h > 0) ? w * h : 0;
+            if (Math.Abs(p) < 1e-12) return q >= 0;
+            double t = q / p;
+            if (p < 0) lo = Math.Max(lo, t); else hi = Math.Min(hi, t);
+            return lo <= hi;
         }
 
-        double TotalOverlap(double[] box, LabelData d)
+        bool HitsAny(double[] box, LabelData d, List<double[]> nearby)
         {
-            double sum = 0;
-            if (d.Obstacles != null)
-                foreach (var o in d.Obstacles) sum += OverlapAreaOf(box, o);
-
-            if (d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY)
-                sum += OverlapAreaOf(box, new[] { d.AvoidMinX, d.AvoidMinY, d.AvoidMaxX, d.AvoidMaxY });
-
-            foreach (var o in _placed) sum += OverlapAreaOf(box, o);
-            return sum;
-        }
-
-        bool HitsAny(double[] box, LabelData d)
-        {
-            double m = Math.Max(d.TextHeight * 0.08, 1e-6);
-
-            if (d.Obstacles != null)
-                foreach (var o in d.Obstacles)
-                    if (Overlaps(box, o, m)) return true;
-
-            if (d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY)
-                if (Overlaps(box, new[] { d.AvoidMinX, d.AvoidMinY, d.AvoidMaxX, d.AvoidMaxY }, m)) return true;
-
-            foreach (var o in _placed)
-                if (Overlaps(box, o, m)) return true;
-
-            return false;
+            double margin = Math.Max(d.TextHeight * 0.08, 1e-6);
+            foreach (var obstacle in nearby)
+                if (Overlaps(box, obstacle, margin)) return true;
+            return Overlaps(box, new[] { d.AvoidMinX,d.AvoidMinY,d.AvoidMaxX,d.AvoidMaxY }, margin);
         }
 
         static double GapDistance(double[] b, LabelData d)
@@ -998,9 +1025,8 @@ namespace AttributeMakerApp.Ac
 
         static string[] SideOrder(string preferred)
         {
-            if (preferred == "left") return new[] { "left", "right", "top", "bottom" };
-            if (preferred == "top") return new[] { "top", "right", "left", "bottom" };
-            return new[] { "right", "top", "bottom", "left" };
+            var directions = new[] { "right", "top", "bottom", "left", "top-right", "top-left", "bottom-right", "bottom-left" };
+            return Array.IndexOf(directions, preferred) >= 0 ? new[] { preferred } : directions;
         }
 
         /// <summary>سه حالت هم‌ترازی برای هر سمت (وسط، بالا‌تراز، پایین‌تراز).</summary>
@@ -1010,7 +1036,13 @@ namespace AttributeMakerApp.Ac
             double h = d.AvoidMaxY - d.AvoidMinY;
             double w = d.AvoidMaxX - d.AvoidMinX;
 
-            if (side == "right" || side == "left")
+            if (side.Contains("-"))
+            {
+                double x = side.EndsWith("right") ? d.AvoidMaxX + gap : d.AvoidMinX - gap - bw;
+                double y = side.StartsWith("top") ? d.AvoidMaxY + gap : d.AvoidMinY - gap - bh;
+                yield return new[] { x, y };
+            }
+            else if (side == "right" || side == "left")
             {
                 double x = side == "right" ? d.AvoidMaxX + gap : d.AvoidMinX - gap - bw;
                 yield return new[] { x, cy - bh / 2 };
@@ -1033,7 +1065,7 @@ namespace AttributeMakerApp.Ac
         /// <summary>
         /// جای برچسب را طوری انتخاب می‌کند که هیچ بخشی از آن روی هیچ متنی نیفتد و
         /// در عین حال نزدیک‌ترین فاصله به متن خودش را داشته باشد.
-        /// اگر با اندازهٔ فعلی هیچ جای خالی نبود، اندازهٔ برچسب کوچک‌تر می‌شود.
+        /// اگر جای خالی نبود، ساخت لغو می‌شود و اندازهٔ برچسب تغییر نمی‌کند.
         /// </summary>
         double[] PlaceInserted(dynamic br, LabelData d, ref double scale, out double[] ip)
         {
@@ -1047,7 +1079,7 @@ namespace AttributeMakerApp.Ac
 
             double[] mn, mx;
             if (!GetBox(br, out mn, out mx))
-                return new[] { ip0[0], ip0[1], ip0[0], ip0[1] };
+                throw new InvalidOperationException("کادر واقعی برچسب خوانده نشد.");
 
             // کادر واقعیِ همین رفرنس، نسبت به نقطهٔ درج (مستقل از موقعیت)
             double offL = mn[0] - ip0[0], offB = mn[1] - ip0[1];
@@ -1064,99 +1096,40 @@ namespace AttributeMakerApp.Ac
 
             double textCx = (d.AvoidMinX + d.AvoidMaxX) / 2;
             double textCy = (d.AvoidMinY + d.AvoidMaxY) / 2;
-            double gapBase = Math.Max(d.TextHeight * 0.55, 1e-6);
+            double gapBase = Math.Max(d.TextHeight * Math.Max(d.PlacementGapFactor, 0), 1e-6);
 
-            double[] shrink = { 1.0, 0.9, 0.8, 0.71, 0.63, 0.56, 0.5 };
-            string[] sides = SideOrder(d.Placement);
+            double bw = offR - offL, bh = offT - offB;
+            double step = Math.Max(gapBase * 0.9, Math.Min(bw,bh) * 0.35);
+            double reach = gapBase + 13 * step + 2 * Math.Max(bw,bh);
+            var nearby = new List<double[]>();
+            var search = new[] { d.AvoidMinX-reach,d.AvoidMinY-reach,d.AvoidMaxX+reach,d.AvoidMaxY+reach };
+            foreach (var source in new[] { d.Obstacles, _placed })
+                if (source != null)
+                    foreach (var obstacle in source)
+                        if (search[0] <= obstacle[2] && search[2] >= obstacle[0] &&
+                            search[1] <= obstacle[3] && search[3] >= obstacle[1])
+                            nearby.Add(obstacle);
 
-            double[] bestBox = null, bestIp = null;
-            double bestScale = s0, bestDist = double.MaxValue;
-
-            foreach (double k in shrink)
+            double[] bestBox = null;
+            double bestDist = double.MaxValue;
+            foreach (string side in SideOrder(d.Placement))
             {
-                double s = s0 * k;
-                double r = s / s0;
-                double bw = (offR - offL) * r, bh = (offT - offB) * r;
-                double step = Math.Max(gapBase * 0.9, Math.Min(bw, bh) * 0.35);
-                bool perfect = false;
-
-                foreach (string side in sides)
+                for (int n=0; n<14; n++)
                 {
-                    for (int n = 0; n < 14 && !perfect; n++)
+                    double gap=gapBase+n*step;
+                    if (gap > bestDist) break;
+                    foreach (var candidate in Candidates(side,d,bw,bh,gap,textCx,textCy))
                     {
-                        double gap = gapBase + n * step;
-                        foreach (var cand in Candidates(side, d, bw, bh, gap, textCx, textCy))
-                        {
-                            var box = new[] { cand[0], cand[1], cand[0] + bw, cand[1] + bh };
-                            if (HitsAny(box, d)) continue;
-
-                            double dist = GapDistance(box, d);
-                            if (dist < bestDist - 1e-9)
-                            {
-                                bestDist = dist;
-                                bestBox = box;
-                                bestScale = s;
-                                bestIp = new[] { box[0] - offL * r, box[1] - offB * r, ip0[2] };
-                            }
-
-                            // نزدیک‌ترین حالت ممکن پیدا شد؛ جست‌وجو تمام است
-                            if (dist <= gapBase + 1e-6) { perfect = true; break; }
-                        }
+                        var box = new[] {candidate[0],candidate[1],candidate[0]+bw,candidate[1]+bh};
+                        if (HitsAny(box,d,nearby)) continue;
+                        double distance=GapDistance(box,d);
+                        if (distance < bestDist-1e-9) { bestDist=distance; bestBox=box; }
                     }
-                    if (perfect) break;
                 }
-
-                if (bestBox != null) break;   // بزرگ‌ترین اندازه‌ای که جا می‌شود
             }
-
-            // هیچ جای کاملاً خالی نبود: کم‌ترین هم‌پوشانی ممکن انتخاب می‌شود
             if (bestBox == null)
-            {
-                double bestOverlap = double.MaxValue;
-
-                foreach (double k in shrink)
-                {
-                    double s = s0 * k;
-                    double r = s / s0;
-                    double bw = (offR - offL) * r, bh = (offT - offB) * r;
-                    double step = Math.Max(gapBase * 0.9, Math.Min(bw, bh) * 0.35);
-
-                    foreach (string side in sides)
-                    {
-                        for (int n = 0; n < 10; n++)
-                        {
-                            double gap = gapBase + n * step;
-                            foreach (var cand in Candidates(side, d, bw, bh, gap, textCx, textCy))
-                            {
-                                var box = new[] { cand[0], cand[1], cand[0] + bw, cand[1] + bh };
-                                double ov = TotalOverlap(box, d);
-                                if (ov < bestOverlap - 1e-9)
-                                {
-                                    bestOverlap = ov;
-                                    bestBox = box;
-                                    bestScale = s;
-                                    bestIp = new[] { box[0] - offL * r, box[1] - offB * r, ip0[2] };
-                                }
-                            }
-                        }
-                    }
-                }
-                Log.Write("place: no free spot, min overlap=" + bestOverlap.ToString("0.##"));
-            }
-
-            scale = bestScale;
-            ip = bestIp;
-
-            if (Math.Abs(bestScale - s0) > 1e-9)
-            {
-                Retry(() =>
-                {
-                    br.XScaleFactor = bestScale;
-                    br.YScaleFactor = bestScale;
-                    br.ZScaleFactor = bestScale;
-                    return 0;
-                });
-            }
+                throw new InvalidOperationException("جای خالی نزدیک متن در محدوده انتخابی پیدا نشد.");
+            ip = new[] { bestBox[0]-offL,bestBox[1]-offB,ip0[2] };
 
             var finalIp = ip;
             Retry(() => br.InsertionPoint = new[] { finalIp[0], finalIp[1], finalIp[2] });
@@ -1165,7 +1138,7 @@ namespace AttributeMakerApp.Ac
             Log.Write("place: obs=" + (d.Obstacles == null ? -1 : d.Obstacles.Count) +
                       " box=" + bestBox[0].ToString("0.#") + "," + bestBox[1].ToString("0.#") + ".." +
                       bestBox[2].ToString("0.#") + "," + bestBox[3].ToString("0.#") +
-                      " s=" + bestScale.ToString("0.###") + " d=" + bestDist.ToString("0.##"));
+                      " s=" + scale.ToString("0.###") + " d=" + bestDist.ToString("0.##"));
             return bestBox;
         }
 

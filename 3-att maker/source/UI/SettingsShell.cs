@@ -28,20 +28,19 @@ namespace AttributeMakerApp.UI
 
         static readonly string[] Titles =
         {
-            "میلگرد طولی", "دورگیر و سنجاقی", "خم", "رندسازی", "برچسب", "اتریبیوت ها"
+            "میلگرد طولی", "دورگیر و سنجاقی", "خم", "برچسب", "اتریبیوت ها"
         };
         static readonly string[] Subs =
         {
-            "واحد، قلاب، وصله و نمادها",
+            "واحد و نمادها",
             "کاور، محدوده و کد شکل عرضی",
             "جدول خم ۹۰، ۱۳۵ و ۱۸۰ درجه",
-            "تبدیل بازهٔ طول به مقدار محاسبه",
             "مقیاس، ارتفاع و محل برچسب",
             "انتخاب مدل بلاک برای درج اتریبیوت"
         };
         static readonly string[] Kinds =
         {
-            "bar", "stirrup", "hook", "grid", "tag", "bubble"
+            "bar", "stirrup", "hook", "tag", "bubble"
         };
 
         public bool ApplyLabelToSelection { get; private set; }
@@ -237,9 +236,8 @@ namespace AttributeMakerApp.UI
             {
                 case 1: p = new KhamootForm(_s); break;
                 case 2: p = new BendForm(_s); break;
-                case 3: p = new RoundForm(_s); break;
-                case 4: p = new LabelForm(_s); break;
-                case 5: p = new AttributesForm(_s); break;
+                case 3: p = new LabelForm(_s); break;
+                case 4: p = new AttributesForm(_s); break;
                 default: p = new MilgerdForm(_s); break;
             }
 

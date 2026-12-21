@@ -353,10 +353,10 @@ namespace AttributeMakerApp.UI
 
     public class MilgerdForm : FormBase
     {
-        Combo unit, bent, lapMode, lpos, lenUnit;
+        Combo unit, lpos;
         Theme.Check wholeDrawing;
-        NumericBox hookFactor, over12, lapFixed, lapMin, fc, fy, psi, linkMin, linkMax, countFactor, colR, colL;
-        Theme.Check over12On, secAuto, symAuto;
+        NumericBox linkMin, linkMax, countFactor, colR, colL;
+        Theme.Check secAuto, symAuto;
         TextBox secSym, rebarSym, mulSym, spSym, lenSym;
         TextBox txtStraight, txtOneEnd, txtTwoEnd;
 
@@ -367,44 +367,16 @@ namespace AttributeMakerApp.UI
 
             var f1 = Fb.Fields();
             unit = Fb.Cmb("mm", "cm", "m"); unit.Val = c.Unit;
-            lenUnit = Fb.Cmb("mm", "cm", "m"); lenUnit.Val = string.IsNullOrWhiteSpace(c.LengthUnit) ? "mm" : c.LengthUnit;
             countFactor = Fb.Num(c.CountFactor, 2);
             colR = Fb.Num(c.ColumnRangeRight, 0);
             colL = Fb.Num(c.ColumnRangeLeft, 0);
             wholeDrawing = Fb.Chk("خواندن کل نقشه", c.WholeDrawing);
             f1.Controls.Add(Fb.Field("واحد طول میلگرد در نقشه", unit, "واحدی که اعداد نقشه با آن نوشته شدهاند"));
-            f1.Controls.Add(Fb.Field("واحد اعداد L= وقتی واحد نوشته نشده", lenUnit, "معمولاً mm یا cm"));
             f1.Controls.Add(Fb.Field("ضریب تعداد", countFactor, "هر تعداد یافتهشده × این مقدار"));
             f1.Controls.Add(Fb.Field("محدوده تشخیص ستون — از راست", colR));
             f1.Controls.Add(Fb.Field("محدوده تشخیص ستون — از چپ", colL));
             f1.Controls.Add(Fb.Field("حالت خواندن", wholeDrawing, "روشن = بدون انتخاب دستی، کل نقشه خوانده میشود"));
             var s1 = Fb.Section("واحدها و خواندن نقشه", "پایهٔ تفسیر متنهای نقشه", "gear", f1);
-
-            var f2 = Fb.Fields();
-            bent = Fb.Cmb("یک سر خم", "دو سر خم"); bent.SelectedIndex = c.BentMode == "one" ? 0 : 1;
-            hookFactor = Fb.Num(c.HookFactor, 1);
-            f2.Controls.Add(Fb.Field("تبدیل به میلگرد خمدار", bent, "کدام سرها خم شوند"));
-            f2.Controls.Add(Fb.Field("طول قلاب", hookFactor, "× قطر میلگرد"));
-            var s2 = Fb.Section("قلاب و خم", "طول اضافهشده به دو سر میلگرد", "hook", f2);
-
-            var f3 = Fb.Fields();
-            over12On = Fb.Chk("وصله بیش از ۱۲ متر فعال", c.Over12Enabled);
-            over12 = Fb.Num(c.Over12ThresholdM, 2);
-            lapMode = Fb.Cmb("مقدار ثابت", "روابط مبحث ۹"); lapMode.SelectedIndex = c.LapMode == "fixed" ? 0 : 1;
-            lapFixed = Fb.Num(c.LapFixedCm, 1);
-            lapMin = Fb.Num(c.LapMinCm, 1);
-            fc = Fb.Num(c.Fc, 1);
-            fy = Fb.Num(c.Fy, 1);
-            psi = Fb.Num(c.PsiFactor, 2, 100);
-            f3.Controls.Add(Fb.Field("فعال باشد", over12On));
-            f3.Controls.Add(Fb.Field("آستانه طول", over12, "متر"));
-            f3.Controls.Add(Fb.Field("روش محاسبه طول وصله", lapMode));
-            f3.Controls.Add(Fb.Field("طول وصله ثابت", lapFixed, "cm"));
-            f3.Controls.Add(Fb.Field("حداقل طول وصله", lapMin, "cm"));
-            f3.Controls.Add(Fb.Field("F'c", fc, "kg/cm²"));
-            f3.Controls.Add(Fb.Field("Fy", fy, "kg/cm²"));
-            f3.Controls.Add(Fb.Field("ضریب ψeψs/λ", psi));
-            var s3 = Fb.Section("وصلهٔ بیش از ۱۲ متر", "محاسبهٔ طول وصله هنگام تجاوز از آستانه", "plus", f3);
 
             var f4 = Fb.Fields();
             rebarSym = Fb.Txt(c.RebarSymbol);
@@ -440,8 +412,6 @@ namespace AttributeMakerApp.UI
 
             host.Controls.Add(s5);
             host.Controls.Add(s4);
-            host.Controls.Add(s3);
-            host.Controls.Add(s2);
             host.Controls.Add(s1);
 
             Controls.Add(host);
@@ -453,19 +423,9 @@ namespace AttributeMakerApp.UI
         {
             var c = S.LongBar;
             c.Unit = unit.Val;
-            c.BentMode = bent.SelectedIndex == 0 ? "one" : "two";
-            c.HookFactor = (double)hookFactor.Value;
             c.CountFactor = (double)countFactor.Value;
             c.ColumnRangeRight = (int)colR.Value;
             c.ColumnRangeLeft = (int)colL.Value;
-            c.Over12Enabled = over12On.Checked;
-            c.Over12ThresholdM = (double)over12.Value;
-            c.LapMode = lapMode.SelectedIndex == 0 ? "fixed" : "mabhas9";
-            c.LapFixedCm = (double)lapFixed.Value;
-            c.LapMinCm = (double)lapMin.Value;
-            c.Fc = (double)fc.Value;
-            c.Fy = (double)fy.Value;
-            c.PsiFactor = (double)psi.Value;
             c.RebarSymbol = rebarSym.Text;
             c.RebarSymbolAuto = symAuto.Checked;
             c.SectionCountSymbol = secSym.Text;
@@ -474,7 +434,6 @@ namespace AttributeMakerApp.UI
             c.SpacingSymbol = spSym.Text;
             c.LengthSymbol = lenSym.Text;
             c.LPosMode = lpos.SelectedIndex == 0 ? "auto" : (lpos.SelectedIndex == 1 ? "start" : "middle");
-            c.LengthUnit = lenUnit.Val;
             c.WholeDrawing = wholeDrawing.Checked;
             c.LinkMinFactor = (double)linkMin.Value;
             c.LinkMaxFactor = (double)linkMax.Value;
@@ -487,7 +446,7 @@ namespace AttributeMakerApp.UI
 
     public class KhamootForm : FormBase
     {
-        Combo type, axis, coverUnit, unit;
+        Combo type, axis;
         NumericBox cover, region, typeCount;
         Theme.Check useLayer;
         TextBox layer;
@@ -499,18 +458,13 @@ namespace AttributeMakerApp.UI
             var host = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(4, 4, 4, 0) };
 
             var f1 = Fb.Fields();
-            unit = Fb.Cmb("mm", "cm", "m"); unit.Val = s.LongBar.Unit;
             type = Fb.Cmb("ستون", "تیر"); type.SelectedIndex = c.ElementType == "column" ? 0 : 1;
             cover = Fb.Num(c.CoverCm, 1);
-            coverUnit = Fb.Cmb("mm", "cm", "m");
-            coverUnit.SelectedItem = string.IsNullOrEmpty(c.CoverUnit) ? "cm" : c.CoverUnit;
-            if (coverUnit.SelectedIndex < 0) coverUnit.SelectedIndex = 1;
             region = Fb.Num(c.RegionHeightCm, 1);
             typeCount = Fb.Num(c.TypeCount, 1);
             axis = Fb.Cmb("دایره", "بیضی"); axis.SelectedIndex = c.AxisShape == "circle" ? 0 : 1;
-            f1.Controls.Add(Fb.Field("واحد نقشه", unit));
             f1.Controls.Add(Fb.Field("نوع نقشه", type));
-            f1.Controls.Add(Fb.Field("کاور میلگردهای عرضی", Fb.Pair(cover, coverUnit, 100), "واحد کاور را جداگانه انتخاب کنید"));
+            f1.Controls.Add(Fb.Field("کاور میلگردهای عرضی", cover, "cm"));
             f1.Controls.Add(Fb.Field("ارتفاع محدودهٔ تیر", region, "cm"));
             f1.Controls.Add(Fb.Field("تعداد تیپ مشابه تیر", typeCount));
             f1.Controls.Add(Fb.Field("دایرههای آکس بندی", axis));
@@ -541,10 +495,8 @@ namespace AttributeMakerApp.UI
 
             Ok.Click += (s2, e) =>
             {
-                S.LongBar.Unit = unit.Val;
                 c.ElementType = type.SelectedIndex == 0 ? "column" : "beam";
                 c.CoverCm = (double)cover.Value;
-                c.CoverUnit = coverUnit.Val;
                 c.RegionHeightCm = (double)region.Value;
                 c.TypeCount = (double)typeCount.Value;
                 c.AxisShape = axis.SelectedIndex == 0 ? "circle" : "ellipse";
@@ -554,81 +506,6 @@ namespace AttributeMakerApp.UI
                 S.Shapes.Crosstie = txtCrosstie.Text.Trim();
                 S.Shapes.Crosstie90 = txtCrosstie90.Text.Trim();
                 S.Save();
-            };
-        }
-    }
-
-    public class RoundForm : FormBase
-    {
-        readonly DataGridView dgv;
-
-        public RoundForm(AmSettings s) : base(s, "رندسازی طول میلگرد")
-        {
-            var host = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(4, 4, 4, 0) };
-
-            var gridHost = new Panel { Dock = DockStyle.Fill, Height = 360 };
-            gridHost.Controls.Add(Fb.Hint("مقادیر میلگرد را بر اساس بازهٔ طول، به مقدار دلخواه تغییر میدهد."));
-
-            dgv = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AllowUserToAddRows = true,
-                AllowUserToDeleteRows = true,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                RightToLeft = RightToLeft.Yes,
-                RowHeadersVisible = false,
-                Font = Theme.F(9.5f)
-            };
-            dgv.RowTemplate.Height = 30;
-            dgv.ColumnHeadersHeight = 34;
-            dgv.Columns.Add("from", "از (متر)");
-            dgv.Columns.Add("to", "تا (متر)");
-            dgv.Columns.Add("in", "در نقشهها");
-            dgv.Columns.Add("cons", "در نظر بگیر");
-
-            foreach (var r in s.RoundRules)
-                dgv.Rows.Add(r.FromM, r.ToM, r.InDrawingM, r.ConsiderM);
-            gridHost.Controls.Add(dgv);
-
-            var actions = new FlowLayoutPanel
-            {
-                Width = 250,
-                Height = 36,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Margin = new Padding(0)
-            };
-            var def = Fb.Btn("پیشفرض", ghost: true); def.Width = 104; def.Margin = new Padding(3, 0, 3, 0);
-            var clr = Fb.Btn("پاک کردن", ghost: true); clr.Width = 124; clr.Margin = new Padding(3, 0, 3, 0);
-            def.Click += (a, b) =>
-            {
-                dgv.Rows.Clear();
-                foreach (var r in RoundRule.Defaults()) dgv.Rows.Add(r.FromM, r.ToM, r.InDrawingM, r.ConsiderM);
-            };
-            clr.Click += (a, b) => dgv.Rows.Clear();
-            actions.Controls.Add(def);
-            actions.Controls.Add(clr);
-
-            host.Controls.Add(Fb.Section("جدول رندسازی", "بازهٔ طول → مقداری که در محاسبه لحاظ شود", "grid", gridHost, actions));
-            Controls.Add(host);
-            Controls.Add(Buttons());
-
-            Ok.Click += (s2, e) =>
-            {
-                var list = new List<RoundRule>();
-                foreach (DataGridViewRow row in dgv.Rows)
-                {
-                    if (row.IsNewRow) continue;
-                    double f, t, i2, c2;
-                    if (!BendForm.TryDouble(row.Cells[0].Value, out f)) continue;
-                    if (!BendForm.TryDouble(row.Cells[1].Value, out t)) continue;
-                    BendForm.TryDouble(row.Cells[2].Value, out i2);
-                    BendForm.TryDouble(row.Cells[3].Value, out c2);
-                    list.Add(new RoundRule { FromM = f, ToM = t, InDrawingM = i2, ConsiderM = c2 });
-                }
-                s.RoundRules = list;
-                s.Save();
             };
         }
     }

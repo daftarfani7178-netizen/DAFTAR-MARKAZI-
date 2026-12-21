@@ -30,13 +30,11 @@
   const icon = (n) => ICONS[n] || ICONS.gear;
 
   const MOCK = {
-    Version: 8,
+    Version: 11,
     AttributeBlock: "",
     AttributeTemplate: "",
     LongBar: {
-      Unit: "mm", BentMode: "two", HookFactor: 10, HookAngle: 90,
-      Over12Enabled: true, Over12ThresholdM: 12, LapMode: "fixed",
-      LapFixedCm: 100, LapMinCm: 250, Fc: 25, Fy: 400, PsiFactor: 1,
+      Unit: "mm",
       SectionCountSymbol: "No.=", SectionCountAuto: true,
       RebarSymbol: "T", RebarSymbolAuto: true,
       MulSymbol: "X", SpacingSymbol: "@", LengthSymbol: "L=",
@@ -48,26 +46,19 @@
       ElementType: "beam", CoverCm: 4, CoverUnit: "cm", RegionHeightCm: 9,
       TypeCount: 1, AxisShape: "circle", UseLayer: false, LayerName: ""
     },
-    Label: { AutoSize: false, Scale: 100, ScaleUp: false, PaperHeightMm: 2.5, Placement: "right" },
-    Shapes: { Straight: "TI", OneEnd: "TL", TwoEnd: "TL", Stirrup: "TO", Crosstie: "C", Crosstie90: "L" },
+    Label: { AutoSize: false, Scale: 100, ScaleUp: false, PaperHeightMm: 2.5, Placement: "auto", TextMultiplier: 0.5 },
+    Shapes: { Straight: "TI", OneEnd: "TL", TwoEnd: "TU", Stirrup: "TO", Crosstie: "C", Crosstie90: "L" },
     LongBends: [10,12,14,16,18,20,22,25,28,32].map((d,i)=>({Diameter:d,ArcCm:0,TailCm:0,TotalCm:[140,170,200,220,250,280,300,350,400,450][i]})),
     LongBends180: [10,12,14,16,18,20,22,25,28,32].map((d,i)=>({Diameter:d,ArcCm:0,TailCm:0,TotalCm:[12,14,17,19,22,24,26,30,34,38][i]})),
     StirrupBends: [10,12,14,16,18,20,22,25,28,32].map((d,i)=>({Diameter:d,ArcCm:0,TailCm:0,TotalCm:[9,10,11,12,13,14,15,16.5,18,20][i]})),
     StirrupBends135: [10,12,14,16,18,20,22,25,28,32].map((d,i)=>({Diameter:d,ArcCm:0,TailCm:0,TotalCm:[12,13,14,16,18,20,22,25,28,32][i]})),
     StirrupBends180: [10,12,14,16,18,20,22,25,28,32].map((d,i)=>({Diameter:d,ArcCm:0,TailCm:0,TotalCm:[12,14,17,19,22,24,26,30,34,38][i]})),
-    RoundRules: [
-      {FromM:4.2,ToM:4.5,InDrawingM:4.5,ConsiderM:4.5},
-      {FromM:4.5,ToM:4.8,InDrawingM:4.8,ConsiderM:4.8},
-      {FromM:4.8,ToM:5,InDrawingM:5,ConsiderM:5},
-      {FromM:5,ToM:5.2,InDrawingM:5.2,ConsiderM:5.2},
-      {FromM:5.2,ToM:5.5,InDrawingM:5.5,ConsiderM:5.5},
-      {FromM:5.5,ToM:6,InDrawingM:6,ConsiderM:6}
-    ]
+    Pl: {ScaleNumerator:1,ScaleDenominator:1}
   };
 
   const state = {
     view: "dashboard",
-    settingsTab: "long",
+    settingsTab: "general",
     settings: null,
     models: [],
     stats: { connected: false, unit: "mm", scale: "1:100", model: "buble" },
@@ -261,7 +252,7 @@
   function labelScaleText() {
     const l = state.settings && state.settings.Label;
     if (!l) return "1:100";
-    return l.ScaleUp ? `${l.Scale || 1}:1` : `1:${l.Scale || 1}`;
+    return "×" + (l.TextMultiplier || 1);
   }
 
   function modelText() {
@@ -320,13 +311,6 @@
   }
 
   function dashboardHtml() {
-    const connected = !!state.stats.connected;
-    const log = state.log.length ? state.log.map((l) => `
-      <div class="log-row">
-        <span class="log-time">${esc(l.time)}</span>
-        <span class="log-text"><b>${esc(l.title)}</b>${l.message ? " — " + esc(l.message) : ""}</span>
-      </div>`).join("") : `<div class="empty">هنوز عملیاتی اجرا نشده است. یکی از کارت‌های بالا را انتخاب کن.</div>`;
-
     return `
     <div class="view">
       <section class="panel">
@@ -342,7 +326,6 @@
           <div class="type-grid">
             ${typeCard("mainbar", "میلگرد اصلی", "طولی، یک سر خم و تبدیل کد شکل", "bar", "اصلی", "long", "main")}
             ${typeCard("crossbar", "میلگرد عرضی", "خاموت، سنجاقی و سایر خم‌های عرضی", "stirrup", "عرضی", "stirrup", "cross")}
-            ${typeCard("fromgeom", "ساخت اتریبیوت از خط و پلی‌لاین", "طول از هندسه، بقیهٔ مقادیر را خودت می‌دهی", "swap", "هندسه", "label", "geom")}
           </div>
           ${opsFooter()}
         </div>
@@ -359,59 +342,13 @@
         <div class="panel-body">
           <div class="tool-grid">
             ${toolCard("delete", "حذف برچسب‌های ساخته‌شده", "فقط اتریبیوت‌های همین برنامه پاک می‌شوند", "trash", "حذف", true)}
-            ${toolCard("f2lines", "باز کردن بلوک به خطوط", "بلوک‌های انتخاب‌شده را به خط و پلی‌لاین باز می‌کند", "text", "Explode")}
-            ${toolCard("texttomtext", "Text به Mtext", "تبدیل متن ساده به چندخطی", "mtext", "تبدیل")}
+            ${toolCard("fromgeom", "ساخت اتریبیوت از خط و پلی‌لاین", "برداشت هندسه", "swap", "ساخت")}
+            ${toolCard("convert", "ابزارهای تبدیل‌سازی", "تبدیل شکل میلگرد", "hook", "انتخاب")}
             ${toolCard("mtexttotext", "Mtext به Text", "تبدیل متن چندخطی به ساده", "text", "تبدیل")}
           </div>
         </div>
       </section>
 
-      <section class="panel">
-        <div class="panel-head">
-          <span class="step-num">۳</span>
-          <div class="panel-title">
-            <h2>تنظیمات سریع</h2>
-            <p>واحد، مقیاس و مدل اتریبیوت؛ تغییرات با دکمهٔ ذخیره اعمال می‌شوند.</p>
-          </div>
-          <div class="panel-head-actions">
-            <button class="mini-btn" type="button" data-action="open-settings">تنظیمات کامل</button>
-          </div>
-        </div>
-        <div class="panel-body">
-          <div class="field-grid">
-            ${selectField("واحد نقشه", "LongBar.Unit", getPath(state.settings, "LongBar.Unit"), [["mm","mm"],["cm","cm"],["m","m"]], "واحد اعداد میلگرد")}
-            ${selectField("مدل اتریبیوت", "AttributeBlock", state.settings.AttributeBlock || "", [["","buble (پیش‌فرض)"],["ASFFA","ASFFA"],["POSSSSS","POSSSSS"],["POIS","POIS"]], "مدل بلاک برای درج")}
-            ${field("مقیاس برچسب", `<div class="mini-scale">${scaleMiniHtml()}</div>`, "حالت اندازه و نسبت")}
-            ${field("خواندن نقشه", switchHtml("LongBar.WholeDrawing", getPath(state.settings, "LongBar.WholeDrawing"), "کل نقشه بدون انتخاب دستی"), "")}
-          </div>
-          <div class="savebar">
-            <button class="btn accent" type="button" data-action="save-quick">${icon("check")} ذخیرهٔ تنظیمات سریع</button>
-            <span class="saved" id="quickSaved"></span>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head">
-          <span class="step-num">۴</span>
-          <div class="panel-title">
-            <h2>وضعیت و گزارش</h2>
-            <p>آخرین عملیات‌ها و خلاصهٔ تنظیمات فعال.</p>
-          </div>
-          <div class="panel-head-actions">
-            <button class="mini-btn" type="button" data-action="refresh">به‌روزرسانی</button>
-          </div>
-        </div>
-        <div class="panel-body">
-          <div class="kpis">
-            <div class="kpi primary"><span class="kpi-label">اتصال اتوکد</span><b class="kpi-value">${connected ? "متصل" : "خودکار"}</b><span class="kpi-sub">${connected ? "آمادهٔ اجرای دستور" : "در اولین دستور وصل می‌شود"}</span></div>
-            <div class="kpi"><span class="kpi-label">واحد نقشه</span><b class="kpi-value">${esc((state.settings.LongBar && state.settings.LongBar.Unit) || "mm")}</b><span class="kpi-sub">واحد اعداد ورودی</span></div>
-            <div class="kpi"><span class="kpi-label">مقیاس برچسب</span><b class="kpi-value">${esc(labelScaleText())}</b><span class="kpi-sub">ارتفاع کاغذ ${esc(state.settings.Label.PaperHeightMm)} mm</span></div>
-            <div class="kpi"><span class="kpi-label">مدل اتریبیوت</span><b class="kpi-value">${esc(modelText())}</b><span class="kpi-sub">بلاک درج برچسب</span></div>
-          </div>
-          <div class="log-list" id="logList">${log}</div>
-        </div>
-      </section>
     </div>`;
   }
 
@@ -696,13 +633,7 @@
   }
 
   const TABS = [
-    ["long", "میلگرد طولی"],
-    ["stirrup", "دورگیر و سنجاقی"],
-    ["bendlong", "خم طولی"],
-    ["bendstirrup", "خم عرضی"],
-    ["round", "رندسازی"],
-    ["label", "برچسب"],
-    ["attr", "اتریبیوت‌ها"],
+    ["general","تنظیمات کلی"], ["long","میلگرد طولی"], ["stirrup","میلگرد عرضی"], ["attr","اتریبیوت‌ها"]
   ];
 
   function settingsHtml() {
@@ -712,7 +643,6 @@
         <div><h2>تنظیمات</h2><p>همان ساختار کارتی برنامهٔ مرجع؛ تغییرات با یک دکمه ذخیره می‌شوند.</p></div>
         <div class="header-actions">
           <button class="btn ghost" type="button" data-action="back">بازگشت به داشبورد</button>
-          ${document.documentElement.dataset.embedded === "1" ? '<button class="btn ghost" type="button" data-action="importStandalone">ورود تنظیمات نسخهٔ مستقل</button>' : ""}
           <button class="btn accent" type="button" data-action="save">ذخیرهٔ تنظیمات</button>
         </div>
       </div>
@@ -725,41 +655,23 @@
 
   function settingsTabHtml() {
     switch (state.settingsTab) {
-      case "stirrup": return stirrupHtml();
-      case "bendlong": return bendHtml("long");
-      case "bendstirrup": return bendHtml("stirrup");
-      case "bend": return bendHtml("long");
-      case "round": return roundHtml();
-      case "label": return labelHtml();
+      case "long": return longHtml();
+      case "stirrup": return stirrupHtml() + bendHtml("stirrup");
       case "attr": return attrHtml();
-      default: return longHtml();
+      default: return generalHtml();
     }
   }
 
-  function longHtml() {
+  function generalHtml() {
     const c = state.settings.LongBar;
     return `
       ${settingsPanel("۱", "واحدها و خواندن نقشه", "پایهٔ تفسیر متن‌های نقشه", `
         <div class="field-grid">
           ${selectField("واحد طول میلگرد در نقشه", "LongBar.Unit", c.Unit, [["mm","mm"],["cm","cm"],["m","m"]], "واحد اعداد نقشه")}
-          ${selectField("واحد اعداد L= بدون واحد", "LongBar.LengthUnit", c.LengthUnit, [["mm","mm"],["cm","cm"],["m","m"]])}
           ${inputField("ضریب تعداد", "LongBar.CountFactor", c.CountFactor, "×", "هر تعداد یافته‌شده × این مقدار")}
           ${inputField("محدودهٔ ستون — از راست", "LongBar.ColumnRangeRight", c.ColumnRangeRight)}
           ${inputField("محدودهٔ ستون — از چپ", "LongBar.ColumnRangeLeft", c.ColumnRangeLeft)}
           ${field("حالت خواندن", switchHtml("LongBar.WholeDrawing", c.WholeDrawing, "خواندن کل نقشه بدون انتخاب دستی"), "")}
-        </div>`)}
-      ${settingsPanel("۲", "قلاب و وصله", "طول خم و محاسبهٔ وصلهٔ بیش از ۱۲ متر", `
-        <div class="field-grid">
-          ${selectField("تبدیل به میلگرد خمدار", "LongBar.BentMode", c.BentMode, [["one","یک سر خم"],["two","دو سر خم"]])}
-          ${inputField("طول قلاب", "LongBar.HookFactor", c.HookFactor, "×Ø", "ضریب قطر میلگرد")}
-          ${field("وصلهٔ بیش از ۱۲ متر", switchHtml("LongBar.Over12Enabled", c.Over12Enabled, "فعال"), "")}
-          ${inputField("آستانهٔ طول", "LongBar.Over12ThresholdM", c.Over12ThresholdM, "m")}
-          ${selectField("روش محاسبهٔ وصله", "LongBar.LapMode", c.LapMode, [["fixed","مقدار ثابت"],["mabhas9","روابط مبحث ۹"]])}
-          ${inputField("طول وصلهٔ ثابت", "LongBar.LapFixedCm", c.LapFixedCm, "cm")}
-          ${inputField("حداقل طول وصله", "LongBar.LapMinCm", c.LapMinCm, "cm")}
-          ${inputField("F'c", "LongBar.Fc", c.Fc, "kg/cm²")}
-          ${inputField("Fy", "LongBar.Fy", c.Fy, "kg/cm²")}
-          ${inputField("ضریب ψeψs/λ", "LongBar.PsiFactor", c.PsiFactor)}
         </div>`)}
       ${settingsPanel("۳", "نمادها و فاصله", "تشخیص نمادها و فاصلهٔ متن‌های غیراستاندارد", `
         <div class="field-grid">
@@ -774,6 +686,16 @@
           ${inputField("حداقل فاصلهٔ متن", "LongBar.LinkMinFactor", c.LinkMinFactor, "×h")}
           ${inputField("حداکثر فاصلهٔ متن", "LongBar.LinkMaxFactor", c.LinkMaxFactor, "×h")}
         </div>`)}
+      ${labelHtml()}
+      ${settingsPanel("۴", "مقیاس برداشت خط و پلی‌لاین", "نسبت A:B؛ طول واقعی = طول رسم‌شده × B/A", `
+        <div class="field-grid">
+          ${inputField("A", "Pl.ScaleNumerator", state.settings.Pl?.ScaleNumerator || 1)}
+          ${inputField("B", "Pl.ScaleDenominator", state.settings.Pl?.ScaleDenominator || 1)}
+        </div>`)}`;
+  }
+
+  function longHtml() {
+    return `${bendHtml("long")}
       ${settingsPanel("۴", "کد شکل‌ها", "مقداری که در اتریبیوت کد شکل نوشته می‌شود", `
         <div class="field-grid">
           ${textField("میلگرد ساده", "Shapes.Straight", state.settings.Shapes.Straight)}
@@ -788,7 +710,7 @@
       ${settingsPanel("۱", "تنظیمات هندسی", "نوع عضو، کاور و محدودهٔ تشخیص", `
         <div class="field-grid">
           ${selectField("نوع نقشه", "Stirrup.ElementType", c.ElementType, [["column","ستون"],["beam","تیر"]])}
-          ${field("کاور میلگرد عرضی", `<div class="field-row"><input class="text-input" type="number" step="any" data-bind="Stirrup.CoverCm" value="${esc(c.CoverCm)}"><select class="select" data-bind="Stirrup.CoverUnit">${["mm","cm","m"].map(v=>`<option value="${v}" ${v===c.CoverUnit?"selected":""}>${v}</option>`).join("")}</select></div>`, "واحد کاور را جدا انتخاب کن")}
+          ${inputField("کاور میلگرد عرضی", "Stirrup.CoverCm", c.CoverCm, "cm")}
           ${inputField("ارتفاع محدودهٔ تیر", "Stirrup.RegionHeightCm", c.RegionHeightCm, "cm")}
           ${inputField("تعداد تیپ مشابه", "Stirrup.TypeCount", c.TypeCount)}
           ${selectField("دایره‌های آکس‌بندی", "Stirrup.AxisShape", c.AxisShape, [["circle","دایره"],["ellipse","بیضی"]])}
@@ -836,64 +758,16 @@
       <div class="savebar"><button class="icon-btn plus" type="button" data-add-array="${arrayName}" title="افزودن سطر">+</button><span class="section-note">سطر جدید با قطر پیش‌فرض ۱۲ اضافه می‌شود؛ برای جابه‌جایی، ردیف را بکش.</span></div>`, true);
   }
 
-  function roundHtml() {
-    const rows = state.settings.RoundRules || [];
-    const body = rows.map((r, i) => `<tr draggable="true" data-array="RoundRules" data-index="${i}">
-      <td class="handle">⋮⋮</td>
-      <td><input type="number" step="any" data-array="RoundRules" data-index="${i}" data-key="FromM" value="${esc(r.FromM)}"></td>
-      <td><input type="number" step="any" data-array="RoundRules" data-index="${i}" data-key="ToM" value="${esc(r.ToM)}"></td>
-      <td><input type="number" step="any" data-array="RoundRules" data-index="${i}" data-key="InDrawingM" value="${esc(r.InDrawingM)}"></td>
-      <td><input type="number" step="any" data-array="RoundRules" data-index="${i}" data-key="ConsiderM" value="${esc(r.ConsiderM)}"></td>
-      <td><button class="icon-btn" type="button" data-del-array="RoundRules" data-index="${i}">−</button></td>
-    </tr>`).join("");
-    return settingsPanel("۱", "جدول رندسازی طول", "بازهٔ طول → مقدار لحاظ‌شده در محاسبه", `
-      <div class="table-wrap"><table class="table-editor">
-        <thead><tr><th style="width:34px"></th><th>از (m)</th><th>تا (m)</th><th>در نقشه (m)</th><th>در نظر بگیر (m)</th><th style="width:44px"></th></tr></thead>
-        <tbody>${body}</tbody>
-      </table></div>
-      <div class="savebar"><button class="icon-btn plus" type="button" data-add-array="RoundRules">+</button><span class="section-note">ردیف‌ها را می‌توانی بکشی و جابه‌جا کنی.</span></div>`);
-  }
-
   function labelHtml() {
     const c = state.settings.Label;
-    const mode = c.AutoSize ? "auto" : (c.ScaleUp ? "up" : "down");
-    const ratios = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500];
-
-    const modeCard = (id, title, sub) => `<button class="scale-mode ${mode === id ? "active" : ""}" type="button" data-scale-mode="${id}">
-      <b>${esc(title)}</b><small>${esc(sub)}</small>
-    </button>`;
-
-    const ratioChips = ratios.map((r) => {
-      const text = mode === "up" ? r + ":1" : "1:" + r;
-      const active = !c.AutoSize && Number(c.Scale) === r && (!!c.ScaleUp === (mode === "up"));
-      return `<button class="ratio ${active ? "active" : ""}" type="button" data-ratio="${r}">${text}</button>`;
-    }).join("");
-
-    return settingsPanel("۱", "مقیاس و اندازهٔ برچسب", "کوچک‌کردن، بزرگ‌کردن یا گرفتن اندازه از خود متن", `
-      <div class="scale-modes">
-        ${modeCard("down", "کوچک‌سازی", "۱:n — نقشه بزرگ‌تر از کاغذ")}
-        ${modeCard("up", "بزرگ‌سازی", "n:۱ — جزئیات بزرگ‌نمایی‌شده")}
-        ${modeCard("auto", "اندازهٔ متن", "هم‌اندازهٔ متن خودِ نقشه")}
-      </div>
-
-      ${mode === "auto"
-        ? `<div class="scale-note">در این حالت نسبت مقیاس نادیده گرفته می‌شود و ارتفاع برچسب دقیقاً از
-             ارتفاع متنِ همان فراخوان در نقشه گرفته می‌شود؛ برای نقشه‌هایی که متن‌هایشان اندازه‌های
-             مختلف دارند مناسب‌ترین حالت است.</div>`
-        : `<div class="ratio-grid">${ratioChips}</div>`}
-
-      <div class="field-grid" style="margin-top:16px">
-        ${inputField("ارتفاع متن روی کاغذ", "Label.PaperHeightMm", c.PaperHeightMm, "mm", mode === "auto" ? "در حالت اندازهٔ متن استفاده نمی‌شود" : "ارتفاع برچسب بعد از اعمال مقیاس")}
-        ${selectField("محل برچسب", "Label.Placement", c.Placement, [["right", "راست متن"], ["left", "چپ متن"], ["top", "بالای متن"]], "اگر جا نبود، خودکار جای دیگر امتحان می‌شود")}
-      </div>
-
-      <div class="kpis" style="margin-top:16px">
-        <div class="kpi primary"><span class="kpi-label">مقیاس فعال</span><b class="kpi-value">${esc(labelScaleText())}</b><span class="kpi-sub">${mode === "auto" ? "اندازه از متن نقشه" : esc(c.PaperHeightMm) + " mm روی کاغذ"}</span></div>
-        <div class="kpi"><span class="kpi-label">حالت اندازه</span><b class="kpi-value">${mode === "auto" ? "AUTO" : (mode === "up" ? "بزرگ‌سازی" : "کوچک‌سازی")}</b><span class="kpi-sub">ارتفاع برچسب</span></div>
-        <div class="kpi"><span class="kpi-label">جلوگیری از هم‌پوشانی</span><b class="kpi-value">فعال</b><span class="kpi-sub">در صورت نبود جا، برچسب کوچک می‌شود</span></div>
-      </div>
-
-      <div class="savebar"><button class="btn" type="button" data-action="rescale">اعمال روی برچسب‌های انتخاب‌شده</button></div>`);
+    return settingsPanel("۳","برچسب و موقعیت قرارگیری اتریبیوت","اندازه از ارتفاع متن انتخابی",`
+      <div class="field-grid">
+        ${selectField("اندازه اتریبیوت","Label.TextMultiplier",String(c.TextMultiplier || 1),[["0.25","یک‌چهارم اندازه متن"],["0.5","نصف اندازه متن"],...(Number(c.TextMultiplier || 1) === 1 ? [["1","اندازه متن (قبلی)"]] : []),["2","دو برابر اندازه متن"],["4","چهار برابر اندازه متن"]])}
+        ${field("موقعیت قرارگیری اتریبیوت", `<div class="placement-controls"><button type="button" class="btn ${c.Placement==="auto"?"accent":""}" data-place="auto" aria-pressed="${c.Placement==="auto"}">قرارگیری خودکار</button>
+          <button type="button" class="btn ${c.Placement!=="auto"?"accent":""}" data-place="${c.Placement==="auto"?"right":esc(c.Placement)}" aria-pressed="${c.Placement!=="auto"}">قرارگیری دستی</button>
+          <div class="placement-grid" dir="ltr">${[["top-left","↖ بالا چپ"],["top","↑ بالا"],["top-right","↗ بالا راست"],["left","← چپ"],["","متن"],["right","→ راست"],["bottom-left","↙ پایین چپ"],["bottom","↓ پایین"],["bottom-right","↘ پایین راست"]].map(([id,title])=>id?`<button type="button" class="btn small ${c.Placement===id?"accent":""}" data-place="${id}" aria-pressed="${c.Placement===id}">${title}</button>`:`<span>${title}</span>`).join("")}</div></div>`)}
+        ${inputField("فاصله از متن", "Label.PlacementGapFactor", c.PlacementGapFactor ?? 0.55, "× ارتفاع متن")}
+      </div>`);
   }
 
   function attrHtml() {
@@ -1085,13 +959,14 @@
     $$("#appMain [data-action]").forEach((el) => {
       el.addEventListener("click", () => {
         const a = el.dataset.action;
-        if (a === "open-settings") return openSettings("long");
+        if (a === "open-settings") return openSettings("general");
         if (a === "refresh") return refreshState();
         if (a === "save-quick") return saveSettings("quickSaved");
         if (a === "stirrups" || a === "crossbar") return openStirrupModal();
         if (a === "shapes") return openShapeManager();
         if (a === "mainbar") return openMainBarMenu();
         if (a === "fromgeom") return openGeomModal();
+        if (a === "convert") return openConversionMenu();
         if (a === "listofer") return openListofer();
         runAction(a, el.textContent.trim());
       });
@@ -1149,6 +1024,10 @@
       if (a === "rescale") return runAction("rescale", "اعمال اندازه");
     }));
     bindFields($("#appMain"));
+    $$("#appMain [data-place]").forEach(button => button.onclick=()=>{
+      state.settings.Label.Placement=button.dataset.place;
+      render({silent:true});
+    });
 
     /* --- مدل‌های اتریبیوت --- */
     $$("#appMain [data-scale-mode]").forEach((el) => el.addEventListener("click", () => {
@@ -1190,7 +1069,7 @@
     $$("#appMain [data-add-array]").forEach((el) => el.addEventListener("click", () => {
       const name = el.dataset.addArray;
       const arr = state.settings[name] || (state.settings[name] = []);
-      if (name === "RoundRules") arr.push({ FromM: 0, ToM: 0, InDrawingM: 0, ConsiderM: 0 });
+      if (name === "RoundRules") return;
       else arr.push({ Diameter: 12, ArcCm: 0, TailCm: 0, TotalCm: 0 });
       render();
     }));
@@ -1217,7 +1096,7 @@
     $$("[data-bind]", root).forEach((el) => {
       const handler = () => {
         const path = el.dataset.bind;
-        const val = el.type === "checkbox" ? el.checked : (el.type === "number" ? (Number(el.value) || 0) : el.value);
+        const val = el.type === "checkbox" ? el.checked : (el.type === "number" || path === "Label.TextMultiplier" ? (Number(el.value) || 0) : el.value);
         setPath(state.settings, path, val);
       };
       el.addEventListener("input", handler);
@@ -1452,6 +1331,7 @@
             <span class="shape-code">${esc(p.Code)}</span>
             <span class="shape-name">${esc(p.Title)}<small class="shape-sections">${esc((p.Sections || []).length ? (p.Sections || []).map(sectionName).join(" ، ") : "همهٔ بخش‌ها")}</small></span>
             <button class="btn small" type="button" data-make="${esc(p.Id)}">ساخت برچسب</button>
+            <button class="btn small" type="button" data-edit-shape="${esc(p.Id)}">ویرایش</button>
             <button class="icon-btn danger" type="button" data-del="${esc(p.Id)}" title="حذف">${icon("trash")}</button>
           </div>`).join("")
         : `<div class="empty">در این بخش خمی نیست. از فرم پایین بساز یا از «خم‌ها و فراخوانی از سایر اجزا» اضافه کن.</div>`;
@@ -1481,13 +1361,22 @@
         });
       });
 
+      back.querySelectorAll("[data-edit-shape]").forEach(button => button.onclick = () => {
+        const p = shapePresets().find(x=>x.Id===button.dataset.editShape);
+        if (!p) return;
+        editingId=p.Id;
+        newKind=p.Kind || "cross";
+        back.querySelectorAll("[data-kind]").forEach(x=>x.classList.toggle("active",x.dataset.kind===newKind));
+        [["shapeTitle",p.Title],["shapeCode",p.Code],["shapeNotation",p.NotationExample],["shapeMapping",p.DimensionMapping],["shapeSegments",p.LengthSegments]].forEach(([id,value])=>back.querySelector("#"+id).value=value||"");
+        back.querySelector("#shapeAdd").textContent="ذخیره شکل";
+      });
       back.querySelectorAll("[data-make]").forEach((b) => {
         b.addEventListener("click", () => {
           const p = shapePresets().find((x) => x.Id === b.dataset.make);
           if (!p) return;
           back.remove();
           if (onDone) onDone();
-          runAction("stirrups", "برچسب عرضی", p.Code);
+          runAction(p.Kind === "long" ? "labels" : "stirrups", p.Title, p.Code);
         });
       });
     };
@@ -1512,6 +1401,11 @@
             <span>کد شکل (در اتریبیوت نوشته می‌شود)</span>
             <input class="text-input" id="shapeCode" type="text" placeholder="S3" maxlength="12">
           </label>
+          <label class="modal-field"><span>نمونه‌های نقشه مرجع</span><select class="select" id="shapeReference"><option value="">انتخاب نمونه (اختیاری)</option></select></label>
+          <label class="modal-field"><span>نمونه نوشتار شکل خم</span><input class="text-input" id="shapeNotation" placeholder="S,200,100"></label>
+          <label class="modal-field"><span>نگاشت هر عدد، به‌ترتیب</span><input class="text-input" id="shapeMapping" placeholder="wide,bend90"></label>
+          <label class="modal-field"><span>اجزای طول برش (هر قطعه را جداگانه بنویس)</span><input class="text-input" id="shapeSegments" placeholder="wide,bend90,bend90"></label>
+          <p class="modal-hint">length: طول متن، wide: بُعد بزرگ پس از کاور، narrow: بُعد کوچک پس از کاور، bend90 / bend135 / bend180: جدول خم مربوط به نوع میلگرد؛ d1 تا d99: مقدار واقعی که هنگام ساخت پرسیده می‌شود.</p>
           <button class="btn accent" type="button" id="shapeAdd">افزودن</button>
         </div>
       </div>
@@ -1524,7 +1418,7 @@
     back.addEventListener("click", (e) => { if (e.target === back) close(); });
     back.querySelector("[data-no]").addEventListener("click", () => { close(); if (onDone) onDone(); });
 
-    let newKind = "cross";
+    let newKind = "cross", editingId = null;
     back.querySelectorAll("[data-kind]").forEach((b) => {
       b.addEventListener("click", () => {
         newKind = b.dataset.kind;
@@ -1532,18 +1426,52 @@
       });
     });
 
+    fetch("reference-shapes.json").then(r=>r.json()).then(catalog=>{
+      const select = back.querySelector("#shapeReference");
+      if (!select) return;
+      catalog.shapes.forEach(item => {
+        const option = document.createElement("option");
+        option.value = item.code;
+        option.textContent = item.code + " — " + item.notation;
+        select.append(option);
+      });
+      select.onchange = () => {
+        const item = catalog.shapes.find(p=>p.code===select.value);
+        if (!item) return;
+        back.querySelector("#shapeCode").value = item.code;
+        back.querySelector("#shapeNotation").value = item.notation;
+        back.querySelector("#shapeMapping").value = "";
+        back.querySelector("#shapeSegments").value = "";
+      };
+    }).catch(()=>{});
     back.querySelector("#shapeAdd").addEventListener("click", async () => {
       const title = back.querySelector("#shapeTitle").value.trim();
       const code = back.querySelector("#shapeCode").value.trim();
+      const notation = back.querySelector("#shapeNotation").value.trim();
+      const mapping = back.querySelector("#shapeMapping").value.trim();
+      const segments = back.querySelector("#shapeSegments").value.trim();
+      const names = newKind === "long" ? ["length","bend90","bend180"] : ["length","wide","narrow","bend90","bend135","bend180"];
+      const mapped = mapping ? mapping.split(",").map(v=>v.trim()) : [];
+      const numericPart = /[0-9]/.test(code) && notation.toLowerCase().startsWith(code.toLowerCase()) ? notation.slice(code.length) : notation;
+      const numbers = numericPart.match(/[0-9]+(?:\.[0-9]+)?/g) || [];
+      if (!notation || !segments || mapped.length !== numbers.length || [...mapped,...segments.split(",").map(v=>v.trim())].some(v=>!names.includes(v) && !/^d[1-9][0-9]?$/.test(v))) {
+        toast("نگاشت و اجزای طول شکل را کامل کن.", true); return;
+      }
       if (!title || !code) { toast("نام و کد شکل را پر کن.", true); return; }
 
       const list = shapePresets();
-      if (list.some((x) => (x.Code || "").toLowerCase() === code.toLowerCase())) {
+      if (Object.values(state.settings.Shapes || {}).some(v=>String(v).toLowerCase() === code.toLowerCase())) { toast("کد شکل پیش‌فرض است.", true); return; }
+      if (list.some((x) => x.Id !== editingId && (x.Code || "").toLowerCase() === code.toLowerCase())) {
         toast("این کد قبلاً استفاده شده است.", true);
         return;
       }
 
-      list.push({ Id: "s" + Date.now(), Title: title, Code: code, Kind: newKind, Sections: [activeSection()] });
+      const existing = list.find(x=>x.Id===editingId);
+      const definition = {Title:title, Code:code, Kind:newKind, NotationExample:notation, DimensionMapping:mapping, LengthSegments:segments, DefinitionVersion:1};
+      if (existing) Object.assign(existing,definition);
+      else list.push({...definition, Id:"s"+Date.now(), Sections:[activeSection()]});
+      editingId=null;
+      back.querySelector("#shapeAdd").textContent="افزودن";
       await persistSettings();
       back.querySelector("#shapeTitle").value = "";
       back.querySelector("#shapeCode").value = "";
@@ -1684,13 +1612,23 @@
   }
 
   /* ---------------- منوی میلگرد اصلی ---------------- */
+  function openConversionMenu() {
+    const modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+    modal.innerHTML = `<div class="modal narrow"><div class="modal-head"><h3>ابزارهای تبدیل‌سازی</h3></div><div class="modal-body"><button class="btn" data-convert="oneend">تبدیل به یک سر خم</button> <button class="btn" data-convert="twoend">تبدیل به دو سر خم</button></div><div class="modal-foot"><button class="btn" data-close>لغو</button></div></div>`;
+    modal.querySelector("[data-close]").onclick = () => modal.remove();
+    modal.querySelectorAll("[data-convert]").forEach(button => button.onclick = () => {
+      modal.remove();
+      runAction(button.dataset.convert, button.textContent);
+    });
+    document.body.append(modal);
+  }
+
   function openMainBarMenu() {
     const sh = state.settings.Shapes || {};
     const options = [
-      { id: "labels", title: "میلگرد طولی", sub: "خواندن متن‌های نقشه و ساخت برچسب", code: "دو سر خم", icon: "bar" },
+      { id: "labels", title: "میلگرد طولی", sub: "خواندن متن‌های نقشه و ساخت برچسب", code: sh.Straight || "TI", icon: "bar" },
       { id: "labelsone", title: "میلگرد یک سر خم", sub: "همان مسیر با کد شکل یک سر خم", code: sh.OneEnd || "TL", icon: "hook" },
-      { id: "oneend", title: "تبدیل دو سر ساده به یک سر خم", sub: "روی برچسب‌های انتخاب‌شده", code: sh.OneEnd || "TL", icon: "hook" },
-      { id: "twoend", title: "تبدیل دو سر ساده به دو سر خم", sub: "روی برچسب‌های انتخاب‌شده", code: sh.TwoEnd || "TU", icon: "hook" }
     ].concat(shapesFor("long").map((p) => ({
       id: "shape:" + p.Code, title: p.Title, sub: "خم دلخواه میلگرد اصلی", code: p.Code || "", icon: "hook", shape: true
     })));
@@ -1770,11 +1708,6 @@
             <span class="code-badge">${esc(o.code || "—")}</span>
             ${o.custom ? `<span class="choice-del" data-del="${esc(o.id)}" title="حذف این شکل">${icon("trash")}</span>` : ""}
           </button>`).join("")}
-          <button class="choice add" type="button" data-choice="__new">
-            <span class="choice-ico">${icon("plus")}</span>
-            <span class="choice-main"><b>تعریف شکل جدید</b><small>یک نوع خم دلخواه با کد خودت بساز</small></span>
-            <span class="code-badge">+</span>
-          </button>
         </div>
         <p class="modal-hint">این کد در اتریبیوت «شکل» نوشته می‌شود؛ بعداً از تنظیمات ← خم قابل تغییر است.</p>
       </div>
@@ -1875,7 +1808,7 @@
   /* ---------------- operations ---------------- */
   async function openSettings(tab) {
     state.view = "settings";
-    state.settingsTab = tab || "long";
+    state.settingsTab = tab || "general";
     $("#appMain").scrollTo(0, 0);
     render();
   }
@@ -1969,7 +1902,7 @@
   async function init() {
     initTitlebar();
 
-    $("#btnSettings").addEventListener("click", () => openSettings("long"));
+    $("#btnSettings").addEventListener("click", () => openSettings("general"));
     const hash = (location.hash || "").replace("#", "");
     if (hash.indexOf("settings") === 0) {
       state.view = "settings";

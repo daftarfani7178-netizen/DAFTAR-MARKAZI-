@@ -135,7 +135,7 @@ namespace AttributeMakerApp.Core
         }
 
         /// <summary>ابعاد مقطع را از متنی مثل 70x70 یا 55*60 یا 40x40cm می‌خواند (همیشه میلی‌متر).</summary>
-        public static bool TryParseSection(string text, out double a, out double b)
+        public static bool TryParseSection(string text, out double a, out double b, string drawingUnit = "mm")
         {
             a = 0; b = 0;
             if (string.IsNullOrEmpty(text)) return false;
@@ -149,7 +149,7 @@ namespace AttributeMakerApp.Core
             string u = m.Groups["u"].Success ? m.Groups["u"].Value.ToLowerInvariant() : "";
             if (u == "cm") { a *= 10; b *= 10; }
             else if (u == "m") { a *= 1000; b *= 1000; }
-            else if (u.Length == 0 && a > 0 && b > 0 && a < 100 && b < 100) { a *= 10; b *= 10; }   // 40x40 → 400x400
+            else if (u.Length == 0) { a *= LabelSettings.UnitFactor(drawingUnit); b *= LabelSettings.UnitFactor(drawingUnit); }   // 40x40 → 400x400
 
             // اعداد کوچک (مثل 2x1 در «2x1T25») ابعاد مقطع نیستند
             return a >= 100 && b >= 100 && a <= 5000 && b <= 5000;
@@ -545,7 +545,7 @@ namespace AttributeMakerApp.Core
         public static double ToCm(double v, string unit, LongBarSettings cfg)
         {
             string u = (unit ?? "").Trim().ToLowerInvariant();
-            if (u.Length == 0) u = (cfg != null && !string.IsNullOrWhiteSpace(cfg.LengthUnit)) ? cfg.LengthUnit.Trim().ToLowerInvariant() : "mm";
+            if (u.Length == 0) u = (cfg != null && !string.IsNullOrWhiteSpace(cfg.Unit)) ? cfg.Unit.Trim().ToLowerInvariant() : "mm";
             if (u == "m") return v * 100.0;
             if (u == "cm") return v;
             return v / 10.0;      // mm
