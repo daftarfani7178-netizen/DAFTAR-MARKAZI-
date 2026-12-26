@@ -42,18 +42,12 @@ namespace AttributeMakerApp.Ac
             return 0; // SERVERCALL_ISHANDLED
         }
 
-        static DateTime _firstReject = DateTime.MinValue;
-
         public int RetryRejectedCall(IntPtr hTaskCallee, int dwTickCount, int dwRejectType)
         {
-            if (_firstReject == DateTime.MinValue) _firstReject = DateTime.Now;
-            if ((DateTime.Now - _firstReject).TotalSeconds > 25)
-            {
-                _firstReject = DateTime.MinValue;
-                Log.Write("com: server stayed busy for 25s, giving up");
-                return -1;                      // تسلیم شو تا خطا به کد برگردد
-            }
-            return 400;                          // 400ms بعد دوباره تلاش کن
+            // Elapsed time belongs to this outgoing call, not to previous calls.
+            // Return a real rejection promptly for explicit, bounded retry logic.
+            if (dwRejectType != 2 || dwTickCount >= 2000) return -1;
+            return 250;
         }
 
         public int MessagePending(IntPtr hTaskCallee, int dwTickCount, int dwPendingType)

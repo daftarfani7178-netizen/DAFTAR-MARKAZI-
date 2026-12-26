@@ -55,16 +55,32 @@ namespace AttributeMakerApp.Ac
             try
             {
                 _app = Marshal.GetActiveObject("AutoCAD.Application");
-                Log.Write("connect: attached to running AutoCAD");
+                // The ROT entry alone does not mean the drawing is ready.
+                bool ready = Retry(() => (object)_app.ActiveDocument != null, 2);
+                if (!ready) { LastError = "نقشهٔ فعال در اتوکد وجود ندارد."; return false; }
                 CacheHwnd();
+                Log.Write("connect: attached to running AutoCAD");
                 return true;
+            }
+            catch (COMException ex) when (ex.HResult == RPC_E_CALL_REJECTED || ex.HResult == RPC_E_SERVERCALL_RETRYLATER)
+            {
+                LastError = "اتوکد مشغول فرمان دیگری است. پس از پایان فرمان دوباره تلاش کنید.";
+                Log.Write("connect: server busy " + ex.HResult.ToString("X8"));
+                return false;
             }
             catch (Exception ex)
             {
                 LastError = ex.Message;
-                Log.Write("connect: no running instance (" + ex.Message + ")");
+                Log.Write("connect: " + ex.Message);
             }
 
+            // A running process may be starting or may temporarily reject COM.
+            // Starting a second process in either case risks selecting a different drawing.
+            if (System.Diagnostics.Process.GetProcessesByName("acad").Length > 0)
+            {
+                LastError = "اتوکد باز است اما اتصال یا نقشهٔ فعال هنوز آماده نیست.";
+                return false;
+            }
             if (!startIfMissing) return false;
 
             try
@@ -83,6 +99,23 @@ namespace AttributeMakerApp.Ac
                 Log.Write("connect: failed to start (" + ex.Message + ")");
                 return false;
             }
+        }
+
+        public bool CanStartCadOperation()
+        {
+            LastError = "";
+            try
+            {
+                if (Convert.ToInt32(Doc.GetVariable("CMDACTIVE")) == 0) return true;
+                LastError = "فرمان جاری اتوکد را کامل کنید و دوباره تلاش کنید.";
+            }
+            catch (COMException ex) when (ex.HResult == RPC_E_CALL_REJECTED || ex.HResult == RPC_E_SERVERCALL_RETRYLATER)
+            {
+                LastError = "اتوکد مشغول است؛ پس از پایان فرمان دوباره تلاش کنید.";
+            }
+            catch (Exception ex) { LastError = "نقشهٔ فعال آماده نیست: " + ex.Message; }
+            Log.Write("cad operation refused: " + LastError);
+            return false;
         }
 
         const int RPC_E_CALL_REJECTED = unchecked((int)0x80010001);
@@ -215,6 +248,7 @@ namespace AttributeMakerApp.Ac
                     // اتوکد اگر مشغول باشد تماس را رد می‌کند؛ مثل بقیهٔ تماس‌ها دوباره تلاش می‌شود
                     Retry<object>(() =>
                     {
+                        if (CancelRequested) throw new OperationCanceledException();
                         dynamic app = Marshal.GetActiveObject("AutoCAD.Application");
                         dynamic doc = app.ActiveDocument;
                         if (CancelRequested) throw new OperationCanceledException();
@@ -274,15 +308,16 @@ namespace AttributeMakerApp.Ac
             return true;
         }
 
-        static void ClearInteractivePick(object drawing)
+        static bool ClearInteractivePick(object drawing)
         {
             try
             {
                 dynamic doc = drawing;
                 if ((int)doc.PickfirstSelectionSet.Count > 0)
                     doc.SendCommand("(sssetfirst nil nil) (princ) ");
+                return Retry(() => (int)doc.PickfirstSelectionSet.Count == 0, 2);
             }
-            catch (Exception ex) { Log.Write("pick cleanup: " + ex.Message); }
+            catch (Exception ex) { Log.Write("pick cleanup: " + ex.Message); return false; }
         }
 
         static double[] Pt(Vec3 p) { return new double[] { p.X, p.Y, p.Z }; }
@@ -316,7 +351,7 @@ namespace AttributeMakerApp.Ac
         public List<double[]> ObstacleBoxes(bool includeText)
         {
             _placed.Clear();
-            string types = "TEXT,MTEXT,INSERT,LINE,LWPOLYLINE,POLYLINE,DIMENSION,ARC,CIRCLE";
+            string types = "TEXT,MTEXT,INSERT,LINE,LWPOLYLINE,POLYLINE,DIMENSION,ARC,CIRCLE,SOLID,HATCH,ELLIPSE,SPLINE,LEADER,MULTILEADER";
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var boxes = new List<double[]>();
             string file = Path.Combine(Path.GetTempPath(), "am_boxes_" + Guid.NewGuid().ToString("N") + ".txt");
@@ -602,6 +637,7 @@ namespace AttributeMakerApp.Ac
         public List<TextItem> PickTexts(string filter = "TEXT,MTEXT", bool wholeDatabase = false)
         {
             var result = new List<TextItem>();
+            if (!CanStartCadOperation()) return result;
 
             // 0) اگر کاربر از قبل در اتوکد انتخاب کرده باشد، همان را می‌خوانیم
             try
@@ -619,6 +655,11 @@ namespace AttributeMakerApp.Ac
                     if (result.Count > 0)
                     {
                         Log.Write("pick: used pre-existing selection, texts = " + result.Count);
+                        if (!wholeDatabase && !ClearInteractivePick((object)Doc))
+                        {
+                            LastError = "پاک کردن انتخاب قبلی انجام نشد؛ برای جلوگیری از درج تکراری عملیات متوقف شد.";
+                            return new List<TextItem>();
+                        }
                         return result;
                     }
                     result.Clear();
@@ -657,7 +698,11 @@ namespace AttributeMakerApp.Ac
                         if (ti != null) result.Add(ti);
                     }
                     // Do not reuse a completed interactive text pick as the next input.
-                    if (!wholeDatabase) ClearInteractivePick((object)Doc);
+                    if (!wholeDatabase && !ClearInteractivePick((object)Doc))
+                    {
+                        LastError = "پاک کردن انتخاب انجام نشد؛ درج متوقف شد.";
+                        result.Clear();
+                    }
                 }
             }
             catch (Exception ex) { Log.Write("pick: reading selection failed: " + ex.Message); }
@@ -2004,6 +2049,7 @@ namespace AttributeMakerApp.Ac
         public List<string> PickHandles(string dxfTypes, string objectNames, bool releasePick = false)
         {
             var handles = new List<string>();
+            if (!CanStartCadOperation()) return handles;
             var names = string.IsNullOrEmpty(objectNames)
                 ? new string[0]
                 : objectNames.Split(',');
@@ -2026,7 +2072,11 @@ namespace AttributeMakerApp.Ac
                     if (handles.Count > 0)
                     {
                         Log.Write("pick(" + dxfTypes + "): pre-existing = " + handles.Count);
-                        if (releasePick) ClearInteractivePick((object)Doc);
+                        if (releasePick && !ClearInteractivePick((object)Doc))
+                        {
+                            LastError = "پاک کردن انتخاب انجام نشد؛ عملیات متوقف شد.";
+                            handles.Clear();
+                        }
                         return handles;
                     }
                 }
@@ -2058,7 +2108,11 @@ namespace AttributeMakerApp.Ac
             }
             catch (Exception ex) { Log.Write("pick(" + dxfTypes + "): read failed: " + ex.Message); }
 
-            if (releasePick) ClearInteractivePick((object)Doc);
+            if (releasePick && !ClearInteractivePick((object)Doc))
+            {
+                LastError = "پاک کردن انتخاب انجام نشد؛ عملیات متوقف شد.";
+                handles.Clear();
+            }
             Log.Write("pick(" + dxfTypes + "): " + handles.Count + " entities");
             return handles;
         }

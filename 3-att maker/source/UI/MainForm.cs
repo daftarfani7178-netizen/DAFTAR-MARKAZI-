@@ -659,7 +659,8 @@ namespace AttributeMakerApp.UI
             try
             {
                 // هر دستوری که به اتوکد نیاز دارد، خودش وصل می‌شود
-                if (!_acad.Connected) TryConnect(true);
+                if (!_acad.Connected && !TryConnect(true)) return LastMessage ?? "اتصال برقرار نشد.";
+                if (!_acad.CanStartCadOperation()) return _acad.LastError;
 
                 _creatingLabels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
                 if (_creatingLabels) _acad.FocusAcad();
@@ -753,7 +754,7 @@ namespace AttributeMakerApp.UI
             if (_acad.Connected) return true;
             if (!_acad.Connect(startIfMissing))
             {
-                Info("اتصال برقرار نشد — اتوکد را باز کن");
+                Info(string.IsNullOrWhiteSpace(_acad.LastError) ? "اتصال برقرار نشد — اتوکد را باز کن" : _acad.LastError);
                 return false;
             }
             Info("متصل به اتوکد ✓");
@@ -764,7 +765,7 @@ namespace AttributeMakerApp.UI
         {
             // اتصال خودکار؛ بدون پرسش و بدون دکمهٔ جداگانه
             if (TryConnect(true)) return true;
-            Info("اتصال به اتوکد برقرار نشد — اتوکد نصب یا باز است؟");
+            Info(string.IsNullOrWhiteSpace(_acad.LastError) ? "اتصال به اتوکد برقرار نشد" : _acad.LastError);
             return false;
         }
 
@@ -817,7 +818,7 @@ namespace AttributeMakerApp.UI
         {
             if (!RequireAcad()) return;
             var items = PickWorkTexts();
-            if (items.Count == 0) { Info("متنی خوانده نشد."); return; }
+            if (items.Count == 0) { Info(string.IsNullOrWhiteSpace(_acad.LastError) ? "متنی خوانده نشد." : _acad.LastError); return; }
 
             Log.Write("labels: picked " + items.Count + " texts");
 
@@ -1058,7 +1059,7 @@ namespace AttributeMakerApp.UI
         {
             using (var dialog = new Form { Text = "اندازه واقعی " + name + " (" + _settings.LongBar.Unit + ")",
                 Width = 360, Height = 150, StartPosition = FormStartPosition.CenterScreen,
-                FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox=false, MinimizeBox=false, RightToLeft=RightToLeft.Yes })
+                FormBorderStyle = FormBorderStyle.FixedDialog, TopMost=true, MaximizeBox=false, MinimizeBox=false, RightToLeft=RightToLeft.Yes })
             {
                 var input = new NumericUpDown { Dock=DockStyle.Top, DecimalPlaces=4, Minimum=0.0001m, Maximum=100000000m, Value=1 };
                 var accept = new Button { Text="تأیید", Dock=DockStyle.Bottom, DialogResult=DialogResult.OK };
@@ -1075,7 +1076,7 @@ namespace AttributeMakerApp.UI
         double ChoosePinDimension(double a, double b)
         {
             using (var form = new Form { Text = "سنجاقی برای کدام بُعد ساخته شود؟", Width = 360, Height = 140,
-                StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog, TopMost = true,
                 MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true })
             {
                 double chosen = 0;
@@ -1108,7 +1109,7 @@ namespace AttributeMakerApp.UI
             }
 
             var items = PickWorkTexts();
-            if (items.Count == 0) { Info("متنی خوانده نشد."); return; }
+            if (items.Count == 0) { Info(string.IsNullOrWhiteSpace(_acad.LastError) ? "متنی خوانده نشد." : _acad.LastError); return; }
             Log.Write("stirrups: code=" + code + " picked=" + items.Count);
 
             AutoLabeler.Stats st;

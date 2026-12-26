@@ -208,6 +208,7 @@
 
   function setBusy(on, title, sub, cancellable) {
     state.busy = !!on;
+    updateSummary();
 
     if (on) {
       // عملیات کوتاه نباید نوار انتظار را یک لحظه نشان دهد
@@ -1246,6 +1247,7 @@
       const title = back.querySelector("#amTitle").value.trim();
       back.remove();
       state.busy = true;
+      updateSummary();
       try {
         const r = await call("modelpick", title);
         if (!r?.active || !r.models?.some(m => m.Id === r.active))
@@ -1260,6 +1262,7 @@
         toast(e.message || "افزودن مدل انجام نشد.", true);
       } finally {
         state.busy = false;
+        updateSummary();
       }
     };
     document.body.appendChild(back);
@@ -1881,7 +1884,7 @@
 
   async function runAction(action, label, arg) {
     if (state.busy) return;
-    if (["labels", "create", "labelsone", "stirrups"].includes(action)) state.busy = true;
+    if (["labels", "create", "labelsone", "stirrups"].includes(action)) { state.busy = true; updateSummary(); }
     else setBusy(true, label || "در حال اجرا…", "در اتوکد انتخاب کن؛ برای انصراف دکمهٔ «لغو» را بزن", true);
     try {
       const r = await call("action", arg === undefined ? action : { action, arg });

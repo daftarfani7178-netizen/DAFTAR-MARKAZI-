@@ -29,8 +29,48 @@ public class CalculationChecks
         public Attribute[] GetAttributes() { return Values; }
     }
 
+    public class Selection
+    {
+        public int Count { get; set; }
+    }
+
+    public class Drawing
+    {
+        public Selection PickfirstSelectionSet = new Selection();
+        public bool Clears;
+        public int CommandCount;
+        public void SendCommand(string command)
+        {
+            CommandCount++;
+            if (Clears) PickfirstSelectionSet.Count=0;
+        }
+    }
+
     static void Main(string[] args)
     {
+        if (args.Contains("--connection"))
+        {
+            var filter = new ComRetryFilter();
+            Equal(250,filter.RetryRejectedCall(IntPtr.Zero,0,2));
+            Equal(250,filter.RetryRejectedCall(IntPtr.Zero,1999,2));
+            Equal(-1,filter.RetryRejectedCall(IntPtr.Zero,2000,2));
+            Equal(-1,filter.RetryRejectedCall(IntPtr.Zero,0,1));
+            Equal(250,filter.RetryRejectedCall(IntPtr.Zero,0,2));
+            var clear=typeof(Acad).GetMethod("ClearInteractivePick",BindingFlags.NonPublic|BindingFlags.Static);
+            var drawing=new Drawing{Clears=true};
+            drawing.PickfirstSelectionSet.Count=3;
+            Equal(true,clear.Invoke(null,new object[]{drawing}));
+            Equal(0,drawing.PickfirstSelectionSet.Count);
+            Equal(1,drawing.CommandCount);
+            Equal(true,clear.Invoke(null,new object[]{drawing}));
+            Equal(1,drawing.CommandCount);
+            drawing.Clears=false;
+            drawing.PickfirstSelectionSet.Count=2;
+            Equal(false,clear.Invoke(null,new object[]{drawing}));
+            Equal(2,drawing.CommandCount);
+            Console.WriteLine(checks+" connection and selection checks passed");
+            return;
+        }
         if (args.Contains("--catalog"))
         {
             var catalog = new System.Web.Script.Serialization.JavaScriptSerializer()
@@ -57,7 +97,20 @@ public class CalculationChecks
                 Equal(Listofer.ParseLengthCm((string)item["length"],"mm"),Listofer.ParseLengthCm(result.Length,"mm"));
                 validated++;
             }
-            Equal(34,validated);
+            Equal(36,validated);
+            var all = ((System.Collections.ArrayList)catalog["shapes"]).Cast<Dictionary<string,object>>().ToList();
+            Equal(66,all.Select(x=>(string)x["code"]).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            foreach (var id in new[]{"U2","V1","SHW1","SHW2","BNE","TNN"})
+            {
+                var shape=all.Single(x=>(string)x["code"]==id);
+                Equal(true,((string)shape["notation"]).StartsWith(id+",",StringComparison.OrdinalIgnoreCase));
+                Equal(false,shape.ContainsKey("suggestedDefinition"));
+            }
+            var closed = all.Single(x=>(string)x["code"]=="TO");
+            var spans = ((System.Collections.ArrayList)closed["referenceDimensions"]).Cast<Dictionary<string,object>>()
+                .ToDictionary(x=>(string)x["tag"],x=>double.Parse((string)x["value"],System.Globalization.CultureInfo.InvariantCulture));
+            var sum = ((System.Collections.ArrayList)closed["referenceLengthSegments"]).Cast<string>().Sum(tag=>spans[tag]);
+            Equal(Listofer.ParseLengthCm((string)closed["length"],"mm"),sum/10.0);
             Console.WriteLine(validated+" catalog sample definitions passed");
             return;
         }

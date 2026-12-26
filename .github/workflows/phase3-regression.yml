@@ -156,7 +156,7 @@ jobs:
           try {
             & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /r:AttributeMaker.exe /r:System.Web.Extensions.dll CalculationChecks.cs
             if ($LASTEXITCODE -ne 0) { throw 'Calculation checks compilation failed' }
-            foreach ($mode in @('all','--placement','--custom-map','--catalog')) {
+            foreach ($mode in @('all','--placement','--custom-map','--catalog','--connection')) {
               & .\CalculationChecks.exe $mode
               if ($LASTEXITCODE -ne 0) { throw "Calculation checks failed: $mode" }
             }
