@@ -159,6 +159,8 @@ namespace AttributeMakerApp.Core
                     string shape = longShape ?? s.Shapes.Straight;
                     double lengthMm = TextParser.ToCm(lenRaw, lenUnit, cfg) * 10;
                     var custom = s.ShapePresets.Find(p => p.Kind == "long" && Same(p.Code, shape));
+                    if (custom == null && !Same(shape, s.Shapes.Straight) && !Same(shape, s.Shapes.OneEnd) && !Same(shape, s.Shapes.TwoEnd))
+                        custom = ReferenceShapeLibrary.Find(shape, "long");
                     if (custom != null)
                     {
                         var mapped = ShapeDefinition.Resolve(custom, s, c.Diameter, lengthMm, 0, 0, readDimension);
@@ -197,6 +199,8 @@ namespace AttributeMakerApp.Core
                     double total; string shape;
                     string code = string.IsNullOrWhiteSpace(stirrupCode) ? s.Shapes.Stirrup : stirrupCode.Trim();
                     var preset = s.ShapePresets.Find(p => p.Kind == "cross" && Same(p.Code, code));
+                    if (preset == null && !Same(code, s.Shapes.Stirrup) && !Same(code, s.Shapes.Crosstie) && !Same(code, s.Shapes.Crosstie90))
+                        preset = ReferenceShapeLibrary.Find(code, "cross");
                     if (preset == null && !Same(code, s.Shapes.Stirrup) && !Same(code, s.Shapes.Crosstie) && !Same(code, s.Shapes.Crosstie90))
                         throw new InvalidOperationException("تعریف هندسی این شکل در دسترس نیست.");
                     bool isCrosstie = Same(code, s.Shapes.Crosstie);

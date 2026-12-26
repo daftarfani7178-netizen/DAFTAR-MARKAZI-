@@ -407,6 +407,7 @@ namespace AttributeMakerApp.UI
                 else if (name.EndsWith("styles.css", StringComparison.OrdinalIgnoreCase)) file = "styles.css";
                 else if (name.EndsWith("app.js", StringComparison.OrdinalIgnoreCase)) file = "app.js";
                 else if (name.EndsWith("reference-shapes.json", StringComparison.OrdinalIgnoreCase)) file = "reference-shapes.json";
+                else if (name.EndsWith("reference-active.json", StringComparison.OrdinalIgnoreCase)) file = "reference-active.json";
                 else if (name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) &&
                          name.IndexOf("Vazirmatn", StringComparison.OrdinalIgnoreCase) >= 0)
                 {

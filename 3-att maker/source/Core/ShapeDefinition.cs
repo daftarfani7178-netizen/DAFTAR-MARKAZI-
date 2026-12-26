@@ -24,7 +24,9 @@ namespace AttributeMakerApp.Core
                 double value;
                 if (!values.TryGetValue(name, out value) && Regex.IsMatch(name, @"^d[1-9][0-9]?$") && readDimension != null)
                 {
-                    value = readDimension(name);
+                    var promptName = shape.Id != null && shape.Id.StartsWith("reference:", StringComparison.Ordinal)
+                        ? "L" + name.Substring(1) : name;
+                    value = readDimension(promptName);
                     values[name] = value;
                 }
                 if (!values.ContainsKey(name) || value <= 0 || double.IsInfinity(value) || double.IsNaN(value))

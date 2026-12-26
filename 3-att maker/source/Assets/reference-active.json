@@ -1,0 +1,188 @@
+[
+  {
+    "code": "AA",
+    "notation": "AA,6400,400",
+    "mapping": "d1,d2",
+    "segments": "d1,d3,d2,d3,d2"
+  },
+  {
+    "code": "AB",
+    "notation": "AB,900,300,200,1400",
+    "mapping": "d1,d2,d3,d4",
+    "segments": "d1,d2,d3,d4"
+  },
+  {
+    "code": "BGM",
+    "notation": "BGM,100,200,300",
+    "mapping": "d1,d2,d3",
+    "segments": "d3,d2,d1,d1,d2,d3,d4"
+  },
+  {
+    "code": "BM",
+    "notation": "BM,300,100",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "BN",
+    "notation": "BN,300,100",
+    "mapping": "d1,d2",
+    "segments": "d1,d2"
+  },
+  {
+    "code": "BNN",
+    "notation": "BNN,300,400",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "BP",
+    "notation": "BP,600,400",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "BX",
+    "notation": "BX,300",
+    "mapping": "d1",
+    "segments": "d1,d1,d1,d2,d2,d1"
+  },
+  {
+    "code": "GK",
+    "notation": "GK,1100,950,2250,250",
+    "mapping": "d1,d2,d3,d4",
+    "segments": "d4,d4,d3,d2,d1"
+  },
+  {
+    "code": "GL",
+    "notation": "GL,800",
+    "mapping": "d1",
+    "segments": "d2,d1,d2"
+  },
+  {
+    "code": "GZ",
+    "notation": "GZ,1375",
+    "mapping": "d1",
+    "segments": "d1,d2"
+  },
+  {
+    "code": "H",
+    "notation": "H,100",
+    "mapping": "d1",
+    "segments": "d1,d2"
+  },
+  {
+    "code": "J",
+    "notation": "J,100,50,500",
+    "mapping": "d1,d2,d3",
+    "segments": "d1,d2,d3,d4"
+  },
+  {
+    "code": "K",
+    "notation": "k,500,300",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "KK",
+    "notation": "KK,500,300",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "LB",
+    "notation": "LB,2000,600",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "LL",
+    "notation": "LL,200",
+    "mapping": "d1",
+    "segments": "d1,d2"
+  },
+  {
+    "code": "LUN",
+    "notation": "LUN,300,600",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "M",
+    "notation": "M,200",
+    "mapping": "d1",
+    "segments": "d1,d2,d2"
+  },
+  {
+    "code": "R",
+    "notation": "R,100",
+    "mapping": "d1",
+    "segments": "d1"
+  },
+  {
+    "code": "S",
+    "notation": "S,200,150",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d2"
+  },
+  {
+    "code": "SB",
+    "notation": "SB,1500,400,150",
+    "mapping": "d1,d2,d3",
+    "segments": "d1,d4,d2,d3"
+  },
+  {
+    "code": "TC",
+    "notation": "TC150",
+    "mapping": "d2",
+    "segments": "d1,d2,d2"
+  },
+  {
+    "code": "TS",
+    "notation": "TS300,400",
+    "mapping": "d2,d3",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "U",
+    "notation": "U,400,200",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d2,d3,d3"
+  },
+  {
+    "code": "UL",
+    "notation": "UL,400,200,300",
+    "mapping": "d1,d2,d3",
+    "segments": "d1,d2,d3,d4,d4"
+  },
+  {
+    "code": "UN",
+    "notation": "UN,1200,200",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "UNN",
+    "notation": "UNN,1000,250",
+    "mapping": "d1,d2",
+    "segments": "d1,d2,d3"
+  },
+  {
+    "code": "UU",
+    "notation": "UU,1350",
+    "mapping": "d1",
+    "segments": "d1,d2,d1"
+  },
+  {
+    "code": "V",
+    "notation": "V,400,100",
+    "mapping": "d1,d2",
+    "segments": "d1,d2"
+  },
+  {
+    "code": "W",
+    "notation": "W,1000,500,250",
+    "mapping": "d1,d2,d3",
+    "segments": "d1,d2,d2,d3,d3"
+  }
+]

@@ -67,6 +67,11 @@
     drag: null
   };
 
+  const referenceShapesReady = fetch("reference-active.json")
+    .then(r => { if (!r.ok) throw new Error("reference catalog"); return r.json(); })
+    .then(items => { state.referenceShapes = Array.isArray(items) ? items : []; })
+    .catch(() => { state.referenceShapes = []; });
+
   const MOCK_MODELS = [
     { Id: "ASFFA", Title: "مدل ۱ — ASFFA", BuiltIn: true, Preview: "block_ASFFA.png", Tags: [] },
     { Id: "POSSSSS", Title: "مدل ۲ — POSSSSS", BuiltIn: true, Preview: "block_POSSSSS.png", Tags: [] },
@@ -1285,11 +1290,18 @@
 
   function shapesFor(kind) {
     const sec = activeSection();
-    return shapePresets().filter((p) => {
+    const custom = shapePresets().filter((p) => {
       const k = p.Kind || "cross";
       if (kind === "long" ? k !== "long" : k === "long") return false;
       return availableInSection(p, sec);
     });
+    const s = state.settings.Shapes || {};
+    const reserved = kind === "long" ? [s.Straight, s.OneEnd, s.TwoEnd] : [s.Stirrup, s.Crosstie, s.Crosstie90];
+    const used = new Set(shapePresets().filter(p => (p.Kind || "cross") === kind)
+      .map(p => String(p.Code || "").toLowerCase()).concat(reserved.map(x => String(x || "").toLowerCase())));
+    const reference = (state.referenceShapes || []).filter(p => !used.has(p.code.toLowerCase()))
+      .map(p => ({Id: "reference:" + p.code, Title: "شکل " + p.code, Code: p.code, Kind: kind, Reference: true}));
+    return custom.concat(reference);
   }
 
   /** خم‌هایی که در بخش دیگری ساخته شده‌اند و اینجا نیستند. */
@@ -1633,13 +1645,14 @@
     document.body.append(modal);
   }
 
-  function openMainBarMenu() {
+  async function openMainBarMenu() {
+    await referenceShapesReady;
     const sh = state.settings.Shapes || {};
     const options = [
       { id: "labels", title: "میلگرد طولی", sub: "خواندن متن‌های نقشه و ساخت برچسب", code: sh.Straight || "TI", icon: "bar" },
       { id: "labelsone", title: "میلگرد یک سر خم", sub: "همان مسیر با کد شکل یک سر خم", code: sh.OneEnd || "TL", icon: "hook" },
     ].concat(shapesFor("long").map((p) => ({
-      id: "shape:" + p.Code, title: p.Title, sub: "خم دلخواه میلگرد اصلی", code: p.Code || "", icon: "hook", shape: true
+      id: "shape:" + p.Code, title: p.Title, sub: p.Reference ? "بر اساس نمونه نقشه؛ ابعاد L را وارد کن" : "خم دلخواه میلگرد اصلی", code: p.Code || "", icon: "hook", shape: true
     })));
 
     const back = document.createElement("div");
@@ -1691,14 +1704,15 @@
     return `<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 17h18"/><path d="M7 17l-3-4"/><path d="M25 17l3-4"/></svg>`;
   }
 
-  function openStirrupModal() {
+  async function openStirrupModal() {
+    await referenceShapesReady;
     const sh = state.settings.Shapes || {};
     const options = [
       { id: "stirrup", title: "خاموت / دورگیر", sub: "قفل بسته با قلاب ۱۳۵ درجه", code: sh.Stirrup || "", icon: "stirrup" },
       { id: "crosstie90", title: "سنجاقی — یک سر ۹۰، یک سر ۱۳۵", sub: "میلگرد عرضی تک‌شاخه", code: sh.Crosstie90 || "", icon: "crosstie" },
       { id: "crosstie", title: "سنجاقی — دو سر ۱۳۵", sub: "میلگرد عرضی تک‌شاخه", code: sh.Crosstie || "", icon: "crosstie" }
     ].concat(shapesFor("cross").map((p) => ({
-      id: p.Id, title: p.Title, sub: "شکل دلخواه شما", code: p.Code || "", icon: "crosstie", custom: true
+      id: p.Id, title: p.Title, sub: p.Reference ? "بر اساس نمونه نقشه؛ ابعاد L را وارد کن" : "شکل دلخواه شما", code: p.Code || "", icon: "crosstie", custom: !p.Reference
     })));
     let selected = options[0].id;
 

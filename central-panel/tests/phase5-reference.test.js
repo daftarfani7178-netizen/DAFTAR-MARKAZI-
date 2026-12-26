@@ -19,3 +19,18 @@ test('reference shape codes remain unique', () => {
   const codes = catalog.shapes.map(shape => shape.code.toUpperCase());
   assert.equal(new Set(codes).size, codes.length);
 });
+
+test('active reference shapes use the matching drawing-derived mappings', () => {
+  const active = JSON.parse(readFileSync(new URL('../../3-att maker/source/Assets/reference-active.json', import.meta.url), 'utf8'));
+  const excluded = new Set(['C', 'L', 'TI', 'TL', 'TU']);
+  const expected = catalog.shapes.filter(shape => shape.suggestedDefinition && !excluded.has(shape.code));
+  assert.equal(active.length, 31);
+  assert.equal(new Set(active.map(shape => shape.code)).size, active.length);
+  assert.deepEqual(active.map(shape => shape.code), expected.map(shape => shape.code));
+  for (const shape of active) {
+    const source = expected.find(item => item.code === shape.code);
+    assert.equal(shape.notation, source.notation);
+    assert.equal(shape.mapping, source.suggestedDefinition.DimensionMapping);
+    assert.equal(shape.segments, source.suggestedDefinition.LengthSegments);
+  }
+});
