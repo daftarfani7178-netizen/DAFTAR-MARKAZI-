@@ -1436,7 +1436,7 @@
       catalog.shapes.forEach(item => {
         const option = document.createElement("option");
         option.value = item.code;
-        option.textContent = item.code + " — " + item.notation;
+        option.textContent = item.code + " — " + item.notation + (item.suggestedDefinition ? " (پیشنهاد نمونه)" : " (نیازمند تعریف)");
         select.append(option);
       });
       select.onchange = () => {
@@ -1449,7 +1449,8 @@
         back.querySelector("#shapeSegments").value = suggested?.LengthSegments || "";
         const details = (item.referenceDimensions || []).map(d=>d.tag+"="+d.value).join(" ، ");
         toast(suggested ? "نمونه مرجع با جمع قطعات سازگار است؛ نگاشت و دسته را تأیید کن." : "نگاشت این نمونه نیاز به تعیین دستی دارد.");
-        back.querySelector("#shapeReferenceDetails").textContent = details;
+        const evidence = item.code === "Z" ? "بلاک Z و ابعاد آن در نقشه موجود است؛ نوشتار و طول نهایی مرتبط تأیید نشده‌اند." : "";
+        back.querySelector("#shapeReferenceDetails").textContent = [details, evidence].filter(Boolean).join(" — ");
       };
     }).catch(()=>{});
     back.querySelector("#shapeAdd").addEventListener("click", async () => {

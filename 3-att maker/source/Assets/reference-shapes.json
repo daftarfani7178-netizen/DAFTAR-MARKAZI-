@@ -5011,6 +5011,27 @@
       "note": "Digits belong to the block identifier. Only position tags are available. Numeric segment values need confirmation."
     },
     {
+      "code": "Z",
+      "notation": "Z",
+      "length": "",
+      "diameter": "",
+      "dimensionTags": [
+        { "tag": "L1", "position": [-12.0271, 0.291858] },
+        { "tag": "L2", "position": [0.275266, 0.874651] },
+        { "tag": "L1", "position": [10.942, -1.77008] }
+      ],
+      "geometry": { "LINE": 3, "ARC": 0, "LWPOLYLINE": 0, "CIRCLE": 0 },
+      "status": "requires-mapping",
+      "referenceDimensions": [
+        { "tag": "L1", "value": "200", "position": [1313.94, -668.384] },
+        { "tag": "L2", "value": "400", "position": [1326.33, -667.134] },
+        { "tag": "L1", "value": "200", "position": [1336.91, -670.446] }
+      ],
+      "sampleSegmentSum": 800,
+      "sampleSumStatus": "incomplete-or-variable",
+      "note": "The Z block is present in the drawing with dimension attributes; no associated notation or total length was verified."
+    },
+    {
       "code": "W",
       "notation": "W,1000,500,250",
       "length": "L=2500",
