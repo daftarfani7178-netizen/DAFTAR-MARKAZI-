@@ -241,6 +241,10 @@ namespace AttributeMakerApp.Core
         /// <summary>شکل‌های دلخواه کاربر (کنار سه شکل پیش‌فرض).</summary>
         public List<ShapePreset> ShapePresets { get; set; } = new List<ShapePreset>();
 
+        // Per-section visibility is separate from definitions used by drawings.
+        public Dictionary<string, List<string>> ShapeSectionSelections { get; set; } = new Dictionary<string, List<string>>();
+        public List<string> ArchivedShapeIds { get; set; } = new List<string>();
+
         /// <summary>مقادیر پیش‌فرض فرم «جزئیات اتریبیوت» بر اساس تگ.</summary>
         public Dictionary<string, string> GeomDefaults { get; set; } = new Dictionary<string, string>();
 
@@ -412,6 +416,8 @@ namespace AttributeMakerApp.Core
                         if (s.LongBends180 == null) s.LongBends180 = DefaultLongBends180();
                         if (s.Shapes == null) s.Shapes = new ShapeMap();
                         if (s.ShapePresets == null) s.ShapePresets = new List<ShapePreset>();
+                        if (s.ShapeSectionSelections == null) s.ShapeSectionSelections = new Dictionary<string, List<string>>();
+                        if (s.ArchivedShapeIds == null) s.ArchivedShapeIds = new List<string>();
                         if (s.GeomDefaults == null) s.GeomDefaults = new Dictionary<string, string>();
                         if (s.SectionModels == null) s.SectionModels = new Dictionary<string, string>();
                         if (string.IsNullOrWhiteSpace(s.Theme)) s.Theme = "dark";

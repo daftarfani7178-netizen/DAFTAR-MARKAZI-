@@ -809,10 +809,32 @@ tbody tr.drop-target td { background: rgba(56,189,248,.10); }
 }
 .shape-name { flex: 1; font-size: 12px; }
 .shape-form {
-  display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end;
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: end;
   padding-top: 14px; border-top: 1px solid var(--line);
 }
 .shape-form .btn { height: 38px; }
+.shape-form .modal-hint, .shape-form #shapeReferenceDetails { grid-column: 1 / -1; }
+.shape-form .modal-field { min-width: 0; }
+.shape-form .modal-field span { overflow-wrap: anywhere; }
+.bank-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:10px; margin:12px 0; }
+.bank-item { display:flex; flex-direction:column; align-items:center; gap:7px; min-width:0; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+.bank-item input { align-self:flex-start; width:18px; height:18px; }
+.bank-graphic, .shape-choice-graphic { display:grid; place-items:center; color:var(--accent); width:100%; height:58px; }
+.bank-graphic svg, .shape-choice-graphic svg { width:100%; height:100%; }
+.bank-entry small { text-align:center; color:var(--muted); min-height:1em; }
+.shape-no-diagram { color:var(--muted); font-size:10px; text-align:center; }
+.shape-choice-wrap { display:flex; align-items:center; gap:6px; min-width:0; }
+.shape-choice-wrap .shape-choice { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:6px; }
+.shape-choice-wrap .shape-choice-graphic { max-width:140px; }
+.shape-choice-wrap > .icon-btn { flex:none; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.scale-ratio { display:flex; align-items:end; justify-content:flex-end; gap:10px; }
+.scale-ratio .field { width:100px; flex:0 0 100px; }
+.scale-ratio input { text-align:center; direction:ltr; }
+.ratio-colon { font-size:22px; line-height:38px; }
+.table-editor .handle { white-space:nowrap; }
+.table-editor .handle button { border:1px solid var(--line); background:var(--card); color:var(--txt); border-radius:5px; cursor:pointer; }
+.table-editor .handle button:disabled { opacity:.35; cursor:default; }
 .choice.add { border-style: dashed; border-color: rgba(56,189,248,.35); }
 .choice.add .choice-ico { background: rgba(56,189,248,.12); }
 .choice.add .code-badge { color: var(--accent); background: rgba(56,189,248,.1); border-color: rgba(56,189,248,.3); }

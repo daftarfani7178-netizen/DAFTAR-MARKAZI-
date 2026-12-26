@@ -71,6 +71,12 @@
     .then(r => { if (!r.ok) throw new Error("reference catalog"); return r.json(); })
     .then(items => { state.referenceShapes = Array.isArray(items) ? items : []; })
     .catch(() => { state.referenceShapes = []; });
+  const referenceGeometryReady = fetch("reference-geometry.json")
+    .then(r => r.ok ? r.json() : {}).then(items => { state.referenceGeometry = items; })
+    .catch(() => { state.referenceGeometry = {}; });
+  const referenceCatalogReady = fetch("reference-shapes.json")
+    .then(r => r.ok ? r.json() : {}).then(data => { state.referenceCatalog = Array.isArray(data.shapes)?data.shapes:[]; })
+    .catch(() => { state.referenceCatalog = []; });
 
   const MOCK_MODELS = [
     { Id: "ASFFA", Title: "مدل ۱ — ASFFA", BuiltIn: true, Preview: "block_ASFFA.png", Tags: [] },
@@ -387,119 +393,7 @@
    * جدول همهٔ خم‌ها: نام، کد، نوع، بخش‌های سازنده.
    * تیک = استفاده در بخش فعال، سطل = حذف از بخش فعال.
    */
-  function openImportModal() {
-    const sec = activeSection();
-    const back = document.createElement("div");
-    back.className = "modal-backdrop";
-
-    const rowHtml = (p) => {
-      const secs = Array.isArray(p.Sections) ? p.Sections.slice() : [];
-      const global = secs.length === 0;
-      const here = global || secs.indexOf(sec) >= 0;
-      const where = global ? "همهٔ بخش‌ها" : secs.map(sectionName).join(" ، ");
-      const kind = (p.Kind || "cross") === "long" ? "میلگرد اصلی" : "میلگرد عرضی";
-
-      return `<tr class="${here ? "on" : ""}" data-row="${esc(p.Id)}">
-        <td class="pick"><input type="checkbox" data-tick="${esc(p.Id)}" ${here ? "checked" : ""}></td>
-        <td class="shape-title">${esc(p.Title || "—")}</td>
-        <td class="mono">${esc(p.Code || "—")}</td>
-        <td class="dim">${esc(kind)}</td>
-        <td class="dim">${esc(where)}</td>
-        <td class="act">${here ? `<button class="icon-btn danger" type="button" data-rm="${esc(p.Id)}" title="حذف از «${esc(sectionName(sec))}»">${icon("trash")}</button>` : `<span class="act-off" title="این خم در این بخش نیست">—</span>`}</td>
-      </tr>`;
-    };
-
-    const bodyHtml = () => {
-      const list = shapePresets();
-      if (!list.length) return `<tr><td colspan="6" class="empty">هنوز خمی ساخته نشده است.</td></tr>`;
-      return list.map(rowHtml).join("");
-    };
-
-    back.innerHTML = `<div class="modal wide">
-      <div class="modal-head">
-        <h3>خم‌ها — فراخوانی از سایر اجزا</h3>
-        <p>تیک هر خم یعنی در بخش «${esc(sectionName(sec))}» استفاده شود. سطل زباله فقط از همین بخش حذف می‌کند.</p>
-      </div>
-      <div class="modal-body">
-        <div class="table-wrap shape-table-wrap">
-          <table class="table-editor shape-table">
-            <thead><tr>
-              <th class="pick">در این بخش</th><th>نام شکل</th><th>کد</th><th>نوع</th><th>ساخته‌شده در</th><th></th>
-            </tr></thead>
-            <tbody id="shapeTableBody">${bodyHtml()}</tbody>
-          </table>
-        </div>
-        <p class="modal-hint">اگر خمی فقط در یک بخش باشد، برداشتن تیک آن را پاک نمی‌کند؛ برای پاک‌کردن از سطل زباله استفاده کن.</p>
-      </div>
-      <div class="modal-foot"><button class="btn accent" type="button" data-no>بستن</button></div>
-    </div>`;
-
-    const close = () => back.remove();
-    back.addEventListener("click", (e) => { if (e.target === back) close(); });
-    back.querySelector("[data-no]").addEventListener("click", close);
-
-    const refresh = () => {
-      back.querySelector("#shapeTableBody").innerHTML = bodyHtml();
-      bindRows();
-    };
-
-    const bindRows = () => {
-      back.querySelectorAll("[data-tick]").forEach((el) => {
-        el.addEventListener("change", async () => {
-          const p = shapePresets().find((x) => x.Id === el.dataset.tick);
-          if (!p) return;
-
-          if (!Array.isArray(p.Sections)) p.Sections = [];
-          const wasGlobal = p.Sections.length === 0;
-
-          if (el.checked) {
-            if (!wasGlobal && p.Sections.indexOf(sec) < 0) p.Sections.push(sec);
-          } else if (wasGlobal) {
-            // خم عمومی: همهٔ بخش‌ها به‌جز این بخش
-            p.Sections = SECTIONS.map((x) => x.id).filter((x) => x !== sec);
-          } else if (p.Sections.length <= 1) {
-            el.checked = true;
-            toast("این خم فقط در همین بخش است؛ برای حذف از سطل زباله استفاده کن.", true);
-            return;
-          } else {
-            p.Sections = p.Sections.filter((x) => x !== sec);
-          }
-
-          try { await persistSettings(); } catch (e) { toast(e.message || "ذخیره نشد", true); }
-          refresh();
-          render({ silent: true });
-        });
-      });
-
-      back.querySelectorAll("[data-rm]").forEach((el) => {
-        el.addEventListener("click", async () => {
-          const id = el.dataset.rm;
-          const p = shapePresets().find((x) => x.Id === id);
-          if (!p) return;
-
-          const secs = Array.isArray(p.Sections) ? p.Sections : [];
-          if (!secs.length) {
-            state.settings.ShapePresets = shapePresets().filter((x) => x.Id !== id);
-          } else {
-            const left = secs.filter((x) => x !== sec);
-            if (!left.length) {
-              state.settings.ShapePresets = shapePresets().filter((x) => x.Id !== id);
-            } else {
-              p.Sections = left;
-            }
-          }
-
-          try { await persistSettings(); } catch (e) { toast(e.message || "ذخیره نشد", true); }
-          refresh();
-          render({ silent: true });
-          toast("از «" + sectionName(sec) + "» حذف شد");
-        });
-      });
-    };
-
-    document.body.appendChild(back);
-    bindRows();
-  }
+  function openImportModal() { return openShapeBankChooser(null); }
 
   function typeCard(action, title, desc, kind, tag, gear, role) {
     const model = role ? modelLabel(modelForRole(role)) : "";
@@ -639,7 +533,7 @@
   }
 
   const TABS = [
-    ["general","تنظیمات کلی"], ["long","میلگرد طولی"], ["stirrup","میلگرد عرضی"], ["attr","اتریبیوت‌ها"]
+    ["general","تنظیمات کلی"], ["long","میلگرد طولی"], ["stirrup","میلگرد عرضی"], ["attr","اتریبیوت‌ها"], ["shape-bank","بانک اشکال خم"]
   ];
 
   function settingsHtml() {
@@ -664,6 +558,7 @@
       case "long": return longHtml();
       case "stirrup": return stirrupHtml() + bendHtml("stirrup");
       case "attr": return attrHtml();
+      case "shape-bank": return shapeBankHtml();
       default: return generalHtml();
     }
   }
@@ -694,8 +589,9 @@
         </div>`)}
       ${labelHtml()}
       ${settingsPanel("۴", "مقیاس برداشت خط و پلی‌لاین", "نسبت A:B؛ طول واقعی = طول رسم‌شده × B/A", `
-        <div class="field-grid">
+        <div class="scale-ratio" dir="ltr">
           ${inputField("A", "Pl.ScaleNumerator", state.settings.Pl?.ScaleNumerator || 1)}
+          <span class="ratio-colon" aria-hidden="true">:</span>
           ${inputField("B", "Pl.ScaleDenominator", state.settings.Pl?.ScaleDenominator || 1)}
         </div>`)}`;
   }
@@ -751,14 +647,14 @@
   function bendPanel(step, title, sub, arrayName) {
     const rows = state.settings[arrayName] || [];
     const body = rows.map((r, i) => `<tr draggable="true" data-array="${arrayName}" data-index="${i}">
-      <td class="handle" title="برای جابه‌جایی بکش">⋮⋮</td>
+      <td class="handle" title="برای جابه‌جایی بکش">⋮⋮ <button type="button" data-move-array="${arrayName}" data-index="${i}" data-delta="-1" aria-label="انتقال ردیف به بالا" ${i===0?'disabled':''}>↑</button><button type="button" data-move-array="${arrayName}" data-index="${i}" data-delta="1" aria-label="انتقال ردیف به پایین" ${i===rows.length-1?'disabled':''}>↓</button></td>
       <td><input type="number" step="1" data-array="${arrayName}" data-index="${i}" data-key="Diameter" value="${esc(r.Diameter)}"></td>
       <td><input type="number" step="any" data-array="${arrayName}" data-index="${i}" data-key="TotalCm" value="${esc(r.TotalCm)}"></td>
       <td><button class="icon-btn" type="button" data-del-array="${arrayName}" data-index="${i}" title="حذف">−</button></td>
     </tr>`).join("");
     return settingsPanel(step, title, sub, `
       <div class="table-wrap"><table class="table-editor compact">
-        <thead><tr><th style="width:30px"></th><th>Ø</th><th>مقدار خم</th><th style="width:38px"></th></tr></thead>
+        <thead><tr><th style="width:95px">ترتیب</th><th>Ø</th><th>مقدار خم</th><th style="width:38px"></th></tr></thead>
         <tbody>${body}</tbody>
       </table></div>
       <div class="savebar"><button class="icon-btn plus" type="button" data-add-array="${arrayName}" title="افزودن سطر">+</button><span class="section-note">سطر جدید با قطر پیش‌فرض ۱۲ اضافه می‌شود؛ برای جابه‌جایی، ردیف را بکش.</span></div>`, true);
@@ -771,9 +667,18 @@
         ${selectField("اندازه اتریبیوت","Label.TextMultiplier",String(c.TextMultiplier || 1),[["0.25","یک‌چهارم اندازه متن"],["0.5","نصف اندازه متن"],...(Number(c.TextMultiplier || 1) === 1 ? [["1","اندازه متن (قبلی)"]] : []),["2","دو برابر اندازه متن"],["4","چهار برابر اندازه متن"]])}
         ${field("موقعیت قرارگیری اتریبیوت", `<div class="placement-controls"><button type="button" class="btn ${c.Placement==="auto"?"accent":""}" data-place="auto" aria-pressed="${c.Placement==="auto"}">قرارگیری خودکار</button>
           <button type="button" class="btn ${c.Placement!=="auto"?"accent":""}" data-place="${c.Placement==="auto"?"right":esc(c.Placement)}" aria-pressed="${c.Placement!=="auto"}">قرارگیری دستی</button>
-          <div class="placement-grid" dir="ltr">${[["top-left","↖ بالا چپ"],["top","↑ بالا"],["top-right","↗ بالا راست"],["left","← چپ"],["","متن"],["right","→ راست"],["bottom-left","↙ پایین چپ"],["bottom","↓ پایین"],["bottom-right","↘ پایین راست"]].map(([id,title])=>id?`<button type="button" class="btn small ${c.Placement===id?"accent":""}" data-place="${id}" aria-pressed="${c.Placement===id}">${title}</button>`:`<span>${title}</span>`).join("")}</div></div>`)}
+          ${c.Placement!=="auto"?`<div class="placement-grid" dir="ltr">${[["top-left","↖ بالا چپ"],["top","↑ بالا"],["top-right","↗ بالا راست"],["left","← چپ"],["","متن"],["right","→ راست"],["bottom-left","↙ پایین چپ"],["bottom","↓ پایین"],["bottom-right","↘ پایین راست"]].map(([id,title])=>id?`<button type="button" class="btn small ${c.Placement===id?"accent":""}" data-place="${id}" aria-pressed="${c.Placement===id}">${title}</button>`:`<span>${title}</span>`).join("")}</div>`:""}</div>`)}
         ${inputField("فاصله از متن", "Label.PlacementGapFactor", c.PlacementGapFactor ?? 0.55, "× ارتفاع متن")}
       </div>`);
+  }
+
+  function shapeBankHtml() {
+    const active=new Set((state.referenceShapes || []).map(p=>p.code));
+    const custom=shapePresets().map(p=>({id:p.Id,code:p.Code,title:p.Title,kind:p.Kind || 'cross',custom:true}));
+    const refs=(state.referenceCatalog || []).map(p=>({id:'reference:'+p.code,code:p.code,title:'شکل '+p.code,kind:'cross',pending:!active.has(p.code)}));
+    const defaults=Object.values(state.settings.Shapes || {}).filter(Boolean).map(code=>({id:'builtin:'+code,code,title:'شکل پیش‌فرض '+code,kind:'cross',builtin:true}));
+    const rows=defaults.concat(custom,refs.filter(p=>!defaults.some(d=>String(d.code).toLowerCase()===String(p.code).toLowerCase()) && !custom.some(c=>String(c.code).toLowerCase()===String(p.code).toLowerCase())));
+    return settingsPanel('۱','بانک اشکال خم','تعریف‌ها مستقل از نمایش در هر بخش نگهداری می‌شوند.',`<button type="button" class="btn accent" data-bank-create>ساخت خم جدید</button><div class="bank-grid">${rows.map(p=>`<div class="bank-item bank-entry"><span class="bank-graphic">${shapeDiagram(p.code,p.kind)}</span><b dir="ltr">${esc(p.code)}</b><small>${p.pending?'نیازمند تعریف و تأیید':p.builtin?'پیش‌فرض':archivedShape(p.id)?'بایگانی‌شده':''}</small>${!p.builtin && !p.pending ? `<button type="button" class="btn small" data-bank-${archivedShape(p.id)?'restore':'delete'}="${esc(p.id)}">${archivedShape(p.id)?'بازگردانی':'حذف از بانک'}</button>`:''}</div>`).join('')}</div><p class="modal-hint">حذف از بانک پس از رفع استفاده در بخش‌ها انجام می‌شود؛ تعریف برای حفاظت از داده‌های قبلی نگه داشته می‌شود.</p>`);
   }
 
   function attrHtml() {
@@ -1013,6 +918,15 @@
   }
 
   function bindSettings() {
+    $$("#appMain [data-bank-create]").forEach(el=>el.onclick=()=>openShapeManager(()=>render({silent:true})));
+    $$("#appMain [data-bank-delete]").forEach(el=>el.onclick=async()=>{
+      const id=el.dataset.bankDelete;
+      if(SECTIONS.some(s=>['long','cross'].some(k=>sectionSelection(k,s.id).includes(id)))) { toast('این شکل در یک بخش استفاده می‌شود؛ ابتدا از همان بخش حذفش کن.',true); return; }
+      if(!await askConfirm('حذف از بانک','این شکل از بانک پنهان شود؟ تعریف محاسباتی برای حفظ داده‌های قبلی باقی می‌ماند.')) return;
+      const ids=state.settings.ArchivedShapeIds || (state.settings.ArchivedShapeIds=[]);if(!ids.includes(id))ids.push(id);
+      if(!await persistSettings()){state.settings.ArchivedShapeIds=ids.filter(x=>x!==id);return;}render({silent:true});
+    });
+    $$("#appMain [data-bank-restore]").forEach(el=>el.onclick=async()=>{const before=state.settings.ArchivedShapeIds || [];state.settings.ArchivedShapeIds=before.filter(id=>id!==el.dataset.bankRestore);if(!await persistSettings()){state.settings.ArchivedShapeIds=before;return;}render({silent:true});});
     $$("#appMain [data-tab]").forEach((el) => el.addEventListener("click", () => {
       if (el.dataset.tab === "attr") loadModels().then(() => {
         if (state.view === "settings" && state.settingsTab === "attr") render({ silent: true });
@@ -1085,6 +999,12 @@
       arr.splice(Number(el.dataset.index), 1);
       render();
     }));
+    $$("#appMain [data-move-array]").forEach(el => el.addEventListener("click", () => {
+      const arr=state.settings[el.dataset.moveArray] || [], from=Number(el.dataset.index), to=from+Number(el.dataset.delta);
+      if (from<0 || to<0 || from>=arr.length || to>=arr.length) return;
+      const [item]=arr.splice(from,1); arr.splice(to,0,item); render({silent:true});
+      $(`#appMain [data-move-array="${el.dataset.moveArray}"][data-index="${to}"][data-delta="${el.dataset.delta}"]`)?.focus();
+    }));
     $$("#appMain [data-array]").forEach((el) => {
       if (el.tagName === "INPUT") {
         el.addEventListener("input", () => {
@@ -1131,21 +1051,29 @@
       row.addEventListener("dragend", () => {
         row.classList.remove("dragging");
         $$("#appMain tr.drop-target").forEach((r) => r.classList.remove("drop-target"));
+        const cancelled = !!state.drag;
         state.drag = null;
+        if (cancelled) render({ silent: true });
       });
       row.addEventListener("dragover", (e) => {
+        if (!state.drag || state.drag.array !== row.dataset.array) return;
         e.preventDefault();
-        row.classList.add("drop-target");
+        const dragging = row.parentElement.querySelector("tr.dragging");
+        if (dragging && dragging !== row) {
+          const after = e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
+          row.parentElement.insertBefore(dragging, after ? row.nextSibling : row);
+        }
       });
       row.addEventListener("dragleave", () => row.classList.remove("drop-target"));
       row.addEventListener("drop", (e) => {
         e.preventDefault();
         row.classList.remove("drop-target");
-        if (!state.drag) return;
+        if (!state.drag || state.drag.array !== row.dataset.array) return;
         const arr = state.settings[state.drag.array] || [];
-        const to = Number(row.dataset.index);
+        const dragging = row.parentElement.querySelector("tr.dragging");
+        const to = Array.from(row.parentElement.querySelectorAll("tr[draggable]")).indexOf(dragging);
         const from = state.drag.index;
-        if (from === to || from < 0 || to < 0) return;
+        if (from === to || from < 0 || to < 0) { state.drag = null; render({ silent: true }); return; }
         const [moved] = arr.splice(from, 1);
         arr.splice(to, 0, moved);
         state.drag = null;
@@ -1281,6 +1209,40 @@
     return state.settings.ShapePresets;
   }
 
+  function sectionSelection(kind, section) {
+    const sec=section || activeSection(), key=sec+"|"+kind;
+    const all=state.settings.ShapeSectionSelections || (state.settings.ShapeSectionSelections={});
+    if (!Array.isArray(all[key])) return shapePresets().filter(p => (p.Kind || "cross")===kind && availableInSection(p,sec)).map(p=>p.Id);
+    return all[key];
+  }
+  function setSectionShape(kind,id,on,section) {
+    const sec=section || activeSection(), key=sec+"|"+kind;
+    const all=state.settings.ShapeSectionSelections || (state.settings.ShapeSectionSelections={});
+    const list=sectionSelection(kind,sec).filter(x=>x!==id);
+    if(on) list.push(id);
+    all[key]=list;
+  }
+  function archivedShape(id) { return (state.settings.ArchivedShapeIds || []).includes(id); }
+  function shapeDiagram(code,kind) {
+    const paths=(state.referenceGeometry || {})[String(code || '').toUpperCase()];
+    if (Array.isArray(paths) && paths.length) {
+      const points=paths.flat().filter(p=>Array.isArray(p) && p.length>=2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+      if(points.length){
+        const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]), minx=Math.min(...xs), maxx=Math.max(...xs), miny=Math.min(...ys), maxy=Math.max(...ys);
+        const w=Math.max(maxx-minx,0.001), h=Math.max(maxy-miny,0.001), scale=Math.min(84/w,42/h);
+        const xx=x=>(50+(x-(minx+maxx)/2)*scale).toFixed(2), yy=y=>(25-(y-(miny+maxy)/2)*scale).toFixed(2);
+        return `<svg viewBox="0 0 100 50" aria-hidden="true">${paths.map(path=>`<polyline points="${path.map(p=>xx(p[0])+','+yy(p[1])).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`;
+      }
+    }
+    const s=state.settings.Shapes || {}, c=String(code || '').toUpperCase();
+    let path='';
+    if(c===String(s.Straight || 'TI').toUpperCase()) path='M8 25 H92';
+    else if(c===String(s.OneEnd || 'TL').toUpperCase()) path='M10 25 H76 Q86 25 86 15 V7';
+    else if(c===String(s.Stirrup || 'TO').toUpperCase()) path='M25 8 H75 V42 H25 Z';
+    if(path) return `<svg viewBox="0 0 100 50" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="3"/></svg>`;
+    return '<span class="shape-no-diagram">تصویر موجود نیست</span>';
+  }
+
   /** خم‌های قابل استفاده در یک بخش: خم‌های همان بخش + خم‌های عمومی (بدون بخش). */
   function availableInSection(p, section) {
     const list = p && Array.isArray(p.Sections) ? p.Sections : [];
@@ -1293,15 +1255,30 @@
     const custom = shapePresets().filter((p) => {
       const k = p.Kind || "cross";
       if (kind === "long" ? k !== "long" : k === "long") return false;
-      return availableInSection(p, sec);
+      return !archivedShape(p.Id) && sectionSelection(kind,sec).includes(p.Id);
     });
     const s = state.settings.Shapes || {};
     const reserved = kind === "long" ? [s.Straight, s.OneEnd, s.TwoEnd] : [s.Stirrup, s.Crosstie, s.Crosstie90];
     const used = new Set(shapePresets().filter(p => (p.Kind || "cross") === kind)
       .map(p => String(p.Code || "").toLowerCase()).concat(reserved.map(x => String(x || "").toLowerCase())));
-    const reference = (state.referenceShapes || []).filter(p => !used.has(p.code.toLowerCase()))
+    const reference = (state.referenceShapes || []).filter(p => !archivedShape("reference:"+p.code) && !used.has(p.code.toLowerCase()) && sectionSelection(kind,sec).includes("reference:"+p.code))
       .map(p => ({Id: "reference:" + p.code, Title: "شکل " + p.code, Code: p.code, Kind: kind, Reference: true}));
     return custom.concat(reference);
+  }
+
+  async function openShapeBankChooser(kind,onDone) {
+    await Promise.all([referenceShapesReady,referenceGeometryReady]);
+    const sec=activeSection(), kinds=kind?[kind]:['long','cross'];
+    const custom=shapePresets().filter(p=>!archivedShape(p.Id));
+    const refs=(state.referenceShapes || []).filter(p=>!archivedShape('reference:'+p.code)).map(p=>({Id:'reference:'+p.code,Code:p.code,Title:'شکل '+p.code,Reference:true}));
+    const back=document.createElement('div'); back.className='modal-backdrop';
+    const redraw=()=>{
+      back.innerHTML=`<div class="modal wide"><div class="modal-head"><h3>افزودن از بانک اشکال خم</h3><p>انتخاب فقط برای «${esc(sectionName(sec))}» و نوع میلگرد مشخص ذخیره می‌شود.</p></div><div class="modal-body">${kinds.map(k=>`<h4>${k==='long'?'میلگرد طولی':'میلگرد عرضی'}</h4><div class="bank-grid">${custom.filter(p=>(p.Kind || 'cross')===k).concat(refs.filter(p=>!custom.some(c=>(c.Kind || 'cross')===k && String(c.Code).toLowerCase()===p.Code.toLowerCase()))).map(p=>`<label class="bank-item"><input type="checkbox" data-bank-kind="${k}" data-bank-id="${esc(p.Id)}" ${sectionSelection(k,sec).includes(p.Id)?'checked':''}><span class="bank-graphic">${shapeDiagram(p.Code,k)}</span><b dir="ltr">${esc(p.Code)}</b><span class="sr-only">${esc(p.Title)}</span></label>`).join('')}</div>`).join('')}</div><div class="modal-foot"><button class="btn accent" type="button" data-close>بستن</button></div></div>`;
+      back.querySelector('[data-close]').onclick=()=>{back.remove();if(onDone)onDone();};
+      back.querySelectorAll('[data-bank-id]').forEach(el=>el.onchange=async()=>{const wanted=el.checked;setSectionShape(el.dataset.bankKind,el.dataset.bankId,wanted,sec);if(!await persistSettings()){setSectionShape(el.dataset.bankKind,el.dataset.bankId,!wanted,sec);el.checked=!wanted;}});
+    };
+    back.onclick=e=>{if(e.target===back){back.remove();if(onDone)onDone();}};
+    redraw(); document.body.append(back);
   }
 
   /** خم‌هایی که در بخش دیگری ساخته شده‌اند و اینجا نیستند. */
@@ -1329,9 +1306,9 @@
   }
 
   async function persistSettings() {
-    if (!state.fromEngine) return;
-    try { await call("saveSettings", state.settings); }
-    catch (e) { toast(e.message || "ذخیره نشد", true); }
+    if (!state.fromEngine) { toast("اتصال برای ذخیره تنظیمات در دسترس نیست.", true); return false; }
+    try { await call("saveSettings", state.settings); return true; }
+    catch (e) { toast(e.message || "ذخیره نشد", true); return false; }
   }
 
   function openShapeManager(onDone) {
@@ -1340,7 +1317,7 @@
 
     const renderList = () => {
       const sec = activeSection();
-      const list = shapePresets().filter((p) => availableInSection(p, sec));
+      const list = shapePresets().filter((p) => !archivedShape(p.Id) && sectionSelection(p.Kind || 'cross',sec).includes(p.Id));
       const rows = list.length
         ? list.map((p) => `<div class="shape-row">
             <span class="shape-code">${esc(p.Code)}</span>
@@ -1359,17 +1336,9 @@
           const p = shapePresets().find((x) => x.Id === id);
           if (!p) return;
 
-          const secs = Array.isArray(p.Sections) ? p.Sections : [];
-          if (!secs.length) {
-            // خم عمومی قدیمی: کامل پاک می‌شود
-            state.settings.ShapePresets = shapePresets().filter((x) => x.Id !== id);
-          } else {
-            const left = secs.filter((x) => x !== sec);
-            if (!left.length) state.settings.ShapePresets = shapePresets().filter((x) => x.Id !== id);
-            else p.Sections = left;
-          }
+          setSectionShape(p.Kind || 'cross',id,false,sec);
 
-          await persistSettings();
+          if(!await persistSettings()){setSectionShape(p.Kind || 'cross',id,true,sec);return;}
           renderList();
           render({ silent: true });
           toast("از «" + sectionName(sec) + "» حذف شد");
@@ -1486,14 +1455,18 @@
         toast("این کد قبلاً استفاده شده است.", true);
         return;
       }
+      if (!editingId && (state.referenceShapes || []).some(x=>String(x.code).toLowerCase()===code.toLowerCase())) { toast("این کد در بانک مرجع موجود است.",true); return; }
 
       const existing = list.find(x=>x.Id===editingId);
+      if (existing && (existing.Code !== code || (existing.Kind || 'cross') !== newKind)) { toast('برای حفظ داده‌های قبلی، کد و نوع شکل موجود قابل تغییر نیست؛ شکل تازه بساز.',true); return; }
+      const beforePresets=JSON.parse(JSON.stringify(list));
+      const beforeSelections=JSON.parse(JSON.stringify(state.settings.ShapeSectionSelections || {}));
       const definition = {Title:title, Code:code, Kind:newKind, NotationExample:notation, DimensionMapping:mapping, LengthSegments:segments, DefinitionVersion:1};
       if (existing) Object.assign(existing,definition);
-      else list.push({...definition, Id:"s"+Date.now(), Sections:[activeSection()]});
+      else { const id="s"+Date.now(); list.push({...definition, Id:id, Sections:[activeSection()]}); setSectionShape(newKind,id,true); }
+      if(!await persistSettings()){state.settings.ShapePresets=beforePresets;state.settings.ShapeSectionSelections=beforeSelections;return;}
       editingId=null;
       back.querySelector("#shapeAdd").textContent="افزودن";
-      await persistSettings();
       back.querySelector("#shapeTitle").value = "";
       back.querySelector("#shapeCode").value = "";
       renderList();
@@ -1646,13 +1619,13 @@
   }
 
   async function openMainBarMenu() {
-    await referenceShapesReady;
+    await Promise.all([referenceShapesReady,referenceGeometryReady]);
     const sh = state.settings.Shapes || {};
     const options = [
       { id: "labels", title: "میلگرد طولی", sub: "خواندن متن‌های نقشه و ساخت برچسب", code: sh.Straight || "TI", icon: "bar" },
       { id: "labelsone", title: "میلگرد یک سر خم", sub: "همان مسیر با کد شکل یک سر خم", code: sh.OneEnd || "TL", icon: "hook" },
     ].concat(shapesFor("long").map((p) => ({
-      id: "shape:" + p.Code, title: p.Title, sub: p.Reference ? "بر اساس نمونه نقشه؛ ابعاد L را وارد کن" : "خم دلخواه میلگرد اصلی", code: p.Code || "", icon: "hook", shape: true
+      id: "shape:" + p.Code, bankId:p.Id, title: p.Title, sub: p.Reference ? "بر اساس نمونه نقشه؛ ابعاد L را وارد کن" : "خم دلخواه میلگرد اصلی", code: p.Code || "", icon: "hook", shape: true
     })));
 
     const back = document.createElement("div");
@@ -1664,11 +1637,10 @@
       </div>
       <div class="modal-body">
         <div class="choice-list">
-          ${options.map((o) => `<button class="choice" type="button" data-choice="${esc(o.id)}">
-            <span class="choice-ico">${stirrupIcon(o.icon)}</span>
-            <span class="choice-main"><b>${esc(o.title)}</b><small>${esc(o.sub)}</small></span>
-            <span class="code-badge">${esc(o.code || "—")}</span>
-          </button>`).join("")}
+          ${options.map((o) => `<div class="shape-choice-wrap"><button class="choice shape-choice" type="button" data-choice="${esc(o.id)}" aria-label="${esc(o.title+'، کد '+o.code)}">
+            <span class="shape-choice-graphic">${shapeDiagram(o.code,'long')}</span><span class="code-badge">${esc(o.code || "—")}</span>
+          </button>${o.bankId?`<button type="button" class="icon-btn danger" data-remove-choice="${esc(o.bankId)}" aria-label="حذف ${esc(o.code)} از این بخش">${icon('trash')}</button>`:''}</div>`).join("")}
+          <button class="btn ghost" type="button" data-bank>افزودن از بانک اشکال خم</button>
         </div>
       </div>
       <div class="modal-foot">
@@ -1679,6 +1651,8 @@
     const close = () => back.remove();
     back.addEventListener("click", (e) => { if (e.target === back) close(); });
     back.querySelector("[data-no]").addEventListener("click", close);
+    back.querySelector('[data-bank]').onclick=()=>{close();openShapeBankChooser('long',openMainBarMenu);};
+    back.querySelectorAll('[data-remove-choice]').forEach(b=>b.onclick=async()=>{const id=b.dataset.removeChoice;setSectionShape('long',id,false);if(!await persistSettings()){setSectionShape('long',id,true);return;}close();openMainBarMenu();});
 
     back.querySelectorAll("[data-choice]").forEach((b) => {
       b.addEventListener("click", () => {
@@ -1705,14 +1679,14 @@
   }
 
   async function openStirrupModal() {
-    await referenceShapesReady;
+    await Promise.all([referenceShapesReady,referenceGeometryReady]);
     const sh = state.settings.Shapes || {};
     const options = [
       { id: "stirrup", title: "خاموت / دورگیر", sub: "قفل بسته با قلاب ۱۳۵ درجه", code: sh.Stirrup || "", icon: "stirrup" },
       { id: "crosstie90", title: "سنجاقی — یک سر ۹۰، یک سر ۱۳۵", sub: "میلگرد عرضی تک‌شاخه", code: sh.Crosstie90 || "", icon: "crosstie" },
       { id: "crosstie", title: "سنجاقی — دو سر ۱۳۵", sub: "میلگرد عرضی تک‌شاخه", code: sh.Crosstie || "", icon: "crosstie" }
     ].concat(shapesFor("cross").map((p) => ({
-      id: p.Id, title: p.Title, sub: p.Reference ? "بر اساس نمونه نقشه؛ ابعاد L را وارد کن" : "شکل دلخواه شما", code: p.Code || "", icon: "crosstie", custom: !p.Reference
+      id: p.Id, title: p.Title, sub: p.Reference ? "بر اساس نمونه نقشه؛ ابعاد L را وارد کن" : "شکل دلخواه شما", code: p.Code || "", icon: "crosstie", removable: true
     })));
     let selected = options[0].id;
 
@@ -1725,12 +1699,10 @@
       </div>
       <div class="modal-body">
         <div class="choice-list">
-          ${options.map((o) => `<button class="choice ${o.id === selected ? "active" : ""}" type="button" data-choice="${o.id}">
-            <span class="choice-ico">${stirrupIcon(o.icon)}</span>
-            <span class="choice-main"><b>${esc(o.title)}</b><small>${esc(o.sub)}</small></span>
-            <span class="code-badge">${esc(o.code || "—")}</span>
-            ${o.custom ? `<span class="choice-del" data-del="${esc(o.id)}" title="حذف این شکل">${icon("trash")}</span>` : ""}
-          </button>`).join("")}
+          ${options.map((o) => `<div class="shape-choice-wrap"><button class="choice shape-choice ${o.id === selected ? "active" : ""}" type="button" data-choice="${esc(o.id)}" aria-label="${esc(o.title+'، کد '+o.code)}">
+            <span class="shape-choice-graphic">${shapeDiagram(o.code,'cross')}</span><span class="code-badge">${esc(o.code || "—")}</span>
+          </button>${o.removable?`<button type="button" class="icon-btn danger" data-remove-choice="${esc(o.id)}" aria-label="حذف ${esc(o.code)} از این بخش">${icon('trash')}</button>`:''}</div>`).join("")}
+          <button class="btn ghost" type="button" data-bank>افزودن از بانک اشکال خم</button>
         </div>
         <p class="modal-hint">این کد در اتریبیوت «شکل» نوشته می‌شود؛ بعداً از تنظیمات ← خم قابل تغییر است.</p>
       </div>
@@ -1746,12 +1718,13 @@
     back.addEventListener("click", (e) => { if (e.target === back) close(); });
     q("[data-no]").addEventListener("click", close);
 
-    back.querySelectorAll("[data-del]").forEach((d) => {
+    q('[data-bank]').onclick=()=>{close();openShapeBankChooser('cross',openStirrupModal);};
+    back.querySelectorAll("[data-remove-choice]").forEach((d) => {
       d.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        const id = d.dataset.del;
-        state.settings.ShapePresets = shapePresets().filter((x) => x.Id !== id);
-        await persistSettings();
+        const id = d.dataset.removeChoice;
+        setSectionShape('cross',id,false);
+        if(!await persistSettings()){setSectionShape('cross',id,true);return;}
         close();
         render();
         openStirrupModal();
@@ -1931,6 +1904,7 @@
       state.view = "settings";
       state.settingsTab = hash.split("/")[1] || "long";
     }
+    await Promise.all([referenceShapesReady,referenceGeometryReady,referenceCatalogReady]);
     await loadSettings();
     applyAppearance();
     await loadModels();
