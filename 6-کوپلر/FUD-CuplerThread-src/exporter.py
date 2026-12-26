@@ -61,12 +61,12 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
 
     _header(ws, 4, ['سایز', 'تعداد مارک', 'شاخه', 'بدون رزوه', 'یک‌سر رزوه',
                     'دو‌سر رزوه', 'کل سر رزوه', 'تعداد کوپلر',
-                    'کوپلر انتهایی', 'کوپلر میانی', 'طول کل (m)'])
+                    'کوپلر انتهایی', 'کوپلر میانی', 'طول کل (m)', 'شاخه نامشخص'])
     r = 5
     for s in res['sizes']:
         vals = ['Ø%d' % s['size'] if s['size'] else '—', s['marks'], s['pieces'],
                 s['e0'], s['e1'], s['e2'], s['ends'], s['couplers'],
-                s.get('cpl_end', 0), s.get('cpl_mid', 0), s['length']]
+                s.get('cpl_end', 0), s.get('cpl_mid', 0), s['length'], s['uncertain_pieces']]
         for i, v in enumerate(vals, 1):
             c = ws.cell(row=r, column=i, value=v)
             c.alignment = CEN
@@ -77,14 +77,14 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
         r += 1
     vals = ['جمع کل', t['marks'], t['pieces'], t['e0'], t['e1'], t['e2'],
             t['ends'], t['couplers'], t.get('cpl_end', 0), t.get('cpl_mid', 0),
-            t['length']]
+            t['length'], t['uncertain_pieces']]
     for i, v in enumerate(vals, 1):
         c = ws.cell(row=r, column=i, value=v)
         c.alignment = CEN
         c.border = BORDER
         c.fill = TOT_FILL
         c.font = F_B
-    _widths(ws, [10, 12, 12, 13, 13, 13, 15, 12, 14, 12, 14])
+    _widths(ws, [10, 12, 12, 13, 13, 13, 15, 12, 14, 12, 14, 17])
     ws.freeze_panes = 'A5'
 
     # ---------------- marks ----------------
@@ -94,35 +94,35 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
     ws2['A1'].font = F_TTL
     ws2.merge_cells('A1:M1')
     _header(ws2, 3, ['مارک', 'سایز', 'شکل', 'طول (m)', 'شاخه', 'بدون رزوه',
-                     'یک‌سر', 'دو‌سر', 'سر رزوه', 'کوپلر', 'انتهایی', 'میانی', 'منبع'])
+                     'یک‌سر', 'دو‌سر', 'سر رزوه', 'کوپلر', 'انتهایی', 'میانی', 'منبع', 'شاخه نامشخص'])
     r = 4
     for m in res['marks']:
-        src = {'geom': 'هندسه', 'shape': 'قاعده شکل', 'none': 'تشخیص‌نشده'}.get(m['src'], '')
+        src = 'نیاز به بررسی' if m['uncertain_pieces'] else 'شاهد اتصال / شکل'
         vals = [m['pos'], 'Ø%d' % m['size'] if m['size'] else '', m['shape'] or '',
                 (engine.mark_length_display(m) if m.get('length_missing') or m.get('length_mixed') else round(m['len'], 2) if m['len'] is not None else ''), m['pieces'], m['e0'], m['e1'],
                 m['e2'], m['ends'], m['couplers'], m.get('cpl_end', 0),
-                m.get('cpl_mid', 0), src]
+                m.get('cpl_mid', 0), src, m['uncertain_pieces']]
         for i, v in enumerate(vals, 1):
             c = ws2.cell(row=r, column=i, value=v)
             c.alignment = CEN
             c.border = BORDER
         r += 1
     vals = ['جمع', '', '', '', t['pieces'], t['e0'], t['e1'], t['e2'],
-            t['ends'], t['couplers'], t.get('cpl_end', 0), t.get('cpl_mid', 0), '']
+            t['ends'], t['couplers'], t.get('cpl_end', 0), t.get('cpl_mid', 0), '', t['uncertain_pieces']]
     for i, v in enumerate(vals, 1):
         c = ws2.cell(row=r, column=i, value=v)
         c.alignment = CEN
         c.border = BORDER
         c.fill = TOT_FILL
         c.font = F_B
-    _widths(ws2, [8, 8, 10, 10, 12, 11, 10, 10, 12, 10, 10, 10, 12])
+    _widths(ws2, [8, 8, 10, 10, 12, 11, 10, 10, 12, 10, 10, 10, 12, 17])
     ws2.freeze_panes = 'A4'
-    ws2.auto_filter.ref = 'A3:M%d' % (r - 1)
+    ws2.auto_filter.ref = 'A3:N%d' % (r - 1)
 
     # ---------------- couplers ----------------
     ws3 = wb.create_sheet('کوپلرها')
     ws3.sheet_view.rightToLeft = True
-    ws3['A1'] = 'لیست تک‌تک کوپلرها (هر کوپلر = ۲ سر رزوه)'
+    ws3['A1'] = 'لیست نمادهای کوپلر'
     ws3['A1'].font = F_TTL
     ws3.merge_cells('A1:F1')
     _header(ws3, 3, ['#', 'شیت', 'مارک', 'سایز', 'X', 'Y', 'طرف اتصال'])
@@ -139,6 +139,20 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
     _widths(ws3, [7, 12, 9, 9, 12, 12, 12])
     ws3.freeze_panes = 'A4'
 
+    review = wb.create_sheet('بررسی رزوه‌ها')
+    review.sheet_view.rightToLeft = True
+    _header(review, 1, ['مارک', 'سایز', 'شکل', 'شیت', 'شاخه', 'سر قطعی هر شاخه',
+                        'سر نامشخص هر شاخه', 'سر اول', 'سر دوم', 'حباب X', 'حباب Y',
+                        'سر اول X', 'سر اول Y', 'سر دوم X', 'سر دوم Y'])
+    labels = {'connected': 'اتصال دوطرفه', 'one-sided': 'نماد تک‌طرف', 'unknown': 'بدون شاهد', 'ambiguous': 'انتساب مبهم', 'shape-conflict': 'تعارض با شکل'}
+    for row in res.get('thread_review', []):
+        evidence = [labels.get(v, v) for v in row['evidence']]
+        bar = row.get('bar') or []
+        endpoints = list(bar[0]) + list(bar[-1]) if bar else [None] * 4
+        review.append([row['pos'], row['size'], row['shape'], row['sheet'], row['pieces'],
+                       row['confirmed'], row['unknown'], evidence[0], evidence[1], row['x'], row['y']] + endpoints)
+    _widths(review, [10, 10, 12, 18, 12, 18, 20, 18, 18, 15, 15, 15, 15, 15, 15])
+
     # ---------------- notes ----------------
     ws4 = wb.create_sheet('راهنما')
     ws4.sheet_view.rightToLeft = True
@@ -150,10 +164,10 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
          % cfg.get('bubble_block', '')),
         ('سر رزوه', 'از هندسه: لیدر → میلگرد → بررسی وجود بلوک %s روی دو انتهای آن میلگرد.'
          % cfg.get('coupler_block', '')),
-        ('قاعده شکل', 'اگر هندسه جواب ندهد: %s%s' % (
+        ('قاعده شکل', 'حداکثر سر ساده بر اساس شکل: %s%s' % (
             cfg.get('shape_map', ''),
-            '' if cfg.get('use_shape', True) else '  (خاموش — صفر حساب شد)')),
-        ('کوپلر', 'روش فعال: %s — سر رزوه ÷ ۲ = %s | نماد × تعداد مارک = %s%s' % (
+            '' if cfg.get('use_shape', True) else '  (خاموش — سرهای بدون شاهد نامشخص‌اند)')),
+        ('کوپلر', 'روش فعال: %s — روش پیشین سر رزوه ÷ ۲ = %s | نماد × تعداد مارک = %s%s' % (
             'نماد × تعداد مارک' if res.get('element') == 'foundation_retro'
             or cfg.get('coupler_mode') == 'symbols' else 'سر رزوه ÷ ۲',
             '{:,}'.format(res['totals'].get('couplers_ends', 0)),
@@ -170,12 +184,12 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
             'حساب شده' if cfg.get('count_one_sided') else 'نادیده گرفته شده')),
         ('ضریب شبکه', '۲ — شبکه بالا عیناً برابر پایین.' if int(cfg.get('mesh', 1)) == 2
          else '۱ — فقط همان شبکه‌ای که در نقشه است.'),
-        ('کنترل', '%s + %s + %s = %s شاخه' % (
+        ('کنترل', '%s + %s + %s + %s نامشخص = %s شاخه' % (
             '{:,}'.format(t['e0']), '{:,}'.format(t['e1']), '{:,}'.format(t['e2']),
+            '{:,}'.format(t['uncertain_pieces']),
             '{:,}'.format(t['pieces']))),
-        ('', '%s + ۲×%s = %s سر رزوه  ÷ ۲ = %s کوپلر' % (
-            '{:,}'.format(t['e1']), '{:,}'.format(t['e2']),
-            '{:,}'.format(t['ends']), '{:,}'.format(t['couplers']))),
+        ('رزوه', '%s سر دارای شاهد، %s سر نامشخص؛ شاخه نامشخص ممکن است یک سر دارای شاهد داشته باشد. کوپلر مستقل محاسبه شده است.' % (
+            '{:,}'.format(t['ends']), '{:,}'.format(t['thread_unknown']))),
     ]
     r = 3
     for a, b in notes:
@@ -196,12 +210,12 @@ def export_csv(path, res, cfg):
     with open(path, 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
         w.writerow(['Pos', 'Size', 'Shape', 'L(m)', 'Pieces', '0-end', '1-end',
-                    '2-end', 'Threaded Ends', 'Couplers', 'Source'])
+                    '2-end', 'Threaded Ends', 'Couplers', 'Source', 'Uncertain pieces'])
         for m in res['marks']:
             w.writerow([m['pos'], m['size'], m['shape'],
                         (engine.mark_length_display(m) if m.get('length_missing') or m.get('length_mixed') else round(m['len'], 2) if m['len'] is not None else ''),
                         m['pieces'], m['e0'], m['e1'], m['e2'],
-                        m['ends'], m['couplers'], m['src']])
+                        m['ends'], m['couplers'], 'needs-review' if m['uncertain_pieces'] else 'evidence', m['uncertain_pieces']])
         t = res['totals']
         w.writerow(['ALL', '', '', '', t['pieces'], t['e0'], t['e1'], t['e2'],
-                    t['ends'], t['couplers'], 'طول کل ناقص است' if any(m.get('length_missing') for m in res['marks']) else ''])
+                    t['ends'], t['couplers'], 'طول کل ناقص است' if any(m.get('length_missing') for m in res['marks']) else '', t['uncertain_pieces']])

@@ -414,7 +414,8 @@ def detect_sheets(model, cfg):
                                'y0': lo + k * h, 'y1': lo + (k + 1) * h})
 
     if not bounds:
-        bounds = [{'name': 'کل نقشه', 'y0': float('-inf'), 'y1': float('inf')}]
+        label = 'محدوده انتخابی' if model.get('scope') == 'pick' else 'کل نقشه'
+        bounds = [{'name': label, 'y0': float('-inf'), 'y1': float('inf')}]
     return bounds
 
 
@@ -544,12 +545,17 @@ def analyze(model, cfg):
         tol_c = rad * 0.85 * ts
 
         ends = None
+        selected_bar = None
         lead = near_lead((b['x'], b['y']), tol_l)
+        leader_candidates = [l for l in g_lead.query(b['x'], b['y'], tol_l)
+                             if dist((b['x'], b['y']), l['end']) < tol_l]
+        thread_ambiguous = len(leader_candidates) > 1
         if lead is None:
             # حبابی که لیدر ندارد ولی روی میله نشسته: هندسه همان میله ملاک است
             # (جلوگیری از برگشتن به قاعدهٔ شکل و ساختن سر رزوه‌های خیالی)
             own_bar = near_bar((b['x'], b['y']), rad * 4.0)
             if own_bar is not None:
+                selected_bar = own_bar
                 p0 = own_bar['pts'][0]
                 p1 = own_bar['pts'][-1]
                 c0 = near_cpl(p0, tol_c)
@@ -568,6 +574,7 @@ def analyze(model, cfg):
         if lead is not None:
             bar = near_bar(lead['tip'], tol_b)
             if bar is not None:
+                selected_bar = bar
                 p0 = bar['pts'][0]
                 p1 = bar['pts'][-1]
                 c0 = near_cpl(p0, tol_c)
@@ -598,6 +605,51 @@ def analyze(model, cfg):
                 unresolved.append({'pos': pos, 'x': b['x'], 'y': b['y'],
                                    'shape': shape, 'qty': qty * mesh})
 
+        # Thread evidence is tracked independently from the existing coupler
+        # allocation. A missing symbol does not prove an end is unthreaded.
+        endpoint_evidence = []
+        confirmed = 0
+        if selected_bar is not None:
+            anchor = lead['tip'] if lead is not None else (b['x'], b['y'])
+            radius = tol_b if lead is not None else rad * 4.0
+            candidates = [bar for bar in g_bar.query(anchor[0], anchor[1], radius)
+                          if dist_pt_poly(anchor, bar['pts']) < radius]
+            thread_ambiguous = thread_ambiguous or len(candidates) > 1
+        if selected_bar is not None and not thread_ambiguous:
+            points = [selected_bar['pts'][0], selected_bar['pts'][-1]]
+            seen_couplers = set()
+            for point in points:
+                nearby = [c for c in g_cpl.query(point[0], point[1], tol_c)
+                          if dist(point, (c['x'], c['y'])) < tol_c]
+                symbol = nearby[0] if len(nearby) == 1 else None
+                if len(nearby) > 1:
+                    endpoint_evidence.append('ambiguous')
+                elif symbol is None:
+                    endpoint_evidence.append('unknown')
+                elif symbol['i'] in seen_couplers:
+                    endpoint_evidence.append('unknown')
+                elif len(cpl_bars.get(symbol['i'], ())) >= 2:
+                    seen_couplers.add(symbol['i'])
+                    confirmed += 1
+                    endpoint_evidence.append('connected')
+                else:
+                    seen_couplers.add(symbol['i'])
+                    endpoint_evidence.append('one-sided')
+        else:
+            endpoint_evidence = ['ambiguous', 'ambiguous'] if thread_ambiguous else ['unknown', 'unknown']
+        expected = shape_ends(shape, shape_map) if cfg.get('use_shape', True) else None
+        possible = 2 if expected is None else max(0, min(2, int(expected)))
+        if expected is not None and confirmed > possible:
+            confirmed = 0
+            endpoint_evidence = ['shape-conflict', 'shape-conflict']
+        # The shape determines the maximum simple ends, not which end is cut
+        # short or anchored. Never discard a directly observed connection.
+        uncertain = max(max(0, possible - confirmed), endpoint_evidence.count('one-sided') + endpoint_evidence.count('ambiguous'))
+        if 'shape-conflict' in endpoint_evidence:
+            uncertain = 2
+        if thread_ambiguous:
+            uncertain = 2 - confirmed
+        uncertain = min(2 - confirmed, uncertain)
         recs.append({
             'pos': pos, 'size': size, 'shape': shape, 'len': length,
             'qty': qty, 'ends': ends, 'src': src,
@@ -605,6 +657,10 @@ def analyze(model, cfg):
             'sheet': sheet_of(sheets, b['y']),
             'pieces': qty * mesh,
             'ends_total': qty * ends * mesh,
+            'thread_confirmed': confirmed,
+            'thread_unknown': uncertain,
+            'thread_evidence': endpoint_evidence,
+            'thread_bar': selected_bar['pts'] if selected_bar else None,
         })
 
     # ---- group by mark ----
@@ -951,6 +1007,39 @@ def analyze(model, cfg):
     for s in sheet_rows:
         s['couplers'] = int(math.ceil(s['ends'] / 2.0))
 
+    # Recompute thread results without changing any of the coupler allocation
+    # calculated above. Uncertain ends are not silently treated as threaded.
+    for m in marks:
+        m.update(ends=0, e0=0, e1=0, e2=0, thread_unknown=0, uncertain_pieces=0)
+    for s in sizes:
+        s.update(ends=0, e0=0, e1=0, e2=0, thread_unknown=0, uncertain_pieces=0)
+    for s in sheet_rows:
+        s.update(ends=0, e0=0, e1=0, e2=0, thread_unknown=0, uncertain_pieces=0)
+    thread_review = []
+    for r in recs:
+        m = mark_map[mark_key(r['pos'], r['size'])]
+        s = size_map[r['size'] if r['size'] is not None else '?']
+        sheet = by_name.get(r['sheet'])
+        targets = [m, s] + ([sheet] if sheet is not None else [])
+        confirmed = r['thread_confirmed']
+        unknown = r['thread_unknown']
+        for target in targets:
+            target['ends'] += confirmed * r['pieces']
+            target['thread_unknown'] += unknown * r['pieces']
+            if unknown:
+                target['uncertain_pieces'] += r['pieces']
+            else:
+                target['e%d' % confirmed] += r['pieces']
+        if unknown:
+            thread_review.append({
+                'pos': r['pos'], 'size': r['size'], 'shape': r['shape'],
+                'pieces': r['pieces'], 'confirmed': confirmed, 'unknown': unknown,
+                'x': r['x'], 'y': r['y'], 'sheet': r['sheet'],
+                'evidence': r['thread_evidence'], 'bar': r['thread_bar'],
+            })
+    for name in ('ends', 'e0', 'e1', 'e2', 'thread_unknown', 'uncertain_pieces'):
+        totals[name] = sum(s[name] for s in sizes)
+
     one_sided = [{'x': c['x'], 'y': c['y'], 'sheet': sheet_of(sheets, c['y'])}
                  for c in couplers if len(cpl_bars.get(c['i'], ())) == 1]
     orphan = [c for c in couplers if not cpl_bars.get(c['i'])]
@@ -968,6 +1057,7 @@ def analyze(model, cfg):
         'totals': totals,
         'couplers': cpl_rows,
         'unresolved': unresolved,
+        'thread_review': thread_review,
         'sheets': sheet_rows,
         'multi_sheet': len(sheet_rows) > 1,
         'counts': {

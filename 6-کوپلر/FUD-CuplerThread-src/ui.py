@@ -28,7 +28,7 @@ import acad
 import engine
 import exporter
 import shapes
-from office_theme import office_style
+from office_theme import office_style, office_color, office_recolor
 
 ACCENT = '#38bdf8'
 VIOLET = '#a78bfa'
@@ -424,7 +424,7 @@ class KpiCard(GlowFrame):
         self.t.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
         self.v = QLabel('—')
         self.v.setObjectName('kpiValue')
-        self.v.setStyleSheet('color: %s;' % color)
+        self.v.setStyleSheet('color: %s;' % office_color(color, QApplication.instance().property('officeTheme')))
         self.s = QLabel('')
         self.s.setObjectName('kpiSub')
         self.s.setWordWrap(True)
@@ -450,7 +450,7 @@ class StatItem(QWidget):
         self.t.setObjectName('stripLabel')
         self.v = QLabel('—')
         self.v.setObjectName('stripValue')
-        self.v.setStyleSheet('color: %s;' % color)
+        self.v.setStyleSheet('color: %s;' % office_color(color, QApplication.instance().property('officeTheme')))
         lay.addWidget(self.t)
         lay.addWidget(self.v)
 
@@ -586,7 +586,7 @@ class ShapeCard(QFrame):
         self.t.setObjectName('kpiTitle')
         self.t.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
         self.n = QLabel('—')
-        self.n.setStyleSheet('color: %s; font-size: 16px; font-weight: 700;' % color)
+        self.n.setStyleSheet('color: %s; font-size: 16px; font-weight: 700;' % office_color(color, QApplication.instance().property('officeTheme')))
         self.n.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
         self.s = QLabel('')
         self.s.setObjectName('kpiSub')
@@ -875,7 +875,7 @@ class SettingsDialog(QDialog):
         h.addLayout(box, 1)
 
         chk = QCheckBox('کوپلر انتهایی دارد')
-        chk.setStyleSheet('color: #b9c7db; font-size: 11.5px;')
+        chk.setStyleSheet(office_recolor('color: #b9c7db; font-size: 11.5px;', QApplication.instance().property('officeTheme')))
         h.addWidget(chk)
 
         self.rule_widgets[key] = chk
@@ -1054,7 +1054,7 @@ class SettingsDialog(QDialog):
         b_clr.setToolTip('حذف شکل')
         b_clr.clicked.connect(lambda _=False, k=kind: self.win.clear_shape(k))
         chk = QCheckBox('شناسایی با بلاک')
-        chk.setStyleSheet('color: #8b9cb4; font-size: 10.5px;')
+        chk.setStyleSheet(office_recolor('color: #8b9cb4; font-size: 10.5px;', QApplication.instance().property('officeTheme')))
         chk.setEnabled(False)
         btns.addWidget(b_pick)
         btns.addWidget(b_blk)
@@ -1254,6 +1254,8 @@ class MainWindow(QMainWindow):
         logo.setStyleSheet('background: qlineargradient(x1:0,y1:0,x2:1,y2:1,'
                            'stop:0 #22d3ee, stop:1 #075985); border-radius: 14px;'
                            'font-size: 22px; color: white;')
+        if self.office_theme:
+            logo.setStyleSheet('background: #4b5bd6; border-radius: 8px; font-size: 22px; color: white;')
         h.addWidget(logo)
 
         txt = QVBoxLayout()
@@ -1414,7 +1416,7 @@ class MainWindow(QMainWindow):
 
         self.tbl_sum = self._table(['سایز', 'مارک', 'شاخه', 'بدون رزوه', 'یک‌سر',
                                     'دو‌سر', 'سر رزوه', 'کوپلر', 'انتهایی', 'میانی',
-                                    'طول (m)'])
+                                    'طول (m)', 'شاخه نامشخص'])
         self.tbl_sum.setMinimumHeight(150)
         body.addWidget(self.tbl_sum)
 
@@ -1422,15 +1424,19 @@ class MainWindow(QMainWindow):
         self.tabs.setMinimumHeight(250)
         self.tbl_marks = self._table(['مارک', 'سایز', 'شکل', 'طول (m)', 'شاخه',
                                       'بدون رزوه', 'یک‌سر', 'دو‌سر', 'سر رزوه',
-                                      'کوپلر', 'انتهایی', 'میانی', 'منبع'])
+                                      'کوپلر', 'انتهایی', 'میانی', 'منبع', 'شاخه نامشخص'])
         self.tbl_cpl = self._table(['#', 'شیت', 'مارک', 'سایز', 'نوع', 'شکل',
                                     'X', 'Y', 'طرف'])
         self.tbl_cpl.setIconSize(QSize(46, 26))
         self.tbl_sheets = self._table(['شیت', 'مارک', 'شاخه', 'بدون رزوه', 'یک‌سر',
-                                       'دو‌سر', 'سر رزوه', 'کوپلر'])
+                                       'دو‌سر', 'سر رزوه', 'کوپلر', 'شاخه نامشخص'])
+        self.tbl_threads = self._table(['مارک', 'سایز', 'شکل', 'شیت', 'شاخه',
+                                        'سر قطعی در هر شاخه', 'سر نامشخص در هر شاخه', 'سر اول', 'سر دوم',
+                                        'حباب X', 'حباب Y', 'سر اول X', 'سر اول Y', 'سر دوم X', 'سر دوم Y'])
         for w, name in ((self.tbl_marks, 'ریز مارک‌ها'),
                         (self.tbl_cpl, 'هندسه کوپلرها'),
-                        (self.tbl_sheets, 'تفکیک شیت')):
+                        (self.tbl_sheets, 'تفکیک شیت'),
+                        (self.tbl_threads, 'بررسی رزوه‌ها')):
             page = QWidget()
             v = QVBoxLayout(page)
             v.setContentsMargins(8, 8, 8, 8)
@@ -1465,6 +1471,9 @@ class MainWindow(QMainWindow):
         t.setShowGrid(False)
         hh = t.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.Stretch)
+        if self.office_theme:
+            hh.setMinimumSectionSize(80)
+            t.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         hh.setStretchLastSection(False)
         t.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         t.viewport().setAutoFillBackground(False)
@@ -1769,11 +1778,11 @@ class MainWindow(QMainWindow):
             n = len(self.docs)
             self.conn_dot.setText('●  متصل به اتوکد — %d نقشه باز' % n if n else
                                   '●  متصل به اتوکد')
-            self.conn_dot.setStyleSheet('color: #34d399; font-size: 11px;')
+            self.conn_dot.setStyleSheet(office_recolor('color: #34d399; font-size: 11px;', self.office_theme))
             self.status('اتوکد پیدا شد — «خواندن از نقشه» را بزنید')
         else:
             self.conn_dot.setText('●  اتوکد باز نیست')
-            self.conn_dot.setStyleSheet('color: #f87171; font-size: 11px;')
+            self.conn_dot.setStyleSheet(office_recolor('color: #f87171; font-size: 11px;', self.office_theme))
             self.status('اتوکد باز نیست. برنامه اتوکد را اجرا کنید و نقشه را باز کنید.')
 
     # ---------------- scan ----------------
@@ -1883,10 +1892,10 @@ class MainWindow(QMainWindow):
         self.strip['cpl_mid'].set('{:,}'.format(t.get('cpl_mid', 0)))
 
         self.kpi['pieces'].set('{:,}'.format(t['pieces']), 'N × TN · ' + mesh_txt)
-        self.kpi['ends'].set('{:,}'.format(t['ends']), 'یک‌سر + ۲×دو‌سر')
+        self.kpi['ends'].set('{:,}'.format(t['ends']), 'سرهای قطعی · %s سر نامشخص' % '{:,}'.format(t['thread_unknown']))
         _os = len(res.get('one_sided') or [])
         _mode = self.cfg.get('coupler_mode', 'symbols')
-        _names = {'symbols': 'نماد × تعداد مارک', 'ends': 'سر رزوه ÷ ۲'}
+        _names = {'symbols': 'نماد × تعداد مارک', 'ends': 'روش قبلی شمارش کوپلر'}
         _others = {'symbols': t.get('couplers_ends', 0), 'ends': t.get('couplers_symbols', 0)}
         _sub = '%s · روش دیگر: %s' % (_names.get(_mode, _mode),
                                      '{:,}'.format(_others.get(_mode, 0)))
@@ -1919,6 +1928,12 @@ class MainWindow(QMainWindow):
             self.end_note.setText(
                 self.end_note.text() + '  %d مارک اختلاف بین اتریبیوت و هندسه دارد '
                 '(⚠ در ستون منبع).' % res['conflicts'])
+        if t['thread_unknown']:
+            self.end_note.setText(self.end_note.text() +
+                '  %s سر رزوه نامشخص است؛ جمع سر رزوه فقط موارد دارای شاهد را نشان می‌دهد. شاخه نامشخص ممکن است یک سر دارای شاهد داشته باشد. جزئیات در «بررسی رزوه‌ها» است.' %
+                '{:,}'.format(t['thread_unknown']))
+        if res.get('element') == 'foundation_retro' and self.scope != 'pick':
+            self.end_note.setText(self.end_note.text() + '  محدوده برداشت کل نقشه است؛ برای تقویتی محدوده آن را انتخاب کنید.')
         if int(self.cfg.get('mesh', 1)) == 2:
             self.end_note.setText(
                 self.end_note.text() + '  ضریب شبکه روی ۲ است؛ همه اعداد دو برابر شده‌اند '
@@ -1937,7 +1952,7 @@ class MainWindow(QMainWindow):
         for r, s in enumerate(res['sizes']):
             vals = ['Ø%d' % s['size'] if s['size'] else '—', s['marks'], s['pieces'],
                     s['e0'], s['e1'], s['e2'], s['ends'], s['couplers'],
-                    s.get('cpl_end', 0), s.get('cpl_mid', 0), s['length']]
+                    s.get('cpl_end', 0), s.get('cpl_mid', 0), s['length'], s['uncertain_pieces']]
             self._fill_row(tbl, r, vals)
             self._tint(tbl, r, 6, VIOLET)
             self._tint(tbl, r, 7, GREEN)
@@ -1947,12 +1962,13 @@ class MainWindow(QMainWindow):
         self._fill_row(tbl, r, ['جمع کل', t['marks'], t['pieces'], t['e0'], t['e1'],
                                 t['e2'], t['ends'], t['couplers'],
                                 t.get('cpl_end', 0), t.get('cpl_mid', 0),
-                                t['length']], bold=True)
+                                t['length'], t['uncertain_pieces']], bold=True)
         tbl.setFixedHeight(40 + 34 * (len(res['sizes']) + 1))
 
         self.refresh_marks()
         self.refresh_couplers()
         self.refresh_sheets()
+        self.refresh_threads()
 
         _os = len(res.get('one_sided') or [])
         self.counts_lbl.setText('%d حباب · %d کوپلر%s · %d میلگرد · %d لیدر' % (
@@ -1974,7 +1990,7 @@ class MainWindow(QMainWindow):
     def _tint(self, tbl, row, col, color):
         item = tbl.item(row, col)
         if item:
-            item.setForeground(QColor(color))
+            item.setForeground(QColor(office_color(color, self.office_theme)))
 
     def refresh_marks(self):
         if not self.res:
@@ -1983,14 +1999,14 @@ class MainWindow(QMainWindow):
         tbl = self.tbl_marks
         tbl.setRowCount(len(marks))
         for r, m in enumerate(marks):
-            src = {'geom': 'هندسه', 'shape': 'شکل', 'none': '؟'}.get(m['src'], '')
+            src = 'نیاز به بررسی' if m['uncertain_pieces'] else 'شاهد اتصال / شکل'
             if m.get('conflict'):
                 src += ' \u26a0'
             vals = [m['pos'], 'Ø%d' % m['size'] if m['size'] else '—', m['shape'] or '—',
                     engine.mark_length_display(m), m['pieces'],
                     m['e0'] or '·', m['e1'] or '·', m['e2'] or '·',
                     m['ends'], m['couplers'], m.get('cpl_end') or '·',
-                    m.get('cpl_mid') or '·', src]
+                    m.get('cpl_mid') or '·', src, m['uncertain_pieces']]
             self._fill_row(tbl, r, vals)
             self._tint(tbl, r, 8, VIOLET)
             self._tint(tbl, r, 9, GREEN)
@@ -2032,10 +2048,22 @@ class MainWindow(QMainWindow):
         tbl.setRowCount(len(rows))
         for r, s in enumerate(rows):
             vals = [s['name'], s['marks'], s['pieces'], s['e0'], s['e1'], s['e2'],
-                    s['ends'], s['couplers']]
+                    s['ends'], s['couplers'], s['uncertain_pieces']]
             self._fill_row(tbl, r, vals)
             self._tint(tbl, r, 6, VIOLET)
             self._tint(tbl, r, 7, GREEN)
+
+    def refresh_threads(self):
+        rows = self.res.get('thread_review', []) if self.res else []
+        self.tbl_threads.setRowCount(len(rows))
+        labels = {'connected': 'اتصال دوطرفه', 'one-sided': 'نماد تک‌طرف', 'unknown': 'بدون شاهد', 'ambiguous': 'انتساب مبهم', 'shape-conflict': 'تعارض با شکل'}
+        for i, row in enumerate(rows):
+            evidence = [labels.get(v, v) for v in row['evidence']]
+            bar = row.get('bar') or []
+            ends = list(bar[0]) + list(bar[-1]) if bar else ['—'] * 4
+            self._fill_row(self.tbl_threads, i, [row['pos'], row['size'] or '—', row['shape'], row['sheet'],
+                row['pieces'], row['confirmed'], row['unknown'], evidence[0], evidence[1],
+                '%.2f' % row['x'], '%.2f' % row['y']] + [round(v, 2) if isinstance(v, (int, float)) else v for v in ends])
 
     # ---------------- help ----------------
     def _fill_help(self):
@@ -2090,7 +2118,7 @@ class MainWindow(QMainWindow):
         %s
 
         <h4 style="color:#e7eefb">۳) قاعده شکل</h4>
-        <p>اگر لیدر یا میلگرد پیدا نشود: <code>%s</code> %s</p>
+        <p>حداکثر تعداد سر ساده از کد شکل: <code>%s</code> %s. سر بدون شاهد، رزوه‌شده فرض نمی‌شود.</p>
 
         <h4 style="color:#e7eefb">۴) کوپلر</h4>
         <p><b style="color:#e7eefb">روش پیشنهادی (پیش‌فرض):</b> هر نماد کوپلر یک کوپلر است،
@@ -2099,7 +2127,7 @@ class MainWindow(QMainWindow):
         <code>N=12</code> باشد، ۲۴ کوپلر حساب می‌شود. صاحب نماد اول از روی میله‌ای که
         نماد روی سرش نشسته پیدا می‌شود و اگر نماد به میله‌ای نچسبد، از نزدیک‌ترین مارک
         همان محدوده.</p>
-        <p>دو روش در دسترس است: همین روش نمادها و <b>سر رزوه ÷ ۲</b> (روش قدیمی).
+        <p>دو روش شمارش کوپلر در دسترس است: روش نمادها و روش قدیمی بر پایه سر رزوه.
         اما <b>فونداسیون تقویتی همیشه</b> با روش نمادها و قاعدهٔ «کمترِ دو طرف» حساب
         می‌شود و انتخاب روش روی آن اثری ندارد.</p>
         <p><b style="color:#e7eefb">انتهایی / میانی:</b> %s عضو فعال: <b>%s</b></p>
@@ -2153,22 +2181,23 @@ class MainWindow(QMainWindow):
                % ' · '.join([b for b in (self.cfg.get('coupler_block'),
                                           self.cfg.get('coupler_block_end'),
                                           self.cfg.get('coupler_block_mid')) if b])),
-            li('هیچ = بدون رزوه · یکی = یک‌سر · هر دو = دو‌سر'),
+            li('اتصال دوطرفه شاهد رزوه است؛ نبود شاهد و نماد تک‌طرف برای بررسی جدا می‌شوند.'),
             self.cfg['shape_map'],
-            '(فعال)' if self.cfg['use_shape'] else '(خاموش — صفر حساب شد)',
+            '(فعال برای تعداد سرهای ساده احتمالی)' if self.cfg['use_shape'] else '(خاموش — سرهای بدون شاهد نامشخص‌اند)',
             end_note, element,
             li('حباب خوانده‌شده: %s' % '{:,}'.format(c['bubbles'])),
             li('نماد کوپلر: %s' % '{:,}'.format(c['couplers'])),
             li('میلگرد: %s' % '{:,}'.format(c['bars'])),
             li('لیدر: %s' % '{:,}'.format(c['leaders'])),
             li('ضریب شبکه: %s' % mesh),
-            li('کنترل شاخه: %s + %s + %s = %s' % ('{:,}'.format(t['e0']), '{:,}'.format(t['e1']),
-                                                 '{:,}'.format(t['e2']), '{:,}'.format(t['pieces']))),
-            li('کنترل سر رزوه: %s + ۲×%s = %s ÷ ۲ = %s کوپلر' % (
-                '{:,}'.format(t['e1']), '{:,}'.format(t['e2']),
-                '{:,}'.format(t['ends']), '{:,}'.format(t['couplers']))),
+            li('کنترل شاخه: %s + %s + %s + %s نامشخص = %s' % ('{:,}'.format(t['e0']), '{:,}'.format(t['e1']),
+                '{:,}'.format(t['e2']), '{:,}'.format(t['uncertain_pieces']), '{:,}'.format(t['pieces']))),
+            li('سر رزوه: %s دارای شاهد و %s نامشخص؛ کوپلر با روش مستقل حساب می‌شود.' % (
+                '{:,}'.format(t['ends']), '{:,}'.format(t['thread_unknown']))),
         )
-        self.help.setHtml(html)
+        if self.office_theme:
+            html = html.replace('Segoe UI', 'Vazirmatn')
+        self.help.setHtml(office_recolor(html, self.office_theme))
 
     # ---------------- export ----------------
     def _scope_label(self):
@@ -2204,15 +2233,15 @@ class MainWindow(QMainWindow):
 
         t = self.res['totals']
         headers = ['SIZE', 'MARKS', 'BARS', '0-THR', '1-THR', '2-THR',
-                   'THREADS', 'COUPLERS', 'END', 'MID', 'LENGTH']
+                   'THREADS', 'COUPLERS', 'END', 'MID', 'LENGTH', 'UNCERTAIN']
         rows = []
         for s in self.res['sizes']:
             rows.append(['Ø%d' % s['size'] if s['size'] else '-', s['marks'], s['pieces'],
                          s['e0'], s['e1'], s['e2'], s['ends'], s['couplers'],
-                         s.get('cpl_end', 0), s.get('cpl_mid', 0), s['length']])
+                         s.get('cpl_end', 0), s.get('cpl_mid', 0), s['length'], s['uncertain_pieces']])
         rows.append(['TOTAL', t['marks'], t['pieces'], t['e0'], t['e1'], t['e2'],
                      t['ends'], t['couplers'], t.get('cpl_end', 0),
-                     t.get('cpl_mid', 0), t['length']])
+                     t.get('cpl_mid', 0), t['length'], t['uncertain_pieces']])
 
         # text height follows the drawing scale (bubble radius)
         radii = sorted(float(b.get('r') or 0) for b in (self.model or {}).get('bubbles', []))

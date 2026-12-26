@@ -2,6 +2,30 @@
 import re
 
 
+def office_color(color, theme):
+    if theme not in ('light', 'dark'):
+        return color
+    colors = {
+        '#38bdf8': ('#a5b4fc', '#4b5bd6'),
+        '#a78bfa': ('#a5b4fc', '#4b5bd6'),
+        '#34d399': ('#81d1a2', '#25754b'),
+        '#fbbf24': ('#f0c271', '#8f5e0e'),
+        '#f472b6': ('#9dbdf6', '#345c9f'),
+        '#7dd3fc': ('#9dbdf6', '#345c9f'),
+        '#f87171': ('#ff9b91', '#b23c30'),
+        '#b9c7db': ('#a0a5af', '#6d6963'),
+        '#8b9cb4': ('#a0a5af', '#6d6963'),
+        '#a9b6cc': ('#a0a5af', '#6d6963'),
+        '#e7eefb': ('#e8eaed', '#1d1c1a'),
+    }
+    pair = colors.get(str(color).lower())
+    return pair[0 if theme == 'dark' else 1] if pair else color
+
+
+def office_recolor(text, theme):
+    return re.sub(r'#[a-fA-F0-9]{6}\b', lambda m: office_color(m.group(), theme), text)
+
+
 def office_style(stylesheet, theme):
     light = theme == 'light'
     palette = {}
@@ -27,6 +51,7 @@ def office_style(stylesheet, theme):
     stylesheet = re.sub(r'#[a-fA-F0-9]{6}\b',
                         lambda match: palette.get(match.group().lower(), match.group()),
                         stylesheet)
+    stylesheet = office_recolor(stylesheet, theme)
     surface, border, hover, focus = (
         ('#ffffff', '#dedbd5', '#aaa69f', '#4b5bd6') if light else
         ('#202226', '#383b42', '#707681', '#a5b4fc'))
@@ -39,10 +64,17 @@ def office_style(stylesheet, theme):
     QSpinBox QLineEdit, QDoubleSpinBox QLineEdit {
         border: none; background: transparent; padding: 0; border-radius: 0;
     }
+    QFrame#panel, QFrame#kpi, QFrame#strip { border-radius: 8px; }
+    QPushButton, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { border-radius: 6px; }
+    QTableWidget { border-radius: 8px; }
     """
     if light:
         stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.62)', '#ffffff')
         stylesheet = stylesheet.replace('rgba(16, 25, 39, 0.50)', '#f4f3f0')
         stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.55)', '#ffffff')
         stylesheet += '\nQListWidget::item:selected, QPushButton#cascLeaf:hover {color:#1d1c1a;}'
+    else:
+        stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.62)', '#202226')
+        stylesheet = stylesheet.replace('rgba(16, 25, 39, 0.50)', '#292b30')
+        stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.55)', '#202226')
     return stylesheet
