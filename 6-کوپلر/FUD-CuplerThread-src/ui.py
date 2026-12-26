@@ -8,6 +8,7 @@ description lives in the help dialog.
 
 import json
 import os
+import re
 
 import pythoncom
 from PySide6.QtCore import (QEvent, QPoint, QPointF, QRect, QRectF, QSize,
@@ -1179,6 +1180,33 @@ class MainWindow(QMainWindow):
         self._apply_cfg_to_form()
         QTimer.singleShot(250, self.probe_connection)
 
+    def apply_office_theme(self, theme):
+        if theme not in ('light', 'dark') or theme == self.office_theme:
+            return
+        old = self.office_theme
+        self.office_theme = theme
+        app = QApplication.instance()
+        app.setProperty('officeTheme', theme)
+        app.setStyleSheet(office_style(QSS, theme))
+        # The status and KPI widgets use inline semantic colors. Translate only
+        # text colors, leaving fixed brand backgrounds and widget state intact.
+        originals = ('#38bdf8', '#34d399', '#fbbf24', '#f472b6',
+                     '#f87171', '#b9c7db', '#e7eefb')
+        colors = {office_color(c, old).lower(): office_color(c, theme) for c in originals}
+        for widget in app.allWidgets():
+            style = widget.styleSheet()
+            if not style or widget is self.page_scroll:
+                continue
+            changed = re.sub(r'(?i)((?<![-\w])color\s*:\s*)(#[0-9a-f]{6})',
+                             lambda m: m.group(1) + colors.get(m.group(2).lower(), m.group(2)), style)
+            if changed != style:
+                widget.setStyleSheet(changed)
+        self.page_scroll.setStyleSheet(office_style(
+            'QScrollArea { border: none; background: #070b12; }'
+            'QScrollArea > QWidget > QWidget { background: #070b12; }', theme))
+        if self.res:
+            self.populate()
+
     # ---------------- chrome ----------------
     def _make_icon(self):
         pm = QPixmap(64, 64)
@@ -1218,6 +1246,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(self._panel_results(), 1)
 
         scroll = QScrollArea()
+        self.page_scroll = scroll
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)

@@ -22,8 +22,12 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
   if(syncing||disposed||win.isDestroyed()||!entries.size)return;
   syncing=true;
   try{
-   const active=await win.webContents.executeJavaScript(`(()=>{const target=document.querySelector('[data-native-cad]:not([hidden]) [data-native-viewport]');if(!target||document.querySelector('dialog[open],#results:not([hidden])'))return null;const r=target.getBoundingClientRect();return {id:target.closest('[data-native-cad]').dataset.nativeCad,x:r.x,y:r.y,width:r.width,height:r.height}})()`);
+   const state=await win.webContents.executeJavaScript(`(()=>{const theme=document.documentElement.dataset.theme;const target=document.querySelector('[data-native-cad]:not([hidden]) [data-native-viewport]');if(!target||document.querySelector('dialog[open],#results:not([hidden])'))return {theme};const r=target.getBoundingClientRect();return {theme,active:{id:target.closest('[data-native-cad]').dataset.nativeCad,x:r.x,y:r.y,width:r.width,height:r.height}}})()`);
+   const active=state?.active;
    for(const [id,entry] of entries){
+    if(['light','dark'].includes(state?.theme)&&entry.theme!==state.theme){
+     try{await fs.writeFile(entry.themeFile,state.theme,'utf8');entry.theme=state.theme}catch{}
+    }
     if(!entry.hwnd)continue;
     const visible=active?.id===id&&!win.isMinimized()&&active.width>0&&active.height>0;
     const rect=visible?[active.x,active.y,active.width,active.height].map(n=>Math.round(n*scaleFactor()*win.webContents.getZoomFactor())):[];
@@ -40,7 +44,15 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
  function restoreOrder(){
   for(const entry of entries.values())if(entry.attached)entry.geometry=null;
  }
+ function hideOnMinimize(){
+  for(const entry of entries.values())if(entry.hwnd){
+   entry.geometry=null;
+   command(entry,'hide').catch(()=>{});
+  }
+ }
  win.on('focus',restoreOrder);
+ win.on('minimize',hideOnMinimize);
+ win.on('restore',restoreOrder);
  win.webContents.on('focus',restoreOrder);
  timer.unref();
  async function open(id,theme){
@@ -50,18 +62,19 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
   opening.add(id);
   const source=path.resolve(__dirname,'../..',...tools[id]);
   const executable=id==='attribute-maker'?source:process.env.DM_COUPLER_PYTHON||path.join(process.env.LOCALAPPDATA||'','DaftarMarkazi','phase5-python','Scripts','pythonw.exe');
-  const folder=path.join(profileRoot,id),ready=path.join(folder,'host-'+randomUUID()+'.txt');
+  const folder=path.join(profileRoot,id),token=randomUUID(),ready=path.join(folder,'host-'+token+'.txt'),themeFile=path.join(folder,'theme-'+token+'.txt');
   try{
    await fs.access(source);await fs.access(executable);await fs.access(helper);
    await fs.mkdir(folder,{recursive:true});
-   const env={...process.env,DM_NATIVE_HWND_FILE:ready};
+   await fs.writeFile(themeFile,theme,'utf8');
+   const env={...process.env,DM_NATIVE_HWND_FILE:ready,DM_NATIVE_THEME_FILE:themeFile};
    env[id==='attribute-maker'?'DM_ATT_PROFILE':'DM_COUPLER_PROFILE']=folder;
    const args=id==='attribute-maker'?['--office-theme',theme]:[source,'--office-theme',theme];
    const child=spawn(executable,args,{cwd:path.dirname(source),env,shell:false,windowsHide:false,stdio:'ignore'});
-   const entry={child,ready,geometry:null,attached:false};
+   const entry={child,ready,themeFile,theme,geometry:null,attached:false};
    entries.set(id,entry);
-   child.once('error',()=>{if(entries.get(id)===entry)entries.delete(id)});
-   child.once('exit',()=>{if(entries.get(id)===entry)entries.delete(id)});
+   child.once('error',()=>{if(entries.get(id)===entry)entries.delete(id);fs.unlink(themeFile).catch(()=>{})});
+   child.once('exit',()=>{if(entries.get(id)===entry)entries.delete(id);fs.unlink(themeFile).catch(()=>{})});
    for(let i=0;i<200&&entries.get(id)===entry;i++){
     if(entry.hwnd){
      await sync();
@@ -87,6 +100,8 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
  function dispose(){
   disposed=true;clearInterval(timer);
   win.off('focus',restoreOrder);
+  win.off('minimize',hideOnMinimize);
+  win.off('restore',restoreOrder);
   win.webContents.off('focus',restoreOrder);
  }
  return {open,sync,closeAll,dispose};

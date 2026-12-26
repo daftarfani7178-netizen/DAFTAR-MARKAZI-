@@ -20,8 +20,9 @@ namespace AttributeMakerApp.UI
         readonly MainForm _engine;
         readonly WebView2 _web;
         string _webRoot;
-        readonly string _officeTheme;
+        string _officeTheme;
         readonly bool _embedded;
+        System.Windows.Forms.Timer _officeThemeTimer;
 
         bool _drawingAction;
         bool _addingModel;
@@ -65,13 +66,41 @@ namespace AttributeMakerApp.UI
 
             _engine.PickStateChanged += OnPickState;
 
+            var themeFile = Environment.GetEnvironmentVariable("DM_NATIVE_THEME_FILE");
+            if (_embedded && !string.IsNullOrWhiteSpace(themeFile))
+            {
+                _officeThemeTimer = new System.Windows.Forms.Timer { Interval = 500 };
+                _officeThemeTimer.Tick += (s, e) => SyncOfficeTheme(themeFile);
+                _officeThemeTimer.Start();
+            }
+
             Load += async (s, e) => await InitAsync();
             FormClosing += (s, e) =>
             {
                 if (_busy || _addingModel || _engine.Picking) { e.Cancel = true; return; }
+                if (_officeThemeTimer != null) _officeThemeTimer.Stop();
                 try { _engine.Settings.Save(); } catch { }
                 try { _engine.Dispose(); } catch { }
             };
+        }
+
+        void SyncOfficeTheme(string themeFile)
+        {
+            try
+            {
+                string theme = File.ReadAllText(themeFile).Trim();
+                if ((theme != "light" && theme != "dark") || theme == _officeTheme) return;
+                _officeTheme = theme;
+                ApplyOfficeTheme();
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        void ApplyOfficeTheme()
+        {
+            if (_web.CoreWebView2 == null || (_officeTheme != "light" && _officeTheme != "dark")) return;
+            _web.CoreWebView2.ExecuteScriptAsync("document.documentElement.dataset.officeTheme='" + _officeTheme + "';document.documentElement.dataset.theme='" + (_officeTheme == "light" ? "light" : "emerald") + "';");
         }
 
         /* ---------- نوار عنوان تیرهٔ ویندوز ---------- */
@@ -205,7 +234,7 @@ namespace AttributeMakerApp.UI
             get
             {
                 var cp = base.CreateParams;
-                cp.ClassStyle |= 0x20000;   // CS_DROPSHADOW
+                if (!_embedded) cp.ClassStyle |= 0x20000;   // CS_DROPSHADOW only for standalone
                 return cp;
             }
         }
@@ -353,7 +382,7 @@ namespace AttributeMakerApp.UI
                 core.NewWindowRequested += (s2, e2) => e2.Handled = true;
 
                 core.WebMessageReceived += OnWebMessage;
-                core.NavigationCompleted += (s2, e2) => NotifyState();
+                core.NavigationCompleted += (s2, e2) => { ApplyOfficeTheme(); NotifyState(); };
                 core.Navigate("https://app.local/index.html" + (_officeTheme == null ? "" : "?office-theme=" + _officeTheme) +
                     (_embedded ? (_officeTheme == null ? "?" : "&") + "embedded=1" : ""));
             }

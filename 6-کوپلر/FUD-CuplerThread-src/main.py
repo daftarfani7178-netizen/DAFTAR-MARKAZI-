@@ -2,7 +2,7 @@
 import sys
 import os
 
-from PySide6.QtCore import QLocale, Qt, QSettings
+from PySide6.QtCore import QLocale, Qt, QSettings, QTimer
 from PySide6.QtGui import QFont, QFontDatabase
 import pythoncom
 from PySide6.QtWidgets import QApplication
@@ -41,6 +41,17 @@ def main():
         app.setFont(QFont('Segoe UI', 9))
     app.setStyleSheet(office_style(QSS, theme))
     win = MainWindow(office_theme=theme)
+    theme_file = os.environ.get('DM_NATIVE_THEME_FILE')
+    if theme_file and theme:
+        def sync_theme():
+            try:
+                with open(theme_file, encoding='utf-8') as stream:
+                    win.apply_office_theme(stream.read().strip())
+            except (OSError, UnicodeError):
+                pass
+        theme_timer = QTimer(win)
+        theme_timer.timeout.connect(sync_theme)
+        theme_timer.start(500)
     host_file = os.environ.get('DM_NATIVE_HWND_FILE')
     if host_file:
         win.setWindowFlag(Qt.WindowType.FramelessWindowHint)
