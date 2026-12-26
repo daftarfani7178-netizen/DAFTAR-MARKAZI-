@@ -140,6 +140,8 @@ jobs:
           python-version: '3.12'
       - name: Coupler mock COM regression
         run: python central-panel/tests/standalone/test_coupler_com.py
+      - name: Coupler attribute length units
+        run: python central-panel/tests/standalone/test_coupler_lengths.py
       - name: Compile ATT Maker source (no AutoCAD required)
         run: dotnet build "3-att maker/source/AttributeMakerApp.csproj" -c Release
       - name: ATT Maker label ownership and numeric audit

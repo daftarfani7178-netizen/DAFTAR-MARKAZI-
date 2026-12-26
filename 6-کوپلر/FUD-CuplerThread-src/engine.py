@@ -14,6 +14,7 @@ Pure python, no COM.  The model passed in has the shape:
 
 import json
 import math
+import re
 
 CFG_DEFAULT = {
     'bubble_block': 'BUBLE-SE',
@@ -195,22 +196,19 @@ def size_of(des1):
 
 
 def len_of(des2):
-    """Des2 = 'L=1200' in centimetres -> metres."""
+    """Convert explicit mm/cm/m lengths to metres; legacy values use cm."""
     if not des2:
         return None
-    s = des2.upper().replace(',', '.')
-    k = s.find('L=')
-    if k < 0:
+    s = str(des2).upper().translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'))
+    match = re.search(r'L\s*=\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*([A-Z]*)', s)
+    if not match:
         return None
-    j = k + 2
-    num = ''
-    while j < len(s) and (s[j].isdigit() or s[j] == '.'):
-        num += s[j]
-        j += 1
-    try:
-        return float(num) / 100.0
-    except ValueError:
+    value = float(match.group(1).replace(',', '.'))
+    unit = match.group(2)
+    factors = {'': 0.01, 'MM': 0.001, 'CM': 0.01, 'M': 1.0}
+    if unit not in factors:
         return None
+    return value * factors[unit]
 
 
 def parse_shape_map(text):
