@@ -137,6 +137,18 @@ public class CalculationChecks
             var sides = typeof(Acad).GetMethod("SideOrder", BindingFlags.NonPublic|BindingFlags.Static);
             var candidates = typeof(Acad).GetMethod("Candidates", BindingFlags.NonPublic|BindingFlags.Static);
             var overlaps = typeof(Acad).GetMethod("Overlaps", BindingFlags.NonPublic|BindingFlags.Static);
+            // A 0.50-wide revision cloud in the column fixture crossed a label
+            // despite the gap reported by GetBoundingBox. Check both sides of its stroke.
+            var stroke = typeof(Acad).GetMethod("AddPolylineObstacle", BindingFlags.NonPublic|BindingFlags.Static);
+            var bounds = new List<double[]>();
+            stroke.Invoke(null,new object[] {bounds,0d,0d,.46d,0d,.52056705,.5d,0});
+            Equal(true,bounds.Count>1);
+            Equal(true,bounds.Any(ob=> (bool)overlaps.Invoke(null,new object[]{new[]{.12,-.36,.30,-.34},ob,0d})));
+            Equal(false,bounds.Any(ob=> (bool)overlaps.Invoke(null,new object[]{new[]{.12,-.55,.30,-.45},ob,0d})));
+            bounds.Clear();
+            stroke.Invoke(null,new object[] {bounds,0d,0d,10d,0d,0d,.5d,0});
+            Equal(true,bounds.Any(ob=> (bool)overlaps.Invoke(null,new object[]{new[]{1d,.19,2d,.22},ob,0d})));
+            Equal(false,bounds.Any(ob=> (bool)overlaps.Invoke(null,new object[]{new[]{1d,.26,2d,.27},ob,0d})));
             var source = new LabelData { AvoidMinX=0, AvoidMinY=0, AvoidMaxX=20, AvoidMaxY=10 };
             var directions = (string[])sides.Invoke(null,new object[]{"auto"});
             Equal(8,directions.Distinct().Count());

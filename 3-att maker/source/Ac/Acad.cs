@@ -358,7 +358,7 @@ namespace AttributeMakerApp.Ac
             try
             {
                 // One in-process pass avoids a COM round trip for every drawing entity.
-                string command = @"((lambda (/ ss i f lo hi obj e typ layer j n p q)
+                string command = @"((lambda (/ ss i f lo hi obj e typ layer j n p q w)
                     (vl-load-com)
                     (setq f (open ""$path"" ""w"") i 0)
                     (if (setq ss (ssget ""_X"" '((0 . ""$types"") (410 . ""Model""))))
@@ -371,14 +371,15 @@ namespace AttributeMakerApp.Ac
                                   (write-line (strcat (rtos (min (car p) (car q)) 2 14) "" "" (rtos (min (cadr p) (cadr q)) 2 14) "" ""
                                     (rtos (max (car p) (car q)) 2 14) "" "" (rtos (max (cadr p) (cadr q)) 2 14) "" ""
                                     (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" "" (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14)) f))
-                              (if (and (= typ ""LWPOLYLINE"") (not (vl-some '(lambda (x) (and (= (car x) 42) (/= (cdr x) 0.0))) (entget e))))
+                              (if (and (= typ ""LWPOLYLINE"") (equal (cdr (assoc 210 (entget e))) '(0.0 0.0 1.0) 1e-9))
                                 (progn
-                                  (setq j 0 n (fix (vlax-curve-getEndParam e)))
+                                  (setq j 0 n (fix (vlax-curve-getEndParam e)) obj (vlax-ename->vla-object e)
+                                    w (apply 'max (cons 0.0 (mapcar 'cdr (vl-remove-if-not '(lambda (x) (member (car x) '(40 41 43))) (entget e))))))
                                   (repeat n
-                                    (setq p (vlax-curve-getPointAtParam e j) q (vlax-curve-getPointAtParam e (1+ j)) j (1+ j))
-                                    (write-line (strcat (rtos (min (car p) (car q)) 2 14) "" "" (rtos (min (cadr p) (cadr q)) 2 14) "" ""
-                                                        (rtos (max (car p) (car q)) 2 14) "" "" (rtos (max (cadr p) (cadr q)) 2 14) "" ""
-                                                        (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" "" (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14)) f)))
+                                    (setq p (vlax-curve-getPointAtParam e j) q (vlax-curve-getPointAtParam e (1+ j)))
+                                    (write-line (strcat ""P "" (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" ""
+                                      (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14) "" "" (rtos (vla-getbulge obj j) 2 14) "" "" (rtos w 2 14)) f)
+                                    (setq j (1+ j))))
                             (if (and (setq obj (vlax-ename->vla-object e)) (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-getboundingbox (list obj 'lo 'hi)))))
                                 (write-line (strcat (rtos (vlax-safearray-get-element lo 0) 2 14) "" ""
                                                     (rtos (vlax-safearray-get-element lo 1) 2 14) "" ""
@@ -391,7 +392,13 @@ namespace AttributeMakerApp.Ac
                 foreach (string line in File.ReadLines(file))
                 {
                     if (line == "END") { complete = true; break; }
-                    string[] fields = line.Split(' ');
+                    string[] fields = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (fields.Length == 7 && fields[0] == "P")
+                    {
+                        var values = Array.ConvertAll(fields, value => value == "P" ? 0 : double.Parse(value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
+                        AddPolylineObstacle(boxes, values[1], values[2], values[3], values[4], values[5], values[6]);
+                        continue;
+                    }
                     var box = Array.ConvertAll(fields, value => double.Parse(value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
                     if (box[2] >= box[0] && box[3] >= box[1]) boxes.Add(box);
                 }
@@ -419,13 +426,15 @@ namespace AttributeMakerApp.Ac
                     if (type == "AcDbPolyline")
                     {
                         var line = ReadPolyline((string)ent.Handle);
-                        if (line != null && line.Bulges.TrueForAll(b => Math.Abs(b) < 1e-9))
+                        if (line != null && AsDoubles((object)ent.Normal)[2] > 0.999999999)
                         {
                             int count = line.Closed ? line.Points.Count : line.Points.Count - 1;
                             for (int i = 0; i < count; i++)
                             {
                                 var a = line.Points[i]; var b = line.Points[(i + 1) % line.Points.Count];
-                                boxes.Add(new[] { Math.Min(a.X,b.X), Math.Min(a.Y,b.Y), Math.Max(a.X,b.X), Math.Max(a.Y,b.Y), a.X,a.Y,b.X,b.Y });
+                                double startWidth, endWidth;
+                                ent.GetWidth(i, out startWidth, out endWidth);
+                                AddPolylineObstacle(boxes,a.X,a.Y,b.X,b.Y,line.Bulges[i],Math.Max(startWidth,endWidth));
                             }
                             continue;
                         }
@@ -1033,11 +1042,32 @@ namespace AttributeMakerApp.Ac
 
         /* ---------- جایگذاری هوشمند برچسب ---------- */
 
+        // Bound each arc by chords with padding for both sagitta and physical width.
+        static void AddPolylineObstacle(List<double[]> boxes, double x, double y, double x2, double y2,
+                                        double bulge, double width, int depth = 0)
+        {
+            double dx=x2-x, dy=y2-y;
+            double chord = Math.Sqrt(dx*dx+dy*dy);
+            double sagitta = Math.Abs(bulge) * chord / 2;
+            if (depth < 5 && sagitta > Math.Max(1e-7,Math.Max(chord * .01,width * .03)))
+            {
+                double mx=(x+x2+dy*bulge)/2, my=(y+y2-dx*bulge)/2;
+                double half=bulge/(1+Math.Sqrt(1+bulge*bulge));
+                AddPolylineObstacle(boxes,x,y,mx,my,half,width,depth+1);
+                AddPolylineObstacle(boxes,mx,my,x2,y2,half,width,depth+1);
+                return;
+            }
+            double pad = width/2 + sagitta;
+            boxes.Add(new[] { Math.Min(x,x2)-pad, Math.Min(y,y2)-pad,
+                Math.Max(x,x2)+pad, Math.Max(y,y2)+pad, x,y,x2,y2,pad });
+        }
+
         static bool Overlaps(double[] a, double[] b, double margin)
         {
             if (!(a[0] < b[2] + margin && a[2] > b[0] - margin &&
                    a[1] < b[3] + margin && a[3] > b[1] - margin)) return false;
             if (b.Length < 8) return true;
+            if (b.Length == 9) margin += b[8];
             double dx = b[6] - b[4], dy = b[7] - b[5], lo = 0, hi = 1;
             return Clip(-dx, b[4] - a[0] + margin, ref lo, ref hi)
                 && Clip(dx, a[2] + margin - b[4], ref lo, ref hi)
