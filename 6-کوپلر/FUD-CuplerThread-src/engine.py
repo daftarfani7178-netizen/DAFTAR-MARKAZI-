@@ -97,6 +97,14 @@ def mark_key(pos, size):
     return "%s|%s" % (pos or "", "" if size is None else size)
 
 
+def mark_length_display(mark):
+    if mark.get('length_missing'):
+        return 'نامشخص'
+    if mark.get('length_mixed'):
+        return 'متفاوت'
+    return '%.2f' % mark['len'] if mark['len'] is not None else '—'
+
+
 def element_key(key):
     k = str(key or '').strip()
     if k in ELEMENT_RULES:
@@ -607,6 +615,7 @@ def analyze(model, cfg):
         m = mark_map.get(key)
         if m is None:
             m = {'pos': r['pos'] or '—', 'key': key, 'size': None, 'shape': '', 'len': None,
+                 'length_total': 0.0, 'length_mixed': False, 'length_missing': False,
                  'pieces': 0, 'e0': 0, 'e1': 0, 'e2': 0, 'ends': 0,
                  'src_geom': 0, 'src_shape': 0, 'src_none': 0,
                  'sheets': []}
@@ -616,8 +625,14 @@ def analyze(model, cfg):
             m['size'] = r['size']
         if not m['shape'] and r['shape']:
             m['shape'] = r['shape']
-        if m['len'] is None and r['len'] is not None:
-            m['len'] = r['len']
+        if r['len'] is None:
+            m['length_missing'] = True
+        else:
+            if m['len'] is None:
+                m['len'] = r['len']
+            elif not math.isclose(m['len'], r['len'], rel_tol=1e-9, abs_tol=1e-9):
+                m['length_mixed'] = True
+            m['length_total'] += r['len'] * r['pieces']
         m['pieces'] += r['pieces']
         m['ends'] += r['ends_total']
         if r['ends'] == 0:
@@ -848,8 +863,7 @@ def analyze(model, cfg):
         s['e2'] += m['e2']
         s['ends'] += m['ends']
         s['marks'] += 1
-        if m['len']:
-            s['length'] += m['len'] * m['pieces']
+        s['length'] += m['length_total']
 
     sizes = sorted(size_map.values(),
                    key=lambda s: (1, 0) if s['size'] is None else (0, s['size']))

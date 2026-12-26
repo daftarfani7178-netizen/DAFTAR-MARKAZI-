@@ -1863,6 +1863,8 @@ class MainWindow(QMainWindow):
         _un = len(res.get('unresolved') or [])
         if _un:
             extra += '  ·  %d حباب بدون لیدر (قاعده شکل)' % _un
+        if any(m.get('length_missing') for m in res['marks']):
+            extra += '  ·  هشدار: طول کل ناقص است'
         self.status('برداشت کامل شد — %s شاخه، %s سر رزوه، %s کوپلر%s' % (
             '{:,}'.format(t['pieces']), '{:,}'.format(t['ends']),
             '{:,}'.format(t['couplers']), extra))
@@ -1897,7 +1899,8 @@ class MainWindow(QMainWindow):
                                   res['counts']['couplers'],
                                   'انتخابی' if self.scope == 'pick' else 'کل نقشه',
                                   (' · %d بدون هندسه' % _un) if _un else ''))
-        self.kpi['length'].set('{:,}'.format(t['length']), 'متر')
+        length_note = 'متر · طول برخی شاخه‌ها نامشخص است' if any(m.get('length_missing') for m in res['marks']) else 'متر'
+        self.kpi['length'].set('{:,}'.format(t['length']), length_note)
 
         label = res.get('element_label') or engine.element_label(self.cfg.get('element'))
         if res.get('end_allowed', True):
@@ -1984,7 +1987,7 @@ class MainWindow(QMainWindow):
             if m.get('conflict'):
                 src += ' \u26a0'
             vals = [m['pos'], 'Ø%d' % m['size'] if m['size'] else '—', m['shape'] or '—',
-                    '%.2f' % m['len'] if m['len'] else '—', m['pieces'],
+                    engine.mark_length_display(m), m['pieces'],
                     m['e0'] or '·', m['e1'] or '·', m['e2'] or '·',
                     m['ends'], m['couplers'], m.get('cpl_end') or '·',
                     m.get('cpl_mid') or '·', src]

@@ -56,6 +56,8 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
         ('   |   ' + scope_label) if scope_label else '')
     ws['A2'].font = F_SUB
     ws.merge_cells('A2:I2')
+    if any(m.get('length_missing') for m in res['marks']):
+        ws['A3'] = 'هشدار: طول بعضی شاخه‌ها نامشخص است و جمع طول ناقص است.'
 
     _header(ws, 4, ['سایز', 'تعداد مارک', 'شاخه', 'بدون رزوه', 'یک‌سر رزوه',
                     'دو‌سر رزوه', 'کل سر رزوه', 'تعداد کوپلر',
@@ -97,7 +99,7 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
     for m in res['marks']:
         src = {'geom': 'هندسه', 'shape': 'قاعده شکل', 'none': 'تشخیص‌نشده'}.get(m['src'], '')
         vals = [m['pos'], 'Ø%d' % m['size'] if m['size'] else '', m['shape'] or '',
-                round(m['len'], 2) if m['len'] else '', m['pieces'], m['e0'], m['e1'],
+                (engine.mark_length_display(m) if m.get('length_missing') or m.get('length_mixed') else round(m['len'], 2) if m['len'] is not None else ''), m['pieces'], m['e0'], m['e1'],
                 m['e2'], m['ends'], m['couplers'], m.get('cpl_end', 0),
                 m.get('cpl_mid', 0), src]
         for i, v in enumerate(vals, 1):
@@ -197,9 +199,9 @@ def export_csv(path, res, cfg):
                     '2-end', 'Threaded Ends', 'Couplers', 'Source'])
         for m in res['marks']:
             w.writerow([m['pos'], m['size'], m['shape'],
-                        round(m['len'], 2) if m['len'] else '',
+                        (engine.mark_length_display(m) if m.get('length_missing') or m.get('length_mixed') else round(m['len'], 2) if m['len'] is not None else ''),
                         m['pieces'], m['e0'], m['e1'], m['e2'],
                         m['ends'], m['couplers'], m['src']])
         t = res['totals']
         w.writerow(['ALL', '', '', '', t['pieces'], t['e0'], t['e1'], t['e2'],
-                    t['ends'], t['couplers'], ''])
+                    t['ends'], t['couplers'], 'طول کل ناقص است' if any(m.get('length_missing') for m in res['marks']) else ''])
