@@ -30,6 +30,7 @@ CFG_DEFAULT = {
     'tol_scale': 1.0,
     'count_one_sided': False,
     'coupler_mode': 'symbols',       # 'symbols' = هر نماد × N | 'ends' = سر رزوه ÷ ۲
+    'member_source': 'both',        # انتخاب صریح متن، اتریبیوت یا هر دو
     'element': 'column_main',         # leaf key of ELEMENT_TREE
     'rule_overrides': '',             # json: {key: {"end": bool, "geom": 0..1}}
     'cfg_version': 2,

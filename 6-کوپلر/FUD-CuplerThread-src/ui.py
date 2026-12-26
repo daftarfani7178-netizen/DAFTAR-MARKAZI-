@@ -29,6 +29,7 @@ import acad
 import engine
 import exporter
 import shapes
+import member_couplers
 from office_theme import office_style, office_color, office_recolor
 
 ACCENT = '#38bdf8'
@@ -1153,6 +1154,129 @@ class ReadDialog(QDialog):
 #  main window
 # --------------------------------------------------------------------------- #
 
+class MemberCouplerDialog(QDialog):
+    """Explicit selection and preview; existing drawing results stay untouched."""
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.records = [None, None]
+        self.setWindowTitle('محاسبه کوپلر دو عضو')
+        self.setLayoutDirection(Qt.RightToLeft)
+        self.resize(720, 540)
+        layout = QVBoxLayout(self)
+        hint = QLabel('دو سمت اتصال را به ترتیب انتخاب کنید: برای ستون و دیوار، پایین و بالا؛ برای تیر، دو سمت امتداد تیر. چند قطر را جداگانه بررسی کنید.')
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        row = QHBoxLayout()
+        row.addWidget(QLabel('نوع داده انتخابی'))
+        self.source = QComboBox()
+        for label, value in (('متن و اتریبیوت', 'both'), ('فقط متن', 'text'), ('فقط اتریبیوت', 'attribute')):
+            self.source.addItem(label, value)
+        self.source.setCurrentIndex(max(0, self.source.findData(win.cfg.get('member_source', 'both'))))
+        self.source.currentIndexChanged.connect(self.source_changed)
+        row.addWidget(self.source)
+        layout.addLayout(row)
+        self.labels = []
+        for side in range(2):
+            line = QHBoxLayout()
+            button = QPushButton('انتخاب سمت %s از نقشه' % ('اول / پایین' if side == 0 else 'دوم / بالا'))
+            button.clicked.connect(lambda checked=False, i=side: self.pick(i))
+            label = QLabel('انتخاب نشده')
+            label.setWordWrap(True)
+            self.labels.append(label)
+            line.addWidget(button)
+            line.addWidget(label, 1)
+            layout.addLayout(line)
+        terminal = QHBoxLayout()
+        terminal.addWidget(QLabel('کوپلر انتهایی انتخابی از سمت اول'))
+        self.end_count = QSpinBox()
+        self.end_count.setRange(0, 9999)
+        self.end_count.setToolTip('فقط تعداد تأییدشده را وارد کنید؛ صفر یعنی انتخاب نشده است.')
+        terminal.addWidget(self.end_count)
+        layout.addLayout(terminal)
+        self.report = QTextBrowser()
+        layout.addWidget(self.report, 1)
+        self.end_count.valueChanged.connect(self.report.clear)
+        actions = QHBoxLayout()
+        preview = QPushButton('محاسبه و پیش‌نمایش')
+        preview.clicked.connect(self.calculate)
+        actions.addWidget(preview)
+        export = QPushButton('ذخیره گزارش CSV')
+        export.clicked.connect(self.export_report)
+        actions.addWidget(export)
+        close = QPushButton('بستن')
+        close.clicked.connect(self.reject)
+        actions.addWidget(close)
+        layout.addLayout(actions)
+
+    def source_changed(self):
+        self.win.cfg['member_source'] = self.source.currentData()
+        self.win._save_cfg()
+        self.records = [None, None]
+        for label in self.labels:
+            label.setText('انتخاب نشده')
+        self.report.clear()
+
+    def pick(self, side):
+        self.records[side] = None
+        self.labels[side].setText('انتخاب نشده')
+        self.report.clear()
+        try:
+            pythoncom.CoInitialize()
+            app = acad.get_app(launch=False)
+            self.hide()
+            QApplication.processEvents()
+            selected = acad.pick_member_data(app, self.source.currentData())
+            records = [(member_couplers.parse_text(value) if kind == 'text'
+                        else member_couplers.parse_attributes(value)) for kind, value in selected]
+            count, diameter = member_couplers.combine(records)
+            self.records[side] = records
+            self.labels[side].setText('%s شاخه، قطر %s — %s مورد' % (count, diameter, len(records)))
+        except Exception as exc:
+            QMessageBox.warning(self.win, 'انتخاب اطلاعات میلگرد', str(exc) or 'انتخاب لغو شد.')
+        finally:
+            self.show()
+            self.raise_()
+            self.activateWindow()
+
+    def calculate(self):
+        try:
+            ends = self.end_count.value()
+            first_count, _ = member_couplers.combine(self.records[0])
+            if ends > first_count:
+                raise ValueError('تعداد انتهایی از تعداد میلگردهای انتخاب‌شده سمت اول بیشتر است.')
+            if self.records[1] is None and ends:
+                _, size = member_couplers.combine(self.records[0])
+                self.report.setPlainText('کوپلر انتهایی انتخابی\nقطر: %s\nتعداد: %s\nمحل استفاده با انتخاب کاربر تعیین شده است.' % (size, ends))
+                return
+            result = member_couplers.match_members(self.records[0], self.records[1])
+            self.report.setPlainText(
+                'نوع: %s\nقطر سمت اول: %s\nقطر سمت دوم: %s\nتعداد اتصال: %s\n'
+                'بدون اتصال سمت اول: %s\nبدون اتصال سمت دوم: %s\n'
+                'کوپلر انتهایی انتخابی، قطر %s: %s\n'
+                'این پیش‌نمایش جدا از نتایج برداشت نقشه است.' % (
+                    result['kind'], result['first_size'], result['second_size'], result['count'],
+                    result['first_unmatched'], result['second_unmatched'], result['first_size'], ends))
+        except (ValueError, TypeError) as exc:
+            self.report.clear()
+            QMessageBox.warning(self, 'اطلاعات ناکافی', str(exc) or 'هر دو سمت را انتخاب کنید.')
+
+    def export_report(self):
+        import csv
+        report = self.report.toPlainText()
+        if not report:
+            QMessageBox.information(self, 'گزارش', 'ابتدا پیش‌نمایش را محاسبه کنید.')
+            return
+        path, _ = QFileDialog.getSaveFileName(self, 'ذخیره گزارش', '', 'CSV (*.csv)')
+        if not path:
+            return
+        try:
+            with open(path, 'w', encoding='utf-8-sig', newline='') as stream:
+                csv.writer(stream).writerows([[line] for line in report.splitlines()])
+        except OSError as exc:
+            QMessageBox.warning(self, 'ذخیره گزارش', str(exc))
+
+
 class MainWindow(QMainWindow):
     def __init__(self, office_theme=None):
         super().__init__()
@@ -1425,6 +1549,11 @@ class MainWindow(QMainWindow):
         self.member_bar.changed.connect(self.on_element_changed)
         body.addWidget(self.member_bar)
 
+        match_button = QPushButton('محاسبه کوپلر از اطلاعات دو عضو')
+        match_button.setObjectName('ghost')
+        match_button.clicked.connect(lambda: MemberCouplerDialog(self).exec())
+        body.addWidget(match_button)
+
         row = QHBoxLayout()
         row.setSpacing(10)
         self.kpi = {}
@@ -1499,9 +1628,14 @@ class MainWindow(QMainWindow):
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
         t.setShowGrid(False)
         hh = t.horizontalHeader()
-        hh.setSectionResizeMode(QHeaderView.Stretch)
+        hh.setSectionResizeMode(QHeaderView.ResizeToContents)
+        hh.setMinimumSectionSize(105)
+        hh.setHighlightSections(False)
+        hh.setMouseTracking(False)
+        hh.viewport().setMouseTracking(False)
+        hh.viewport().setAttribute(Qt.WidgetAttribute.WA_Hover, False)
+        hh.viewport().setAutoFillBackground(True)
         if self.office_theme:
-            hh.setMinimumSectionSize(80)
             t.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         hh.setStretchLastSection(False)
         t.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -1571,7 +1705,13 @@ class MainWindow(QMainWindow):
         pass
 
     def _apply_shape(self, kind, sh):
+        import base64
+        encoded = sh.pop('_preview_png', None)
         rec = shapes.store(kind, sh)
+        if encoded:
+            pm = QPixmap()
+            if pm.loadFromData(base64.b64decode(encoded), 'PNG'):
+                rec = shapes.store_image(kind, pm)
         self.shapes = shapes.load()
         self._refresh_shapes()
         self.status('شکل %s ذخیره شد — %d جزء' % (shapes.TITLES[kind],
@@ -1605,6 +1745,10 @@ class MainWindow(QMainWindow):
         self.dlg.show()
         self.dlg.raise_()
         self._apply_shape(kind, sh)
+        if not self._shape_rec(kind).get('image'):
+            QMessageBox.warning(self.dlg, 'تصویر بلاک',
+                                'هندسه ثبت شد، اما تصویر واقعی بلاک ذخیره نشد. '
+                                'یک بلاک را به‌تنهایی انتخاب کنید یا تصویر را دستی ثبت کنید.')
 
     def shape_image(self, kind, mode):
         if mode == 'clip':
@@ -1664,7 +1808,14 @@ class MainWindow(QMainWindow):
             return
         sh = dict(got[0])
         sh['names'] = chosen
+        image = acad.preview_existing_block(app, sh.get('name', ''))
+        if image:
+            sh['_preview_png'] = image
         self._apply_shape(kind, sh)
+        if not self._shape_rec(kind).get('image'):
+            QMessageBox.warning(self.dlg, 'تصویر بلاک',
+                                'هندسه ثبت شد، اما تصویر واقعی بلاک ذخیره نشد؛ '
+                                'وجود نمونه بلاک در نقشه را بررسی کنید یا تصویر را دستی ثبت کنید.')
 
     def clear_shape(self, kind):
         shapes.clear(kind)

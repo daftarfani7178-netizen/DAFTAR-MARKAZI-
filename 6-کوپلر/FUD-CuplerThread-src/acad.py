@@ -280,6 +280,37 @@ def pick_selection(doc):
     return ss, name
 
 
+def pick_member_data(app, source='both'):
+    """Read only explicitly selected text and/or attribute blocks."""
+    import uuid
+    if source not in ('text', 'attribute', 'both'):
+        raise AcadError('نوع داده انتخاب معتبر نیست.')
+    doc = _find_doc(app, None)
+    name = 'FUDCT_MEMBER_' + uuid.uuid4().hex[:12]
+    ss = _retry(lambda: doc.SelectionSets.Add(name))
+    types = {'text': 'TEXT,MTEXT', 'attribute': 'INSERT', 'both': 'TEXT,MTEXT,INSERT'}
+    ftype = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_I2, [0])
+    fdata = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_VARIANT, [types[source]])
+    try:
+        _retry(lambda: doc.Activate(), tries=4)
+        _select_on_screen(doc, ss, ftype, fdata)
+        result = []
+        for i in range(_retry(lambda: ss.Count)):
+            ent = _dyn(_retry(lambda i=i: ss.Item(i)))
+            kind = _retry(lambda: ent.EntityName)
+            if kind in ('AcDbText', 'AcDbMText') and source in ('text', 'both'):
+                result.append(('text', str(_retry(lambda: ent.TextString) or '')))
+            elif kind == 'AcDbBlockReference' and source in ('attribute', 'both'):
+                result.append(('attribute', _read_attrs(ent, ss, i)))
+            else:
+                raise AcadError('نوع شیء انتخاب‌شده قابل خواندن نیست.')
+        if not result:
+            raise AcadError('هیچ متن یا اتریبیوتی انتخاب نشد.')
+        return result
+    finally:
+        _drop(doc, name)
+
+
 def _coupler_blocks(cfg):
     """block name -> 'end' / 'mid' / None, for every coupler block the user has
     introduced in the settings.  When only the generic block is set, the kind
@@ -683,6 +714,7 @@ def pick_shape(app, doc_name=None):
         raise AcadError("انتخاب شکل در اتوکد لغو شد.") from exc
 
     ents = []
+    preview = None
     try:
         n = _retry(lambda: ss.Count)
         for i in range(n):
@@ -690,15 +722,83 @@ def pick_shape(app, doc_name=None):
                 ents.append(_dyn(_retry(lambda i=i: ss.Item(i))))
             except Exception:
                 continue
+        if len(ents) == 1:
+            preview = _capture_selected_block_preview(app, doc, ss, ents[0])
     finally:
         _drop(doc, name)
 
     sh = _shape_from_entities(ents)
     sh["name"] = ""
     sh["source"] = "pick"
+    if preview:
+        sh['_preview_png'] = preview
     if not sh["ents"]:
         raise AcadError("شکلی انتخاب نشد. یک بار دیگر تلاش کنید.")
     return sh
+
+
+def _capture_selected_block_preview(app, doc, selection, entity):
+    """Reuse ATT Maker's WMF renderer for the actual selected block."""
+    import base64
+    import subprocess
+    import tempfile
+    try:
+        if _retry(lambda: entity.EntityName, tries=2) != 'AcDbBlockReference':
+            return None
+        lo, hi = _retry(lambda: entity.GetBoundingBox(), tries=2)
+        margin = max(hi[0]-lo[0], hi[1]-lo[1]) * .15
+        if margin <= 0:
+            return None
+        renderer = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..',
+                                  '3-att maker', 'source', 'bin', 'Release', 'AttributeMaker.exe'))
+        if not os.path.isfile(renderer):
+            return None
+        with tempfile.TemporaryDirectory(prefix='dm-coupler-preview-') as folder:
+            base = os.path.join(folder, 'block')
+            png = base + '.png'
+            zoomed = False
+            try:
+                point = lambda v: VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, v)
+                app.ZoomWindow(point([lo[0]-margin, lo[1]-margin, lo[2]]),
+                               point([hi[0]+margin, hi[1]+margin, hi[2]]))
+                zoomed = True
+                doc.Export(base, 'WMF', selection)
+            finally:
+                if zoomed:
+                    try:
+                        app.ZoomPrevious()
+                    except Exception:
+                        pass
+            proc = subprocess.run([renderer, '--render-block-preview', base + '.wmf', png],
+                                  timeout=25, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if proc.returncode != 0:
+                return None
+            with open(png, 'rb') as file:
+                return base64.b64encode(file.read()).decode('ascii')
+    except Exception:
+        return None
+
+
+def preview_existing_block(app, block_name, doc_name=None):
+    """Capture one existing reference; never insert a block into the drawing."""
+    import uuid
+    doc = _find_doc(app, doc_name)
+    suffix = uuid.uuid4().hex[:10]
+    all_name, one_name = 'FUDCT_BF_' + suffix, 'FUDCT_BO_' + suffix
+    found = None
+    try:
+        found = _selection(doc, all_name, [0, 2], ['INSERT', block_name])
+        if not found.Count:
+            return None
+        entity = _dyn(found.Item(0))
+        one = _retry(lambda: doc.SelectionSets.Add(one_name))
+        one.AddItems(VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [entity]))
+        return _capture_selected_block_preview(app, doc, one, entity)
+    except Exception:
+        return None
+    finally:
+        _drop(doc, one_name)
+        _drop(doc, all_name)
 
 
 # --------------------------------------------------------------------------- #

@@ -29,6 +29,12 @@ namespace AttributeMakerApp
         [STAThread]
         static void Main(string[] args)
         {
+            if (args != null && args.Length == 3 && args[0] == "--render-block-preview")
+            {
+                try { Core.BlockPreview.RenderPng(args[1], args[2], true); Environment.ExitCode = 0; }
+                catch { Environment.ExitCode = 1; }
+                return;
+            }
             Embedded.Start();          // بارگذاری اسمبلی‌ها و لودر جاسازی‌شده
 
             AttributeMakerApp.Ac.ComRetryFilter.Register();

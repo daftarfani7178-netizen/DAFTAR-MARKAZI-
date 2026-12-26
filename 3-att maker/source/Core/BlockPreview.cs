@@ -8,7 +8,7 @@ namespace AttributeMakerApp.Core
     internal static class BlockPreview
     {
         // Render the actual AutoCAD metafile at its native aspect ratio and trim white margins.
-        public static void RenderPng(string metafilePath, string pngPath)
+        public static void RenderPng(string metafilePath, string pngPath, bool darkBackground = false)
         {
             using (var source = Image.FromFile(metafilePath))
             {
@@ -19,7 +19,7 @@ namespace AttributeMakerApp.Core
                 {
                     using (var graphics = Graphics.FromImage(canvas))
                     {
-                        graphics.Clear(Color.White);
+                        graphics.Clear(darkBackground ? Color.FromArgb(17, 24, 39) : Color.White);
                         graphics.DrawImage(source, 0, 0, width, height);
                     }
                     int left = width, top = height, right = -1, bottom = -1;
@@ -27,7 +27,8 @@ namespace AttributeMakerApp.Core
                         for (int x = 0; x < width; x++)
                         {
                             Color pixel = canvas.GetPixel(x, y);
-                            if (pixel.R >= 248 && pixel.G >= 248 && pixel.B >= 248) continue;
+                            if (darkBackground ? (pixel.R == 17 && pixel.G == 24 && pixel.B == 39)
+                                               : (pixel.R >= 248 && pixel.G >= 248 && pixel.B >= 248)) continue;
                             left = Math.Min(left, x); right = Math.Max(right, x);
                             top = Math.Min(top, y); bottom = Math.Max(bottom, y);
                         }
