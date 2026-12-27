@@ -1401,16 +1401,6 @@ class MainWindow(QMainWindow):
         h.setContentsMargins(26, 18, 26, 6)
         h.setSpacing(12)
 
-        logo = QLabel('◈')
-        logo.setFixedSize(46, 46)
-        logo.setAlignment(Qt.AlignCenter)
-        logo.setStyleSheet('background: qlineargradient(x1:0,y1:0,x2:1,y2:1,'
-                           'stop:0 #22d3ee, stop:1 #075985); border-radius: 14px;'
-                           'font-size: 22px; color: white;')
-        if self.office_theme:
-            logo.setStyleSheet('background: #4b5bd6; border-radius: 8px; font-size: 22px; color: white;')
-        h.addWidget(logo)
-
         txt = QVBoxLayout()
         txt.setSpacing(0)
         t = QLabel('FUD Cupler Thread')

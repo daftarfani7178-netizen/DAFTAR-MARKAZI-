@@ -194,7 +194,7 @@ namespace AttributeMakerApp.Ac
         static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
         /// <summary>ESC به پنجرهٔ اتوکد تا انتخابِ در حال انتظار لغو شود.</summary>
-        void PressEsc()
+        void PressEsc(bool requirePickWorker = true)
         {
             try
             {
@@ -207,7 +207,7 @@ namespace AttributeMakerApp.Ac
 
                 for (int i = 0; i < 2; i++)
                 {
-                    if (!DrawingHasFocus() || !_pickWorker.IsAlive) break;
+                    if (!DrawingHasFocus() || (requirePickWorker && (_pickWorker == null || !_pickWorker.IsAlive))) break;
                     keybd_event(0x1B, 0, 0, UIntPtr.Zero);
                     Thread.Sleep(50);
                     keybd_event(0x1B, 0, 2, UIntPtr.Zero);   // KEYEVENTF_KEYUP
@@ -389,10 +389,28 @@ namespace AttributeMakerApp.Ac
                     (write-line ""END"" f) (close f) (princ))) ";
                 command = System.Text.RegularExpressions.Regex.Replace(command, @"\s+", " ").Replace("$types", types).Replace("$path", file.Replace('\\', '/'));
                 Doc.SendCommand(command);
-                bool complete = false;
-                foreach (string line in File.ReadLines(file))
+                // SendCommand can return while AutoCAD is still writing the file.
+                // Wait for its complete, closed output without blocking the cancel button.
+                string[] lines = null;
+                var wait = System.Diagnostics.Stopwatch.StartNew();
+                while (wait.ElapsedMilliseconds < 60000)
                 {
-                    if (line == "END") { complete = true; break; }
+                    if (StopLabelCreation()) { PressEsc(false); throw new OperationCanceledException(); }
+                    try
+                    {
+                        if (File.Exists(file))
+                        {
+                            var candidate = File.ReadAllLines(file);
+                            if (candidate.Length > 0 && candidate[candidate.Length - 1] == "END") { lines = candidate; break; }
+                        }
+                    }
+                    catch (IOException) { /* AutoCAD still owns the file. */ }
+                    Thread.Sleep(50);
+                }
+                if (lines == null) { PressEsc(false); throw new TimeoutException("خواندن محدوده اشیای نقشه کامل نشد؛ دوباره تلاش کنید."); }
+                foreach (string line in lines)
+                {
+                    if (line == "END") break;
                     string[] fields = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                     if (fields.Length == 7 && fields[0] == "P")
                     {
@@ -403,47 +421,12 @@ namespace AttributeMakerApp.Ac
                     var box = Array.ConvertAll(fields, value => double.Parse(value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
                     if (box[2] >= box[0] && box[3] >= box[1]) boxes.Add(box);
                 }
-                if (!complete) throw new IOException("Incomplete block bounds");
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                Log.Write("bounds fallback: " + ex.Message);
-                boxes.Clear();
-                foreach (dynamic ent in ModelEntities(types))
-                {
-                    string type = ent.ObjectName;
-                    try
-                    {
-                        dynamic layer = Doc.Layers.Item((string)ent.Layer);
-                        if (!(bool)layer.LayerOn || (bool)layer.Freeze || !(bool)ent.Visible) continue;
-                    }
-                    catch { }
-                    if (type == "AcDbLine")
-                    {
-                        double[] a=AsDoubles((object)ent.StartPoint), b=AsDoubles((object)ent.EndPoint);
-                        boxes.Add(new[] { Math.Min(a[0],b[0]), Math.Min(a[1],b[1]), Math.Max(a[0],b[0]), Math.Max(a[1],b[1]), a[0], a[1], b[0], b[1] });
-                        continue;
-                    }
-                    if (type == "AcDbPolyline")
-                    {
-                        var line = ReadPolyline((string)ent.Handle);
-                        if (line != null && AsDoubles((object)ent.Normal)[2] > 0.999999999)
-                        {
-                            int count = line.Closed ? line.Points.Count : line.Points.Count - 1;
-                            for (int i = 0; i < count; i++)
-                            {
-                                var a = line.Points[i]; var b = line.Points[(i + 1) % line.Points.Count];
-                                double startWidth, endWidth;
-                                ent.GetWidth(i, out startWidth, out endWidth);
-                                AddPolylineObstacle(boxes,a.X,a.Y,b.X,b.Y,line.Bulges[i],Math.Max(startWidth,endWidth));
-                            }
-                            continue;
-                        }
-                    }
-                    double[] mn, mx;
-                    if (GetBox(ent, out mn, out mx) && mx[0] >= mn[0] && mx[1] >= mn[1])
-                        boxes.Add(new[] { mn[0], mn[1], mx[0], mx[1] });
-                }
+                Log.Write("bounds failed: " + ex.Message);
+                throw new InvalidOperationException("خواندن اشیای اطراف برچسب انجام نشد: " + ex.Message, ex);
             }
             finally { try { File.Delete(file); } catch { } }
             Log.Write(types + " boxes: " + boxes.Count + " in " + watch.ElapsedMilliseconds + " ms");

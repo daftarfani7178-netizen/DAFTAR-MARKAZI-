@@ -25,6 +25,7 @@ namespace AttributeMakerApp.UI
         System.Windows.Forms.Timer _officeThemeTimer;
 
         bool _drawingAction;
+        bool _closeWhenIdle;
         bool _addingModel;
         bool _busy;
 
@@ -78,7 +79,13 @@ namespace AttributeMakerApp.UI
             Load += async (s, e) => await InitAsync();
             FormClosing += (s, e) =>
             {
-                if (_busy || _addingModel || _engine.Picking) { e.Cancel = true; return; }
+                if (_busy || _addingModel || _engine.Picking)
+                {
+                    _closeWhenIdle = true;
+                    _engine.CancelCurrent();
+                    e.Cancel = true;
+                    return;
+                }
                 if (_officeThemeTimer != null) _officeThemeTimer.Stop();
                 try { _engine.Settings.Save(); } catch { }
                 try { _engine.Dispose(); } catch { }
@@ -829,6 +836,14 @@ namespace AttributeMakerApp.UI
             catch (Exception ex)
             {
                 Reply(id, false, null, _engine.SelectionCancelled ? "لغو شد" : ex.Message);
+            }
+            finally
+            {
+                if (_closeWhenIdle && !_busy && !_addingModel && !_engine.Picking && !IsDisposed)
+                {
+                    _closeWhenIdle = false;
+                    BeginInvoke(new Action(Close));
+                }
             }
         }
 
