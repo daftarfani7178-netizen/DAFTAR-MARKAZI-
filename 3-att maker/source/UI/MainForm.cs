@@ -435,10 +435,10 @@ namespace AttributeMakerApp.UI
         /// </summary>
         bool CreateLabelSmart(LabelData d, string role)
         {
-            d.AlignInRow = _settings.Label.AlignInRow;
+            d.AlignInRow = _settings.Label.AlignInRow || role == "cross";
             string id = _settings.ModelFor(_settings.ActiveSection, role);
             if (string.IsNullOrWhiteSpace(id) || string.Equals(id, "buble", StringComparison.OrdinalIgnoreCase))
-                return _acad.CreateLabel(d);
+                return _acad.CreateLabel(d, "buble", null);
             var model = AttributeLibrary.Find(id);
             if (model == null) { _acad.LastError = "مدل انتخاب‌شده در فهرست نیست."; return false; }
 
@@ -608,6 +608,7 @@ namespace AttributeMakerApp.UI
                 }
 
                 if (CreateLabelSmart(d, "geom")) made++;
+                if (_acad.UnsafePartialLabel) break;
             }
 
             Log.Write("geom labels: " + made + " از " + _geomHandles.Count);
@@ -615,7 +616,7 @@ namespace AttributeMakerApp.UI
             CreatedCount = made;
             int failed = _geomHandles.Count - made;
             _geomHandles.Clear();
-            return made + " اتریبیوت ثبت شد." + (failed > 0 ? " خطای درج: " + failed : "");
+            return made + " اتریبیوت ثبت شد." + (failed > 0 ? " موارد ثبت‌نشده: " + failed + ". " + _acad.LastError : "");
         }
 
         /// <summary>یک متن را در اتوکد انتخاب می‌کند و مقدارش را برمی‌گرداند (برای پر کردن فیلدها).</summary>
@@ -656,10 +657,12 @@ namespace AttributeMakerApp.UI
             }
         }
 
-        public string RunWebAction(string action, string arg = null)
+        bool _continuingShapeBatch;
+        public string RunWebAction(string action, string arg = null, bool continueRow = false)
         {
             CreatedCount = 0;
             LastMessage = null;
+            bool actionFailed = false;
             try
             {
                 // هر دستوری که به اتوکد نیاز دارد، خودش وصل می‌شود
@@ -667,7 +670,8 @@ namespace AttributeMakerApp.UI
                 if (!_acad.CanStartCadOperation()) return _acad.LastError;
 
                 _creatingLabels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
-                if (_creatingLabels) _acad.BeginLabelSequence();
+                _continuingShapeBatch = continueRow;
+                if (_creatingLabels && !continueRow) _acad.BeginLabelSequence();
                 if (_creatingLabels) _acad.FocusAcad();
                 switch ((action ?? "").ToLowerInvariant())
                 {
@@ -696,13 +700,15 @@ namespace AttributeMakerApp.UI
             }
             catch (Exception ex)
             {
+                actionFailed = true;
                 LastMessage = "خطا: " + ex.Message;
                 Log.Write("web action " + action + ": " + ex);
             }
             _creatingLabels = false;
+            _continuingShapeBatch = false;
             if (_acad.CancelRequested)
             {
-                LastMessage = CreatedCount > 0 ? "عملیات متوقف شد. تعداد ثبت‌شده: " + CreatedCount : "لغو شد";
+                if (!actionFailed) LastMessage = CreatedCount > 0 ? "عملیات متوقف شد. تعداد ثبت‌شده: " + CreatedCount : "لغو شد";
                 _acad.CancelRequested = false;
             }
 
@@ -802,6 +808,58 @@ namespace AttributeMakerApp.UI
 
         string _forcedShape;
 
+        static bool IsColumnCountNote(TextItem item)
+        {
+            return item != null && System.Text.RegularExpressions.Regex.IsMatch(
+                TextParser.NormalizeDigits(item.Raw ?? ""), @"^\s*[nN]\s*[=:]\s*\d+\s*$");
+        }
+
+        static int ValidateColumnCountNotes(List<TextItem> notes)
+        {
+            int n;
+            if (notes == null || notes.Count != 1 || !IsColumnCountNote(notes[0]) ||
+                !TextParser.TryParseNEquals(notes[0].Raw, out n) || n <= 0)
+                throw new InvalidOperationException("تعداد تیپ ستون پیدا نشد یا مبهم است؛ یک متن n= معتبر انتخاب کنید.");
+            return n;
+        }
+
+        bool ConfirmColumnCountSelection()
+        {
+            bool light = string.Equals(OfficeTheme ?? _settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
+            using (var form = new Form { Text = "تعداد تیپ ستون", ClientSize = new Size(460, 150),
+                StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
+                TopMost = true, MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true,
+                BackColor = light ? Color.FromArgb(250,250,251) : Color.FromArgb(29,32,37),
+                ForeColor = light ? Color.FromArgb(32,38,45) : Color.FromArgb(235,238,244), Font = Theme.F(9f) })
+            {
+                var text = new Label { Dock = DockStyle.Top, Height = 83, TextAlign = ContentAlignment.MiddleCenter,
+                    Padding = new Padding(12), Text = "تعداد این تیپ ستون پیدا نشد. متن n= مربوط به همین تیپ را در نقشه انتخاب کنید." };
+                var select = new Button { Text = "انتخاب در نقشه", Left = 235, Top = 95, Width = 150, Height = 38, DialogResult = DialogResult.OK };
+                var cancel = new Button { Text = "انصراف", Left = 75, Top = 95, Width = 140, Height = 38, DialogResult = DialogResult.Cancel };
+                foreach (var b in new[] { select, cancel }) { b.FlatStyle = FlatStyle.Flat; b.ForeColor = form.ForeColor; b.Cursor = Cursors.Hand; }
+                form.Controls.Add(text); form.Controls.Add(select); form.Controls.Add(cancel);
+                form.AcceptButton = select; form.CancelButton = cancel;
+                return form.ShowDialog() == DialogResult.OK;
+            }
+        }
+
+        int? ReadColumnTypeCount(List<TextItem> items)
+        {
+            if (!string.Equals(_settings.ActiveSection, "column", StringComparison.OrdinalIgnoreCase)) return null;
+            var notes = items.FindAll(IsColumnCountNote);
+            if (notes.Count == 0)
+            {
+                if (!ConfirmColumnCountSelection())
+                    throw new OperationCanceledException();
+                _acad.FocusAcad();
+                notes = _acad.PickTexts().FindAll(IsColumnCountNote);
+                if (_acad.CancelRequested) throw new OperationCanceledException();
+            }
+            int n = ValidateColumnCountNotes(notes);
+            items.RemoveAll(IsColumnCountNote);
+            return n;
+        }
+
         /// <summary>همان ساخت میلگرد طولی، ولی کد شکلِ یک سر خم نوشته می‌شود.</summary>
         void MakeLabelsOneEnd(string code)
         {
@@ -831,13 +889,15 @@ namespace AttributeMakerApp.UI
 
             Log.Write("labels: picked " + items.Count + " texts");
 
+            int? columnTypeCount = ReadColumnTypeCount(items);
+
             string lengthInputUnit = ChooseInputUnit("واحد طول میلگرد", "طول‌های بدون واحد در متن انتخاب‌شده با چه واحدی نوشته شده‌اند؟");
             if (lengthInputUnit == null) throw new OperationCanceledException();
 
             AutoLabeler.Stats st;
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Longitudinal,
                                           _settings.Label.AutoSize, 0, null,
-                                          null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension, null, null, null, lengthInputUnit);
+                                          null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension, null, null, null, lengthInputUnit, columnTypeCount);
             if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
@@ -848,13 +908,15 @@ namespace AttributeMakerApp.UI
                 if (_acad.StopLabelCreation()) break;
                 if (CreateLabelSmart(p.Data)) made++;
                 else failed++;
+                if (_acad.UnsafePartialLabel) break;
             }
 
             CreatedCount = made;
             Log.Write("labels: made=" + made + " failed=" + failed + " callouts=" + st.Callouts +
                       " noL=" + st.NoLength + " noSec=" + st.NoSection + " excludedStirrup=" + st.ExcludedStirrup);
             string msg = string.Format("{0} برچسب ساخته شد؛ {1} بدون طول، {2} خاموت خارج از حالت طولی، {3} خطای درج.",
-                                       made, st.NoLength, st.ExcludedStirrup, failed) + (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : "");
+                                       made, st.NoLength, st.ExcludedStirrup, failed) + (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : "") +
+                                       (failed > 0 && !string.IsNullOrWhiteSpace(_acad.LastError) ? " علت آخرین خطا: " + _acad.LastError : "");
             Info(made > 0 ? msg : failed > 0 ? "درج برچسب انجام نشد. " + _acad.LastError :
                 "متن انتخاب‌شده مشخصات کافی برای ساخت برچسب ندارد.");
         }
@@ -1150,6 +1212,33 @@ namespace AttributeMakerApp.UI
             }
         }
 
+        void ChooseCrossRow()
+        {
+            bool light = string.Equals(OfficeTheme ?? _settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
+            using (var form = new Form { Text = "جانمایی برچسب‌های عرضی", ClientSize = new Size(500, 170),
+                StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
+                TopMost = true, MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true,
+                BackColor = light ? Color.FromArgb(250,250,251) : Color.FromArgb(29,32,37),
+                ForeColor = light ? Color.FromArgb(32,38,45) : Color.FromArgb(235,238,244), Font = Theme.F(9f) })
+            {
+                var text = new Label { Dock = DockStyle.Top, Height = 95, TextAlign = ContentAlignment.MiddleCenter,
+                    Padding = new Padding(12), Text = "برچسب‌ها در یک ردیف ساخته می‌شوند. برای ادامهٔ ردیف قبلی، یکی از برچسب‌های همان ردیف را در نقشه انتخاب کنید." };
+                var previous = new Button { Text = "ادامهٔ ردیف موجود", Left = 315, Top = 110, Width = 160, Height = 38, DialogResult = DialogResult.Yes };
+                var fresh = new Button { Text = "ردیف جدید", Left = 165, Top = 110, Width = 135, Height = 38, DialogResult = DialogResult.No };
+                var cancel = new Button { Text = "انصراف", Left = 25, Top = 110, Width = 125, Height = 38, DialogResult = DialogResult.Cancel };
+                foreach (var b in new[] { previous, fresh, cancel }) { b.FlatStyle = FlatStyle.Flat; b.ForeColor = form.ForeColor; b.Cursor = Cursors.Hand; }
+                form.Controls.Add(text); form.Controls.Add(previous); form.Controls.Add(fresh); form.Controls.Add(cancel); form.CancelButton = cancel;
+                var result = form.ShowDialog();
+                if (result == DialogResult.Cancel || result == DialogResult.None) throw new OperationCanceledException();
+                if (result != DialogResult.Yes) return;
+            }
+            _acad.FocusAcad();
+            var handles = _acad.PickBlockHandles();
+            if (_acad.CancelRequested) throw new OperationCanceledException();
+            if (handles.Count != 1 || !_acad.SetRowAnchor(handles[0]))
+                throw new InvalidOperationException("یک برچسب معتبر از همان ردیف را انتخاب کنید؛ برچسب جدید ساخته نشد.");
+        }
+
         void Stirrups(string code)
         {
             if (!RequireAcad()) return;
@@ -1167,9 +1256,12 @@ namespace AttributeMakerApp.UI
             if (items.Count == 0) { Info(string.IsNullOrWhiteSpace(_acad.LastError) ? "متنی خوانده نشد." : _acad.LastError); return; }
             Log.Write("stirrups: code=" + code + " picked=" + items.Count);
 
+            if (!_continuingShapeBatch) ChooseCrossRow();
+            int? columnTypeCount = ReadColumnTypeCount(items);
+
             string sectionInputUnit = ChooseInputUnit("واحد ابعاد مقطع", "ابعاد بدون واحد ستون یا تیر در نقشه با چه واحدی نوشته شده‌اند؟");
             if (sectionInputUnit == null) throw new OperationCanceledException();
-            string spacingInputUnit = ChooseInputUnit("واحد فاصله میلگرد", "فاصله‌های بدون واحد پس از @ در متن انتخاب‌شده با چه واحدی نوشته شده‌اند؟");
+            string spacingInputUnit = ChooseInputUnit("واحد فاصله میلگردها", "فاصلهٔ میلگردها از یکدیگر (عدد بعد از @) در متن انتخاب‌شده بر حسب میلی‌متر است یا سانتی‌متر؟ مقدار در واحد تنظیم‌شدهٔ " + _settings.LongBar.Unit + " درج می‌شود.");
             if (spacingInputUnit == null) throw new OperationCanceledException();
 
             AutoLabeler.Stats st;
@@ -1179,7 +1271,7 @@ namespace AttributeMakerApp.UI
                                               var drawingTexts = _acad.NearbySectionTexts(callout.Source, sectionInputUnit);
                                               double a, b;
                                               return AutoLabeler.FindSection(drawingTexts, callout.Source, out a, out b, sectionInputUnit) ? Tuple.Create(a, b) : null;
-                                          }, sectionInputUnit, spacingInputUnit);
+                                          }, sectionInputUnit, spacingInputUnit, null, columnTypeCount);
             if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
@@ -1189,6 +1281,7 @@ namespace AttributeMakerApp.UI
                 if (_acad.StopLabelCreation()) break;
                 if (CreateLabelSmart(p.Data, "cross")) made++;
                 else failed++;
+                if (_acad.UnsafePartialLabel) break;
             }
 
             CreatedCount = made;
@@ -1204,7 +1297,9 @@ namespace AttributeMakerApp.UI
             }
             Log.Write("stirrups: made=" + made + " failed=" + failed + " noSec=" + st.NoSection);
             Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع معتبر، {2} بدون طول لازم، {3} خارج از حالت عرضی، {4} خطای درج.",
-                               made, st.NoSection, st.NoLength, st.ExcludedLongitudinal, failed) + (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : ""));
+                               made, st.NoSection, st.NoLength, st.ExcludedLongitudinal, failed) +
+                               (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : "") +
+                               (failed > 0 && !string.IsNullOrWhiteSpace(_acad.LastError) ? " علت آخرین خطا: " + _acad.LastError : ""));
         }
 
         void PlToRebar()

@@ -664,7 +664,7 @@
     const c = state.settings.Label;
     return settingsPanel("۳","برچسب و موقعیت قرارگیری اتریبیوت","اندازه از ارتفاع متن انتخابی",`
       <div class="field-grid">
-        ${selectField("اندازه اتریبیوت","Label.TextMultiplier",String(c.TextMultiplier || 1),[["0.25","یک‌چهارم اندازه متن"],["0.5","نصف اندازه متن"],...(Number(c.TextMultiplier || 1) === 1 ? [["1","اندازه متن (قبلی)"]] : []),["2","دو برابر اندازه متن"],["4","چهار برابر اندازه متن"]])}
+        ${selectField("اندازه اتریبیوت","Label.TextMultiplier",String(c.TextMultiplier || 1),[["0.25","یک‌چهارم اندازه متن"],["0.5","نصف اندازه متن"],["1","اندازه متن"],["2","دو برابر اندازه متن"],["4","چهار برابر اندازه متن"]])}
         ${field("موقعیت قرارگیری اتریبیوت", `<div class="placement-controls"><button type="button" class="btn ${c.Placement==="auto"?"accent":""}" data-place="auto" aria-pressed="${c.Placement==="auto"}">قرارگیری خودکار</button>
           <button type="button" class="btn ${c.Placement!=="auto"?"accent":""}" data-place="${c.Placement==="auto"?"right":esc(c.Placement)}" aria-pressed="${c.Placement!=="auto"}">قرارگیری دستی</button>
           ${c.Placement!=="auto"?`<div class="placement-grid" dir="ltr">${[["top-left","↖ بالا چپ"],["top","↑ بالا"],["top-right","↗ بالا راست"],["left","← چپ"],["","متن"],["right","→ راست"],["bottom-left","↙ پایین چپ"],["bottom","↓ پایین"],["bottom-right","↘ پایین راست"]].map(([id,title])=>id?`<button type="button" class="btn small ${c.Placement===id?"accent":""}" data-place="${id}" aria-pressed="${c.Placement===id}">${title}</button>`:`<span>${title}</span>`).join("")}</div>`:""}</div>`)}
@@ -1625,9 +1625,11 @@
     const options = [
       { id: "labels", title: "میلگرد طولی", sub: "خواندن متن‌های نقشه و ساخت برچسب", code: sh.Straight || "TI", icon: "bar" },
       { id: "labelsone", title: "میلگرد یک سر خم", sub: "همان مسیر با کد شکل یک سر خم", code: sh.OneEnd || "TL", icon: "hook" },
+      { id: "labelstwo", title: "میلگرد دو سر خم", sub: "ساخت برچسب با کد شکل دو سر خم", code: sh.TwoEnd || "TU", icon: "hook" },
     ].concat(shapesFor("long").map((p) => ({
       id: "shape:" + p.Code, bankId:p.Id, title: p.Title, sub: p.Reference ? "بر اساس نمونه نقشه؛ ابعاد L را وارد کن" : "خم دلخواه میلگرد اصلی", code: p.Code || "", icon: "hook", shape: true
     })));
+    let selected = options[0].id;
 
     const back = document.createElement("div");
     back.className = "modal-backdrop";
@@ -1638,13 +1640,14 @@
       </div>
       <div class="modal-body">
         <div class="choice-list">
-          ${options.map((o) => `<div class="shape-choice-wrap"><button class="choice shape-choice" type="button" data-choice="${esc(o.id)}" aria-label="${esc(o.title+'، کد '+o.code)}">
+          ${options.map((o) => `<div class="shape-choice-wrap"><button class="choice shape-choice ${o.id === selected ? "active" : ""}" type="button" data-choice="${esc(o.id)}" aria-pressed="${o.id === selected}" aria-label="${esc(o.title+'، کد '+o.code)}">
             <span class="shape-choice-graphic">${shapeDiagram(o.code,'long')}</span><span class="code-badge">${esc(o.code || "—")}</span>
           </button>${o.bankId?`<button type="button" class="icon-btn danger" data-remove-choice="${esc(o.bankId)}" aria-label="حذف ${esc(o.code)} از این بخش">${icon('trash')}</button>`:''}</div>`).join("")}
           <button class="btn ghost" type="button" data-bank>افزودن از بانک اشکال خم</button>
         </div>
       </div>
       <div class="modal-foot">
+        <button class="btn accent" type="button" data-ok>ساخت برچسب</button>
         <button class="btn ghost" type="button" data-no>بستن</button>
       </div>
     </div>`;
@@ -1657,16 +1660,24 @@
 
     back.querySelectorAll("[data-choice]").forEach((b) => {
       b.addEventListener("click", () => {
-        const opt = options.find((o) => o.id === b.dataset.choice);
-        if (!opt) return;
-        close();
-        if (opt.shape) runAction("labels", opt.title, opt.code);
-        else if (opt.id === "labels") runAction("labels", "میلگرد طولی");
-        else if (opt.id === "labelsone") runAction("labelsone", "میلگرد یک سر خم", opt.code);
-        else if (opt.id === "oneend") runAction("oneend", "یک سر خم");
-        else if (opt.id === "twoend") runAction("twoend", "دو سر خم");
+        selected = b.dataset.choice;
+        back.querySelectorAll("[data-choice]").forEach(x => {
+          x.classList.toggle("active", x === b);
+          x.setAttribute("aria-pressed", String(x === b));
+        });
       });
     });
+    back.querySelector('[data-ok]').onclick = () => {
+      const opt = options.find(o => o.id === selected);
+      if (!opt) return;
+      close();
+      if (opt.shape) runAction("labels", opt.title, opt.code);
+      else if (opt.id === "labels") runAction("labels", "میلگرد طولی");
+      else if (opt.id === "labelsone") runAction("labelsone", "میلگرد یک سر خم", opt.code);
+      else if (opt.id === "labelstwo") runAction("labels", "میلگرد دو سر خم", opt.code);
+      else if (opt.id === "oneend") runAction("oneend", "یک سر خم");
+      else if (opt.id === "twoend") runAction("twoend", "دو سر خم");
+    };
 
     document.body.appendChild(back);
   }
@@ -1689,7 +1700,7 @@
     ].concat(shapesFor("cross").map((p) => ({
       id: p.Id, title: p.Title, sub: p.Reference ? "بر اساس نمونه نقشه؛ ابعاد L را وارد کن" : "شکل دلخواه شما", code: p.Code || "", icon: "crosstie", removable: true
     })));
-    let selected = options[0].id;
+    const selected = new Set([options[0].id]);
 
     const back = document.createElement("div");
     back.className = "modal-backdrop";
@@ -1700,12 +1711,12 @@
       </div>
       <div class="modal-body">
         <div class="choice-list">
-          ${options.map((o) => `<div class="shape-choice-wrap"><button class="choice shape-choice ${o.id === selected ? "active" : ""}" type="button" data-choice="${esc(o.id)}" aria-label="${esc(o.title+'، کد '+o.code)}">
+          ${options.map((o) => `<div class="shape-choice-wrap"><button class="choice shape-choice ${selected.has(o.id) ? "active" : ""}" type="button" data-choice="${esc(o.id)}" aria-pressed="${selected.has(o.id)}" aria-label="${esc(o.title+'، کد '+o.code)}">
             <span class="shape-choice-graphic">${shapeDiagram(o.code,'cross')}</span><span class="code-badge">${esc(o.code || "—")}</span>
           </button>${o.removable?`<button type="button" class="icon-btn danger" data-remove-choice="${esc(o.id)}" aria-label="حذف ${esc(o.code)} از این بخش">${icon('trash')}</button>`:''}</div>`).join("")}
           <button class="btn ghost" type="button" data-bank>افزودن از بانک اشکال خم</button>
         </div>
-        <p class="modal-hint">این کد در اتریبیوت «شکل» نوشته می‌شود؛ بعداً از تنظیمات ← خم قابل تغییر است.</p>
+        <p class="modal-hint">می‌توانید چند شکل انتخاب کنید؛ متن مربوط به هر شکل جداگانه در نقشه انتخاب می‌شود.</p>
       </div>
       <div class="modal-foot">
         <button class="btn accent" type="button" data-ok>ساخت برچسب عرضی</button>
@@ -1739,15 +1750,18 @@
           openShapeManager(() => openStirrupModal());
           return;
         }
-        selected = b.dataset.choice;
-        back.querySelectorAll("[data-choice]").forEach((x) => x.classList.toggle("active", x === b));
+        if (selected.has(b.dataset.choice)) selected.delete(b.dataset.choice);
+        else selected.add(b.dataset.choice);
+        b.classList.toggle("active", selected.has(b.dataset.choice));
+        b.setAttribute("aria-pressed", String(selected.has(b.dataset.choice)));
+        q("[data-ok]").disabled = selected.size === 0;
       });
     });
 
     q("[data-ok]").addEventListener("click", () => {
-      const opt = options.find((o) => o.id === selected);
+      const chosen = options.filter(o => selected.has(o.id));
       close();
-      runAction("stirrups", "برچسب عرضی", opt ? opt.code : "");
+      runShapeBatch(chosen);
     });
 
     document.body.appendChild(back);
@@ -1871,12 +1885,12 @@
     }
   }
 
-  async function runAction(action, label, arg) {
-    if (state.busy) return;
+  async function runAction(action, label, arg, continueRow = false) {
+    if (state.busy) return {ok:false, message:"عملیات دیگری در حال اجراست."};
     if (["labels", "create", "labelsone", "stirrups"].includes(action)) { state.busy = true; updateSummary(); }
     else setBusy(true, label || "در حال اجرا…", "در اتوکد انتخاب کن؛ برای انصراف دکمهٔ «لغو» را بزن", true);
     try {
-      const r = await call("action", arg === undefined ? action : { action, arg });
+      const r = await call("action", arg === undefined && !continueRow ? action : { action, arg, continueRow });
       if (["labels", "create", "labelsone", "stirrups"].includes(action) && !(r?.created > 0))
         throw new Error(r?.message || "برچسبی ثبت نشد.");
       const msg = (r && r.message) || "انجام شد";
@@ -1884,13 +1898,32 @@
       toast(msg);
       await refreshState();
       if (state.view === "dashboard") render();
+      return {ok:true, message:msg};
     } catch (e) {
       addLog(label || action, e.message, true);
       toast(e.message || "خطا", true);
       if (state.view === "dashboard") render();
+      return {ok:false, message:e.message || "خطا"};
     } finally {
       setBusy(false);
     }
+  }
+
+  async function runShapeBatch(options) {
+    const results = [];
+    for (let i = 0; i < options.length; i++) {
+      const opt = options[i];
+      toast(`برای ${opt.title} متن مربوط را در نقشه انتخاب کنید.`);
+      const result = await runAction("stirrups", opt.title, opt.code, i > 0);
+      results.push({opt, ...result});
+      if ((!result.ok && /لغو|انصراف/.test(result.message)) || /حذف برچسب ناقص تأیید نشد/.test(result.message)) break;
+    }
+    if (options.length < 2) return;
+    const back = document.createElement("div");
+    back.className = "modal-backdrop";
+    back.innerHTML = `<div class="modal narrow"><div class="modal-head"><h3>نتیجه ساخت برچسب‌ها</h3></div><div class="modal-body">${results.map(r => `<p>${esc(r.opt.title)} (${esc(r.opt.code)}): ${esc(r.message)}</p>`).join("")}${results.length < options.length ? "<p>شکل‌های باقی‌مانده اجرا نشدند.</p>" : ""}</div><div class="modal-foot"><button class="btn" data-close>بستن</button></div></div>`;
+    back.querySelector('[data-close]').onclick = () => back.remove();
+    document.body.append(back);
   }
 
 

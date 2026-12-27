@@ -596,6 +596,7 @@ namespace AttributeMakerApp.UI
 
                             string action = "";
                             string arg = null;
+                            bool continueRow = false;
 
                             var dict = payload as Dictionary<string, object>;
                             if (dict != null)
@@ -603,6 +604,8 @@ namespace AttributeMakerApp.UI
                                 action = Convert.ToString(dict.ContainsKey("action") ? dict["action"] : "");
                                 if (dict.ContainsKey("arg") && dict["arg"] != null)
                                     arg = Convert.ToString(dict["arg"]);
+                                if (dict.ContainsKey("continueRow") && dict["continueRow"] != null)
+                                    continueRow = Convert.ToBoolean(dict["continueRow"]);
                             }
                             else action = Convert.ToString(payload);
 
@@ -612,7 +615,7 @@ namespace AttributeMakerApp.UI
                             try
                             {
                                 if (labels) ShowProgress("در حال آماده‌سازی…", true);
-                                message = _engine.RunWebAction(action, arg);
+                                message = _engine.RunWebAction(action, arg, continueRow);
                             }
                             finally
                             {

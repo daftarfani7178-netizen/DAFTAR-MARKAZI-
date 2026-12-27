@@ -54,7 +54,7 @@ namespace AttributeMakerApp.Core
         /// <summary>کادر همهٔ متن‌های نقشه؛ همهٔ برچسب‌ها باید از آن‌ها دوری کنند.</summary>
         public static List<LabelPlan> Build(List<TextItem> items, AmSettings s, LabelMode mode,
                                             bool autoSize, int maxLabels, string stirrupCode,
-                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null, string sectionInputUnit = null, string spacingInputUnit = null, string lengthInputUnit = null)
+                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null, string sectionInputUnit = null, string spacingInputUnit = null, string lengthInputUnit = null, int? columnTypeCount = null)
         {
             stats = new Stats { Texts = items == null ? 0 : items.Count };
             var plans = new List<LabelPlan>();
@@ -317,6 +317,17 @@ namespace AttributeMakerApp.Core
             }
 
             stats.Made = plans.Count;
+            if (columnTypeCount.HasValue)
+            {
+                if (columnTypeCount.Value <= 0) throw new InvalidOperationException("تعداد تیپ ستون معتبر نیست.");
+                foreach (var plan in plans)
+                {
+                    plan.Data.ColumnCounts = true;
+                    plan.Data.Extra = plan.Data.Extra ?? new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                    plan.Data.Extra["N2"] = plan.Data.Count;
+                    plan.Data.Count = columnTypeCount.Value.ToString(CultureInfo.InvariantCulture);
+                }
+            }
             stats.Skipped = stats.Callouts - plans.Count;
             return plans;
         }

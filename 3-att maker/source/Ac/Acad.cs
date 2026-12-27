@@ -16,6 +16,7 @@ namespace AttributeMakerApp.Ac
         public string Shape = "";
         public string Count = "1";
         public string Partial = "1";
+        public bool ColumnCounts;
         public Vec3 InsertPoint;
         public double TextHeight = 2.5;
         public string Layer = "";
@@ -105,6 +106,12 @@ namespace AttributeMakerApp.Ac
         public bool CanStartCadOperation()
         {
             LastError = "";
+            UnsafePartialLabel = false;
+            if (_commandWorker != null && _commandWorker.IsAlive)
+            {
+                LastError = "فرمان قبلی اتوکد هنوز در حال توقف است؛ کمی بعد دوباره تلاش کنید.";
+                return false;
+            }
             try
             {
                 if (Convert.ToInt32(Doc.GetVariable("CMDACTIVE")) == 0) return true;
@@ -154,6 +161,8 @@ namespace AttributeMakerApp.Ac
 
         int _hwnd;
         Thread _pickWorker;
+        Thread _commandWorker;
+        public bool UnsafePartialLabel { get; private set; }
         bool _pickInProgress;
         public bool StopLabelCreation()
         {
@@ -309,6 +318,66 @@ namespace AttributeMakerApp.Ac
             return true;
         }
 
+        // SendCommand may block until a long AutoCAD script finishes. Keep it off
+        // the UI thread so the user can cancel or close the host while it runs.
+        void SendCommandCancellable(string command)
+        {
+            if (_commandWorker != null && _commandWorker.IsAlive)
+                throw new InvalidOperationException("فرمان قبلی اتوکد هنوز در حال توقف است.");
+            CacheHwnd();
+            long expectedApp = Convert.ToInt64((object)_app.HWND);
+            dynamic target = _app.ActiveDocument;
+            long expectedDoc = Convert.ToInt64((object)target.HWND);
+            string expectedName = (string)target.FullName;
+            Exception error = null;
+            var worker = new Thread(() =>
+            {
+                try
+                {
+                    Retry<object>(() =>
+                    {
+                        if (CancelRequested) throw new OperationCanceledException();
+                        dynamic app = Marshal.GetActiveObject("AutoCAD.Application");
+                        dynamic doc = app.ActiveDocument;
+                        if (CancelRequested) throw new OperationCanceledException();
+                        if (Convert.ToInt64((object)app.HWND) != expectedApp ||
+                            Convert.ToInt64((object)doc.HWND) != expectedDoc ||
+                            !String.Equals((string)doc.FullName, expectedName, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidOperationException("نقشه یا نمونه اتوکد تغییر کرده است.");
+                        doc.SendCommand(command);
+                        return null;
+                    }, 40);
+                }
+                catch (Exception ex) { error = ex; }
+            });
+            worker.SetApartmentState(ApartmentState.STA);
+            worker.IsBackground = true;
+            _commandWorker = worker;
+            worker.Start();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (worker.IsAlive && watch.ElapsedMilliseconds < 60000)
+            {
+                if (StopLabelCreation()) break;
+                Thread.Sleep(25);
+            }
+            if (worker.IsAlive)
+            {
+                bool cancelled = CancelRequested;
+                CancelRequested = true;
+                PressEsc(false);
+                var stopping = System.Diagnostics.Stopwatch.StartNew();
+                while (worker.IsAlive && stopping.ElapsedMilliseconds < 6000)
+                {
+                    Application.DoEvents();
+                    Thread.Sleep(25);
+                }
+                if (cancelled) throw new OperationCanceledException();
+                throw new TimeoutException("پردازش نقشه در اتوکد بیش از حد طول کشید.");
+            }
+            if (CancelRequested) throw new OperationCanceledException();
+            if (error != null) throw new InvalidOperationException("فرمان اتوکد اجرا نشد: " + error.Message, error);
+        }
+
         static bool ClearInteractivePick(object drawing)
         {
             try
@@ -388,7 +457,7 @@ namespace AttributeMakerApp.Ac
                                                     (rtos (vlax-safearray-get-element hi 1) 2 14)) f) (progn (close f) (quit))))))))
                     (write-line ""END"" f) (close f) (princ))) ";
                 command = System.Text.RegularExpressions.Regex.Replace(command, @"\s+", " ").Replace("$types", types).Replace("$path", file.Replace('\\', '/'));
-                Doc.SendCommand(command);
+                SendCommandCancellable(command);
                 // SendCommand can return while AutoCAD is still writing the file.
                 // Wait for its complete, closed output without blocking the cancel button.
                 string[] lines = null;
@@ -1017,6 +1086,23 @@ namespace AttributeMakerApp.Ac
 
         public void BeginLabelSequence() { _rowLast = null; }
 
+        public bool SetRowAnchor(string handle)
+        {
+            try
+            {
+                dynamic block = Doc.HandleToObject(handle);
+                if ((string)block.ObjectName != "AcDbBlockReference" || !(bool)block.HasAttributes ||
+                    ReadLabelRow((object)block) == null) return false;
+                double[] min, max;
+                if (!GetBox(block, out min, out max)) return false;
+                _placed.Clear();
+                _placedDoc = (string)Doc.Name;
+                _rowLast = new[] { min[0], min[1], max[0], max[1] };
+                return true;
+            }
+            catch (Exception ex) { Log.Write("row anchor: " + ex.Message); return false; }
+        }
+
         // Keep the row horizontal and move past each intersecting obstacle.
         internal static double[] NextRowBox(double[] previous, double width, double height,
                                             double gap, IEnumerable<double[]> obstacles)
@@ -1480,6 +1566,11 @@ namespace AttributeMakerApp.Ac
         {
             bool custom = !string.IsNullOrWhiteSpace(blockName) &&
                           !string.Equals(blockName.Trim(), "buble", StringComparison.OrdinalIgnoreCase);
+            if (!custom && d.ColumnCounts)
+            {
+                LastError = "مدل انتخاب‌شده تگ‌های N1 و N2 را ندارد؛ مدل مناسب ستون انتخاب کنید.";
+                return false;
+            }
             if (!custom) return CreateLabelCore(d);
 
             if (!EnsureCustomBlock(blockName.Trim(), templatePath))
@@ -1506,9 +1597,12 @@ namespace AttributeMakerApp.Ac
                 if (br.HasAttributes)
                 {
                     var atts = (System.Array)br.GetAttributes();
+                    bool hasN1 = false, hasN2 = false;
                     foreach (dynamic a in atts)
                     {
                         string tag = ((string)a.TagString).ToUpperInvariant();
+                        if (tag == "N1") hasN1 = true;
+                        if (tag == "N2") hasN2 = true;
                         switch (tag)
                         {
                             case "PO": a.TextString = d.Position; break;
@@ -1533,6 +1627,14 @@ namespace AttributeMakerApp.Ac
                         // Update هر اتریبیوت یک Regen کامل راه می‌اندازد و برای بلوک‌های
                         // وارداتی چند صد میلی‌ثانیه طول می‌کشد؛ یک‌بار روی خود بلاک انجام می‌شود.
                     }
+                    if (d.ColumnCounts && (!hasN1 || !hasN2))
+                        throw new InvalidOperationException("مدل انتخاب‌شده تگ‌های N1 و N2 را ندارد؛ برچسب ستون ساخته نشد.");
+                }
+
+                if (d.ColumnCounts)
+                {
+                    try { Doc.RegisteredApplications.Add("DM_ATT_COLUMN_V1"); } catch { }
+                    br.SetXData(new short[] { 1001, 1000 }, new object[] { "DM_ATT_COLUMN_V1", "column-counts-v1" });
                 }
 
                 // حالا که متن اتریبیوت‌ها نوشته شده، کادر واقعی معلوم است
@@ -1546,9 +1648,11 @@ namespace AttributeMakerApp.Ac
             }
             catch (Exception ex)
             {
-                if (br != null) try { br.Delete(); } catch (Exception cleanup) { Log.Write("rollback: " + cleanup.Message); }
+                bool rollbackFailed = false;
+                if (br != null) try { br.Delete(); } catch (Exception cleanup) { rollbackFailed = true; Log.Write("rollback: " + cleanup.Message); }
+                UnsafePartialLabel = rollbackFailed;
                 Log.Write("custom label: FAILED " + ex.Message);
-                LastError = ex.Message;
+                LastError = ex.Message + (rollbackFailed ? " حذف برچسب ناقص تأیید نشد؛ پیش از تلاش مجدد نقشه را بررسی کنید." : "");
                 return false;
             }
         }
@@ -2022,9 +2126,11 @@ namespace AttributeMakerApp.Ac
             }
             catch (Exception ex)
             {
-                if (br != null) try { br.Delete(); } catch (Exception cleanup) { Log.Write("rollback: " + cleanup.Message); }
+                bool rollbackFailed = false;
+                if (br != null) try { br.Delete(); } catch (Exception cleanup) { rollbackFailed = true; Log.Write("rollback: " + cleanup.Message); }
+                UnsafePartialLabel = rollbackFailed;
                 Log.Write("label: FAILED " + ex);
-                LastError = ex.Message;
+                LastError = ex.Message + (rollbackFailed ? " حذف برچسب ناقص تأیید نشد؛ پیش از تلاش مجدد نقشه را بررسی کنید." : "");
                 return false;
             }
         }
@@ -2070,7 +2176,7 @@ namespace AttributeMakerApp.Ac
 
         static string[] ReadLabelRow(dynamic ent)
         {
-            string po = "", d1 = "", d2 = "", d3 = "", n = "";
+            string po = "", d1 = "", d2 = "", d3 = "", n = "", n2 = "";
             var atts = (System.Array)ent.GetAttributes();
             foreach (dynamic a in atts)
             {
@@ -2083,9 +2189,24 @@ namespace AttributeMakerApp.Ac
                     case "DES2": d2 = val; break;
                     case "DES3": d3 = val; break;
                     case "N1": if (string.IsNullOrWhiteSpace(n)) n = val; break;
+                    case "N2": n2 = val; break;
                     case "N": if (!string.IsNullOrWhiteSpace(val)) n = val; break;
                 }
             }
+            // Only new, explicitly marked column labels use N1 × N2. Legacy
+            // labels retain their existing interpretation and are never rewritten.
+            try
+            {
+                object types, values;
+                ent.GetXData("DM_ATT_COLUMN_V1", out types, out values);
+                var data = values as System.Array;
+                bool marked = false;
+                if (data != null) foreach (var value in data) if (Convert.ToString(value) == "column-counts-v1") marked = true;
+                int a, b;
+                if (marked && int.TryParse(TextParser.NormalizeDigits(n), out a) && int.TryParse(TextParser.NormalizeDigits(n2), out b))
+                    n = ((long)a * b).ToString();
+            }
+            catch (Exception ex) { Log.Write("column count metadata read: " + ex.Message); }
             if (string.IsNullOrEmpty(d1) && string.IsNullOrEmpty(d2) && string.IsNullOrEmpty(d3)) return null;
             return new[] { po, d1, d2, d3, n };
         }
