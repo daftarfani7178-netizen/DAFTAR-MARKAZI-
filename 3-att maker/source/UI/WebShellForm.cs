@@ -38,6 +38,7 @@ namespace AttributeMakerApp.UI
             _officeTheme = officeTheme;
             _embedded = embedded;
             _engine = new MainForm();
+            _engine.OfficeTheme = officeTheme;
 
             Text = "Attribute Maker";
             StartPosition = FormStartPosition.CenterScreen;
@@ -91,6 +92,7 @@ namespace AttributeMakerApp.UI
                 string theme = File.ReadAllText(themeFile).Trim();
                 if ((theme != "light" && theme != "dark") || theme == _officeTheme) return;
                 _officeTheme = theme;
+                _engine.OfficeTheme = theme;
                 ApplyOfficeTheme();
             }
             catch (IOException) { }

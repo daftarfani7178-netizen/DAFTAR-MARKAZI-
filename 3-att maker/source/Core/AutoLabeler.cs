@@ -54,7 +54,7 @@ namespace AttributeMakerApp.Core
         /// <summary>کادر همهٔ متن‌های نقشه؛ همهٔ برچسب‌ها باید از آن‌ها دوری کنند.</summary>
         public static List<LabelPlan> Build(List<TextItem> items, AmSettings s, LabelMode mode,
                                             bool autoSize, int maxLabels, string stirrupCode,
-                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null)
+                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null)
         {
             stats = new Stats { Texts = items == null ? 0 : items.Count };
             var plans = new List<LabelPlan>();
@@ -206,7 +206,29 @@ namespace AttributeMakerApp.Core
                     bool isCrosstie = Same(code, s.Shapes.Crosstie);
                     bool isCrosstie90 = Same(code, s.Shapes.Crosstie90);
 
-                    if (hasSec)
+                    // The selected text often contains only diameter and spacing.
+                    // Search the drawing for nearby section text when needed.
+                    bool needsSection = preset == null || ShapeDefinition.Requires(preset, "wide") || ShapeDefinition.Requires(preset, "narrow");
+                    if (!hasSec && needsSection && mode == LabelMode.Stirrup && readSection != null)
+                    {
+                        var section = readSection(c);
+                        if (section != null)
+                        {
+                            secA = section.Item1; secB = section.Item2;
+                            if (secA <= 0 || secB <= 0 || double.IsNaN(secA) || double.IsNaN(secB) || double.IsInfinity(secA) || double.IsInfinity(secB))
+                                throw new InvalidOperationException("ابعاد مقطع باید بزرگ‌تر از صفر باشد.");
+                            hasSec = true;
+                        }
+                    }
+
+                    if (!hasSec && needsSection)
+                    {
+                        stats.NoSection++;
+                        if (stats.Skips.Count < 40) stats.Skips.Add("noSection: " + c.Raw);
+                        continue;
+                    }
+
+                    if (hasSec && needsSection)
                     {
                         double cover = CoverInMm(s);
                         // DES3 follows the original block format: section spans in mm,
@@ -222,7 +244,18 @@ namespace AttributeMakerApp.Core
                         }
                         if (preset != null)
                         {
-                            var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, c.HasLength ? TextParser.ToCm(c.Length.Value, c.LengthUnit, cfg) * 10 : 0, bigMm, smallMm, readDimension);
+                            double lengthMm = 0, rawLength; string lengthUnit, lengthText;
+                            if (ShapeDefinition.Requires(preset, "length"))
+                            {
+                                if (!ResolveLength(c, lengthSpots, cfg, out rawLength, out lengthText, out lengthUnit))
+                                {
+                                    stats.NoLength++;
+                                    if (stats.Skips.Count < 40) stats.Skips.Add("noLength: " + c.Raw);
+                                    continue;
+                                }
+                                lengthMm = TextParser.ToCm(rawLength, lengthUnit, cfg) * 10;
+                            }
+                            var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, lengthMm, bigMm, smallMm, readDimension);
                             shape = mapped.Item1; total = mapped.Item2 / 10;
                         }
                         else if (isCrosstie || isCrosstie90)
@@ -248,28 +281,22 @@ namespace AttributeMakerApp.Core
                     }
                     else
                     {
-                        // در حالت خودکار، خاموت بدون مقطع ساخته نمی‌شود (L= ممکن است اندازهٔ نقشه باشد)
                         if (preset == null)
                         {
                             stats.NoSection++;
                             if (stats.Skips.Count < 40) stats.Skips.Add("noSec-auto: " + c.Raw);
                             continue;
                         }
-                        double lenRaw; string lenUnit, lenText;
-                        if (!ResolveLength(c, lengthSpots, cfg, out lenRaw, out lenText, out lenUnit))
+                        double mm = 0, lenRaw = 0; string lenUnit = null, lenText = null;
+                        if (ShapeDefinition.Requires(preset, "length") && !ResolveLength(c, lengthSpots, cfg, out lenRaw, out lenText, out lenUnit))
                         {
-                            stats.NoSection++;
-                            if (stats.Skips.Count < 40) stats.Skips.Add("noSec: " + c.Raw);
+                            stats.NoLength++;
+                            if (stats.Skips.Count < 40) stats.Skips.Add("noLength: " + c.Raw);
                             continue;
                         }
-                        double hooks = isCrosstie ? 2 * h135 : (isCrosstie90 ? h90 + h135 : 2 * h90);
-                        double mm = TextParser.ToCm(lenRaw, lenUnit, cfg) * 10;
-                        if (preset != null)
-                        {
-                            var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, mm, 0, 0, readDimension);
-                            shape = mapped.Item1; total = mapped.Item2 / 10;
-                        }
-                        else { total = mm / 10 + hooks; shape = code + Fmt(total); }
+                        if (ShapeDefinition.Requires(preset, "length")) mm = TextParser.ToCm(lenRaw, lenUnit, cfg) * 10;
+                        var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, mm, 0, 0, readDimension);
+                        shape = mapped.Item1; total = mapped.Item2 / 10;
                     }
 
                     double labelHeightS = LabelH(s, src, autoSize);
@@ -449,21 +476,44 @@ namespace AttributeMakerApp.Core
 
         public static bool FindSection(List<TextItem> items, TextItem self, out double a, out double b, string unit = "mm")
         {
-            if (TextParser.TryParseSection(self.Raw, out a, out b, unit)) return true;
+            bool inferred;
+            return FindSection(items, self, out a, out b, out inferred, unit, false);
+        }
+
+        public static bool FindSection(List<TextItem> items, TextItem self, out double a, out double b,
+                                       out bool inferredMillimeters, string unit, bool allowMillimeterFallback)
+        {
+            inferredMillimeters = false;
+            if (TextParser.TryParseSection(self.Raw, out a, out b, unit, allowMillimeterFallback))
+            {
+                double strictA, strictB;
+                inferredMillimeters = !TextParser.TryParseSection(self.Raw, out strictA, out strictB, unit);
+                return true;
+            }
             a = 0; b = 0;
             double h = Math.Max(self.Height, 0.5);
             double maxD = 40 * h;
             double best = double.MaxValue;
+            bool ambiguous = false;
             foreach (var o in items)
             {
                 if (o == self) continue;
                 double x, y;
-                if (!TextParser.TryParseSection(o.Raw, out x, out y, unit)) continue;
+                if (!TextParser.TryParseSection(o.Raw, out x, out y, unit, allowMillimeterFallback)) continue;
                 double dx = o.X - self.X, dy = o.Y - self.Y;
                 double dist = Math.Sqrt(dx * dx + dy * dy);
-                if (dist > maxD || dist >= best) continue;
-                best = dist; a = x; b = y;
+                if (dist > maxD) continue;
+                double tolerance = Math.Max(self.Height, 0.001);
+                if (dist < best - tolerance) {
+                    best = dist; a = x; b = y; ambiguous = false;
+                    double strictA, strictB;
+                    inferredMillimeters = !TextParser.TryParseSection(o.Raw, out strictA, out strictB, unit);
+                }
+                else if (Math.Abs(dist - best) <= tolerance &&
+                         (Math.Abs(Math.Min(a,b)-Math.Min(x,y)) > 0.01 || Math.Abs(Math.Max(a,b)-Math.Max(x,y)) > 0.01))
+                    ambiguous = true;
             }
+            if (ambiguous) { a = b = 0; inferredMillimeters = false; return false; }
             return a > 0 && b > 0;
         }
 

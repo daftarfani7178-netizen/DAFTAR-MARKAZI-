@@ -7,6 +7,13 @@ namespace AttributeMakerApp.Core
 {
     internal static class ShapeDefinition
     {
+        public static bool Requires(ShapePreset shape, string name)
+        {
+            foreach (string item in ((shape.DimensionMapping ?? "") + "," + (shape.LengthSegments ?? "")).Split(','))
+                if (string.Equals(item.Trim(), name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         public static Tuple<string,double> Resolve(ShapePreset shape, AmSettings settings, int diameter,
             double length, double wide, double narrow, Func<string,double> readDimension = null)
         {

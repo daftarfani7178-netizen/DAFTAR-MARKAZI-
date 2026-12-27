@@ -135,7 +135,7 @@ namespace AttributeMakerApp.Core
         }
 
         /// <summary>ابعاد مقطع را از متنی مثل 70x70 یا 55*60 یا 40x40cm می‌خواند (همیشه میلی‌متر).</summary>
-        public static bool TryParseSection(string text, out double a, out double b, string drawingUnit = "mm")
+        public static bool TryParseSection(string text, out double a, out double b, string drawingUnit = "mm", bool allowMillimeterFallback = false)
         {
             a = 0; b = 0;
             if (string.IsNullOrEmpty(text)) return false;
@@ -146,11 +146,17 @@ namespace AttributeMakerApp.Core
             if (!double.TryParse(m.Groups[1].Value.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out a)) return false;
             if (!double.TryParse(m.Groups[2].Value.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out b)) return false;
 
+            double rawA = a, rawB = b;
             string u = m.Groups["u"].Success ? m.Groups["u"].Value.ToLowerInvariant() : "";
             if (u == "cm") { a *= 10; b *= 10; }
             else if (u == "m") { a *= 1000; b *= 1000; }
             else if (u.Length == 0) { a *= LabelSettings.UnitFactor(drawingUnit); b *= LabelSettings.UnitFactor(drawingUnit); }   // 40x40 → 400x400
 
+            // Some drawings label column dimensions in mm even when the drawing
+            // length unit is cm. Fall back only when the configured unit is
+            // outside the supported section range and the mm interpretation fits.
+            if (allowMillimeterFallback && u.Length == 0 && (a > 5000 || b > 5000) && rawA >= 100 && rawB >= 100 && rawA <= 5000 && rawB <= 5000)
+            { a = rawA; b = rawB; }
             // اعداد کوچک (مثل 2x1 در «2x1T25») ابعاد مقطع نیستند
             return a >= 100 && b >= 100 && a <= 5000 && b <= 5000;
         }

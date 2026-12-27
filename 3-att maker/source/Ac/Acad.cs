@@ -611,6 +611,61 @@ namespace AttributeMakerApp.Ac
             return list;
         }
 
+        // Search only around the selected callout before falling back to the
+        // complete drawing. The same radius is used by AutoLabeler.FindSection.
+        public List<TextItem> NearbySectionTexts(TextItem source, string unit)
+        {
+            var list = new List<TextItem>();
+            var cache = new Dictionary<string, List<TextItem>>(StringComparer.OrdinalIgnoreCase);
+            dynamic selection = null;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                double radius = 40 * Math.Max(source.Height, 0.5);
+                selection = Doc.SelectionSets.Add("AM_" + Guid.NewGuid().ToString("N"));
+                selection.Select(1,
+                    new double[] { source.X - radius, source.Y - radius, source.Position.Z },
+                    new double[] { source.X + radius, source.Y + radius, source.Position.Z },
+                    new short[] { 0, 410 }, new object[] { "TEXT,MTEXT,INSERT", "Model" });
+                foreach (dynamic ent in selection)
+                {
+                    if (StopLabelCreation()) return new List<TextItem>();
+                    string type = (string)ent.ObjectName;
+                    if (type == "AcDbText" || type == "AcDbMText")
+                    {
+                        double a, b;
+                        if (!TextParser.TryParseSection((string)ent.TextString, out a, out b, unit, true)) continue;
+                        var item = ToItem(ent, "");
+                        if (item != null && item.Position.DistanceTo(source.Position) <= radius) list.Add(item);
+                    }
+                    else if (type == "AcDbBlockReference")
+                    {
+                        string name = (string)ent.Name;
+                        if (IsLabelBlock(name)) continue;
+                        var xf = XfOf(ent);
+                        foreach (var child in BlockTexts(name, cache, 0))
+                        {
+                            double a, b;
+                            if (TextParser.TryParseSection(child.Raw, out a, out b, unit, true))
+                            {
+                                var item = Transformed(child, xf);
+                                if (item.Position.DistanceTo(source.Position) <= radius) list.Add(item);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Write("nearby section search failed: " + ex.Message);
+                list.Clear();
+            }
+            finally { if (selection != null) try { selection.Delete(); } catch { } }
+            Log.Write("nearby sections: " + list.Count + " in " + watch.ElapsedMilliseconds + " ms");
+            // Crossing selection can miss off-screen objects in some CAD versions.
+            return list.Count == 0 && !CancelRequested ? AllTextsDeep() : list;
+        }
+
         TextItem ToItem(dynamic ent, string handle)
         {
             try

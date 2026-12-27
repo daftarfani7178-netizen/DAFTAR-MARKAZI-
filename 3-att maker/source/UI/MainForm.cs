@@ -13,6 +13,7 @@ namespace AttributeMakerApp.UI
     public class MainForm : Form
     {
         readonly Acad _acad = new Acad();
+        public string OfficeTheme { get; set; }
         AmSettings _settings;
 
         public AmSettings Settings { get { return _settings; } }
@@ -685,6 +686,10 @@ namespace AttributeMakerApp.UI
                     default: LastMessage = "دستور ناشناخته: " + action; break;
                 }
             }
+            catch (OperationCanceledException)
+            {
+                LastMessage = CreatedCount > 0 ? "عملیات لغو شد؛ برچسب‌های ثبت‌شده حفظ شدند." : "عملیات لغو شد؛ برچسبی ساخته نشد.";
+            }
             catch (Exception ex)
             {
                 LastMessage = "خطا: " + ex.Message;
@@ -1075,23 +1080,63 @@ namespace AttributeMakerApp.UI
 
         double ChoosePinDimension(double a, double b)
         {
-            using (var form = new Form { Text = "سنجاقی برای کدام بُعد ساخته شود؟", Width = 360, Height = 140,
+            bool light = string.Equals(OfficeTheme ?? _settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
+            var background = light ? Color.FromArgb(250, 250, 251) : Color.FromArgb(29, 32, 37);
+            var foreground = light ? Color.FromArgb(32, 38, 45) : Color.FromArgb(235, 238, 244);
+            var buttonBg = light ? Color.White : Color.FromArgb(48, 58, 91);
+            var border = light ? Color.FromArgb(191, 198, 208) : Color.FromArgb(130, 144, 194);
+            using (var form = new Form { Text = "انتخاب بُعد سنجاقی", ClientSize = new Size(420, 180),
                 StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog, TopMost = true,
-                MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true })
+                MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true,
+                BackColor = background, ForeColor = foreground, Font = Theme.F(9f) })
             {
                 double chosen = 0;
-                var row = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+                var heading = new Label { Text = "سنجاقی برای کدام بُعد مقطع ساخته شود؟", Dock = DockStyle.Top,
+                    Height = 60, TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(10f, FontStyle.Bold), ForeColor = foreground };
+                var row = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 58, FlowDirection = FlowDirection.RightToLeft,
+                    Padding = new Padding(35, 4, 35, 4), WrapContents = false };
                 foreach (double dimension in new[] { a, b })
                 {
-                    var button = new Button { Width = 145, Height = 42,
+                    var button = new Button { Width = 165, Height = 42, FlatStyle = FlatStyle.Flat, BackColor = buttonBg,
+                        ForeColor = foreground, Cursor = Cursors.Hand, TextAlign = ContentAlignment.MiddleCenter,
                         Text = (dimension / LabelSettings.UnitFactor(_settings.LongBar.Unit)).ToString("0.###") + " " + _settings.LongBar.Unit };
+                    button.FlatAppearance.BorderColor = border;
                     button.Click += (sender, args) => { chosen = dimension; form.DialogResult = DialogResult.OK; };
                     row.Controls.Add(button);
                 }
-                form.Controls.Add(row);
+                var cancel = new Button { Text = "لغو", Width = 90, Height = 30, FlatStyle = FlatStyle.Flat, BackColor = buttonBg,
+                    ForeColor = foreground, DialogResult = DialogResult.Cancel, Anchor = AnchorStyles.Bottom, Left = 165, Top = 135 };
+                cancel.FlatAppearance.BorderColor = border;
+                form.Controls.Add(cancel); form.Controls.Add(row); form.Controls.Add(heading); form.CancelButton = cancel;
                 form.ShowDialog();
                 _acad.FocusAcad();
                 return chosen;
+            }
+        }
+
+        bool ConfirmSectionMillimeters(double a, double b)
+        {
+            bool light = string.Equals(OfficeTheme ?? _settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
+            using (var form = new Form { Text = "بررسی واحد ابعاد مقطع", ClientSize = new Size(460, 185),
+                StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
+                TopMost = true, MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true,
+                BackColor = light ? Color.FromArgb(250, 250, 251) : Color.FromArgb(29, 32, 37),
+                ForeColor = light ? Color.FromArgb(32, 38, 45) : Color.FromArgb(235, 238, 244), Font = Theme.F(9f) })
+            {
+                var text = new Label { Dock = DockStyle.Top, Height = 106, TextAlign = ContentAlignment.MiddleCenter,
+                    Padding = new Padding(15), Text = "ابعاد " + Fmt(a) + " × " + Fmt(b) + " بدون واحد هستند و با واحد تنظیم‌شده معتبر نیستند. آیا این اعداد میلی‌متر هستند؟" };
+                var yes = new Button { Text = "بله، میلی‌متر", Width = 150, Height = 40, Left = 240, Top = 115, DialogResult = DialogResult.Yes };
+                var no = new Button { Text = "لغو", Width = 110, Height = 40, Left = 80, Top = 115, DialogResult = DialogResult.No };
+                foreach (var button in new[] { yes, no })
+                {
+                    button.FlatStyle = FlatStyle.Flat;
+                    button.BackColor = light ? Color.White : Color.FromArgb(48, 58, 91);
+                    button.ForeColor = form.ForeColor;
+                    button.FlatAppearance.BorderColor = light ? Color.FromArgb(191, 198, 208) : Color.FromArgb(130, 144, 194);
+                    button.Cursor = Cursors.Hand;
+                }
+                form.Controls.Add(text); form.Controls.Add(yes); form.Controls.Add(no); form.CancelButton = no;
+                return form.ShowDialog() == DialogResult.Yes;
             }
         }
 
@@ -1113,9 +1158,21 @@ namespace AttributeMakerApp.UI
             Log.Write("stirrups: code=" + code + " picked=" + items.Count);
 
             AutoLabeler.Stats st;
+            var confirmedMillimeterSections = new HashSet<string>();
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Stirrup,
                                           _settings.Label.AutoSize, 0, code,
-                                          null, out st, ChoosePinDimension, null, ReadShapeDimension);
+                                          null, out st, ChoosePinDimension, null, ReadShapeDimension, callout => {
+                                              var drawingTexts = _acad.NearbySectionTexts(callout.Source, _settings.LongBar.Unit);
+                                              double a, b; bool inferred;
+                                              if (!AutoLabeler.FindSection(drawingTexts, callout.Source, out a, out b, out inferred, _settings.LongBar.Unit, true)) return null;
+                                              string key = Fmt(Math.Min(a, b)) + ":" + Fmt(Math.Max(a, b));
+                                              if (inferred && !confirmedMillimeterSections.Contains(key))
+                                              {
+                                                  if (!ConfirmSectionMillimeters(a, b)) return null;
+                                                  confirmedMillimeterSections.Add(key);
+                                              }
+                                              return Tuple.Create(a, b);
+                                          });
             if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
@@ -1131,12 +1188,16 @@ namespace AttributeMakerApp.UI
             if (made == 0)
             {
                 Info(failed > 0 ? "درج برچسب عرضی انجام نشد. " + _acad.LastError :
-                     "متن انتخاب‌شده مشخصات کافی برای ساخت برچسب عرضی ندارد.");
+                     st.Callouts == 0 ? "فراخوان میلگرد در متن انتخاب‌شده پیدا نشد؛ متن قطر میلگرد را انتخاب کنید." :
+                     st.NoLength > 0 ? "طول موردنیاز شکل در متن انتخاب‌شده پیدا نشد." :
+                     st.NoSection > 0 ? "ابعاد مقطع معتبر نزدیک فراخوان پیدا نشد یا مبهم است؛ نزدیکی متن ابعاد، واحد نقشه و کاور را بررسی کنید." :
+                     st.AmbiguousCount > 0 ? "تعداد میلگرد مبهم است؛ متن تعداد را بررسی کنید." :
+                     "فراخوان مناسب برای شکل عرضی انتخاب‌شده پیدا نشد.");
                 return;
             }
             Log.Write("stirrups: made=" + made + " failed=" + failed + " noSec=" + st.NoSection);
-            Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع/طول، {2} طولی خارج از حالت عرضی، {3} خطای درج.",
-                               made, st.NoSection, st.ExcludedLongitudinal, failed) + (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : ""));
+            Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع معتبر، {2} بدون طول لازم، {3} خارج از حالت عرضی، {4} خطای درج.",
+                               made, st.NoSection, st.NoLength, st.ExcludedLongitudinal, failed) + (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : ""));
         }
 
         void PlToRebar()
