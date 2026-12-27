@@ -219,7 +219,7 @@ namespace AttributeMakerApp.UI
                     _web.Focus();
                     return;
                 }
-                ShowWindow(Handle, 9);   // SW_RESTORE
+                if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, 9);   // SW_RESTORE
                 SetForegroundWindow(Handle);
                 Activate();
             }
@@ -622,7 +622,9 @@ namespace AttributeMakerApp.UI
                     case "picktext":
                         {
                             string err;
-                            string value = _engine.PickTextValue(out err);
+                            string value;
+                            try { value = _engine.PickTextValue(out err); }
+                            finally { RestoreFocus(); }
                             if (value == null) throw new Exception(err ?? "متنی انتخاب نشد.");
                             data = new { value = value };
                             message = "مقدار خوانده شد";
@@ -632,7 +634,17 @@ namespace AttributeMakerApp.UI
                     case "geompick":
                         {
                             string err;
-                            var info = _engine.PickGeometryForAttribute(out err);
+                            object info;
+                            _drawingAction = true;
+                            _busy = true;
+                            try { info = _engine.PickGeometryForAttribute(out err); }
+                            finally
+                            {
+                                _drawingAction = false;
+                                _busy = false;
+                                HideProgress();
+                                RestoreFocus();
+                            }
                             if (info == null) throw new Exception(err ?? "هندسه‌ای انتخاب نشد.");
                             data = info;
                             message = "هندسه خوانده شد";
@@ -646,7 +658,9 @@ namespace AttributeMakerApp.UI
                             if (dict != null)
                                 foreach (var kv in dict) values[kv.Key] = Convert.ToString(kv.Value);
 
-                            message = _engine.CreateGeometryLabels(values);
+                            _busy = true;
+                            try { message = _engine.CreateGeometryLabels(values); }
+                            finally { _busy = false; }
                             data = new { message = message, created = _engine.CreatedCount };
                             break;
                         }

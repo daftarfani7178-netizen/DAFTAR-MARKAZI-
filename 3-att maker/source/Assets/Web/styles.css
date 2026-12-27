@@ -747,7 +747,7 @@ tbody tr.drop-target td { background: rgba(56,189,248,.10); }
   background: var(--card); border: 1px solid var(--line); color: var(--txt);
   font-family: inherit; transition: .16s ease;
 }
-.choice:hover { border-color: var(--line-hover); background: #0d1727; }
+.choice:hover { border-color: var(--line-hover); background: var(--card-2); transform: translateY(-2px); box-shadow: 0 10px 24px rgba(75,91,214,.22); }
 .choice.active {
   border-color: rgba(56,189,248,.7);
   background: linear-gradient(90deg, rgba(56,189,248,.13), rgba(11,19,32,.92));
@@ -825,7 +825,12 @@ tbody tr.drop-target td { background: rgba(56,189,248,.10); }
 .shape-no-diagram { color:var(--muted); font-size:10px; text-align:center; }
 .shape-choice-wrap { display:flex; align-items:stretch; min-width:0; border:1px solid var(--line); border-radius:14px; background:var(--card); overflow:hidden; }
 .shape-choice-wrap .shape-choice { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:6px; border:0; border-radius:0; background:transparent; }
-.shape-choice-wrap .shape-choice:hover { background:rgba(56,189,248,.08); }
+.shape-choice-wrap:hover, .shape-choice-wrap:focus-within {
+  border-color: var(--line-hover);
+  box-shadow: 0 10px 24px rgba(75, 91, 214, .22), 0 0 18px rgba(75, 91, 214, .18);
+  transform: translateY(-2px);
+}
+.shape-choice-wrap .shape-choice:hover { background:rgba(75, 91, 214, .08); }
 .shape-choice-wrap .shape-choice.active { background:linear-gradient(90deg,rgba(56,189,248,.13),rgba(11,19,32,.92)); box-shadow:inset 0 0 0 1px rgba(56,189,248,.5); }
 .shape-choice-wrap .shape-choice-graphic { max-width:140px; }
 .shape-choice-wrap > .icon-btn { flex:none; width:48px; height:auto; border:0; border-inline-start:1px solid var(--line); border-radius:0; background:transparent; }
