@@ -94,9 +94,10 @@ export const TAKEOFF_CATEGORIES=Object.freeze([
 export const TAKEOFF_LIBRARY_CATEGORIES=Object.freeze(TAKEOFF_CATEGORIES.map(m=>Object.freeze({...m,id:m.id.replace('takeoff-','takeoff-library-'),label:'کتابخانه '+m.label,icon:'folder',kind:'library-category'})));
 export const isTakeoff=id=>id===TAKEOFF_GROUP.id||id===TAKEOFF_LIBRARY.id||[...TAKEOFF_SECTIONS,...TAKEOFF_CATEGORIES,...TAKEOFF_LIBRARY_CATEGORIES].some(m=>m.id===id);
 export const TOOLS_GROUP=Object.freeze({id:"tools",group:"tools",label:"ابزار",description:"ATT Maker و کوپلر",icon:"pen",phase:5,kind:"group"});
-export const SEARCH_MODULES=Object.freeze([...MODULES,TOOLS_GROUP,TAKEOFF_GROUP,TAKEOFF_LIBRARY,...TAKEOFF_CATEGORIES,...TAKEOFF_LIBRARY_CATEGORIES]);
-export const ROUTES=Object.freeze(['dashboard',...SEARCH_MODULES.map(m=>m.id),'design-system','settings']);
-export const findModule=id=>SEARCH_MODULES.find(m=>m.id===id);
+export const SEARCH_MODULES=Object.freeze([...MODULES.filter(m=>m.id!=='total-takeoff'),TOOLS_GROUP,TAKEOFF_GROUP,TAKEOFF_LIBRARY,...TAKEOFF_CATEGORIES]);
+// Retain old route IDs for saved preferences and redirect them in the shell.
+export const ROUTES=Object.freeze(['dashboard',...SEARCH_MODULES.map(m=>m.id),'total-takeoff',...TAKEOFF_LIBRARY_CATEGORIES.map(m=>m.id),'design-system','settings']);
+export const findModule=id=>[...SEARCH_MODULES,...MODULES,...TAKEOFF_LIBRARY_CATEGORIES].find(m=>m.id===id);
 
 export const CHECKLIST_SECTIONS=Object.freeze([
  Object.freeze({id:'checklists-permit',label:'چک‌لیست‌های اجرایی و پرمیت'}),
