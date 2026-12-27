@@ -300,5 +300,5 @@ export function createTotalTakeoff({notify,navigate,storage=storageAdapter()}){
   if(screen==='detail'){if(detail.back())return true;go('archive');return true}if(screen==='archive'){screen='library';render();return true}
   if(screen==='family'){familyName=null;go('group');return true}if(screen==='library'){returnTo(origin);return true}if(screen==='form'){returnTo(formReturn);return true}if(['summary','report'].includes(screen)){screen='library';render();return true}go('home');return true;
  };
- root.leave=()=>{cancelCad();detail.flush();flush()};root.resetHome=()=>{cancelCad();screen='home';familyName=null;form=null;render();root.scrollTop=0};render();return root;
+ root.leave=()=>{cancelCad();detail.flush();flush()};root.resetHome=()=>{cancelCad();screen='home';familyName=null;form=null;render();root.scrollTop=0};root.openGroup=id=>{if(Object.hasOwn(GROUPS,id)){familyName=null;go('group',id);root.scrollTop=0}};render();return root;
 }

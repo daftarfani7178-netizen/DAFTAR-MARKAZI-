@@ -84,7 +84,7 @@ export const MODULES=Object.freeze([
 // Group and library are shell routes, not extra legacy tools or data stores.
 export const TAKEOFF_GROUP=Object.freeze({id:'takeoff',group:'takeoff',label:'متره و برآورد',description:'میلگرد، بتن، قالب‌بندی، سطوح و کتابخانه متره‌ها',icon:'calculator',phase:3,kind:'group'});
 export const TAKEOFF_LIBRARY=Object.freeze({id:'takeoff-library',group:'takeoff',label:'کتابخانه متره و برآورد',description:'دسترسی به متره‌های ثبت‌شده؛ فعلاً کتابخانه میلگرد فعال است',icon:'folder',phase:3,kind:'library'});
-export const TAKEOFF_SECTIONS=Object.freeze(MODULES.filter(m=>m.group==='takeoff'));
+export const TAKEOFF_SECTIONS=Object.freeze(MODULES.filter(m=>m.group==='takeoff'||m.id==='total-takeoff'));
 // These routes are views over existing tools, not new calculation engines.
 export const TAKEOFF_CATEGORIES=Object.freeze([
  {id:'takeoff-saze',group:'takeoff',label:'سازه',description:'میلگرد، سطح نمایان قالب و بتن، حجم بتن',icon:'cube',accent:'cyan',kind:'category',phase:3},
@@ -103,4 +103,4 @@ export const CHECKLIST_SECTIONS=Object.freeze([
  Object.freeze({id:'checklists-asbuilt-shop',label:'دفتر فنی · ازبیلت و شاپ'})
 ]);
 export const isChecklist=id=>CHECKLIST_SECTIONS.some(m=>m.id===id);
-export const TOP_LEVEL_MODULES=Object.freeze(MODULES.flatMap(m=>m.id==='attribute-maker'?[TOOLS_GROUP]:m.id==='coupler'?[]:m.id==='rebar'?[TAKEOFF_GROUP]:m.group==='takeoff'||m.id==='checklists-asbuilt-shop'?[]:[m]));
+export const TOP_LEVEL_MODULES=Object.freeze(MODULES.flatMap(m=>m.id==='attribute-maker'?[TOOLS_GROUP]:m.id==='coupler'?[]:m.id==='rebar'?[TAKEOFF_GROUP]:m.group==='takeoff'||m.id==='total-takeoff'||m.id==='checklists-asbuilt-shop'?[]:[m]));

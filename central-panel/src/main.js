@@ -20,7 +20,7 @@ import {normalizeState,navigate,favorite,searchModules} from './core/state.js';
 import {readPreferences,writePreferences} from './core/storage.js';
 const app=document.querySelector('#app');
 let state=readPreferences(localStorage,ROUTES),timer;
-const views=new Map(),routeHistory=[];let currentEntry='home',takeoffExpanded=isTakeoff(state.route);
+const views=new Map(),routeHistory=[];let currentEntry='home';
 const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 function button(text,cls,action){const b=node('button',cls,text);b.type='button';b.addEventListener('click',action);return b}
@@ -34,19 +34,10 @@ function persist(){if(!writePreferences(localStorage,state))notify('ذخیره �
 function applyTheme(){const dark=state.theme==='dark'||state.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.density=state.density;app.classList.toggle('collapsed',state.collapsed);$('collapse').setAttribute('aria-expanded',String(!state.collapsed));pilots.sync()}
 function nav(m,child=false,action=()=>go(m.id)){const b=button('', 'nav-item'+(child?' nav-child':''),action);b.dataset.route=m.id;b.title=m.label;b.innerHTML=ico(m.icon);b.append(node('span','nav-label',m.label));if(state.route===m.id||(m.id==='checklists-permit'&&isChecklist(state.route))){b.classList.add('active');b.setAttribute('aria-current','page')}else if((m.id==='tools'&&['attribute-maker','coupler'].includes(state.route))||(m.id===TAKEOFF_GROUP.id&&isTakeoff(state.route)))b.classList.add('active-parent');return b}
 function navGroup(parent,label,items){if(!items.length)return;if(label)parent.append(node('p','nav-heading',label));for(const m of items)parent.append(nav(m))}
-function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES){const b=m.id===TAKEOFF_GROUP.id?nav(m,false,()=>toggleTakeoff()):nav(m);n.append(b);if(m.id===TAKEOFF_GROUP.id){b.setAttribute('aria-expanded',String(isTakeoff(state.route)&&takeoffExpanded));const caret=node('span','nav-group-caret');caret.innerHTML=ico('chevron');b.append(caret);if(isTakeoff(state.route)){const sub=node('div','nav-subgroup'),inner=node('div','nav-subgroup-content');sub.setAttribute('role','group');sub.setAttribute('aria-label',TAKEOFF_GROUP.label);for(const child of [...TAKEOFF_CATEGORIES,TAKEOFF_LIBRARY])inner.append(nav(child,true));sub.append(inner);n.append(sub);setTakeoffExpanded(takeoffExpanded)}}}$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
-function setTakeoffExpanded(expanded){takeoffExpanded=expanded;const nav=document.querySelector('#nav [data-route=takeoff][aria-expanded]'),sub=document.querySelector('#nav .nav-subgroup');nav?.setAttribute('aria-expanded',String(expanded));if(sub){sub.classList.toggle('expanded',expanded);sub.inert=!expanded;sub.setAttribute('aria-hidden',String(!expanded))}}
-function toggleTakeoff(){
- if(state.route===TAKEOFF_GROUP.id){setTakeoffExpanded(!takeoffExpanded);return}
- const entering=!isTakeoff(state.route);
- go(TAKEOFF_GROUP.id);
- if(!entering){setTakeoffExpanded(true);return}
- setTakeoffExpanded(false);
- requestAnimationFrame(()=>requestAnimationFrame(()=>{if(isTakeoff(state.route))setTakeoffExpanded(true)}))
-}
+function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES)n.append(nav(m));$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
 function head(t,desc){const h=node('div','page-head');h.append(node('h1','',t));if(desc)h.title=desc;return h}
 function card(m){const n=node('article','module-card'),top=node('div','card-top'),symbol=node('div','symbol');n.dataset.module=m.id;symbol.innerHTML=ico(m.icon);const star=button('','icon star',()=>{state=favorite(state,m.id,ROUTES);persist();renderNav();refreshDashboard();refreshTakeoff();notify(state.favorites.includes(m.id)?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});star.innerHTML=ico('star');star.setAttribute('aria-label','علاقه‌مندی: '+m.label);star.setAttribute('aria-pressed',String(state.favorites.includes(m.id)));star.classList.toggle('selected',state.favorites.includes(m.id));top.append(symbol,star);
- const open=button('','open-module',()=>go(m.id));open.append(node('strong','',m.label),node('span','muted',m.description));const bottom=node('div','card-bottom');bottom.append(node('span','tag',m.kind==='group'?'۳ دسته متره و برآورد':m.kind==='library'?'کتابخانه میلگرد فعال':m.kind==='native'?'متره و ثبت احجام':isPilot(m.id)?'اجرای آزمایشی داخلی':'در انتظار انتقال · فاز '+fa(m.phase)));const a=node('span','arrow');a.innerHTML=ico('arrow');bottom.append(a);open.append(bottom);n.append(top,open);return n}
+ const open=button('','open-module',()=>go(m.id));open.append(node('strong','',m.label),node('span','muted',m.description));const bottom=node('div','card-bottom');bottom.append(node('span','tag',m.kind==='group'?'گروه ابزارها':m.kind==='library'?'کتابخانه میلگرد فعال':m.kind==='native'?'متره و ثبت احجام':isPilot(m.id)?'اجرای آزمایشی داخلی':'در انتظار انتقال · فاز '+fa(m.phase)));const a=node('span','arrow');a.innerHTML=ico('arrow');bottom.append(a);open.append(bottom);n.append(top,open);return n}
 function continuation(){
  const section=node('section','section');section.append(node('h2','','ادامه کار'));
  const row=node('div','recent');section.append(row);section.hidden=true;
@@ -83,17 +74,23 @@ function toolsHome(){
 function takeoffHome(){
  const v=node('section','page takeoff-page'),overview=node('div','takeoff-overview'),hero=node('header','takeoff-overview-hero'),heading=node('div');
  heading.append(node('h1','','متره و برآورد'),node('p','','دسترسی دسته‌بندی‌شده به ابزارهای مهندسی موجود'));hero.append(heading);
- const last=state.recent.map(findModule).find(module=>TAKEOFF_SECTIONS.includes(module));
+ const last=state.recent.map(findModule).find(module=>TAKEOFF_SECTIONS.includes(module)&&module.id!=='total-takeoff');
  if(last){
   const recent=button('','takeoff-resume',()=>go(last.id,'resume'));recent.dataset.resume=last.id;const label=node('span','takeoff-resume-label'),arrow=node('span','takeoff-route-arrow');label.append(node('small','','آخرین ابزار بازشده'),node('strong','',last.label));arrow.innerHTML=ico('arrow');recent.append(label,arrow);hero.append(recent)
  }
  const tools=node('section','takeoff-overview-tools'),grid=node('div','takeoff-category-grid takeoff-overview-grid');
- const lists=[['متره میلگرد','سطح و سطوح سازه','حجم بتن'],['سفت‌کاری','تیغه‌چینی'],['نازک‌کاری']];
- for(const [index,module] of TAKEOFF_CATEGORIES.entries())grid.append(categoryCard(module,()=>go(module.id),module.description,lists[index]));
+ const structure=TAKEOFF_CATEGORIES.find(m=>m.id==='takeoff-saze');
+ grid.append(categoryCard(structure,()=>go(structure.id),structure.description));
+ for(const [id,label,description,icon,accent] of [
+  ['wall','سفت‌کاری','آجر، بلوک و دیوار','box','amber'],
+  ['finish','نازک‌کاری','کف، دیوار، نما و سقف','ruler','violet'],
+  ['mechanical','تأسیسات مکانیکی','لوله، تهویه و تجهیزات','link','cyan'],
+  ['electrical','تأسیسات برقی','سیم، کابل و تجهیزات','calculator','amber']
+ ]){const module={id:'total-'+id,label,description,icon,accent};grid.append(categoryCard(module,()=>go('total-takeoff','group:'+id),description));}
  tools.append(grid);
  const library=node('section','takeoff-overview-library'),libraryInfo=node('div'),folder=node('span','takeoff-workflow-icon');folder.innerHTML=ico('folder');
  libraryInfo.append(node('h2','','کتابخانه متره و برآورد'),node('p','','دسترسی به کتابخانه‌های موجود بر اساس دسته'));
- const openLibrary=button('باز کردن کتابخانه','btn',()=>go(TAKEOFF_LIBRARY.id));openLibrary.dataset.takeoffLibrary='';
+ const openLibrary=button('کتابخانه متره و برآورد','btn',()=>go(TAKEOFF_LIBRARY.id));openLibrary.dataset.takeoffLibrary='';
  library.append(folder,libraryInfo,openLibrary);overview.append(hero,continuation(),tools,library);v.append(overview);return v
 }
 function takeoffCategory(module){
@@ -182,7 +179,7 @@ function settings(){const v=node('section','page');v.append(head('تنظیمات
 function show(){if(!views.has(state.route)){const v=state.route==='dashboard'?dashboard():state.route==='tools'?toolsHome():state.route===TAKEOFF_GROUP.id?takeoffHome():state.route===TAKEOFF_LIBRARY.id?takeoffLibrary():TAKEOFF_CATEGORIES.some(m=>m.id===state.route)?takeoffCategory(findModule(state.route)):TAKEOFF_LIBRARY_CATEGORIES.some(m=>m.id===state.route)?takeoffLibrary(findModule(state.route)):state.route==='total-takeoff'?createTotalTakeoff({notify,navigate:go}):state.route==='settings'?settings():state.route==='design-system'?createDesignSystem({notify}):isPilot(state.route)?pilots.create(findModule(state.route)):['attribute-maker','coupler'].includes(state.route)?createNativeCadWorkspace(findModule(state.route)):placeholder(findModule(state.route));views.set(state.route,v);workspace.append(v)}if(state.route==='settings'&&window.centralPanel?.outputSetting){const box=document.getElementById('output-open-after');if(box)window.centralPanel.outputSetting().then(v=>box.checked=v).catch(()=>{})}for(const [id,v] of views)v.hidden=id!==state.route;pilots.sync();views.get(state.route)?.openNative?.()}
 function closeSearch(){input.value='';results.hidden=true;input.setAttribute('aria-expanded','false');pilots.sync()}
 let contractLeaving=false;
-function go(id,entry='home',back=false,approved=false){if(!ROUTES.includes(id))return;if(['contracts','warehouse'].includes(state.route)&&id!==state.route&&!approved&&window.centralPanel?.pilotBack){if(contractLeaving)return;const leaving=state.route;contractLeaving=true;return window.centralPanel.pilotBack(leaving,'leave').then(blocked=>{if(!blocked&&state.route===leaving)go(id,entry,back,true)}).catch(()=>notify('خروج انجام نشد')).finally(()=>{contractLeaving=false})}if(state.route==='total-takeoff')views.get(state.route)?.leave?.();if(!back&&(id!==state.route||entry!==currentEntry)){routeHistory.push({id:state.route,entry:currentEntry});if(routeHistory.length>60)routeHistory.shift()}currentEntry=entry;if(isTakeoff(id)&&(!isTakeoff(state.route)||id!==TAKEOFF_GROUP.id))takeoffExpanded=true;else if(!isTakeoff(id))takeoffExpanded=false;pilots.hide();state=navigate(state,id,ROUTES);persist();closeSearch();renderNav();if(id==='dashboard')refreshDashboard();if(id===TAKEOFF_GROUP.id)refreshTakeoff();show();if(id==='total-takeoff')views.get(id)?.resetHome();if(isPilot(id))pilots.openEntry(id,entry);workspace.focus({preventScroll:true});renderBack()}
+function go(id,entry='home',back=false,approved=false){if(!ROUTES.includes(id))return;if(['contracts','warehouse'].includes(state.route)&&id!==state.route&&!approved&&window.centralPanel?.pilotBack){if(contractLeaving)return;const leaving=state.route;contractLeaving=true;return window.centralPanel.pilotBack(leaving,'leave').then(blocked=>{if(!blocked&&state.route===leaving)go(id,entry,back,true)}).catch(()=>notify('خروج انجام نشد')).finally(()=>{contractLeaving=false})}if(state.route==='total-takeoff')views.get(state.route)?.leave?.();if(!back&&(id!==state.route||entry!==currentEntry)){routeHistory.push({id:state.route,entry:currentEntry});if(routeHistory.length>60)routeHistory.shift()}currentEntry=entry;pilots.hide();state=navigate(state,id,ROUTES);persist();closeSearch();renderNav();if(id==='dashboard')refreshDashboard();if(id===TAKEOFF_GROUP.id)refreshTakeoff();show();if(id==='total-takeoff'){views.get(id)?.resetHome();if(entry.startsWith('group:'))views.get(id)?.openGroup(entry.slice(6));}if(isPilot(id))pilots.openEntry(id,entry);workspace.focus({preventScroll:true});renderBack()}
 let returning=false;
 async function goBack(){
  if(returning)return;

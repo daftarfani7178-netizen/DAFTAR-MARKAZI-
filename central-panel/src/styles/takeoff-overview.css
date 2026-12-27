@@ -143,6 +143,10 @@ button.takeoff-category-card{position:relative;display:flex;flex-direction:colum
 .takeoff-category-icon svg{width:32px;height:32px}
 .takeoff-category-card h3{font-size:19px;line-height:1.5;font-weight:700;margin:0}
 .takeoff-category-card p{font-size:12px;line-height:1.85;color:var(--muted);margin:0}
+.takeoff-overview-tools button.takeoff-category-card{min-height:190px;gap:9px;padding:18px 20px}
+.takeoff-overview-tools .takeoff-category-icon{width:48px;height:48px;border-radius:14px}
+.takeoff-overview-tools .takeoff-category-icon svg{width:25px;height:25px}
+.takeoff-overview-tools .takeoff-category-go{margin-top:auto}
 .takeoff-category-list{display:flex;flex-direction:column;gap:7px;margin-top:auto;font-size:12px;color:var(--muted)}
 .takeoff-category-list>span::before{content:'•';color:var(--dm-accent);margin-inline-end:6px}
 .takeoff-category-go{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--dm-accent);margin-top:4px}
