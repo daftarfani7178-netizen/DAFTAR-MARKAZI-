@@ -637,6 +637,7 @@ namespace AttributeMakerApp.UI
                             object info;
                             _drawingAction = true;
                             _busy = true;
+                            _engine.FocusDrawing();
                             try { info = _engine.PickGeometryForAttribute(out err); }
                             finally
                             {

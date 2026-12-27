@@ -23,6 +23,7 @@ namespace AttributeMakerApp.Ac
         /// <summary>right | left | top | none — برچسب کجا نسبت به متن بنشیند</summary>
         public string Placement = "auto";
         public double PlacementGapFactor = 0.55;
+        public bool AlignInRow;
         public double AvoidMinX, AvoidMaxX, AvoidMinY, AvoidMaxY;
         public List<double[]> Avoid;   // کادر بقیهٔ متن‌ها که برچسب نباید رویشان بیفتد
 
@@ -1029,12 +1030,32 @@ namespace AttributeMakerApp.Ac
         // کادر برچسب‌هایی که در همین نقشه گذاشته شده‌اند، تا روی هم نیفتند
         readonly List<double[]> _placed = new List<double[]>();
         string _placedDoc = "";
+        double[] _rowLast;
+
+        public void BeginLabelSequence() { _rowLast = null; }
+
+        // Keep the row horizontal and move past each intersecting obstacle.
+        internal static double[] NextRowBox(double[] previous, double width, double height,
+                                            double gap, IEnumerable<double[]> obstacles)
+        {
+            double x = previous[2] + gap, y = previous[1];
+            var remaining = new List<double[]>(obstacles);
+            while (true)
+            {
+                double next = x;
+                var candidate = new[] { x, y, x + width, y + height };
+                foreach (var obstacle in remaining)
+                    if (Overlaps(candidate, obstacle, gap * 0.16)) next = Math.Max(next, obstacle[2] + gap);
+                if (next <= x) return candidate;
+                x = next;
+            }
+        }
 
         double[] AvoidPlacedLabels(LabelData d, double[] box, ref double[] ip)
         {
             string docName = "";
             try { docName = (string)Doc.Name; } catch { }
-            if (_placedDoc != docName) { _placed.Clear(); _placedDoc = docName; }
+            if (_placedDoc != docName) { _placed.Clear(); _rowLast = null; _placedDoc = docName; }
 
             double gap = Math.Max(d.TextHeight * 0.5, 1e-6);
 
@@ -1201,7 +1222,7 @@ namespace AttributeMakerApp.Ac
         {
             string docName = "";
             try { docName = (string)Doc.Name; } catch { }
-            if (_placedDoc != docName) { _placed.Clear(); _placedDoc = docName; }
+            if (_placedDoc != docName) { _placed.Clear(); _rowLast = null; _placedDoc = docName; }
 
             double s0 = Math.Max(scale, 1e-9);
             double[] ip0 = (double[])br.InsertionPoint;
@@ -1214,6 +1235,22 @@ namespace AttributeMakerApp.Ac
             // کادر واقعیِ همین رفرنس، نسبت به نقطهٔ درج (مستقل از موقعیت)
             double offL = mn[0] - ip0[0], offB = mn[1] - ip0[1];
             double offR = mx[0] - ip0[0], offT = mx[1] - ip0[1];
+
+            if (d.AlignInRow && _rowLast != null)
+            {
+                var obstacles = new List<double[]>();
+                if (d.Obstacles != null) obstacles.AddRange(d.Obstacles);
+                obstacles.AddRange(_placed);
+                if (d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY)
+                    obstacles.Add(new[] { d.AvoidMinX, d.AvoidMinY, d.AvoidMaxX, d.AvoidMaxY });
+                double gap = Math.Max(d.TextHeight * Math.Max(d.PlacementGapFactor, .1), 1e-6);
+                var rowBox = NextRowBox(_rowLast, offR-offL, offT-offB, gap, obstacles);
+                ip = new[] { rowBox[0]-offL, rowBox[1]-offB, ip0[2] };
+                var rowIp = ip;
+                Retry(() => br.InsertionPoint = new[] { rowIp[0], rowIp[1], rowIp[2] });
+                _placed.Add(rowBox);
+                return rowBox;
+            }
 
             bool hasText = d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY;
 
@@ -1517,10 +1554,11 @@ namespace AttributeMakerApp.Ac
 
                 // حالا که متن اتریبیوت‌ها نوشته شده، کادر واقعی معلوم است
                 double[] ip;
-                PlaceInserted(br, d, ref scale, out ip);
+                var placedBox = PlaceInserted(br, d, ref scale, out ip);
 
                 try { br.Update(); } catch { }
                 VerifyInserted((object)br);
+                if (d.AlignInRow) _rowLast = placedBox;
                 return true;
             }
             catch (Exception ex)
@@ -1993,9 +2031,10 @@ namespace AttributeMakerApp.Ac
 
                 try { br.Update(); } catch { }
                 double[] ip;
-                PlaceInserted(br, d, ref scale, out ip);
+                var placedBox = PlaceInserted(br, d, ref scale, out ip);
                 try { br.Update(); } catch { }
                 VerifyInserted((object)br);
+                if (d.AlignInRow) _rowLast = placedBox;
                 return true;
             }
             catch (Exception ex)

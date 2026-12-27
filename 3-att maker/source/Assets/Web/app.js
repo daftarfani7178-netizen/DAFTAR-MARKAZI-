@@ -669,6 +669,7 @@
           <button type="button" class="btn ${c.Placement!=="auto"?"accent":""}" data-place="${c.Placement==="auto"?"right":esc(c.Placement)}" aria-pressed="${c.Placement!=="auto"}">قرارگیری دستی</button>
           ${c.Placement!=="auto"?`<div class="placement-grid" dir="ltr">${[["top-left","↖ بالا چپ"],["top","↑ بالا"],["top-right","↗ بالا راست"],["left","← چپ"],["","متن"],["right","→ راست"],["bottom-left","↙ پایین چپ"],["bottom","↓ پایین"],["bottom-right","↘ پایین راست"]].map(([id,title])=>id?`<button type="button" class="btn small ${c.Placement===id?"accent":""}" data-place="${id}" aria-pressed="${c.Placement===id}">${title}</button>`:`<span>${title}</span>`).join("")}</div>`:""}</div>`)}
         ${inputField("فاصله از متن", "Label.PlacementGapFactor", c.PlacementGapFactor ?? 0.55, "× ارتفاع متن")}
+        ${field("جانمایی برچسب‌ها", switchHtml("Label.AlignInRow", !!c.AlignInRow, "برچسب‌های این عملیات کنار هم در یک ردیف"))}
       </div>`);
   }
 

@@ -435,6 +435,7 @@ namespace AttributeMakerApp.UI
         /// </summary>
         bool CreateLabelSmart(LabelData d, string role)
         {
+            d.AlignInRow = _settings.Label.AlignInRow;
             string id = _settings.ModelFor(_settings.ActiveSection, role);
             if (string.IsNullOrWhiteSpace(id) || string.Equals(id, "buble", StringComparison.OrdinalIgnoreCase))
                 return _acad.CreateLabel(d);
@@ -508,6 +509,7 @@ namespace AttributeMakerApp.UI
             }
 
             _geomDrawing = (string)_acad.Doc.FullName;
+            _acad.FocusAcad();
             var handles = _acad.PickHandles("LINE,LWPOLYLINE,POLYLINE", "AcDbLine,AcDbPolyline,AcDb2dPolyline", true);
             if (handles.Count == 0)
             {
@@ -552,6 +554,7 @@ namespace AttributeMakerApp.UI
         public string CreateGeometryLabels(Dictionary<string, string> values)
         {
             CreatedCount = 0;
+            _acad.BeginLabelSequence();
             _acad.FocusAcad();
             if (_geomHandles.Count == 0 || _geomDrawing != (string)_acad.Doc.FullName)
                 throw new InvalidOperationException("هندسه را دوباره در نقشهٔ فعال انتخاب کنید.");
@@ -664,6 +667,7 @@ namespace AttributeMakerApp.UI
                 if (!_acad.CanStartCadOperation()) return _acad.LastError;
 
                 _creatingLabels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
+                if (_creatingLabels) _acad.BeginLabelSequence();
                 if (_creatingLabels) _acad.FocusAcad();
                 switch ((action ?? "").ToLowerInvariant())
                 {
@@ -827,10 +831,13 @@ namespace AttributeMakerApp.UI
 
             Log.Write("labels: picked " + items.Count + " texts");
 
+            string lengthInputUnit = ChooseInputUnit("واحد طول میلگرد", "طول‌های بدون واحد در متن انتخاب‌شده با چه واحدی نوشته شده‌اند؟");
+            if (lengthInputUnit == null) throw new OperationCanceledException();
+
             AutoLabeler.Stats st;
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Longitudinal,
                                           _settings.Label.AutoSize, 0, null,
-                                          null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension);
+                                          null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension, null, null, null, lengthInputUnit);
             if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 
@@ -1114,19 +1121,19 @@ namespace AttributeMakerApp.UI
             }
         }
 
-        bool ConfirmSectionMillimeters(double a, double b)
+        string ChooseInputUnit(string title, string question)
         {
             bool light = string.Equals(OfficeTheme ?? _settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
-            using (var form = new Form { Text = "بررسی واحد ابعاد مقطع", ClientSize = new Size(460, 185),
+            using (var form = new Form { Text = title, ClientSize = new Size(460, 185),
                 StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
                 TopMost = true, MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true,
                 BackColor = light ? Color.FromArgb(250, 250, 251) : Color.FromArgb(29, 32, 37),
                 ForeColor = light ? Color.FromArgb(32, 38, 45) : Color.FromArgb(235, 238, 244), Font = Theme.F(9f) })
             {
                 var text = new Label { Dock = DockStyle.Top, Height = 106, TextAlign = ContentAlignment.MiddleCenter,
-                    Padding = new Padding(15), Text = "ابعاد " + Fmt(a) + " × " + Fmt(b) + " بدون واحد هستند و با واحد تنظیم‌شده معتبر نیستند. آیا این اعداد میلی‌متر هستند؟" };
-                var yes = new Button { Text = "بله، میلی‌متر", Width = 150, Height = 40, Left = 240, Top = 115, DialogResult = DialogResult.Yes };
-                var no = new Button { Text = "لغو", Width = 110, Height = 40, Left = 80, Top = 115, DialogResult = DialogResult.No };
+                    Padding = new Padding(15), Text = question };
+                var yes = new Button { Text = "میلی‌متر است", Width = 150, Height = 40, Left = 240, Top = 115, DialogResult = DialogResult.Yes };
+                var no = new Button { Text = "سانتی‌متر است", Width = 150, Height = 40, Left = 70, Top = 115, DialogResult = DialogResult.No };
                 foreach (var button in new[] { yes, no })
                 {
                     button.FlatStyle = FlatStyle.Flat;
@@ -1135,8 +1142,11 @@ namespace AttributeMakerApp.UI
                     button.FlatAppearance.BorderColor = light ? Color.FromArgb(191, 198, 208) : Color.FromArgb(130, 144, 194);
                     button.Cursor = Cursors.Hand;
                 }
-                form.Controls.Add(text); form.Controls.Add(yes); form.Controls.Add(no); form.CancelButton = no;
-                return form.ShowDialog() == DialogResult.Yes;
+                form.Controls.Add(text); form.Controls.Add(yes); form.Controls.Add(no);
+                var result = form.ShowDialog();
+                if (result == DialogResult.Yes) return "mm";
+                if (result == DialogResult.No) return "cm";
+                return null;
             }
         }
 
@@ -1157,22 +1167,19 @@ namespace AttributeMakerApp.UI
             if (items.Count == 0) { Info(string.IsNullOrWhiteSpace(_acad.LastError) ? "متنی خوانده نشد." : _acad.LastError); return; }
             Log.Write("stirrups: code=" + code + " picked=" + items.Count);
 
+            string sectionInputUnit = ChooseInputUnit("واحد ابعاد مقطع", "ابعاد بدون واحد ستون یا تیر در نقشه با چه واحدی نوشته شده‌اند؟");
+            if (sectionInputUnit == null) throw new OperationCanceledException();
+            string spacingInputUnit = ChooseInputUnit("واحد فاصله میلگرد", "فاصله‌های بدون واحد پس از @ در متن انتخاب‌شده با چه واحدی نوشته شده‌اند؟");
+            if (spacingInputUnit == null) throw new OperationCanceledException();
+
             AutoLabeler.Stats st;
-            var confirmedMillimeterSections = new HashSet<string>();
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Stirrup,
                                           _settings.Label.AutoSize, 0, code,
                                           null, out st, ChoosePinDimension, null, ReadShapeDimension, callout => {
-                                              var drawingTexts = _acad.NearbySectionTexts(callout.Source, _settings.LongBar.Unit);
-                                              double a, b; bool inferred;
-                                              if (!AutoLabeler.FindSection(drawingTexts, callout.Source, out a, out b, out inferred, _settings.LongBar.Unit, true)) return null;
-                                              string key = Fmt(Math.Min(a, b)) + ":" + Fmt(Math.Max(a, b));
-                                              if (inferred && !confirmedMillimeterSections.Contains(key))
-                                              {
-                                                  if (!ConfirmSectionMillimeters(a, b)) return null;
-                                                  confirmedMillimeterSections.Add(key);
-                                              }
-                                              return Tuple.Create(a, b);
-                                          });
+                                              var drawingTexts = _acad.NearbySectionTexts(callout.Source, sectionInputUnit);
+                                              double a, b;
+                                              return AutoLabeler.FindSection(drawingTexts, callout.Source, out a, out b, sectionInputUnit) ? Tuple.Create(a, b) : null;
+                                          }, sectionInputUnit, spacingInputUnit);
             if (_acad.StopLabelCreation()) return;
             AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
 

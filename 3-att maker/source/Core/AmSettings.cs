@@ -142,6 +142,7 @@ namespace AttributeMakerApp.Core
         /// <summary>محل نشستن برچسب نسبت به متن: right | left | top</summary>
         public string Placement { get; set; } = "auto";
         public double PlacementGapFactor { get; set; } = 0.55;
+        public bool AlignInRow { get; set; } = false;
 
         public static int[] Scales = { 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500 };
 

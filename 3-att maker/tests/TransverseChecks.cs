@@ -52,6 +52,19 @@ class TransverseChecks
         nearby.Add(Text("700x700",6.9));
         Check(!AutoLabeler.FindSection(nearby,source,out sectionA,out sectionB,out inferred,"cm",true),"equally near conflicting sections rejected");
         Check(!TextParser.TryParseSection("800x800cm",out sectionA,out sectionB,"cm",true),"explicit oversized unit is not reinterpreted");
+        Check(AutoLabeler.ConvertSpacing("100", "mm", "cm") == "10", "mm spacing to cm");
+        Check(AutoLabeler.ConvertSpacing("10", "cm", "mm") == "100", "cm spacing to mm");
+        Check(AutoLabeler.ConvertSpacing("10", "cm", "cm") == "10", "same spacing unit");
+        Check(AutoLabeler.ConvertSpacing("100mm", "cm", "cm") == "10cm", "explicit spacing unit takes priority");
+        var converted = AutoLabeler.Build(input,s,LabelMode.Stirrup,true,0,"TO",null,out stats,null,null,null,c=>Tuple.Create(800d,1000d),"mm","mm");
+        Check(converted.Count==1 && converted[0].Data.Diameter.EndsWith("@10"), "spacing conversion reaches attribute output");
+        Check(TextParser.TryParseSection("800x1000",out sectionA,out sectionB,"mm") && sectionA==800 && sectionB==1000,"section input mm");
+        Check(TextParser.TryParseSection("80x100",out sectionA,out sectionB,"cm") && sectionA==800 && sectionB==1000,"section input cm");
+        AutoLabeler.Stats lengthStats;
+        var longitudinalMm = AutoLabeler.Build(new List<TextItem>{Text("4T12 L=2000",0)},s,LabelMode.Longitudinal,true,0,null,null,out lengthStats,null,null,null,null,null,null,"mm");
+        Check(longitudinalMm.Count==1 && Math.Abs(Listofer.ParseLengthCm(longitudinalMm[0].Data.Length,"cm")-200)<0.0001,"unitless length uses selected mm");
+        var longitudinalExplicit = AutoLabeler.Build(new List<TextItem>{Text("4T12 L=200cm",0)},s,LabelMode.Longitudinal,true,0,null,null,out lengthStats,null,null,null,null,null,null,"mm");
+        Check(longitudinalExplicit.Count==1 && Math.Abs(Listofer.ParseLengthCm(longitudinalExplicit[0].Data.Length,"cm")-200)<0.0001,"explicit length unit takes priority");
         s.StirrupBends180 = new List<BendRow> { new BendRow { Diameter = 12, TotalCm = 18 } };
         var references = new JavaScriptSerializer().Deserialize<List<Dictionary<string,string>>>(File.ReadAllText(args[0]));
         foreach (var reference in references)

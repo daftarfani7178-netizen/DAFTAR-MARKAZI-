@@ -28,5 +28,6 @@
 @media(max-width:760px){.nav-subgroup,.nav-group-caret{display:none}}
 
 .native-cad-page:not([hidden]){display:flex;flex-direction:column;overflow:auto;padding:8px}
+.native-cad-page[data-native-cad="attribute-maker"]:not([hidden]){width:100%;max-width:none}
 .native-cad-page [data-native-viewport]{flex:1;min-height:0;overflow:hidden}
 .takeoff-category-grid.tools-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}

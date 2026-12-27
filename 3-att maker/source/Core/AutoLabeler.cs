@@ -54,7 +54,7 @@ namespace AttributeMakerApp.Core
         /// <summary>کادر همهٔ متن‌های نقشه؛ همهٔ برچسب‌ها باید از آن‌ها دوری کنند.</summary>
         public static List<LabelPlan> Build(List<TextItem> items, AmSettings s, LabelMode mode,
                                             bool autoSize, int maxLabels, string stirrupCode,
-                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null)
+                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null, string sectionInputUnit = null, string spacingInputUnit = null, string lengthInputUnit = null)
         {
             stats = new Stats { Texts = items == null ? 0 : items.Count };
             var plans = new List<LabelPlan>();
@@ -86,7 +86,13 @@ namespace AttributeMakerApp.Core
                 var list = TextParser.ParseAll(it.Raw, cfg);
                 if (list.Count > 0)
                 {
-                    foreach (var c in list) { c.Source = it; callouts.Add(c); }
+                    foreach (var c in list)
+                    {
+                        c.Source = it;
+                        if (c.HasSpacing && !string.IsNullOrEmpty(spacingInputUnit))
+                            c.SpacingRaw = ConvertSpacing(c.SpacingRaw, spacingInputUnit, cfg.Unit);
+                        callouts.Add(c);
+                    }
                 }
                 else
                 {
@@ -113,7 +119,7 @@ namespace AttributeMakerApp.Core
                     bool tie = c.HasSpacing || c.Legs > 0 || c.Suffix == "Ties";
                     double sectionA, sectionB;
                     if (!tie && !c.HasLength)
-                        tie = FindSection(items, src, out sectionA, out sectionB, cfg.Unit);
+                        tie = FindSection(items, src, out sectionA, out sectionB, sectionInputUnit ?? cfg.Unit);
                     if (!tie) { stats.ExcludedLongitudinal++; continue; }
                     wantStirrup = true;
                 }
@@ -157,7 +163,7 @@ namespace AttributeMakerApp.Core
                     }
 
                     string shape = longShape ?? s.Shapes.Straight;
-                    double lengthMm = TextParser.ToCm(lenRaw, lenUnit, cfg) * 10;
+                    double lengthMm = TextParser.ToCm(lenRaw, string.IsNullOrEmpty(lenUnit) ? lengthInputUnit : lenUnit, cfg) * 10;
                     var custom = s.ShapePresets.Find(p => p.Kind == "long" && Same(p.Code, shape));
                     if (custom == null && !Same(shape, s.Shapes.Straight) && !Same(shape, s.Shapes.OneEnd) && !Same(shape, s.Shapes.TwoEnd))
                         custom = ReferenceShapeLibrary.Find(shape, "long");
@@ -184,7 +190,7 @@ namespace AttributeMakerApp.Core
                 else
                 {
                     double secA, secB;
-                    bool hasSec = FindSection(items, src, out secA, out secB, cfg.Unit);
+                    bool hasSec = FindSection(items, src, out secA, out secB, sectionInputUnit ?? cfg.Unit);
                     double h90 = s.HookTotalCm(s.StirrupBends, c.Diameter);
                     double h135 = s.HookTotalCm(s.StirrupBends135, c.Diameter);
 
@@ -253,7 +259,7 @@ namespace AttributeMakerApp.Core
                                     if (stats.Skips.Count < 40) stats.Skips.Add("noLength: " + c.Raw);
                                     continue;
                                 }
-                                lengthMm = TextParser.ToCm(rawLength, lengthUnit, cfg) * 10;
+                                lengthMm = TextParser.ToCm(rawLength, string.IsNullOrEmpty(lengthUnit) ? lengthInputUnit : lengthUnit, cfg) * 10;
                             }
                             var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, lengthMm, bigMm, smallMm, readDimension);
                             shape = mapped.Item1; total = mapped.Item2 / 10;
@@ -294,7 +300,7 @@ namespace AttributeMakerApp.Core
                             if (stats.Skips.Count < 40) stats.Skips.Add("noLength: " + c.Raw);
                             continue;
                         }
-                        if (ShapeDefinition.Requires(preset, "length")) mm = TextParser.ToCm(lenRaw, lenUnit, cfg) * 10;
+                        if (ShapeDefinition.Requires(preset, "length")) mm = TextParser.ToCm(lenRaw, string.IsNullOrEmpty(lenUnit) ? lengthInputUnit : lenUnit, cfg) * 10;
                         var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, mm, 0, 0, readDimension);
                         shape = mapped.Item1; total = mapped.Item2 / 10;
                     }
@@ -528,6 +534,16 @@ namespace AttributeMakerApp.Core
         }
 
         static string Fmt(double v) { return v.ToString("0.#########", CultureInfo.InvariantCulture); }
+
+        public static string ConvertSpacing(string raw, string inputUnit, string outputUnit)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(raw ?? "", @"^\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!match.Success) throw new InvalidOperationException("فاصله میلگرد نامعتبر است.");
+            double value = double.Parse(match.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+            string sourceUnit = match.Groups[2].Success ? match.Groups[2].Value : inputUnit;
+            double result = value * LabelSettings.UnitFactor(sourceUnit) / LabelSettings.UnitFactor(outputUnit);
+            return Fmt(result) + (match.Groups[2].Success ? outputUnit : "");
+        }
 
         static bool Same(string a, string b)
         {
