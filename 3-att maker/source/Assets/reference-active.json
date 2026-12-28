@@ -1,4 +1,9 @@
 [
+  { "code": "BNE", "notation": "BNE,", "mapping": "", "segments": "remaining,remaining", "remainingTag": "L1" },
+  { "code": "BV", "notation": "BV,300,100", "mapping": "d1,d2", "segments": "d1,d2" },
+  { "code": "BZ", "notation": "BZ,300", "mapping": "d1", "segments": "d1,d1,remaining,remaining", "remainingTag": "L2" },
+  { "code": "KHA", "notation": "KHA,70,120,240", "mapping": "d1,d2,d3", "segments": "d1,d1,d2,d2,d3" },
+  { "code": "U2", "notation": "U2,50", "mapping": "d1", "segments": "d1,remaining,remaining", "remainingTag": "L2" },
   {
     "code": "BD",
     "notation": "BD,200,100",

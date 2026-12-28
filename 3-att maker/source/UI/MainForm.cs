@@ -561,8 +561,6 @@ namespace AttributeMakerApp.UI
 
             double h = _settings.Label.AutoSize ? 2.5 : _settings.Label.DrawingHeight(_settings.LongBar.Unit);
 
-            var obstacles = _acad.ObstacleBoxes(true);
-
             Func<string, string, string> val = (k, def) =>
             {
                 string v;
@@ -593,7 +591,7 @@ namespace AttributeMakerApp.UI
                     AvoidMaxX = box[2] + h * 0.3,
                     AvoidMinY = box[1] - h * 0.3,
                     AvoidMaxY = box[3] + h * 0.3,
-                    Obstacles = obstacles,
+                    ScanDrawingNearPlacement = true,
                     Extra = new Dictionary<string, string>()
                 };
 
@@ -910,7 +908,7 @@ namespace AttributeMakerApp.UI
                                           _settings.Label.AutoSize, 0, null,
                                           null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension, null, null, null, lengthInputUnit, columnTypeCount);
             if (_acad.StopLabelCreation()) return;
-            AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
+            foreach (var plan in plans) plan.Data.ScanDrawingNearPlacement = true;
 
 
             int made = 0, failed = 0;
@@ -1284,7 +1282,7 @@ namespace AttributeMakerApp.UI
                                               return AutoLabeler.FindSection(drawingTexts, callout.Source, out a, out b, sectionInputUnit) ? Tuple.Create(a, b) : null;
                                           }, sectionInputUnit, spacingInputUnit, null, columnTypeCount);
             if (_acad.StopLabelCreation()) return;
-            AutoLabeler.AttachBlockObstacles(plans, _acad.AllBlockBoxes);
+            foreach (var plan in plans) plan.Data.ScanDrawingNearPlacement = true;
 
             int made = 0, failed = 0;
             foreach (var p in plans)

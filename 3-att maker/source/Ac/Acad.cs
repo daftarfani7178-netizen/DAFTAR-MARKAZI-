@@ -30,6 +30,7 @@ namespace AttributeMakerApp.Ac
 
         /// <summary>کادر همهٔ متن‌های نقشه؛ برچسب هرگز نباید روی هیچ‌کدام بیفتد.</summary>
         public List<double[]> Obstacles;
+        public bool ScanDrawingNearPlacement;
 
         /// <summary>مقادیر دلخواه برای بقیهٔ تگ‌ها (کلید با حروف بزرگ).</summary>
         public Dictionary<string, string> Extra;
@@ -418,48 +419,101 @@ namespace AttributeMakerApp.Ac
             return ObstacleBoxes(false);
         }
 
+        // AutoCAD's command line has a finite input length. Keep string literals
+        // intact while removing whitespace that is redundant beside parentheses.
+        internal static string CompactLisp(string command)
+        {
+            var result = new System.Text.StringBuilder(command.Length);
+            bool quoted = false, escape = false;
+            for (int i = 0; i < command.Length; i++)
+            {
+                char c = command[i];
+                if (quoted)
+                {
+                    result.Append(c);
+                    if (c == '"' && !escape) quoted = false;
+                    if (c == '\\' && !escape) escape = true; else escape = false;
+                    continue;
+                }
+                if (c == '"') { quoted = true; result.Append(c); continue; }
+                if (char.IsWhiteSpace(c))
+                {
+                    int j = i + 1;
+                    while (j < command.Length && char.IsWhiteSpace(command[j])) j++;
+                    char previous = result.Length == 0 ? '\0' : result[result.Length - 1];
+                    char next = j == command.Length ? '\0' : command[j];
+                    if (previous != '\0' && next != '\0' && previous != '(' && previous != ')' && next != '(' && next != ')') result.Append(' ');
+                    i = j - 1;
+                    continue;
+                }
+                result.Append(c);
+            }
+            return result.Append(' ').ToString();
+        }
+
         public List<double[]> ObstacleBoxes(bool includeText)
         {
-            _placed.Clear();
+            return ObstacleBoxesCore(includeText, null, null);
+        }
+
+        List<double[]> ObstacleBoxesCore(bool includeText, double[] scope, string excludeHandle)
+        {
+            if (scope == null) _placed.Clear();
             string types = "TEXT,MTEXT,INSERT,LINE,LWPOLYLINE,POLYLINE,DIMENSION,ARC,CIRCLE,SOLID,HATCH,ELLIPSE,SPLINE,LEADER,MULTILEADER";
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var boxes = new List<double[]>();
-            string file = Path.Combine(Path.GetTempPath(), "am_boxes_" + Guid.NewGuid().ToString("N") + ".txt");
+            string file = Path.Combine(Path.GetTempPath(), "amb" + Guid.NewGuid().ToString("N").Substring(0, 16) + ".tmp");
             try
             {
                 // One in-process pass avoids a COM round trip for every drawing entity.
-                string command = @"((lambda (/ ss item f lo hi obj e ed typ layer lname lr lc j n p q w)
+                string command = @"((lambda (/ ss i f lo hi obj e ed ty la ln lr lc j n p q w ax ay bx by sx sy ex ey)
                     (vl-load-com)
+                    (setq sx $sx sy $sy ex $ex ey $ey)
                     (setq f (open ""$path"" ""w""))
                     (if (setq ss (ssget ""_X"" '((0 . ""$types"") (410 . ""Model""))))
-                        (foreach item (ssnamex ss)
-                            (setq e (cadr item) ed (entget e) typ (cdr (assoc 0 ed))
-                                  lname (cdr (assoc 8 ed)) lr (assoc lname lc))
+                        (foreach i (ssnamex ss)
+                            (setq e (cadr i) ed (entget e) ty (cdr (assoc 0 ed))
+                                  ln (cdr (assoc 8 ed)) lr (assoc ln lc))
                             (if (not lr)
-                              (progn (setq layer (tblsearch ""LAYER"" lname)
-                                           lr (cons lname (and (>= (cdr (assoc 62 layer)) 0) (= 0 (logand 1 (cdr (assoc 70 layer)))))))
+                              (progn (setq la (tblsearch ""LAYER"" ln)
+                                           lr (cons ln (and (>= (cdr (assoc 62 la)) 0) (= 0 (logand 1 (cdr (assoc 70 la)))))))
                                      (setq lc (cons lr lc))))
-                            (if (cdr lr)
-                              (if (= typ ""LINE"")
+                            (if (and (cdr lr) (/= (cdr (assoc 5 ed)) ""$exclude"") (or (/= ty ""TEXT"") (/= (cdr (assoc 1 ed)) """")))
+                              (if (= ty ""LINE"")
                                 (progn (setq p (cdr (assoc 10 ed)) q (cdr (assoc 11 ed)))
-                                  (write-line (strcat ""L "" (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" ""
-                                    (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14)) f))
-                              (if (and (= typ ""LWPOLYLINE"") (equal (cdr (assoc 210 (entget e))) '(0.0 0.0 1.0) 1e-9))
+                                  (if $linehit (write-line (strcat ""L "" (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" ""
+                                    (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14)) f)))
+                              (if (and (setq obj (vlax-ename->vla-object e)) (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-getboundingbox (list obj 'lo 'hi)))))
                                 (progn
-                                  (setq j 0 n (fix (vlax-curve-getEndParam e)) obj (vlax-ename->vla-object e)
-                                    w (apply 'max (cons 0.0 (mapcar 'cdr (vl-remove-if-not '(lambda (x) (member (car x) '(40 41 43))) (entget e))))))
+                                  (setq lo (vlax-safearray->list lo) hi (vlax-safearray->list hi)
+                                        ax (car lo) ay (cadr lo) bx (car hi) by (cadr hi))
+                                  (if $boxhit
+                              (if (and (= ty ""LWPOLYLINE"") (equal (cdr (assoc 210 ed)) '(0.0 0.0 1.0) 1e-9))
+                                (progn
+                                  (setq j 0 n (fix (vlax-curve-getEndParam e))
+                                    w (apply 'max (cons 0.0 (mapcar 'cdr (vl-remove-if-not '(lambda (x) (member (car x) '(40 41 43))) ed)))))
                                   (repeat n
                                     (setq p (vlax-curve-getPointAtParam e j) q (vlax-curve-getPointAtParam e (1+ j)))
                                     (write-line (strcat ""P "" (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" ""
                                       (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14) "" "" (rtos (vla-getbulge obj j) 2 14) "" "" (rtos w 2 14)) f)
                                     (setq j (1+ j))))
-                            (if (and (setq obj (vlax-ename->vla-object e)) (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-getboundingbox (list obj 'lo 'hi)))))
-                                (write-line (strcat (rtos (vlax-safearray-get-element lo 0) 2 14) "" ""
-                                                    (rtos (vlax-safearray-get-element lo 1) 2 14) "" ""
-                                                    (rtos (vlax-safearray-get-element hi 0) 2 14) "" ""
-                                                    (rtos (vlax-safearray-get-element hi 1) 2 14)) f) (progn (close f) (quit))))))))
+                                (write-line (strcat (rtos ax 2 14) "" "" (rtos ay 2 14) "" "" (rtos bx 2 14) "" "" (rtos by 2 14)) f))))
+                                (progn (write-line ""!"" f) (close f) (quit)))))))
                     (write-line ""END"" f) (close f) (princ))) ";
-                command = System.Text.RegularExpressions.Regex.Replace(command, @"\s+", " ").Replace("$types", types).Replace("$path", file.Replace('\\', '/'));
+                string lineHit = "T", boxHit = "T";
+                string x1 = "0", y1 = "0", x2 = "0", y2 = "0";
+                if (scope != null)
+                {
+                    x1 = scope[0].ToString("R", System.Globalization.CultureInfo.InvariantCulture); y1 = scope[1].ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    x2 = scope[2].ToString("R", System.Globalization.CultureInfo.InvariantCulture); y2 = scope[3].ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    lineHit = "(and (>= (max (car p) (car q)) sx) (<= (min (car p) (car q)) ex) (>= (max (cadr p) (cadr q)) sy) (<= (min (cadr p) (cadr q)) ey))";
+                    boxHit = "(and (>= bx sx) (<= ax ex) (>= by sy) (<= ay ey))";
+                }
+                command = command.Replace("$types", types).Replace("$path", file.Replace('\\', '/'))
+                    .Replace("$exclude", excludeHandle ?? "").Replace("$linehit", lineHit).Replace("$boxhit", boxHit)
+                    .Replace("$sx", x1).Replace("$sy", y1).Replace("$ex", x2).Replace("$ey", y2);
+                command = CompactLisp(command);
+                if (command.Length > 2000) throw new InvalidOperationException("فرمان خواندن اشیای نقشه بیش از حد طولانی است: " + command.Length);
                 SendCommandCancellable(command);
                 // SendCommand can return while AutoCAD is still writing the file.
                 // Wait for its complete, closed output without blocking the cancel button.
@@ -473,6 +527,8 @@ namespace AttributeMakerApp.Ac
                         if (File.Exists(file))
                         {
                             var candidate = File.ReadAllLines(file);
+                            if (candidate.Length > 0 && candidate[candidate.Length - 1] == "!")
+                                throw new InvalidOperationException("کادر یکی از اشیای نقشه خوانده نشد؛ برای جلوگیری از هم‌پوشانی درج متوقف شد.");
                             if (candidate.Length > 0 && candidate[candidate.Length - 1] == "END") { lines = candidate; break; }
                         }
                     }
@@ -1098,7 +1154,7 @@ namespace AttributeMakerApp.Ac
         string _placedDoc = "";
         double[] _rowLast;
 
-        public void BeginLabelSequence() { _rowLast = null; }
+        public void BeginLabelSequence() { _rowLast = null; _placed.Clear(); }
 
         public bool SetRowAnchor(string handle)
         {
@@ -1327,6 +1383,11 @@ namespace AttributeMakerApp.Ac
                 if (d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY)
                     obstacles.Add(new[] { d.AvoidMinX, d.AvoidMinY, d.AvoidMaxX, d.AvoidMaxY });
                 double gap = Math.Max(d.TextHeight * Math.Max(d.PlacementGapFactor, .1), 1e-6);
+                if (d.ScanDrawingNearPlacement)
+                {
+                    double margin = gap * .16;
+                    obstacles.AddRange(ObstacleBoxesCore(true, new[] { -1e100, _rowLast[1] - margin, 1e100, _rowLast[1] + (offT-offB) + margin }, (string)br.Handle));
+                }
                 var rowBox = NextRowBox(_rowLast, offR-offL, offT-offB, gap, obstacles);
                 ip = new[] { rowBox[0]-offL, rowBox[1]-offB, ip0[2] };
                 var rowIp = ip;
@@ -1353,6 +1414,8 @@ namespace AttributeMakerApp.Ac
             double reach = gapBase + 13 * step + 2 * Math.Max(bw,bh);
             var nearby = new List<double[]>();
             var search = new[] { d.AvoidMinX-reach,d.AvoidMinY-reach,d.AvoidMaxX+reach,d.AvoidMaxY+reach };
+            if (d.ScanDrawingNearPlacement)
+                nearby.AddRange(ObstacleBoxesCore(true, search, (string)br.Handle));
             foreach (var source in new[] { d.Obstacles, _placed })
                 if (source != null)
                     foreach (var obstacle in source)

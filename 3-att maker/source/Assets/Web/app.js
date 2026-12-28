@@ -75,7 +75,7 @@
     .then(r => r.ok ? r.json() : {}).then(items => { state.referenceGeometry = items; })
     .catch(() => { state.referenceGeometry = {}; });
   const referenceCatalogReady = fetch("reference-shapes.json")
-    .then(r => r.ok ? r.json() : {}).then(data => { state.referenceCatalog = Array.isArray(data.shapes)?data.shapes:[]; })
+    .then(r => r.ok ? r.json() : {}).then(data => { state.referenceCatalog = Array.isArray(data.shapes)?data.shapes.filter(item => String(item.code).toUpperCase() !== "OV"):[]; })
     .catch(() => { state.referenceCatalog = []; });
 
   const MOCK_MODELS = [
@@ -1415,7 +1415,7 @@
     fetch("reference-shapes.json").then(r=>r.json()).then(catalog=>{
       const select = back.querySelector("#shapeReference");
       if (!select) return;
-      catalog.shapes.forEach(item => {
+      catalog.shapes.filter(item => String(item.code).toUpperCase() !== "OV").forEach(item => {
         const option = document.createElement("option");
         const active = (state.referenceShapes || []).find(p=>p.code===item.code);
         option.value = item.code;
