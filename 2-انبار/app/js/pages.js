@@ -612,7 +612,7 @@
           '<td><input class="input" data-ar="name" value="' + e(r.name || '') + '" placeholder="با کد خودکار پر می‌شود"></td>' +
           '<td><input class="input" data-ar="spec" value="' + e(r.spec || '') + '"></td>' +
           '<td><select class="select" data-ar="unit">' + opts(g.settings.units, r.unit, '—') + '</select></td>' +
-          '<td class="num"><input class="input num" data-ar="qty" data-type="money" value="' + e(r.qty || '') + '"></td>' +
+          '<td class="num"><input class="input num" data-ar="qty" data-type="' + (Store.receiptQuantity ? 'decimal' : 'money') + '" inputmode="decimal" value="' + e(r.qty || '') + '"></td>' +
           '<td><button class="btn btn-xs btn-danger" data-ar-rm="' + i + '">×</button></td></tr>';
       }).join('');
       UI.initForm(m.root);
@@ -620,7 +620,7 @@
         inp.addEventListener('change', function () {
           var tr = inp.closest('tr'), i = +tr.getAttribute('data-arow');
           var k = inp.getAttribute('data-ar');
-          rows[i][k] = k === 'qty' ? U.parseNum(inp.value) : inp.value.trim();
+          rows[i][k] = k === 'qty' && !Store.receiptQuantity ? U.parseNum(inp.value) : inp.value.trim();
           if (k === 'code') {
             var mat = Store.materialByCode(rows[i].code);
             if (mat) {
@@ -661,13 +661,25 @@
     m.root.addEventListener('click', function (ev) {
       if (ev.target.closest('[data-cancel]')) return m.close();
       if (!ev.target.closest('[data-ok]')) return;
-      var items = rows.filter(function (r) { return (r.code || r.name) && U.parseNum(r.qty) > 0; }).map(function (r) {
+      var checked = rows;
+      if (Store.receiptQuantity) {
+        try {
+          checked = rows.map(function (r, i) {
+            if (String(r.qty).trim() === '') return r;
+            return Object.assign({}, r, { qty: Store.receiptQuantity(r.qty, i + 1) });
+          });
+        } catch (error) { UI.toast(error.message, 'err'); return; }
+      }
+      var items = checked.filter(function (r) { return (r.code || r.name) && U.parseNum(r.qty) > 0; }).map(function (r) {
         var mat = Store.materialByCode(r.code) || Store.matchMaterial(r.name, r.spec, r.code);
         return { code: (mat && mat.code) || r.code || '', name: r.name || (mat && mat.name) || '',
           spec: r.spec || (mat && mat.spec) || '', unit: r.unit || (mat && mat.unit) || '',
           qty: U.parseNum(r.qty), dest: '' };
       });
       if (!items.length) { UI.toast('حداقل یک ردیف با کد/شرح و مقدار لازم است', 'err'); return; }
+      var oid = q('#am-order', m.root).value;
+      var ord = oid ? Store.byId('orders', oid) : null;
+      if (oid && Store.validateArrival && !Store.validateArrival(ord, items)) return;
       items.forEach(function (it) {
         var m0 = (it.code && Store.materialByCode(it.code)) || Store.materialByName(it.name, it.spec);
         if (!m0) {
@@ -682,8 +694,6 @@
           Store.upsert('materials', m0);
         }
       });
-      var oid = q('#am-order', m.root).value;
-      var ord = oid ? Store.byId('orders', oid) : null;
       m.pendingArrivalId = m.pendingArrivalId || U.uid('ar');
       Store.upsert('arrivals', { id: m.pendingArrivalId,
         date: U.jStr(q('#am-date', m.root).value), source: q('#am-src', m.root).value.trim(),

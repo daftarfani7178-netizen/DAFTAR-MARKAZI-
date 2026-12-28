@@ -3,6 +3,19 @@
 function createWarehouseImport(){
  const digits=v=>String(v??'').replace(/[۰-۹٠-٩]/g,x=>String('۰۱۲۳۴۵۶۷۸۹'.includes(x)?'۰۱۲۳۴۵۶۷۸۹'.indexOf(x):'٠١٢٣٤٥٦٧٨٩'.indexOf(x)));
  const norm=v=>digits(v).normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c_-]/g,'').toLowerCase();
+ function quantityText(value,source){
+  const s=digits(value).replace(/٫/g,'.').trim();
+  if(/[,٬]/.test(s)&&!/^\d{1,3}([,٬])\d{3}(?:\1\d{3})*(?:\.\d+)?$/.test(s))
+   throw Error('جداکننده عدد در '+source+' نامعتبر است. برای اعشار از نقطه یا ٫ استفاده کنید');
+  return s.replace(/[,٬]/g,'');
+ }
+ function receiptQuantity(value,row){
+  const source='ردیف '+row;
+  const q=quantityText(value,source);
+  if(!/^\d+(?:\.\d{1,3})?$/.test(q)||!Number.isFinite(Number(q))||Number(q)<=0||Number(q)>Number.MAX_SAFE_INTEGER/1000)
+   throw Error('مقدار '+source+' نامعتبر است');
+  return Number(q);
+ }
  const fields={code:['کد','کد کالا','code','PartNo'],name:['شرح','شرح کالا','نام کالا','شرح متریال','name','PartNoDsc'],spec:['مشخصات','spec'],unit:['واحد','unit','UntName'],category:['گروه','category','PartGrpDsc'],qty:['مقدار','تعداد','qty','quantity']};
  const codeKey=v=>digits(v).trim().toLowerCase();
  const aliases=new Map(Object.entries(fields).flatMap(([k,a])=>a.map(x=>[norm(x),k])));
@@ -29,9 +42,7 @@ function createWarehouseImport(){
    if(kind==='materials'){
     if(seen.has(codeKey(row.code)))throw Error('کد تکراری در فایل: '+row.code);seen.add(codeKey(row.code));
    }else{
-    const q=digits(row.qty).replace(/[,٬]/g,'').replace(/٫/g,'.');
-    if(!/^\d+(?:\.\d{1,3})?$/.test(q)||!Number.isFinite(Number(q))||Number(q)<=0||Number(q)>Number.MAX_SAFE_INTEGER/1000)throw Error('مقدار ردیف '+(r+1)+' نامعتبر است');
-    row.qty=Number(q);
+    row.qty=receiptQuantity(row.qty,r+1);
    }
    out.push(row);
    if(out.length>300)throw Error('حداکثر ۳۰۰ ردیف در هر فایل؛ فایل را تفکیک کنید');
@@ -52,7 +63,16 @@ function createWarehouseImport(){
    if(!meta?.date||!meta.hash||next.arrivals.some(a=>a.dmImportHash===meta.hash))throw Error('تاریخ نامعتبر یا فایل قبلاً ثبت شده است');
    const order=meta.orderId?next.orders.find(o=>o.id===meta.orderId):null;
    if(meta.orderId&&!order)throw Error('سفارش یافت نشد');
-   const items=rows.map(r=>{const m=codes.get(codeKey(r.code));if(!m)throw Error('ابتدا کد '+r.code+' را در بانک مصالح ثبت کنید');return {...r,spec:r.spec||m.spec||'',dest:order?.destination||''}});
+   const items=rows.map(r=>{
+    const m=codes.get(codeKey(r.code));
+    if(!m)throw Error('ابتدا کد '+r.code+' را در بانک مصالح ثبت کنید');
+    const unit=String(r.unit||'').trim();
+    if(!Number.isFinite(r.qty)||r.qty<=0||r.qty>Number.MAX_SAFE_INTEGER/1000||!Number.isSafeInteger(Math.round(r.qty*1000)))
+     throw Error('مقدار رسید نامعتبر است');
+    if(!unit||unit!==String(m.unit).trim()||order&&!order.items.some(item=>codeKey(item.code)===codeKey(r.code)&&String(item.unit).trim()===unit))
+     throw Error('کد یا واحد رسید با بانک مصالح یا سفارش یکسان نیست: '+r.code);
+    return {...r,spec:r.spec||m.spec||'',dest:order?.destination||''};
+   });
    next.arrivals.push({id:id(),date:meta.date,source:'Excel',fileName:meta.fileName,refNo:meta.fileName,orderId:order?.id||'',orderNo:order?.no||'',items,dmImportHash:meta.hash,...(order?.dmProjectRef?{dmProjectRef:{...order.dmProjectRef}}:{}),createdAt:now,updatedAt:now});
   }
   return next;
@@ -65,7 +85,7 @@ function createWarehouseImport(){
   if(cells.length!==17||cells.some(r=>r.length!==10)||JSON.stringify((sh.merges||[]).slice().sort((a,b)=>a[0]-b[0]))!==JSON.stringify(expected))throw Error('ابعاد یا ادغام‌های شیت با ساختار درخواست Rev-02 مطابقت ندارد');
   const label=(v)=>String(v??'').trim(),number=(v,r,c)=>{
    if(!label(v))return 0;
-   const t=digits(v).replace(/٫/g,'.').replace(/[,٬]/g,'').trim(),n=Number(t);
+   const t=quantityText(v,String.fromCharCode(65+c)+(r+1)),n=Number(t);
    if(!/^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(t)||!Number.isFinite(n)||n<0||n>Number.MAX_SAFE_INTEGER/1000)throw Error('مقدار نامعتبر در '+String.fromCharCode(65+c)+(r+1));
    return n;
   };
@@ -77,7 +97,11 @@ function createWarehouseImport(){
     for(let c=2;c<9;c++){const value=number(cells[r][c],r,c);if(value>0)items.push({basis:'net',group,place,size:sizes[c-2],value,cell:String.fromCharCode(65+c)+(r+1)})}
    }
    // The last row is the stored quantity including waste; it replaces details, never supplements them.
-   for(let c=2;c<9;c++){const value=number(cells[end][c],end,c);if(value>0)items.push({basis:'waste',group,place:group,size:sizes[c-2],value,cell:String.fromCharCode(65+c)+(end+1)})}
+   for(let c=2;c<9;c++){
+    const value=number(cells[end][c],end,c);
+    if(!label(cells[end][c])&&detail.some(row=>number(cells[row][c],row,c)>0))
+     throw Error('جمع با پرت در '+String.fromCharCode(65+c)+(end+1)+' خالی است؛ مقدار را در فایل منبع بررسی کنید');
+    if(value>0)items.push({basis:'waste',group,place:group,size:sizes[c-2],value,cell:String.fromCharCode(65+c)+(end+1)})}
   }
   if(!items.length)throw Error('هیچ مقدار قابل سفارش وجود ندارد');
   return {profile:'rev-02',sizes,items};
@@ -108,6 +132,6 @@ function createWarehouseImport(){
   }
   return {rows:parse(sheets,kind)};
  }
- return {parseRequest,parse,prepare,parseMatrix,matrixRows,prepareMatrix};
+ return {receiptQuantity,parseRequest,parse,prepare,parseMatrix,matrixRows,prepareMatrix};
 }
 module.exports={createWarehouseImport};

@@ -66,7 +66,7 @@ function createRebarReports(g){
   const rowLabel=s.cells[wr].map(normalize).find(h=>/وزن|weig(?:ht|th)/.test(h))||'',factor=unit(rowLabel)==='t'?1000:unit(rowLabel)==='kg'?1:null;
   if(!factor)return {rows:[],errors:[{row:wr+1,error:'واحد وزن تفکیکی مشخص نیست.'}]};
   try{
-   const number=(r,c,blank=false)=>{const v=ev(r,c);if(String(v).trim()===''&&blank)return 0;if(String(v).trim()==='')throw Error('سلول جمع خالی است');const n=g.num(normalize(v).replace(/[,٬]/g,''));if(!Number.isFinite(n)||n<0)throw Error('جمع نامعتبر');return n};
+   const number=(r,c,blank=false)=>{const v=ev(r,c);if(String(v).trim()===''&&blank)return 0;if(String(v).trim()==='')throw Error('سلول جمع خالی است');const n=g.reportNumber(v);if(!Number.isFinite(n)||n<0)throw Error('جمع نامعتبر');return n};
    if(summaryOnly){
     if(lr.length>1||mr.length>1)throw Error('ردیف طول کل یا وزن واحد در خلاصه یکتا نیست.');
     for(let y=i+1;y<wr;y++)if(!lr.includes(y)&&!mr.includes(y)&&s.cells[y].some(v=>String(v).trim()))throw Error('ساختار جدول خلاصه مستقل نامشخص است.');
@@ -92,7 +92,13 @@ function createRebarReports(g){
    let totalKg;const overall=find(h=>/^وزن\s*کل\s*(?:\(|$)|^grand\s*total/i.test(h)).filter(r=>r>wr);
    if(summaryOnly&&overall.length>1)throw Error('جمع کل خلاصه مستقل یکتا نیست.');
    if(overall.length===1){
-    const values=s.cells[overall[0]].flatMap((v,c)=>{const x=normalize(ev(overall[0],c)).replace(/[,٬]/g,'');const m=/^(\d+(?:\.\d+)?)\s*(?:kg\.?|کیلوگرم|t|تن)?$/.exec(x);return m?[[Number(m[1]),x]]:[]});
+    const values=s.cells[overall[0]].flatMap((v,c)=>{
+     const raw=normalize(ev(overall[0],c));
+     const match=/^([\d,٬٫.]+)\s*(?:kg\.?|کیلوگرم|t|تن)?$/.exec(raw);
+     if(!match)return [];
+     const value=g.reportNumber(match[1]);
+     return [[value,raw.replace(/[,٬]/g,'').replace(/٫/g,'.')]];
+    });
     if(values.length===1){const [value,x]=values[0],declared=unit(x)||unit(s.cells[overall[0]].map(normalize).join(' '));if(declared){const actual=result.reduce((a,v)=>a+v.kg,0),target=value*(declared==='t'?1000:1),tolerance=(declared==='t'?1000:1)*(.5*10**(-((/^\d+\.(\d+)/.exec(x)?.[1]||'').length))+.000001);if(Math.abs(actual-target)>Math.max(tolerance,.02))throw Error('وزن کل با جمع وزن‌های تفکیکی سازگار نیست.');totalKg=target;}}
     if(summaryOnly&&totalKg===undefined)throw Error('مقدار یا واحد جمع کل خلاصه مستقل معتبر نیست.');
    }

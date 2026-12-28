@@ -61,7 +61,7 @@ function installOrderTransfer(store,model){
     if(!window.dmWarehouseSaved())throw Error('ذخیره قبلی کامل نشده است');
     const db=store.get(),m=db.materials.find(x=>x.id===mid&&x.active!==false);
     if(!m||model.unit(m.unit)!==model.unit(row.unit)||!(round(row.value)>0))throw Error('کالا، مقدار یا واحد نامعتبر است');
-    const old=db.orders.find(o=>o.items?.some(i=>i.dmSource?.recordId===row.recordId&&i.dmSource.key===row.key));
+    const old=db.orders.find(o=>o.items?.some(i=>model.sameRow(i.dmSource,row)));
     if(old){
      const prev=old.items[0];
      if(old.items.length!==1||prev.dmSource?.revision>=row.revision)throw Error('برای این مقدار قبلاً سفارش ثبت شده است');

@@ -16,7 +16,14 @@
     var con = Store.contractorById(contract.contractorId) || {};
     var calc = Store.stCalc(contract, st);
     var settings = Store.get().settings || {};
-    var items = contract.items || [];
+    var items = calc.rows.map(function (row) { return row.item; });
+    function input(v) {
+      return v == null || v === '' ? '' : U.parseNum(v);
+    }
+    // Excel ROUND rounds negative ties away from zero. Use the panel's tie direction.
+    function roundRial(expr) {
+      return 'INT((' + expr + ')+0.5)';
+    }
     var riz = st.riz || [];
     items.forEach(function (it, i) { codeMap[it.id] = 'IT-' + (i + 1); });
 
@@ -106,11 +113,11 @@
           { v: i + 1, s: S.TDC },
           { v: row.desc || '', s: S.TD },
           { v: row.unit || it.unit || '', s: S.TDC },
-          { v: U.parseNum(row.count) || '', s: S.INPUT },
-          { v: U.parseNum(row.len) || '', s: S.INPUT },
-          { v: U.parseNum(row.wid) || '', s: S.INPUT },
-          { v: U.parseNum(row.hgt) || '', s: S.INPUT },
-          { v: U.parseNum(row.coef) || '', s: S.INPUT },
+          { v: input(row.count), s: S.INPUT },
+          { v: input(row.len), s: S.INPUT },
+          { v: input(row.wid), s: S.INPUT },
+          { v: input(row.hgt), s: S.INPUT },
+          { v: input(row.coef), s: S.INPUT },
           { v: '', s: S.INPUT },
           { f: 'IF(COUNT(D' + rn + ':H' + rn + ')=0,"",PRODUCT(D' + rn + ':H' + rn + '))', s: S.QTY },
           { f: 'IF(J' + rn + '="","",J' + rn + ')', s: S.QTY },
@@ -164,7 +171,7 @@
         { v: i + 1, s: S.TDC },
         { v: row.item.desc, s: S.TD },
         { v: row.item.unit || '', s: S.TDC },
-        { f: "SUMIF('ریز متره'!$M$5:$M$600,I" + n + ",'ریز متره'!$K$5:$K$600)", s: S.QTY },
+        { f: "ROUND(SUMIF('ریز متره'!$M$5:$M$" + rizLast + ",I" + n + ",'ریز متره'!$K$5:$K$" + rizLast + "),3)", s: S.QTY },
         { f: 'D' + n + '+' + row.prevQty, s: S.QTY },
         { v: row.contractQty, s: S.QTY },
         { f: 'F' + n + '-E' + n, s: S.QTY },
@@ -209,19 +216,19 @@
     calc.rows.forEach(function (row, i) {
       var n = 5 + i;
       var ov = (st.overrides || {})[row.item.id];
-      var manual = ov && ov.approved !== undefined && ov.approved !== '';
+      var manual = ov && ov.approved != null && ov.approved !== '';
       mlRows.push([
         { v: i + 1, s: S.TDC },
         { v: row.item.desc, s: S.TD },
         { v: row.item.unit || '', s: S.TDC },
         { v: row.prevQty, s: S.QTY },
         { f: "'خلاصه متره'!D" + n, s: S.QTY },
-        manual ? { v: U.parseNum(ov.approved) / (row.price || 1), s: S.QTY } : { f: 'E' + n, s: S.QTY },
+        manual ? { v: row.price ? row.approved / row.price : '', s: S.QTY } : { f: 'E' + n, s: S.QTY },
         { f: 'D' + n + '+E' + n, s: S.QTY },
         { f: 'D' + n + '+F' + n, s: S.QTY },
         { v: row.price, s: S.MONEY },
-        { f: 'F' + n + '*I' + n, s: S.MONEY },
-        { f: 'H' + n + '*I' + n, s: S.MONEY },
+        manual ? { v: row.approved, s: S.MONEY } : { f: roundRial('F' + n + '*I' + n), s: S.MONEY },
+        { f: 'J' + n + '+' + row.prevApproved, s: S.MONEY },
         { v: manual ? 'اصلاح دستی' : '', s: S.SMALL }
       ]);
     });
@@ -249,8 +256,8 @@
     /* ================= ۵) خلاصه مالی ================= */
     var sumJ = "SUM('ریز مالی'!J5:J" + mlEnd + ")";
     var sumK = "SUM('ریز مالی'!K5:K" + mlEnd + ")";
-    var recRate = U.parseNum(contract.pay.advanceRecoveryPct);
-    var advance = Math.max(0, U.parseNum(contract.pay.advance));
+    var recRate = calc.recoveryPct ?? U.parseNum(contract.pay.advanceRecoveryPct);
+    var advance = calc.recoveryLimit ?? Math.max(0, U.parseNum(contract.pay.advance));
 
     var kmRows = [
       [{ v: 'خلاصه مالی صورت وضعیت', s: S.TITLE }],
@@ -260,12 +267,12 @@
       [{ v: 'مبلغ ناخالص صورت وضعیت (دوره)', s: S.LABEL }, null, null, { v: '', s: S.TDC }, { f: sumJ, s: S.MONEY }],
       [{ v: 'مبلغ صورت وضعیت‌های قبلی', s: S.LABEL }, null, null, { v: '', s: S.TDC }, { v: calc.prevGross, s: S.MONEY }],
       [{ v: 'کارکرد تجمعی تا این دوره', s: S.LABEL }, null, null, { v: '', s: S.TDC }, { f: sumK, s: S.MONEY }],
-      [{ v: 'کسر حسن انجام کار', s: S.LABEL }, null, null, { v: calc.retentionPct, s: S.TDC }, { f: 'ROUND(E5*D8/100,0)', s: S.MONEY }],
-      [{ v: 'استهلاک پیش‌پرداخت', s: S.LABEL }, null, null, { v: recRate, s: S.TDC }, { f: 'MIN(ROUND(E5*D9/100,0),' + advance + ')', s: S.MONEY }],
+      [{ v: 'کسر حسن انجام کار', s: S.LABEL }, null, null, { v: calc.retentionPct, s: S.TDC }, { f: roundRial('E5*D8/100'), s: S.MONEY }],
+      [{ v: 'استهلاک پیش‌پرداخت', s: S.LABEL }, null, null, { v: recRate, s: S.TDC }, { f: 'MIN(MAX(0,' + roundRial('E5*D9/100') + '),' + advance + ')', s: S.MONEY }],
       [{ v: 'جرایم', s: S.LABEL }, null, null, { v: '', s: S.TDC }, { v: calc.penalties, s: S.MONEY }],
       [{ v: 'سایر کسور', s: S.LABEL }, null, null, { v: '', s: S.TDC }, { v: calc.other, s: S.MONEY }],
       [{ v: 'خالص قابل پرداخت', s: S.TOTALLBL }, null, null, { v: '', s: S.TOTALMONEY }, { f: 'E5-E8-E9-E10-E11', s: S.TOTALMONEY }],
-      [{ v: 'مالیات بر ارزش افزوده', s: S.LABEL }, null, null, { v: calc.vatPct, s: S.TDC }, { f: 'ROUND(E12*D13/100,0)', s: S.MONEY }],
+      [{ v: 'مالیات بر ارزش افزوده', s: S.LABEL }, null, null, { v: calc.vatPct, s: S.TDC }, { f: roundRial('E12*D13/100'), s: S.MONEY }],
       [{ v: 'مبلغ قابل پرداخت', s: S.TOTALLBL }, null, null, { v: '', s: S.TOTALMONEY }, { f: 'E12+E13', s: S.TOTALMONEY }],
       [null],
       [{ v: 'مبلغ قابل پرداخت به حروف:', s: S.LABEL }, null, null, { v: U.moneyToWords(calc.payable, 'ریال'), s: S.VALUE }, null],

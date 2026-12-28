@@ -539,7 +539,7 @@
       '<input class="input num" id="km-vat" value="' + calc.vatPct + '"></div>' +
       '<div class="field"><label>توضیحات صورت‌وضعیت</label>' +
       '<textarea class="textarea" id="km-note" style="min-height:70px">' + U.esc(cur.notes || '') + '</textarea></div>' +
-      '<div class="hint">استهلاک پیش‌پرداخت به‌صورت خودکار بر مبنای ' + UI.num(U.parseNum(c.pay.advanceRecoveryPct)) +
+      '<div class="hint">استهلاک پیش‌پرداخت به‌صورت خودکار بر مبنای ' + UI.num(calc.recoveryPct ?? U.parseNum(c.pay.advanceRecoveryPct)) +
       '٪ هر صورت‌وضعیت محاسبه می‌شود (تا سقف مبلغ پیش‌پرداخت).</div>' +
       '</div>';
 
@@ -702,7 +702,8 @@
       };
     });
     var riz = [];
-    (c.items || []).forEach(function (it) {
+    calc.rows.forEach(function (entry) {
+      var it = entry.item;
       (st.riz || []).filter(function (x) { return x.itemId === it.id; }).forEach(function (row) {
         riz.push({
           idx: riz.length + 1,
@@ -740,7 +741,7 @@
       cum_amount: calc.cumGross,
       period_amount: calc.periodAmount,
       retention: calc.retention,
-      retention_pct: U.parseNum(c.pay && c.pay.retentionPct),
+      retention_pct: calc.retentionPct,
       other_deductions: calc.advanceRecovery + calc.penalties + calc.other,
       net: calc.net,
       vat: calc.vat,

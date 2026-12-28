@@ -86,7 +86,11 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
     await new Promise(resolve=>setTimeout(resolve,100));
    }
    if(entry.hwnd&&entry.attached)return {status:'opened'};
-   if(entries.get(id)===entry&&entry.hwnd)await command(entry,'close').catch(()=>{});
+   if(entries.get(id)===entry){
+    if(entry.hwnd)await command(entry,'close').catch(()=>{});
+    else if(child.exitCode===null&&!child.killed)child.kill();
+    if(!entry.hwnd && (child.killed || child.exitCode!==null))entries.delete(id);
+   }
    return {status:'failed'};
   }catch(error){return {status:error.code==='ENOENT'?'missing':'failed'}}
   finally{opening.delete(id)}

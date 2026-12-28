@@ -20,6 +20,16 @@ def parse_text(value):
 
 def parse_attributes(attrs):
     attrs = {str(k).upper(): str(v).strip().translate(_DIGITS) for k, v in attrs.items()}
+    if attrs.get('__DM_COUNT_MODE') == 'column-counts-v1':
+        n1, n2 = attrs.get('N1', ''), attrs.get('N2', '')
+        if not (n1.isdecimal() and n2.isdecimal() and 0 < int(n1) * int(n2) <= 9999):
+            raise ValueError('تعداد عضو و میلگرد در تگ‌های N1 و N2 معتبر نیست.')
+        if attrs.get('N') and attrs['N'] != n1:
+            raise ValueError('تگ تعداد عضو با N1 سازگار نیست.')
+        attrs['N1'] = str(int(n1) * int(n2))
+        attrs.pop('N', None)
+        attrs.pop('TN', None)
+        attrs.pop('PN', None)
     value = attrs.get('DES1') or attrs.get('DES') or ''
     if attrs.get('N') and attrs.get('N1') and attrs['N'] != attrs['N1']:
         raise ValueError('تعدادهای N و N1 با هم سازگار نیستند.')
@@ -41,6 +51,20 @@ def parse_attributes(attrs):
                      int(explicit) * int(multiplier) != parsed[0]):
         raise ValueError('تعداد نوشته‌شده و تعداد اتریبیوت با هم سازگار نیستند.')
     return parsed
+
+
+def shared_representations(sources, records):
+    """Pair a text with at most one matching block when the operator confirms."""
+    from collections import Counter
+
+    text_counts = Counter(row for source, row in zip(sources, records) if source == 'text')
+    filtered = []
+    for source, row in zip(sources, records):
+        if source == 'attribute' and text_counts[row]:
+            text_counts[row] -= 1
+        else:
+            filtered.append(row)
+    return filtered
 
 
 def combine(records):

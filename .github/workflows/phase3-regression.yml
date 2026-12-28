@@ -38,6 +38,8 @@ jobs:
         run: npm ci
       - name: Unit and integration regression
         run: npm test
+      - name: Isolated Phase 5 data safeguards
+        run: node --test tests/phase5-open-gate.test.cjs
       - name: Continuation synthetic performance benchmark
         run: node tests/work-items-benchmark.cjs
       - name: Full 150002 row detailed workbook validation
@@ -150,6 +152,10 @@ jobs:
         run: dotnet build "3-att maker/source/AttributeMakerApp.csproj" -c Release
       - name: ATT Maker label ownership and numeric audit
         run: dotnet run --project central-panel/tests/standalone/att-audit/AttAudit.csproj -c Release
+      - name: ATT column quantities
+        run: dotnet run --project central-panel/tests/standalone/att-column-counts/AttColumnCounts.csproj -c Release
+      - name: ATT scoped placement and shape dimensions
+        run: dotnet run --project central-panel/tests/standalone/att-scoped/AttScoped.csproj -c Release
       - name: ATT Maker Phase 3 calculation, placement and shape checks
         shell: pwsh
         run: |

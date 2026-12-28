@@ -87,7 +87,7 @@ namespace AttributeMakerApp.UI
                     return;
                 }
                 if (_officeThemeTimer != null) _officeThemeTimer.Stop();
-                try { _engine.Settings.Save(); } catch { }
+                try { _engine.Settings.Save(); } catch (Exception error) { Log.Write(error.Message); }
                 try { _engine.Dispose(); } catch { }
             };
         }
@@ -495,8 +495,10 @@ namespace AttributeMakerApp.UI
                     throw new IOException(error ?? "ساخت فایل بلاک انجام نشد.");
                 var model = AttributeLibrary.AddModel(file, string.IsNullOrWhiteSpace(title) ? info.Name : title,
                                                       info.Tags, info.PreviewFile);
+                var oldModel = _engine.Settings.AttributeBlock;
                 _engine.Settings.AttributeBlock = model.Id;
-                _engine.Settings.Save();
+                try { _engine.Settings.Save(); }
+                catch { _engine.Settings.AttributeBlock = oldModel; throw; }
                 _engine.ReloadSettings();
                 return model;
             }
@@ -768,7 +770,8 @@ namespace AttributeMakerApp.UI
                             if (string.Equals(_engine.Settings.AttributeBlock, modelId, StringComparison.OrdinalIgnoreCase))
                             {
                                 _engine.Settings.AttributeBlock = "";
-                                _engine.Settings.Save();
+                                try { _engine.Settings.Save(); }
+                                catch { _engine.Settings.AttributeBlock = modelId; throw; }
                                 _engine.ReloadSettings();
                             }
 
@@ -796,8 +799,10 @@ namespace AttributeMakerApp.UI
                     case "modelselect":
                         {
                             string modelId = Convert.ToString(payload) ?? "";
+                            var beforeSelection = _engine.Settings.AttributeBlock;
                             _engine.Settings.AttributeBlock = modelId;
-                            _engine.Settings.Save();
+                            try { _engine.Settings.Save(); }
+                            catch { _engine.Settings.AttributeBlock = beforeSelection; throw; }
                             _engine.ReloadSettings();
 
                             data = new { active = _engine.Settings.AttributeBlock ?? "" };

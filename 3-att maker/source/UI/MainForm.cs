@@ -47,7 +47,7 @@ namespace AttributeMakerApp.UI
             RefreshStats();
 
             Shown += (s, e) => { TryConnect(false); RefreshStats(); };
-            FormClosing += (s, e) => _settings.Save();
+            FormClosing += (s, e) => { try { _settings.Save(); } catch (Exception ex) { Log.Write(ex.Message); } };
         }
 
         // ------------------------------------------------ window dragging
@@ -420,6 +420,26 @@ namespace AttributeMakerApp.UI
             return LastMessage ?? (AcadConnected ? "متصل" : "قطع");
         }
 
+        int InsertPlans(List<LabelPlan> plans, string role, out int failed)
+        {
+            int made = 0;
+            failed = 0;
+            _acad.SetPlacementBatch(plans.Count > 2);
+            try
+            {
+                foreach (var plan in plans)
+                {
+                    if (_acad.StopLabelCreation()) break;
+                    plan.Data.ScanDrawingNearPlacement = true;
+                    if (CreateLabelSmart(plan.Data, role)) made++;
+                    else failed++;
+                    if (_acad.UnsafePartialLabel) break;
+                }
+                return made;
+            }
+            finally { _acad.SetPlacementBatch(false); }
+        }
+
         /// <summary>
         /// برچسب را با مدل انتخاب‌شده می‌سازد. مدل از انبار داخلی برنامه می‌آید،
         /// پس هیچ فایل اتوکد بیرونی لازم نیست؛ اگر مدل نباشد بلوک پیش‌فرض درج می‌شود.
@@ -727,8 +747,10 @@ namespace AttributeMakerApp.UI
         {
             if (string.IsNullOrWhiteSpace(section)) return _settings.ActiveSection;
 
+            var previous = _settings.ActiveSection;
             _settings.ActiveSection = section.Trim().ToLowerInvariant();
-            _settings.Save();
+            try { _settings.Save(); }
+            catch { _settings.ActiveSection = previous; throw; }
             RefreshStats();
             Log.Write("section: " + _settings.ActiveSection);
             return _settings.ActiveSection;
@@ -745,6 +767,7 @@ namespace AttributeMakerApp.UI
             if (_settings.SectionModels == null)
                 _settings.SectionModels = new Dictionary<string, string>();
 
+            var previousModels = new Dictionary<string,string>(_settings.SectionModels, _settings.SectionModels.Comparer);
             if (on)
             {
                 _settings.SectionModels[key] = modelId ?? "";
@@ -757,7 +780,8 @@ namespace AttributeMakerApp.UI
                     _settings.SectionModels.Remove(key);
             }
 
-            _settings.Save();
+            try { _settings.Save(); }
+            catch { _settings.SectionModels = previousModels; throw; }
             Log.Write("scope: " + key + " -> " + (on ? modelId : "(empty)"));
             return on ? "مدل به این بخش وصل شد" : "مدل از این بخش جدا شد";
         }
@@ -908,17 +932,8 @@ namespace AttributeMakerApp.UI
                                           _settings.Label.AutoSize, 0, null,
                                           null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension, null, null, null, lengthInputUnit, columnTypeCount);
             if (_acad.StopLabelCreation()) return;
-            foreach (var plan in plans) plan.Data.ScanDrawingNearPlacement = true;
-
-
-            int made = 0, failed = 0;
-            foreach (var p in plans)
-            {
-                if (_acad.StopLabelCreation()) break;
-                if (CreateLabelSmart(p.Data)) made++;
-                else failed++;
-                if (_acad.UnsafePartialLabel) break;
-            }
+            int failed;
+            int made = InsertPlans(plans, "main", out failed);
 
             CreatedCount = made;
             Log.Write("labels: made=" + made + " failed=" + failed + " callouts=" + st.Callouts +
@@ -1282,16 +1297,8 @@ namespace AttributeMakerApp.UI
                                               return AutoLabeler.FindSection(drawingTexts, callout.Source, out a, out b, sectionInputUnit) ? Tuple.Create(a, b) : null;
                                           }, sectionInputUnit, spacingInputUnit, null, columnTypeCount);
             if (_acad.StopLabelCreation()) return;
-            foreach (var plan in plans) plan.Data.ScanDrawingNearPlacement = true;
-
-            int made = 0, failed = 0;
-            foreach (var p in plans)
-            {
-                if (_acad.StopLabelCreation()) break;
-                if (CreateLabelSmart(p.Data, "cross")) made++;
-                else failed++;
-                if (_acad.UnsafePartialLabel) break;
-            }
+            int failed;
+            int made = InsertPlans(plans, "cross", out failed);
 
             CreatedCount = made;
             if (made == 0)
@@ -1467,26 +1474,23 @@ namespace AttributeMakerApp.UI
             if (!RequireAcad()) return;
             SelectInAcad();
             var items = _acad.PickTexts("MTEXT");
-            int n = 0;
-            foreach (var it in items)
+            int made = 0, failed = 0;
+            if (!items.Exists(item => item.IsMText)) return;
+            dynamic doc = _acad.Doc;
+            doc.StartUndoMark();
+            try
             {
-                try
+                foreach (var it in items)
                 {
-                    dynamic e = _acad.Doc.HandleToObject(it.Handle);
-                    var lines = it.Raw.Replace("\\P", "\n").Split('\n');
-                    double y = it.Y;
-                    foreach (var line in lines)
-                    {
-                        if (string.IsNullOrWhiteSpace(line)) continue;
-                        _acad.CreateText(line.Trim(), new Vec3(it.X, y, 0), it.Height);
-                        y -= it.Height * 1.6;
-                        n++;
-                    }
-                    e.Delete();
+                    if (_acad.StopLabelCreation()) break;
+                    if (!it.IsMText) continue;
+                    int lines = _acad.ConvertMText((object)doc, it);
+                    if (lines == 0) failed++;
+                    made += lines;
                 }
-                catch { }
             }
-            Info(n + " خط ساخته شد.");
+            finally { doc.EndUndoMark(); }
+            Info(made + " خط ساخته شد. موارد تبدیل‌نشده: " + failed);
         }
     }
 }

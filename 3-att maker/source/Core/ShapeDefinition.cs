@@ -86,8 +86,13 @@ namespace AttributeMakerApp.Core
             foreach (var entry in values)
                 if (Regex.IsMatch(entry.Key, @"^d[1-9][0-9]?$") && entry.Value > 0)
                     dimensions["L" + entry.Key.Substring(1)] = entry.Value;
-            if (!string.IsNullOrWhiteSpace(shape.RemainingDimension) && values.ContainsKey("remaining"))
-                dimensions[shape.RemainingDimension] = values["remaining"];
+            if (values.ContainsKey("remaining"))
+            {
+                string tag = (shape.RemainingDimension ?? "").Trim().ToUpperInvariant();
+                if (!Regex.IsMatch(tag, @"^L[1-9][0-9]?$") || dimensions.ContainsKey(tag))
+                    throw new InvalidOperationException("تگ طول باقیمانده را در تعریف شکل تعیین کنید. تگ نباید با ابعاد دیگر مشترک باشد.");
+                dimensions[tag] = values["remaining"];
+            }
             return Tuple.Create(notation, total);
         }
     }

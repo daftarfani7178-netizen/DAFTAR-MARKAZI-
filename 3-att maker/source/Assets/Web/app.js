@@ -74,9 +74,6 @@
   const referenceGeometryReady = fetch("reference-geometry.json")
     .then(r => r.ok ? r.json() : {}).then(items => { state.referenceGeometry = items; })
     .catch(() => { state.referenceGeometry = {}; });
-  const referenceCatalogReady = fetch("reference-shapes.json")
-    .then(r => r.ok ? r.json() : {}).then(data => { state.referenceCatalog = Array.isArray(data.shapes)?data.shapes.filter(item => String(item.code).toUpperCase() !== "OV"):[]; })
-    .catch(() => { state.referenceCatalog = []; });
 
   const MOCK_MODELS = [
     { Id: "ASFFA", Title: "مدل ۱ — ASFFA", BuiltIn: true, Preview: "block_ASFFA.png", Tags: [] },
@@ -674,12 +671,11 @@
   }
 
   function shapeBankHtml() {
-    const active=new Set((state.referenceShapes || []).map(p=>p.code));
     const custom=shapePresets().map(p=>({id:p.Id,code:p.Code,title:p.Title,kind:p.Kind || 'cross',custom:true}));
-    const refs=(state.referenceCatalog || []).map(p=>({id:'reference:'+p.code,code:p.code,title:'شکل '+p.code,kind:'cross',pending:!active.has(p.code)}));
+    const refs=(state.referenceShapes || []).map(p=>({id:'reference:'+p.code,code:p.code,title:'شکل '+p.code,kind:'cross'}));
     const defaults=Object.values(state.settings.Shapes || {}).filter(Boolean).map(code=>({id:'builtin:'+code,code,title:'شکل پیش‌فرض '+code,kind:'cross',builtin:true}));
     const rows=defaults.concat(custom,refs.filter(p=>!defaults.some(d=>String(d.code).toLowerCase()===String(p.code).toLowerCase()) && !custom.some(c=>String(c.code).toLowerCase()===String(p.code).toLowerCase())));
-    return settingsPanel('۱','بانک اشکال خم','تعریف‌ها مستقل از نمایش در هر بخش نگهداری می‌شوند.',`<button type="button" class="btn accent" data-bank-create>ساخت خم جدید</button><div class="bank-grid">${rows.map(p=>`<div class="bank-item bank-entry"><span class="bank-graphic">${shapeDiagram(p.code,p.kind)}</span><b dir="ltr">${esc(p.code)}</b><small>${p.pending?'نیازمند تعریف و تأیید':p.builtin?'پیش‌فرض':archivedShape(p.id)?'بایگانی‌شده':''}</small>${!p.builtin && !p.pending ? `<button type="button" class="btn small" data-bank-${archivedShape(p.id)?'restore':'delete'}="${esc(p.id)}">${archivedShape(p.id)?'بازگردانی':'حذف از بانک'}</button>`:''}</div>`).join('')}</div><p class="modal-hint">حذف از بانک پس از رفع استفاده در بخش‌ها انجام می‌شود؛ تعریف برای حفاظت از داده‌های قبلی نگه داشته می‌شود.</p>`);
+    return settingsPanel('۱','بانک اشکال خم','تعریف‌ها مستقل از نمایش در هر بخش نگهداری می‌شوند.',`<button type="button" class="btn accent" data-bank-create>ساخت خم جدید</button><div class="bank-grid">${rows.map(p=>`<div class="bank-item bank-entry"><span class="bank-graphic">${shapeDiagram(p.code,p.kind)}</span><b dir="ltr">${esc(p.code)}</b><small>${p.builtin?'پیش‌فرض':archivedShape(p.id)?'بایگانی‌شده':''}</small>${!p.builtin ? `<button type="button" class="btn small" data-bank-${archivedShape(p.id)?'restore':'delete'}="${esc(p.id)}">${archivedShape(p.id)?'بازگردانی':'حذف از بانک'}</button>`:''}</div>`).join('')}</div><p class="modal-hint">حذف از بانک پس از رفع استفاده در بخش‌ها انجام می‌شود؛ تعریف برای حفاظت از داده‌های قبلی نگه داشته می‌شود.</p>`);
   }
 
   function attrHtml() {
@@ -1352,7 +1348,7 @@
         editingId=p.Id;
         newKind=p.Kind || "cross";
         back.querySelectorAll("[data-kind]").forEach(x=>x.classList.toggle("active",x.dataset.kind===newKind));
-        [["shapeTitle",p.Title],["shapeCode",p.Code],["shapeNotation",p.NotationExample],["shapeMapping",p.DimensionMapping],["shapeSegments",p.LengthSegments]].forEach(([id,value])=>back.querySelector("#"+id).value=value||"");
+        [["shapeTitle",p.Title],["shapeCode",p.Code],["shapeNotation",p.NotationExample],["shapeMapping",p.DimensionMapping],["shapeSegments",p.LengthSegments],["shapeRemainingTag",p.RemainingDimension]].forEach(([id,value])=>back.querySelector("#"+id).value=value||"");
         back.querySelector("#shapeAdd").textContent="ذخیره شکل";
       });
       back.querySelectorAll("[data-make]").forEach((b) => {
@@ -1391,6 +1387,7 @@
           <label class="modal-field"><span>نمونه نوشتار شکل خم</span><input class="text-input" id="shapeNotation" placeholder="S,200,100"></label>
           <label class="modal-field"><span>نگاشت هر عدد، به‌ترتیب</span><input class="text-input" id="shapeMapping" placeholder="wide,bend90"></label>
           <label class="modal-field"><span>اجزای طول برش (هر قطعه را جداگانه بنویس)</span><input class="text-input" id="shapeSegments" placeholder="wide,bend90,bend90"></label>
+          <label class="modal-field"><span>تگ طول باقیمانده (برای remaining)</span><input class="text-input" dir="ltr" id="shapeRemainingTag" placeholder="L3" maxlength="3"></label>
           <p class="modal-hint">length: طول متن، remaining: طول باقی‌مانده پس از کسر قطعات مشخص (بین تکرارهای remaining تقسیم می‌شود)، wide و narrow: ابعاد پس از کاور، bend90 / bend135 / bend180: جدول خم؛ d1 تا d99: اندازه‌ای که هنگام ساخت پرسیده می‌شود.</p>
           <button class="btn accent" type="button" id="shapeAdd">افزودن</button>
         </div>
@@ -1415,11 +1412,11 @@
     fetch("reference-shapes.json").then(r=>r.json()).then(catalog=>{
       const select = back.querySelector("#shapeReference");
       if (!select) return;
-      catalog.shapes.filter(item => String(item.code).toUpperCase() !== "OV").forEach(item => {
+      catalog.shapes.forEach(item => {
         const option = document.createElement("option");
         const active = (state.referenceShapes || []).find(p=>p.code===item.code);
         option.value = item.code;
-        option.textContent = item.code + " — " + (active?.notation || item.notation) + (active ? " (تعریف‌شده)" : item.suggestedDefinition ? " (پیشنهاد نمونه)" : " (نیازمند تعریف)");
+        option.textContent = item.code + " — " + (active?.notation || item.notation) + (active ? " (تعریف‌شده)" : " (پیش‌فرض)");
         select.append(option);
       });
       select.onchange = () => {
@@ -1431,10 +1428,10 @@
         const suggested = active ? {DimensionMapping:active.mapping,LengthSegments:active.segments} : item.suggestedDefinition;
         back.querySelector("#shapeMapping").value = suggested?.DimensionMapping || "";
         back.querySelector("#shapeSegments").value = suggested?.LengthSegments || "";
+        back.querySelector("#shapeRemainingTag").value = active?.remainingTag || "";
         const details = (item.referenceDimensions || []).map(d=>d.tag+"="+d.value).join(" ، ");
         toast(suggested ? "نمونه مرجع با جمع قطعات سازگار است؛ نگاشت و دسته را تأیید کن." : "نگاشت این نمونه نیاز به تعیین دستی دارد.");
-        const evidence = item.code === "Z" ? "بلاک Z و ابعاد آن در نقشه موجود است؛ نوشتار و طول نهایی مرتبط تأیید نشده‌اند." : "";
-        back.querySelector("#shapeReferenceDetails").textContent = [details, evidence].filter(Boolean).join(" — ");
+        back.querySelector("#shapeReferenceDetails").textContent = details;
       };
     }).catch(()=>{});
     back.querySelector("#shapeAdd").addEventListener("click", async () => {
@@ -1443,6 +1440,12 @@
       const notation = back.querySelector("#shapeNotation").value.trim();
       const mapping = back.querySelector("#shapeMapping").value.trim();
       const segments = back.querySelector("#shapeSegments").value.trim();
+      const remaining = segments.split(",").some(v=>v.trim()==="remaining");
+      const tag = remaining ? back.querySelector("#shapeRemainingTag").value.trim().toUpperCase() : "";
+      if (mapping.split(",").some(v=>v.trim()==="remaining")&&!remaining) { toast("قطعه باقیمانده را در اجزای طول وارد کنید.",true); return; }
+      if (remaining && (!/^L[1-9][0-9]?$/.test(tag) || [...mapping.split(","),...segments.split(",")].some(v=>v.trim()==="d"+tag.slice(1)))) {
+        toast("برای طول باقیمانده یک تگ آزاد مانند L3 وارد کنید.", true); return;
+      }
       const names = newKind === "long" ? ["length","remaining","bend90","bend180"] : ["length","remaining","wide","narrow","bend90","bend135","bend180"];
       const mapped = mapping ? mapping.split(",").map(v=>v.trim()) : [];
       const numericPart = /[0-9]/.test(code) && notation.toLowerCase().startsWith(code.toLowerCase()) ? notation.slice(code.length) : notation;
@@ -1464,7 +1467,7 @@
       if (existing && (existing.Code !== code || (existing.Kind || 'cross') !== newKind)) { toast('برای حفظ داده‌های قبلی، کد و نوع شکل موجود قابل تغییر نیست؛ شکل تازه بساز.',true); return; }
       const beforePresets=JSON.parse(JSON.stringify(list));
       const beforeSelections=JSON.parse(JSON.stringify(state.settings.ShapeSectionSelections || {}));
-      const definition = {Title:title, Code:code, Kind:newKind, NotationExample:notation, DimensionMapping:mapping, LengthSegments:segments, DefinitionVersion:1};
+      const definition = {Title:title, Code:code, Kind:newKind, NotationExample:notation, DimensionMapping:mapping, LengthSegments:segments, RemainingDimension:tag, DefinitionVersion:1};
       if (existing) Object.assign(existing,definition);
       else { const id="s"+Date.now(); list.push({...definition, Id:id, Sections:[activeSection()]}); setSectionShape(newKind,id,true); }
       if(!await persistSettings()){state.settings.ShapePresets=beforePresets;state.settings.ShapeSectionSelections=beforeSelections;return;}
@@ -1472,6 +1475,7 @@
       back.querySelector("#shapeAdd").textContent="افزودن";
       back.querySelector("#shapeTitle").value = "";
       back.querySelector("#shapeCode").value = "";
+      back.querySelector("#shapeRemainingTag").value = "";
       renderList();
       render();
       toast("شکل اضافه شد");
@@ -1658,10 +1662,11 @@
     back.addEventListener("click", (e) => { if (e.target === back) close(); });
     back.querySelector("[data-no]").addEventListener("click", close);
     back.querySelector('[data-bank]').onclick=()=>{close();openShapeBankChooser('long',openMainBarMenu);};
-    back.querySelectorAll('[data-remove-choice]').forEach(b=>b.onclick=async()=>{const id=b.dataset.removeChoice;setSectionShape('long',id,false);if(!await persistSettings()){setSectionShape('long',id,true);return;}close();openMainBarMenu();});
+    back.querySelectorAll('[data-remove-choice]').forEach(b=>b.onclick=async()=>{const id=b.dataset.removeChoice;const before=JSON.parse(JSON.stringify(state.settings.ShapeSectionSelections || {}));setSectionShape('long',id,false);if(!await persistSettings()){state.settings.ShapeSectionSelections=before;return;}close();openMainBarMenu();});
 
     back.querySelectorAll("[data-choice]").forEach((b) => {
-      b.addEventListener("click", () => {
+      b.addEventListener("click", (e) => {
+        if (e.target.closest("[data-remove-choice]")) return;
         selected = b.dataset.choice;
         back.querySelectorAll("[data-choice]").forEach(x => {
           x.classList.toggle("active", x === b);
@@ -1737,8 +1742,9 @@
       d.addEventListener("click", async (ev) => {
         ev.stopPropagation();
         const id = d.dataset.removeChoice;
+        const before=JSON.parse(JSON.stringify(state.settings.ShapeSectionSelections || {}));
         setSectionShape('cross',id,false);
-        if(!await persistSettings()){setSectionShape('cross',id,true);return;}
+        if(!await persistSettings()){state.settings.ShapeSectionSelections=before;return;}
         close();
         render();
         openStirrupModal();
@@ -1940,7 +1946,7 @@
       state.view = "settings";
       state.settingsTab = hash.split("/")[1] || "long";
     }
-    await Promise.all([referenceShapesReady,referenceGeometryReady,referenceCatalogReady]);
+    await Promise.all([referenceShapesReady,referenceGeometryReady]);
     await loadSettings();
     applyAppearance();
     await loadModels();

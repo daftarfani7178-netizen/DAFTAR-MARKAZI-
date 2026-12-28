@@ -20,14 +20,67 @@ function installFinance(createModel){
   return {...s,cum,remaining,progress,alerts};
  };
  store.allAlerts=()=>store.get().contracts.filter(c=>c.status!=='canceled').flatMap(c=>{const s=store.stats(c);return s.alerts.map(a=>({...a,contractId:c.id,contractNo:c.no,subject:c.subject,contractor:s.contractor?.name||'—'}))}).sort((a,b)=>({critical:0,warn:1,info:2}[a.level]-{critical:0,warn:1,info:2}[b.level]));
- // No mutation of pre-existing contractual values. Prevent accidental duplicate statement sequences on newly saved records.
+ // The legacy editor edits records in place before calling upsert.
  const originalUpsert=store.upsertStatement;
- store.upsertStatement=function(s){
-  const db=store.get(),existing=db.statements.find(x=>x.id===s.id);
-  if(db.statements.some(x=>x.id!==s.id&&x.contractId===s.contractId&&Number(x.seq||x.no)===Number(s.seq||s.no))&&!existing){
-   UI.toast('شماره صورت‌وضعیت برای این قرارداد تکراری است','err');throw Error('STATEMENT_DUPLICATE');
+ const identity=s=>({contractId:s.contractId,no:s.no,seq:s.seq,status:s.status,
+  ...(s.status==='approved'?structuredClone({riz:s.riz,overrides:s.overrides,deductions:s.deductions}):{})});
+ const known=new Map((store.get().statements||[]).map(s=>[s.id,identity(s)]));
+ // Legacy approvals have no historical rates. Preserve the last saved basis on the next contract edit.
+ const legacyContracts=new Map();
+ for(const s of store.get().statements||[]){
+  if(s.status!=='approved'||s.dmApprovedPeriod||legacyContracts.has(s.contractId))continue;
+  const contract=store.contractById(s.contractId);
+  if(contract)legacyContracts.set(contract.id,structuredClone(contract));
+ }
+ const originalContract=store.upsertContract;
+ store.upsertContract=function(contract){
+  const baseline=legacyContracts.get(contract.id);
+  if(!baseline)return originalContract.call(this,contract);
+  const list=store.get().statements;
+  const pending=list.filter(s=>s.contractId===contract.id&&s.status==='approved'&&!s.dmApprovedPeriod);
+  const periods=pending.map(s=>({...structuredClone(model.calc(baseline,s,list)),version:1}));
+  pending.forEach((s,i)=>{s.dmApprovedPeriod=periods[i]});
+  try{
+   const saved=originalContract.call(this,contract);
+   legacyContracts.delete(contract.id);
+   return saved;
+  }catch(error){
+   for(const s of pending)delete s.dmApprovedPeriod;
+   throw error;
   }
-  return originalUpsert.call(this,s);
+ };
+ store.upsertStatement=function(s){
+  const db=store.get(),previous=known.get(s.id);
+  if(s.status==='approved'&&previous?.status==='approved'){
+   const changed=['riz','overrides','deductions'].some(k=>JSON.stringify(s[k])!==JSON.stringify(previous[k]));
+   if(changed){
+    Object.assign(s,structuredClone(previous));
+    UI.toast('برای اصلاح مبالغ ابتدا صورت‌وضعیت را به در جریان برگردانید','err');
+    window.App.rerender();
+    throw Error('APPROVED_LOCKED');
+   }
+  }
+  try{
+   if(!previous||previous.contractId!==s.contractId||previous.no!==s.no||previous.seq!==s.seq||previous.status!==s.status)
+    model.validateSequence(s,db.statements);
+   if(previous?.status==='approved'&&s.status==='approved'&&
+      (previous.contractId!==s.contractId||previous.no!==s.no||previous.seq!==s.seq))
+    throw Error('برای تغییر شماره ابتدا صورت‌وضعیت را به پیش‌نویس برگردانید');
+   if(s.status==='approved' && previous?.status!=='approved'){
+    const c=store.contractById(s.contractId);
+    const result=model.calc(c,{...s,dmApprovedPeriod:null},db.statements);
+    s.dmApprovedPeriod={...structuredClone(result),version:1};
+   }
+   if(s.status!=='approved')delete s.dmApprovedPeriod;
+  }catch(error){
+   if(previous)Object.assign(s,structuredClone(previous));
+   window.App.rerender();
+   UI.toast(error.message,'err');
+   throw error;
+  }
+  const saved=originalUpsert.call(this,s);
+  known.set(s.id,identity(s));
+  return saved;
  };
  window.App.rerender();
 }

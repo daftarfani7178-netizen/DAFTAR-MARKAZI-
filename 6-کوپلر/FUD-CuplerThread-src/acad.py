@@ -301,7 +301,15 @@ def pick_member_data(app, source='both'):
             if kind in ('AcDbText', 'AcDbMText') and source in ('text', 'both'):
                 result.append(('text', str(_retry(lambda: ent.TextString) or '')))
             elif kind == 'AcDbBlockReference' and source in ('attribute', 'both'):
-                result.append(('attribute', _read_attrs(ent, ss, i)))
+                attrs = _read_attrs(ent, ss, i)
+                attrs.pop('__DM_COUNT_MODE', None)
+                if attrs.get('N2'):
+                    types = VARIANT(pythoncom.VT_BYREF | pythoncom.VT_VARIANT, None)
+                    values = VARIANT(pythoncom.VT_BYREF | pythoncom.VT_VARIANT, None)
+                    _retry(lambda: ent.GetXData('DM_ATT_COLUMN_V1', types, values))
+                    if 'column-counts-v1' in (values.value or ()):
+                        attrs = dict(attrs, __DM_COUNT_MODE='column-counts-v1')
+                result.append(('attribute', attrs))
             else:
                 raise AcadError('نوع شیء انتخاب‌شده قابل خواندن نیست.')
         if not result:

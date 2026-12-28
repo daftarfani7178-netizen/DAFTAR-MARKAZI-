@@ -178,8 +178,23 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
   }
   updateStockPreview();paint();
  }
+ store.receiptQuantity=importer.receiptQuantity;
+ store.validateArrival=function(order,items){
+  const key=value=>String(value||'').trim().toLowerCase();
+  if(!order||!items?.length||items.some(r=>!key(r.unit)||!order.items.some(i=>
+    key(i.code)===key(r.code)&&key(i.unit)===key(r.unit)&&
+    (key(r.code)||key(i.name)===key(r.name)&&key(i.spec)===key(r.spec))))){
+   UI.toast('کد و واحد هر ردیف رسید باید با سفارش انتخاب‌شده یکسان باشد','err');
+   return false;
+  }
+  return true;
+ };
  const upsert=store.upsert;store.upsert=function(coll,obj){
-  if(coll==='arrivals'&&obj.orderId){const order=store.byId('orders',obj.orderId);if(order?.dmProjectRef)obj.dmProjectRef={...order.dmProjectRef}}
+  if(coll==='arrivals'&&obj.orderId){
+   const order=store.byId('orders',obj.orderId);
+   if(!store.validateArrival(order,obj.items))return false;
+   if(order?.dmProjectRef)obj.dmProjectRef={...order.dmProjectRef}
+  }
   if(coll==='orders'||coll==='usages'){
    const key=coll==='orders'?'destination':'dest',input=document.getElementById(coll==='orders'?'o-dest':'u-dest'),selected=input&&selections.get(input),previous=obj.id&&store.byId(coll,obj.id);
    if(coll==='orders'&&previous?.items?.some(i=>i.dmSource)){

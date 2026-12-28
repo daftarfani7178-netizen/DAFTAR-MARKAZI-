@@ -31,6 +31,8 @@ function createStatementFinance(U){
   return {before,after,dmQuantity:{itemId:it.id,fromSeq,delta},amountDelta:round(after*price)-round(before*price)};
  }
  function period(contract,st){
+  if(st.status==='approved' && st.dmApprovedPeriod?.version===1)
+   return structuredClone(st.dmApprovedPeriod.rows);
   const qty=new Map();
   for(const r of st.riz||[])if(r.itemId)qty.set(r.itemId,(qty.get(r.itemId)||0)+rizQty(r));
   return (contract.items||[]).map(it=>{
@@ -39,20 +41,22 @@ function createStatementFinance(U){
   });
  }
  function calc(contract,st,list){
-  const rows=period(contract,st),prior=list.filter(x=>x.contractId===contract.id&&x.id!==st.id&&seq(x)<seq(st)).sort((a,b)=>seq(a)-seq(b)),byItem=new Map(rows.map(r=>[r.item.id,{qty:0,approved:0}]));
+  if(st.status==='approved' && st.dmApprovedPeriod?.version===1)return structuredClone(st.dmApprovedPeriod);
+  const rows=period(contract,st),prior=list.filter(x=>x.contractId===contract.id&&x.id!==st.id&&x.status==='approved'&&seq(x)<seq(st)).sort((a,b)=>seq(a)-seq(b)),byItem=new Map(rows.map(r=>[r.item.id,{qty:0,approved:0}]));
   const pay=contract.pay||{},d=st.deductions||{},advance=Math.max(0,parse(pay.advance)),recPct=Math.max(0,parse(pay.advanceRecoveryPct));
   let recovered=0;
   for(const p of prior){
    let gross=0;
-   for(const row of period(contract,p)){const prev=byItem.get(row.item.id);prev.qty=round(prev.qty+row.qty,3);prev.approved=round(prev.approved+row.approved);gross+=row.approved}
-   recovered=round(recovered+Math.min(Math.max(0,round(gross*recPct/100)),Math.max(0,advance-recovered)));
+   for(const row of period(contract,p)){const prev=byItem.get(row.item.id);if(!prev)throw Error("ردیف تأییدشده از قرارداد حذف شده است");prev.qty=round(prev.qty+row.qty,3);prev.approved=round(prev.approved+row.approved);gross+=row.approved}
+   const previousRecovery=p.dmApprovedPeriod?.version===1?parse(p.dmApprovedPeriod.advanceRecovery):Math.min(Math.max(0,round(gross*recPct/100)),Math.max(0,advance-recovered));
+   recovered=round(recovered+previousRecovery);
   }
   for(const r of rows){const prev=byItem.get(r.item.id);r.prevQty=prev.qty;r.prevApproved=prev.approved;r.cumQty=round(prev.qty+r.qty,3);r.cumApproved=round(prev.approved+r.approved)}
   const sum=k=>round(rows.reduce((a,r)=>a+r[k],0)),grossClaimed=sum('claimed'),grossApproved=sum('approved'),prevGross=sum('prevApproved'),cumGross=sum('cumApproved');
   const retentionPct=parse(d.retentionPct===undefined?pay.retentionPct:d.retentionPct),retention=round(grossApproved*retentionPct/100);
   const advanceRecovery=Math.min(Math.max(0,round(grossApproved*recPct/100)),Math.max(0,advance-recovered));
   const penalties=parse(d.penalties),other=parse(d.other),net=round(grossApproved-retention-advanceRecovery-penalties-other),vatPct=parse(d.vatPct===undefined?pay.vatPct:d.vatPct),vat=round(net*vatPct/100);
-  return {rows,grossClaimed,grossApproved,prevGross,cumGross,retentionPct,retention,advanceRecovery,penalties,other,net,vatPct,vat,payable:round(net+vat),periodAmount:grossApproved};
+  return {rows,grossClaimed,grossApproved,prevGross,cumGross,retentionPct,retention,advanceRecovery,penalties,other,net,vatPct,vat,payable:round(net+vat),recoveryPct:recPct,recoveryLimit:Math.max(0,advance-recovered),periodAmount:grossApproved};
  }
  function cumulative(contract,list){
   let approved=0,claimed=0,proposed=0,count=0,approvedCount=0,lastDate='';
@@ -63,6 +67,12 @@ function createStatementFinance(U){
   }
   return {approved,claimed,proposed,count,approvedCount,lastDate};
  }
- return {amendment,rizQty,period,calc,cumulative};
+ function validateSequence(s,list){
+  const number=seq(s);
+  if(!Number.isSafeInteger(number)||number<1)throw Error('شماره صورت‌وضعیت باید عدد صحیح مثبت باشد');
+  if(list.some(row=>row.id!==s.id&&row.contractId===s.contractId&&seq(row)===number))
+   throw Error('شماره صورت‌وضعیت برای این قرارداد تکراری است');
+ }
+ return {amendment,rizQty,period,calc,cumulative,validateSequence};
 }
 module.exports={createStatementFinance};

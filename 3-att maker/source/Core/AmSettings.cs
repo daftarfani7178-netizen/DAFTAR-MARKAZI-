@@ -433,7 +433,6 @@ namespace AttributeMakerApp.Core
                         if (json.IndexOf("\"Version\"", StringComparison.OrdinalIgnoreCase) < 0)
                             s.Version = 0;
                         s.NormalizePhase3();
-                        if (!importing && s.Version >= 7) s.Save();
                         return s;
                     }
                 }
@@ -463,12 +462,21 @@ namespace AttributeMakerApp.Core
 
         public void Save()
         {
+            string file = FilePath;
+            string temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 var json = new JavaScriptSerializer().Serialize(this);
-                File.WriteAllText(FilePath, json, System.Text.Encoding.UTF8);
+                File.WriteAllText(temp, json, System.Text.Encoding.UTF8);
+                if (File.Exists(file)) File.Replace(temp, file, null);
+                else File.Move(temp, file);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Log.Write("Settings save: " + ex.Message);
+                throw new IOException("ذخیره تنظیمات انجام نشد. مسیر و دسترسی نوشتن را بررسی کنید.", ex);
+            }
+            finally { try { File.Delete(temp); } catch (IOException) { } }
         }
     }
 }

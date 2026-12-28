@@ -64,6 +64,16 @@ function createContractLedger(root,{io=fs,validator=validateData}={}){
   try{
    const state=readCurrent();if(!state)return {status:'empty'};
    io.mkdirSync(backupDir,{recursive:true,mode:0o700});
+   const latest=backupNames()[0];
+   let duplicate=false;
+   if(latest){
+    try{duplicate=read(path.join(backupDir,latest))?.hash===state.hash}
+    catch(e){if(e.code && e.code!=='ENOENT')throw e}
+   }
+   if(duplicate){
+    backupError=false;
+    return {status:'unchanged',at:Number(latest.split('-')[1]),rev:state.rev};
+   }
    const file='auto-'+now+'-'+state.rev+'.json';
    // Snapshot only a validated committed revision. Never commit or restore from the timer.
    atomic(path.join(backupDir,file),JSON.stringify(state),io);

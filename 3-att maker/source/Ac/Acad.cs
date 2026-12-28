@@ -837,7 +837,7 @@ namespace AttributeMakerApp.Ac
                     foreach (dynamic ent in preSel)
                     {
                         var t0 = ToItem(ent, "");
-                        if (t0 != null) result.Add(t0);
+                        if (t0 != null && (filter != "MTEXT" || t0.IsMText)) result.Add(t0);
                     }
                     if (result.Count > 0)
                     {
@@ -1154,6 +1154,33 @@ namespace AttributeMakerApp.Ac
         string _placedDoc = "";
         double[] _rowLast;
 
+        // Reuse a horizontal strip only while inserting a single, already selected batch.
+        // Newly inserted labels are checked separately through _placed.
+        bool _inPlacementBatch;
+        List<double[]> _rowObstacles;
+        double _rowBottom, _rowTop;
+
+        public void SetPlacementBatch(bool active)
+        {
+            _inPlacementBatch = active;
+            _rowObstacles = null;
+        }
+
+        List<double[]> RowObstacles(double bottom, double top, string exclude)
+        {
+            if (_inPlacementBatch && _rowObstacles != null && bottom >= _rowBottom && top <= _rowTop)
+                return _rowObstacles;
+            double extra = _inPlacementBatch ? top - bottom : 0;
+            var boxes = ObstacleBoxesCore(true, new[] { -1e100, bottom, 1e100, top + extra }, exclude);
+            if (_inPlacementBatch)
+            {
+                _rowBottom = bottom;
+                _rowTop = top + extra;
+                _rowObstacles = boxes;
+            }
+            return boxes;
+        }
+
         public void BeginLabelSequence() { _rowLast = null; _placed.Clear(); }
 
         public bool SetRowAnchor(string handle)
@@ -1361,7 +1388,7 @@ namespace AttributeMakerApp.Ac
         {
             string docName = "";
             try { docName = (string)Doc.Name; } catch { }
-            if (_placedDoc != docName) { _placed.Clear(); _rowLast = null; _placedDoc = docName; }
+            if (_placedDoc != docName) { _placed.Clear(); _rowLast = null; _rowObstacles = null; _placedDoc = docName; }
 
             double s0 = Math.Max(scale, 1e-9);
             double[] ip0 = (double[])br.InsertionPoint;
@@ -1386,7 +1413,7 @@ namespace AttributeMakerApp.Ac
                 if (d.ScanDrawingNearPlacement)
                 {
                     double margin = gap * .16;
-                    obstacles.AddRange(ObstacleBoxesCore(true, new[] { -1e100, _rowLast[1] - margin, 1e100, _rowLast[1] + (offT-offB) + margin }, (string)br.Handle));
+                    obstacles.AddRange(RowObstacles(_rowLast[1] - margin, _rowLast[1] + (offT-offB) + margin, (string)br.Handle));
                 }
                 var rowBox = NextRowBox(_rowLast, offR-offL, offT-offB, gap, obstacles);
                 ip = new[] { rowBox[0]-offL, rowBox[1]-offB, ip0[2] };
@@ -2319,10 +2346,44 @@ namespace AttributeMakerApp.Ac
             return rows;
         }
 
-        public void CreateText(string text, Vec3 p, double h)
+        // Keep all writes in the selected entity's space, even if the active document changes.
+        public int ConvertMText(object drawing, TextItem item)
         {
-            try { Doc.ModelSpace.AddText(text, Pt(p), h); }
-            catch (Exception ex) { Log.Write("CreateText failed: " + ex.Message); }
+            if (!item.IsMText) return 0;
+            dynamic doc = drawing;
+            var created = new List<object>();
+            try
+            {
+                dynamic source = doc.HandleToObject(item.Handle);
+                if (source.ObjectName != "AcDbMText" || (string)source.TextString != item.Raw)
+                    throw new InvalidOperationException("متن انتخابی تغییر کرده است.");
+                dynamic space = doc.ObjectIDToObject(source.OwnerID);
+                double y = item.Y;
+                foreach (var line in item.Raw.Replace("\\P", "\n").Split('\n'))
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    if (StopLabelCreation()) throw new OperationCanceledException();
+                    dynamic text = space.AddText(line.Trim(), Pt(new Vec3(item.X, y, item.Position.Z)), item.Height);
+                    if (text == null) throw new InvalidOperationException("ساخت خط متن انجام نشد.");
+                    created.Add((object)text);
+                    text.Layer = item.Layer;
+                    y -= item.Height * 1.6;
+                }
+                if (created.Count == 0) return 0;
+                if (StopLabelCreation()) throw new OperationCanceledException();
+                source.Delete();
+                return created.Count;
+            }
+            catch (Exception ex)
+            {
+                bool incomplete = false;
+                foreach (dynamic line in created)
+                    try { line.Delete(); } catch (Exception cleanup) { incomplete = true; Log.Write(cleanup.Message); }
+                if (incomplete) throw new InvalidOperationException("حذف خطوط ناقص تأیید نشد. عملیات را با Undo برگردانید.", ex);
+                if (ex is OperationCanceledException) throw;
+                Log.Write("MText " + item.Handle + ": " + ex.Message);
+                return 0;
+            }
         }
 
         // ------------------------------------------------ polylines & blocks

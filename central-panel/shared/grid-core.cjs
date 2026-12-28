@@ -123,6 +123,14 @@ function createGrid(){
  if(a==='SUMIF'){const values=args.length===2?args[0]:args[2];if(![2,3].includes(args.length)||!Array.isArray(args[0])||!Array.isArray(values)||args[0].length!==values.length)err('#VALUE!');const m=/^(<=|>=|<>|=|<|>)?([\s\S]*)$/.exec(String(args[1])),op=m[1]||'=',criterion=m[2];const pattern=[];let wild=false;for(let i=0;i<criterion.length;i++){let ch=criterion[i];if(ch==='~'&&['~','*','?'].includes(criterion[i+1])){pattern.push({literal:criterion[++i].toLowerCase()});wild=true}else if(ch==='*'||ch==='?'){pattern.push({wild:ch});wild=true}else pattern.push({literal:ch.toLowerCase()})}const match=v=>{if(typeof v!=='string')return false;v=v.toLowerCase();let i=0,j=0,star=-1,at=0;while(i<v.length){if(--budget<0)err('#LIMIT!');const p=pattern[j];if(p&&(p.wild==='?'||p.literal===v[i])){i++;j++}else if(p?.wild==='*'){star=j++;at=i}else if(star>=0){j=star+1;i=++at}else return false}while(pattern[j]?.wild==='*')j++;return j===pattern.length};const matches=v=>wild&&['=','<>'].includes(op)?(op==='='?match(v):!match(v)):compare(typeof v==='string'?v.toLowerCase():v,criterion.toLowerCase(),op);return args[0].reduce((s,v,i)=>s+(matches(v)&&numeric(values[i])?values[i]:0),0)}err('#NAME?')}
  const result=run(ast);if(Array.isArray(result))err('#VALUE!');return result}
  return (r,c)=>{budget=Math.max(200000,s.cells.length*s.cells[0].length*12);try{return get(r,c)}catch(e){return /^#/.test(e.message)?e.message:'#ERROR!'}}}
+ // Accept grouped quantities only when every thousands group is complete.
+ function reportNumber(value){
+  const s=norm(value).trim();
+  if(!/[,٬]/.test(s))return num(value);
+  if(!/^[+-]?\d{1,3}([,٬])\d{3}(?:\1\d{3})*(?:\.\d+)?$/.test(s))
+   throw Error('جداکننده عدد نامعتبر است');
+  return num(s.replace(/[,٬]/g,''));
+ }
  function summary(s,cfg){
   const ev=evaluate(s),groups=new Map(),errors=[];
   if(!Number.isInteger(cfg.diameter)||cfg.diameter<0||cfg.diameter>=s.cells[0].length||!Number.isInteger(cfg.start)||cfg.start<0||cfg.start>=s.cells.length||!['weight','length'].includes(cfg.mode))throw Error('ستون‌ها را تعیین کنید');
@@ -134,7 +142,7 @@ function createGrid(){
    if(s.cells[r].every(v=>v===''))continue;
    try{
     const get=c=>{if(!Number.isInteger(c)||c<0||c>=s.cells[0].length||ev(r,c)==='')throw Error('سلول ضروری خالی');return ev(r,c)};
-    const read=c=>num(get(c)),diameter=num(norm(get(cfg.diameter)).trim().replace(/^(?:T|Ø|Φ)\s*/i,''))*df;
+    const read=c=>reportNumber(get(c)),diameter=num(norm(get(cfg.diameter)).trim().replace(/^(?:T|Ø|Φ)\s*/i,''))*df;
     if(!Number.isFinite(diameter)||diameter<=0||diameter>100)throw Error('قطر نامعتبر');
     const lengthMode=cfg.mode==='length';
     const pieces=lengthMode||cfg.quantity>=0?read(cfg.quantity):null;
@@ -244,6 +252,6 @@ function createGrid(){
   right=Math.min(w-1,Math.max(right,s.freezeCols-1));bottom=Math.min(h-1,Math.max(bottom,s.freezeRows-1));
   return validateSheet({...s,importedTable:true,cells:s.cells.slice(0,bottom+1).map(row=>row.slice(0,right+1))});
  }
- return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,mergePlan,toggleMerge,paste,evaluate,summary,num,cadCellType,normalizeFormula,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry,hasWorkingData,cadImportOrigin};
+ return {R,C,col,address,pos,empty,matrix,parseTSV,clipboardMatrix,clipboardTable,tsv,sheet,validateSheet,mergeRange,mergePlan,toggleMerge,paste,evaluate,summary,reportNumber,num,cadCellType,normalizeFormula,shiftFormula,structure,insertCells,compactImportedSheet,figureGeometry,hasWorkingData,cadImportOrigin};
 }
 module.exports={createGrid};

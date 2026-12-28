@@ -1229,6 +1229,25 @@ class MemberCouplerDialog(QDialog):
             selected = acad.pick_member_data(app, self.source.currentData())
             records = [(member_couplers.parse_text(value) if kind == 'text'
                         else member_couplers.parse_attributes(value)) for kind, value in selected]
+            overlaps = set(record for (kind, _), record in zip(selected, records) if kind == 'text').intersection(
+                record for (kind, _), record in zip(selected, records) if kind == 'attribute')
+            if overlaps:
+                self.show()
+                groups = '، '.join('%sØ%s' % pair for pair in sorted(overlaps))
+                dialog = QMessageBox(self)
+                dialog.setWindowTitle('کنترل شمارش مشترک')
+                dialog.setText('تعداد و قطر یکسان در متن و بلوک دیده شد: ' + groups)
+                dialog.setInformativeText('اگر متن و بلوک نمایش یک گروه هستند، هر جفت یک بار شمرده می‌شود.')
+                shared = dialog.addButton('نمایش مشترک؛ یک بار بشمار', QMessageBox.ActionRole)
+                independent = dialog.addButton('گروه‌ها مستقل‌اند؛ جمع کن', QMessageBox.AcceptRole)
+                retry = dialog.addButton('انتخاب دوباره', QMessageBox.RejectRole)
+                dialog.setDefaultButton(retry)
+                dialog.exec()
+                if dialog.clickedButton() == shared:
+                    records = member_couplers.shared_representations(
+                        [kind for kind, _ in selected], records)
+                elif dialog.clickedButton() != independent:
+                    return
             count, diameter = member_couplers.combine(records)
             self.records[side] = records
             self.labels[side].setText('%s شاخه، قطر %s — %s مورد' % (count, diameter, len(records)))
@@ -1267,9 +1286,14 @@ class MemberCouplerDialog(QDialog):
         if not report:
             QMessageBox.information(self, 'گزارش', 'ابتدا پیش‌نمایش را محاسبه کنید.')
             return
-        path, _ = QFileDialog.getSaveFileName(self, 'ذخیره گزارش', '', 'CSV (*.csv)')
-        if not path:
+        dialog = QFileDialog(self, 'ذخیره گزارش')
+        dialog.setAcceptMode(QFileDialog.AcceptSave)
+        dialog.setNameFilter('CSV (*.csv)')
+        dialog.setDefaultSuffix('csv')
+        dialog.selectFile('member-report.csv')
+        if dialog.exec() != QDialog.Accepted or not dialog.selectedFiles():
             return
+        path = dialog.selectedFiles()[0]
         try:
             with open(path, 'w', encoding='utf-8-sig', newline='') as stream:
                 csv.writer(stream).writerows([[line] for line in report.splitlines()])

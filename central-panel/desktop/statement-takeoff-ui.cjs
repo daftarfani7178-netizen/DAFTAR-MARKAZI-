@@ -24,7 +24,7 @@ function installStatementTakeoff(createModel){
     apply.disabled=true;st.disabled=it.disabled=source.disabled=true;status.textContent='';
     const old=source.value===''?null:choices[Number(source.value)];if(!old||!it.value||!st.value)throw Error('همه فیلدها را انتخاب کنید');
     const request={source:kind,statementId:st.value,itemId:it.value,recordId:old.recordId,revision:old.revision,index:old.index,key:old.key};
-    const previous=statements().find(s=>s.id===st.value)?.riz?.find(r=>r.itemId===it.value&&r.dmTakeoffRef?.recordId===old.recordId&&r.dmTakeoffRef.key===old.key);
+    const previous=statements().find(s=>s.id===st.value)?.riz?.find(r=>r.itemId===it.value&&model.sameRow(r.dmTakeoffRef,old));
     if(previous&&previous.dmTakeoffRef.revision<old.revision){
      if(!confirm('جایگزینی مقدار '+previous.count+' نسخه '+previous.dmTakeoffRef.revision+' با '+old.value+' '+old.unit+' نسخه '+old.revision+' در همین پیش‌نویس؟')){apply.disabled=false;st.disabled=it.disabled=source.disabled=false;return}
      request.replaceId=previous.id;request.previousRevision=previous.dmTakeoffRef.revision;
