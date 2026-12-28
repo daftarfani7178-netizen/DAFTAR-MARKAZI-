@@ -177,6 +177,47 @@ QFileDialog QLineEdit, QFileDialog QComboBox { background: #0c111a; color: #e7ee
 #  small widgets
 # --------------------------------------------------------------------------- #
 
+class ReportHeader(QHeaderView):
+    """Paint complete opaque header sections without native hover artifacts."""
+    def __init__(self, parent=None):
+        super().__init__(Qt.Orientation.Horizontal, parent)
+        self.viewport().setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
+
+    def _colors(self):
+        theme = QApplication.instance().property('officeTheme')
+        if theme == 'light':
+            return QColor('#f4f3f0'), QColor('#6d6963'), QColor('#dedbd5')
+        if theme == 'dark':
+            return QColor('#292b30'), QColor('#a0a5af'), QColor('#383b42')
+        return QColor('#131d2c'), QColor('#a9b6cc'), QColor('#2c3648')
+
+    def paintEvent(self, event):
+        painter = QPainter(self.viewport())
+        painter.fillRect(event.rect(), self._colors()[0])
+        # Native QHeaderView would repaint the unused width with the system palette.
+        for logical in range(self.count()):
+            if self.isSectionHidden(logical):
+                continue
+            section = QRect(self.sectionViewportPosition(logical), 0,
+                            self.sectionSize(logical), self.viewport().height())
+            if section.intersects(event.rect()):
+                self.paintSection(painter, section, logical)
+        painter.end()
+
+    def paintSection(self, painter, rect, logical):
+        if not rect.isValid():
+            return
+        background, foreground, border = self._colors()
+        painter.save()
+        painter.fillRect(rect, background)
+        painter.setPen(border)
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+        painter.setPen(foreground)
+        text = self.model().headerData(logical, Qt.Orientation.Horizontal, Qt.ItemDataRole.DisplayRole)
+        painter.drawText(rect.adjusted(6, 2, -6, -2), int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextSingleLine), str(text or ''))
+        painter.restore()
+
+
 class GlowFrame(QFrame):
     """A frame whose surface lights up around the mouse pointer.
 
@@ -1635,6 +1676,7 @@ class MainWindow(QMainWindow):
 
     def _table(self, headers):
         t = QTableWidget(0, len(headers))
+        t.setHorizontalHeader(ReportHeader(t))
         t.setHorizontalHeaderLabels(headers)
         t.verticalHeader().setVisible(False)
         t.setAlternatingRowColors(True)
@@ -1653,7 +1695,7 @@ class MainWindow(QMainWindow):
             t.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         hh.setStretchLastSection(False)
         t.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        t.viewport().setAutoFillBackground(False)
+        t.viewport().setAutoFillBackground(True)
         t.setFrameShape(QFrame.NoFrame)
         return t
 

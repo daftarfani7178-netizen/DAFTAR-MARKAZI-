@@ -68,6 +68,9 @@ def office_style(stylesheet, theme):
     QPushButton, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { border-radius: 6px; }
     QTableWidget { border-radius: 8px; }
     """
+    table_bg = '#ffffff' if light else '#202226'
+    table_alt = '#f4f3f0' if light else '#292b30'
+    stylesheet += f'\nQTableWidget {{ background: {table_bg}; alternate-background-color: {table_alt}; }}'
     if light:
         stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.62)', '#ffffff')
         stylesheet = stylesheet.replace('rgba(16, 25, 39, 0.50)', '#f4f3f0')
