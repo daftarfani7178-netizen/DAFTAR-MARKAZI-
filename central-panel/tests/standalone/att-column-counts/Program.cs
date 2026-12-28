@@ -53,6 +53,12 @@ class Program
         var row = typeof(Acad).GetMethod("NextRowBox", BindingFlags.Static | BindingFlags.NonPublic);
         var box = (double[])row.Invoke(null, new object[] { new double[] { 0,0,10,4 }, 6.0, 4.0, 1.0, new List<double[]> { new double[] { 11,0,17,4 } } });
         Check(box[0] >= 18 && box[1] == 0, "Continue row beyond occupied label");
+        var line = typeof(Acad).GetMethod("LineObstacle", BindingFlags.Static | BindingFlags.NonPublic);
+        var diagonal = (double[])line.Invoke(null, new object[] { 8.0, 3.0, 2.0, 9.0 });
+        Check(diagonal.Length == 8 && diagonal[0] == 2 && diagonal[1] == 3 && diagonal[2] == 8 && diagonal[3] == 9 && diagonal[4] == 8 && diagonal[7] == 9, "Line bounds and endpoints");
+        var overlaps = typeof(Acad).GetMethod("Overlaps", BindingFlags.Static | BindingFlags.NonPublic);
+        Check((bool)overlaps.Invoke(null, new object[] { new double[] { 4,5,6,7 }, diagonal, 0.0 }), "Diagonal crossing");
+        Check(!(bool)overlaps.Invoke(null, new object[] { new double[] { 2,3,3,4 }, diagonal, 0.0 }), "Diagonal bounding box is not solid");
         Console.WriteLine("ATT_COLUMN_COUNTS_PASS");
     }
 }

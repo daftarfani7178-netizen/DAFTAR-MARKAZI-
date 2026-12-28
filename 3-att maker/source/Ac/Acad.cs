@@ -428,19 +428,22 @@ namespace AttributeMakerApp.Ac
             try
             {
                 // One in-process pass avoids a COM round trip for every drawing entity.
-                string command = @"((lambda (/ ss i f lo hi obj e typ layer j n p q w)
+                string command = @"((lambda (/ ss item f lo hi obj e ed typ layer lname lr lc j n p q w)
                     (vl-load-com)
-                    (setq f (open ""$path"" ""w"") i 0)
+                    (setq f (open ""$path"" ""w""))
                     (if (setq ss (ssget ""_X"" '((0 . ""$types"") (410 . ""Model""))))
-                        (repeat (sslength ss)
-                            (setq e (ssname ss i) i (1+ i)
-                                  typ (cdr (assoc 0 (entget e))) layer (tblsearch ""LAYER"" (cdr (assoc 8 (entget e)))))
-                            (if (and (>= (cdr (assoc 62 layer)) 0) (= 0 (logand 1 (cdr (assoc 70 layer)))))
+                        (foreach item (ssnamex ss)
+                            (setq e (cadr item) ed (entget e) typ (cdr (assoc 0 ed))
+                                  lname (cdr (assoc 8 ed)) lr (assoc lname lc))
+                            (if (not lr)
+                              (progn (setq layer (tblsearch ""LAYER"" lname)
+                                           lr (cons lname (and (>= (cdr (assoc 62 layer)) 0) (= 0 (logand 1 (cdr (assoc 70 layer)))))))
+                                     (setq lc (cons lr lc))))
+                            (if (cdr lr)
                               (if (= typ ""LINE"")
-                                (progn (setq p (cdr (assoc 10 (entget e))) q (cdr (assoc 11 (entget e))))
-                                  (write-line (strcat (rtos (min (car p) (car q)) 2 14) "" "" (rtos (min (cadr p) (cadr q)) 2 14) "" ""
-                                    (rtos (max (car p) (car q)) 2 14) "" "" (rtos (max (cadr p) (cadr q)) 2 14) "" ""
-                                    (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" "" (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14)) f))
+                                (progn (setq p (cdr (assoc 10 ed)) q (cdr (assoc 11 ed)))
+                                  (write-line (strcat ""L "" (rtos (car p) 2 14) "" "" (rtos (cadr p) 2 14) "" ""
+                                    (rtos (car q) 2 14) "" "" (rtos (cadr q) 2 14)) f))
                               (if (and (= typ ""LWPOLYLINE"") (equal (cdr (assoc 210 (entget e))) '(0.0 0.0 1.0) 1e-9))
                                 (progn
                                   (setq j 0 n (fix (vlax-curve-getEndParam e)) obj (vlax-ename->vla-object e)
@@ -481,6 +484,12 @@ namespace AttributeMakerApp.Ac
                 {
                     if (line == "END") break;
                     string[] fields = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (fields.Length == 5 && fields[0] == "L")
+                    {
+                        var values = Array.ConvertAll(fields, value => value == "L" ? 0 : double.Parse(value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
+                        boxes.Add(LineObstacle(values[1], values[2], values[3], values[4]));
+                        continue;
+                    }
                     if (fields.Length == 7 && fields[0] == "P")
                     {
                         var values = Array.ConvertAll(fields, value => value == "P" ? 0 : double.Parse(value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
@@ -500,6 +509,11 @@ namespace AttributeMakerApp.Ac
             finally { try { File.Delete(file); } catch { } }
             Log.Write(types + " boxes: " + boxes.Count + " in " + watch.ElapsedMilliseconds + " ms");
             return boxes;
+        }
+
+        internal static double[] LineObstacle(double x, double y, double x2, double y2)
+        {
+            return new[] { Math.Min(x, x2), Math.Min(y, y2), Math.Max(x, x2), Math.Max(y, y2), x, y, x2, y2 };
         }
 
         IEnumerable<object> ModelEntities(string types, bool attributesOnly = false)
