@@ -23,7 +23,8 @@ namespace AttributeMakerApp.Core
             var item = Entries.Value.Find(e => string.Equals(e["code"], code, StringComparison.OrdinalIgnoreCase));
             return item == null ? null : new ShapePreset {
                 Id = "reference:" + item["code"], Title = item["code"], Code = item["code"], Kind = kind,
-                NotationExample = item["notation"], DimensionMapping = item["mapping"], LengthSegments = item["segments"]
+                NotationExample = item["notation"], DimensionMapping = item["mapping"], LengthSegments = item["segments"],
+                RemainingDimension = item.ContainsKey("remainingTag") ? item["remainingTag"] : ""
             };
         }
     }

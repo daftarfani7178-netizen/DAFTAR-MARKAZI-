@@ -24,10 +24,16 @@ test('active reference shapes use the matching drawing-derived mappings', () => 
   const active = JSON.parse(readFileSync(new URL('../../3-att maker/source/Assets/reference-active.json', import.meta.url), 'utf8'));
   const excluded = new Set(['C', 'L', 'TI', 'TL', 'TU']);
   const expected = catalog.shapes.filter(shape => shape.suggestedDefinition && !excluded.has(shape.code));
-  assert.equal(active.length, 31);
+  const reviewed = new Set(['BD','BF','BXV','BY','CHO','CI','E','LV','N','NN','OT','OTH','Q','SHW','SHW1','SHW2','US','UUV','V1']);
+  assert.equal(active.length, 31 + reviewed.size);
   assert.equal(new Set(active.map(shape => shape.code)).size, active.length);
-  assert.deepEqual(active.map(shape => shape.code), expected.map(shape => shape.code));
+  assert.deepEqual(active.find(shape => shape.code === 'BD'), {code:'BD', notation:'BD,200,100', mapping:'d2,d1', segments:'d1,d2,remaining', remainingTag:'L3'});
+  for (const shape of active.filter(shape => shape.segments.split(',').includes('remaining'))) {
+    assert.match(shape.remainingTag, /^L[1-9][0-9]?$/);
+  }
+  assert.deepEqual(active.filter(shape => !reviewed.has(shape.code)).map(shape => shape.code), expected.map(shape => shape.code));
   for (const shape of active) {
+    if (reviewed.has(shape.code)) continue;
     const source = expected.find(item => item.code === shape.code);
     assert.equal(shape.notation, source.notation);
     assert.equal(shape.mapping, source.suggestedDefinition.DimensionMapping);

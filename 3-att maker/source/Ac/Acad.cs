@@ -1582,7 +1582,7 @@ namespace AttributeMakerApp.Ac
                           !string.Equals(blockName.Trim(), "buble", StringComparison.OrdinalIgnoreCase);
             if (!custom && d.ColumnCounts)
             {
-                LastError = "مدل انتخاب‌شده تگ‌های N1 و N2 را ندارد؛ مدل مناسب ستون انتخاب کنید.";
+                LastError = "مدل انتخاب‌شده تگ‌های N1 و N2 را ندارد؛ مدل مناسب عضو انتخاب کنید.";
                 return false;
             }
             if (!custom) return CreateLabelCore(d);
@@ -1642,7 +1642,7 @@ namespace AttributeMakerApp.Ac
                         // وارداتی چند صد میلی‌ثانیه طول می‌کشد؛ یک‌بار روی خود بلاک انجام می‌شود.
                     }
                     if (d.ColumnCounts && (!hasN1 || !hasN2))
-                        throw new InvalidOperationException("مدل انتخاب‌شده تگ‌های N1 و N2 را ندارد؛ برچسب ستون ساخته نشد.");
+                        throw new InvalidOperationException("مدل انتخاب‌شده تگ‌های N1 و N2 را ندارد؛ برچسب ساخته نشد.");
                 }
 
                 if (d.ColumnCounts)

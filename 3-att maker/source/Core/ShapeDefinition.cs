@@ -10,12 +10,20 @@ namespace AttributeMakerApp.Core
         public static bool Requires(ShapePreset shape, string name)
         {
             foreach (string item in ((shape.DimensionMapping ?? "") + "," + (shape.LengthSegments ?? "")).Split(','))
-                if (string.Equals(item.Trim(), name, StringComparison.OrdinalIgnoreCase)) return true;
+                if (string.Equals(item.Trim(), name, StringComparison.OrdinalIgnoreCase) ||
+                    (string.Equals(name, "length", StringComparison.OrdinalIgnoreCase) && string.Equals(item.Trim(), "remaining", StringComparison.OrdinalIgnoreCase))) return true;
             return false;
         }
 
         public static Tuple<string,double> Resolve(ShapePreset shape, AmSettings settings, int diameter,
             double length, double wide, double narrow, Func<string,double> readDimension = null)
+        {
+            Dictionary<string,double> ignored;
+            return ResolveWithDimensions(shape, settings, diameter, length, wide, narrow, readDimension, out ignored);
+        }
+
+        public static Tuple<string,double> ResolveWithDimensions(ShapePreset shape, AmSettings settings, int diameter,
+            double length, double wide, double narrow, Func<string,double> readDimension, out Dictionary<string,double> dimensions)
         {
             var values = new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase)
             {
@@ -29,6 +37,20 @@ namespace AttributeMakerApp.Core
             {
                 name = name.Trim();
                 double value;
+                if (string.Equals(name, "remaining", StringComparison.OrdinalIgnoreCase) && !values.ContainsKey(name))
+                {
+                    var segments = (shape.LengthSegments ?? "").Split(',');
+                    int remainingCount = 0;
+                    double used = 0;
+                    foreach (var segment in segments)
+                    {
+                        if (string.Equals(segment.Trim(), "remaining", StringComparison.OrdinalIgnoreCase)) remainingCount++;
+                        else used += Get(segment);
+                    }
+                    if (remainingCount == 0 || length <= 0 || double.IsInfinity(length) || double.IsNaN(length) || length - used <= 0)
+                        throw new InvalidOperationException("طول باقی‌ماندهٔ شکل معتبر نیست؛ طول کل باید از مجموع قطعات مشخص بیشتر باشد.");
+                    values[name] = (length - used) / remainingCount;
+                }
                 if (!values.TryGetValue(name, out value) && Regex.IsMatch(name, @"^d[1-9][0-9]?$") && readDimension != null)
                 {
                     var promptName = shape.Id != null && shape.Id.StartsWith("reference:", StringComparison.Ordinal)
@@ -60,6 +82,12 @@ namespace AttributeMakerApp.Core
             if (index != fields.Length) throw new InvalidOperationException("تعداد نگاشت‌ها با نمونه نوشتار یکسان نیست.");
             double total = 0;
             foreach (var segment in shape.LengthSegments.Split(',')) total += Get(segment);
+            dimensions = new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in values)
+                if (Regex.IsMatch(entry.Key, @"^d[1-9][0-9]?$") && entry.Value > 0)
+                    dimensions["L" + entry.Key.Substring(1)] = entry.Value;
+            if (!string.IsNullOrWhiteSpace(shape.RemainingDimension) && values.ContainsKey("remaining"))
+                dimensions[shape.RemainingDimension] = values["remaining"];
             return Tuple.Create(notation, total);
         }
     }

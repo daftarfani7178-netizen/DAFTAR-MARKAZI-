@@ -102,6 +102,7 @@ namespace AttributeMakerApp.Core
         public string NotationExample { get; set; } = "";
         public string DimensionMapping { get; set; } = "";
         public string LengthSegments { get; set; } = "";
+        public string RemainingDimension { get; set; } = "";
         public int DefinitionVersion { get; set; } = 1;
 
         /// <summary>long = میلگرد اصلی ، cross = میلگرد عرضی</summary>

@@ -164,26 +164,25 @@ namespace AttributeMakerApp.Core
 
                     string shape = longShape ?? s.Shapes.Straight;
                     double lengthMm = TextParser.ToCm(lenRaw, string.IsNullOrEmpty(lenUnit) ? lengthInputUnit : lenUnit, cfg) * 10;
+                    Dictionary<string,double> shapeDimensions = null;
                     var custom = s.ShapePresets.Find(p => p.Kind == "long" && Same(p.Code, shape));
                     if (custom == null && !Same(shape, s.Shapes.Straight) && !Same(shape, s.Shapes.OneEnd) && !Same(shape, s.Shapes.TwoEnd))
                         custom = ReferenceShapeLibrary.Find(shape, "long");
                     if (custom != null)
                     {
-                        var mapped = ShapeDefinition.Resolve(custom, s, c.Diameter, lengthMm, 0, 0, readDimension);
+                        var mapped = ShapeDefinition.ResolveWithDimensions(custom, s, c.Diameter, lengthMm, 0, 0, readDimension, out shapeDimensions);
                         shape = mapped.Item1;
                         lengthMm = mapped.Item2;
                     }
 
                     double labelHeight = LabelH(s, src, autoSize);
+                    var label = MakeData(s, src, c, cfg.LengthFromMm(lengthMm), shape, count, labelHeight, obstacles);
+                    AttachShapeDimensions(label, shapeDimensions, cfg);
                     plans.Add(new LabelPlan
                     {
                         Kind = "long",
                         Callout = c,
-                        Data = MakeData(s, src, c,
-                            cfg.LengthFromMm(lengthMm),
-                            shape,
-                            count,
-                            labelHeight, obstacles)
+                        Data = label
                     });
                     stats.Long++;
                 }
@@ -203,6 +202,7 @@ namespace AttributeMakerApp.Core
                     }
 
                     double total; string shape;
+                    Dictionary<string,double> shapeDimensions = null;
                     string code = string.IsNullOrWhiteSpace(stirrupCode) ? s.Shapes.Stirrup : stirrupCode.Trim();
                     var preset = s.ShapePresets.Find(p => p.Kind == "cross" && Same(p.Code, code));
                     if (preset == null && !Same(code, s.Shapes.Stirrup) && !Same(code, s.Shapes.Crosstie) && !Same(code, s.Shapes.Crosstie90))
@@ -261,7 +261,7 @@ namespace AttributeMakerApp.Core
                                 }
                                 lengthMm = TextParser.ToCm(rawLength, string.IsNullOrEmpty(lengthUnit) ? lengthInputUnit : lengthUnit, cfg) * 10;
                             }
-                            var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, lengthMm, bigMm, smallMm, readDimension);
+                            var mapped = ShapeDefinition.ResolveWithDimensions(preset, s, c.Diameter, lengthMm, bigMm, smallMm, readDimension, out shapeDimensions);
                             shape = mapped.Item1; total = mapped.Item2 / 10;
                         }
                         else if (isCrosstie || isCrosstie90)
@@ -301,16 +301,18 @@ namespace AttributeMakerApp.Core
                             continue;
                         }
                         if (ShapeDefinition.Requires(preset, "length")) mm = TextParser.ToCm(lenRaw, string.IsNullOrEmpty(lenUnit) ? lengthInputUnit : lenUnit, cfg) * 10;
-                        var mapped = ShapeDefinition.Resolve(preset, s, c.Diameter, mm, 0, 0, readDimension);
+                        var mapped = ShapeDefinition.ResolveWithDimensions(preset, s, c.Diameter, mm, 0, 0, readDimension, out shapeDimensions);
                         shape = mapped.Item1; total = mapped.Item2 / 10;
                     }
 
                     double labelHeightS = LabelH(s, src, autoSize);
+                    var label = MakeData(s, src, c, cfg.LengthFromMm(total * 10), shape, count, labelHeightS, obstacles);
+                    AttachShapeDimensions(label, shapeDimensions, cfg);
                     plans.Add(new LabelPlan
                     {
                         Kind = "stirrup",
                         Callout = c,
-                        Data = MakeData(s, src, c, cfg.LengthFromMm(total * 10), shape, count, labelHeightS, obstacles)
+                        Data = label
                     });
                     stats.Stirrup++;
                 }
@@ -330,6 +332,13 @@ namespace AttributeMakerApp.Core
             }
             stats.Skipped = stats.Callouts - plans.Count;
             return plans;
+        }
+
+        static void AttachShapeDimensions(LabelData label, Dictionary<string,double> dimensions, LongBarSettings settings)
+        {
+            if (dimensions == null || dimensions.Count == 0) return;
+            label.Extra = label.Extra ?? new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var dimension in dimensions) label.Extra[dimension.Key] = settings.DimensionFromMm(dimension.Value);
         }
 
         // A standalone N= may belong to only one nearby callout. A tie,

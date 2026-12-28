@@ -1391,7 +1391,7 @@
           <label class="modal-field"><span>نمونه نوشتار شکل خم</span><input class="text-input" id="shapeNotation" placeholder="S,200,100"></label>
           <label class="modal-field"><span>نگاشت هر عدد، به‌ترتیب</span><input class="text-input" id="shapeMapping" placeholder="wide,bend90"></label>
           <label class="modal-field"><span>اجزای طول برش (هر قطعه را جداگانه بنویس)</span><input class="text-input" id="shapeSegments" placeholder="wide,bend90,bend90"></label>
-          <p class="modal-hint">length: طول متن، wide: بُعد بزرگ پس از کاور، narrow: بُعد کوچک پس از کاور، bend90 / bend135 / bend180: جدول خم مربوط به نوع میلگرد؛ d1 تا d99: مقدار واقعی که هنگام ساخت پرسیده می‌شود.</p>
+          <p class="modal-hint">length: طول متن، remaining: طول باقی‌مانده پس از کسر قطعات مشخص (بین تکرارهای remaining تقسیم می‌شود)، wide و narrow: ابعاد پس از کاور، bend90 / bend135 / bend180: جدول خم؛ d1 تا d99: اندازه‌ای که هنگام ساخت پرسیده می‌شود.</p>
           <button class="btn accent" type="button" id="shapeAdd">افزودن</button>
         </div>
       </div>
@@ -1417,16 +1417,18 @@
       if (!select) return;
       catalog.shapes.forEach(item => {
         const option = document.createElement("option");
+        const active = (state.referenceShapes || []).find(p=>p.code===item.code);
         option.value = item.code;
-        option.textContent = item.code + " — " + item.notation + (item.suggestedDefinition ? " (پیشنهاد نمونه)" : " (نیازمند تعریف)");
+        option.textContent = item.code + " — " + (active?.notation || item.notation) + (active ? " (تعریف‌شده)" : item.suggestedDefinition ? " (پیشنهاد نمونه)" : " (نیازمند تعریف)");
         select.append(option);
       });
       select.onchange = () => {
         const item = catalog.shapes.find(p=>p.code===select.value);
         if (!item) return;
         back.querySelector("#shapeCode").value = item.code;
-        back.querySelector("#shapeNotation").value = item.notation;
-        const suggested = item.suggestedDefinition;
+        const active = (state.referenceShapes || []).find(p=>p.code===item.code);
+        back.querySelector("#shapeNotation").value = active?.notation || item.notation;
+        const suggested = active ? {DimensionMapping:active.mapping,LengthSegments:active.segments} : item.suggestedDefinition;
         back.querySelector("#shapeMapping").value = suggested?.DimensionMapping || "";
         back.querySelector("#shapeSegments").value = suggested?.LengthSegments || "";
         const details = (item.referenceDimensions || []).map(d=>d.tag+"="+d.value).join(" ، ");
@@ -1441,7 +1443,7 @@
       const notation = back.querySelector("#shapeNotation").value.trim();
       const mapping = back.querySelector("#shapeMapping").value.trim();
       const segments = back.querySelector("#shapeSegments").value.trim();
-      const names = newKind === "long" ? ["length","bend90","bend180"] : ["length","wide","narrow","bend90","bend135","bend180"];
+      const names = newKind === "long" ? ["length","remaining","bend90","bend180"] : ["length","remaining","wide","narrow","bend90","bend135","bend180"];
       const mapped = mapping ? mapping.split(",").map(v=>v.trim()) : [];
       const numericPart = /[0-9]/.test(code) && notation.toLowerCase().startsWith(code.toLowerCase()) ? notation.slice(code.length) : notation;
       const numbers = numericPart.match(/[0-9]+(?:\.[0-9]+)?/g) || [];

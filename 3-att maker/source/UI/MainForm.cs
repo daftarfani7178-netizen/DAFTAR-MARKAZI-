@@ -819,38 +819,49 @@ namespace AttributeMakerApp.UI
             int n;
             if (notes == null || notes.Count != 1 || !IsColumnCountNote(notes[0]) ||
                 !TextParser.TryParseNEquals(notes[0].Raw, out n) || n <= 0)
-                throw new InvalidOperationException("تعداد تیپ ستون پیدا نشد یا مبهم است؛ یک متن n= معتبر انتخاب کنید.");
+                throw new InvalidOperationException("تعداد تیپ عضو پیدا نشد یا مبهم است؛ یک متن n= معتبر انتخاب کنید.");
             return n;
         }
 
-        bool ConfirmColumnCountSelection()
+        DialogResult ConfirmMemberCountSelection()
         {
             bool light = string.Equals(OfficeTheme ?? _settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
-            using (var form = new Form { Text = "تعداد تیپ ستون", ClientSize = new Size(460, 150),
+            using (var form = new Form { Text = "تعداد تیپ عضو", ClientSize = new Size(520, 150),
                 StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
                 TopMost = true, MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true,
                 BackColor = light ? Color.FromArgb(250,250,251) : Color.FromArgb(29,32,37),
                 ForeColor = light ? Color.FromArgb(32,38,45) : Color.FromArgb(235,238,244), Font = Theme.F(9f) })
             {
                 var text = new Label { Dock = DockStyle.Top, Height = 83, TextAlign = ContentAlignment.MiddleCenter,
-                    Padding = new Padding(12), Text = "تعداد این تیپ ستون پیدا نشد. متن n= مربوط به همین تیپ را در نقشه انتخاب کنید." };
-                var select = new Button { Text = "انتخاب در نقشه", Left = 235, Top = 95, Width = 150, Height = 38, DialogResult = DialogResult.OK };
-                var cancel = new Button { Text = "انصراف", Left = 75, Top = 95, Width = 140, Height = 38, DialogResult = DialogResult.Cancel };
-                foreach (var b in new[] { select, cancel }) { b.FlatStyle = FlatStyle.Flat; b.ForeColor = form.ForeColor; b.Cursor = Cursors.Hand; }
-                form.Controls.Add(text); form.Controls.Add(select); form.Controls.Add(cancel);
+                    Padding = new Padding(12), Text = "تعداد تیپ عضو پیدا نشد. متن n= را انتخاب کنید یا برای صرف‌نظر کردن مقدار ۱ را بپذیرید." };
+                var select = new Button { Text = "انتخاب در نقشه", Left = 340, Top = 95, Width = 155, Height = 38, DialogResult = DialogResult.OK };
+                var skip = new Button { Text = "صرف‌نظر؛ تعداد ۱", Left = 175, Top = 95, Width = 155, Height = 38, DialogResult = DialogResult.Ignore };
+                var cancel = new Button { Text = "انصراف", Left = 25, Top = 95, Width = 140, Height = 38, DialogResult = DialogResult.Cancel };
+                foreach (var b in new[] { select, skip, cancel }) { b.FlatStyle = FlatStyle.Flat; b.ForeColor = form.ForeColor; b.Cursor = Cursors.Hand; }
+                form.Controls.Add(text); form.Controls.Add(select); form.Controls.Add(skip); form.Controls.Add(cancel);
                 form.AcceptButton = select; form.CancelButton = cancel;
-                return form.ShowDialog() == DialogResult.OK;
+                return form.ShowDialog();
             }
         }
 
-        int? ReadColumnTypeCount(List<TextItem> items)
+        static bool SupportsMemberTypeCount(string section, bool transverse)
         {
-            if (!string.Equals(_settings.ActiveSection, "column", StringComparison.OrdinalIgnoreCase)) return null;
+            section = section ?? "";
+            return string.Equals(section, "column", StringComparison.OrdinalIgnoreCase) ||
+                (transverse && (string.Equals(section, "beam", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(section, "shearwall", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(section, "retaining", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        int? ReadMemberTypeCount(List<TextItem> items, bool transverse)
+        {
+            if (!SupportsMemberTypeCount(_settings.ActiveSection, transverse)) return null;
             var notes = items.FindAll(IsColumnCountNote);
             if (notes.Count == 0)
             {
-                if (!ConfirmColumnCountSelection())
-                    throw new OperationCanceledException();
+                var choice = ConfirmMemberCountSelection();
+                if (choice == DialogResult.Ignore) return 1;
+                if (choice != DialogResult.OK) throw new OperationCanceledException();
                 _acad.FocusAcad();
                 notes = _acad.PickTexts().FindAll(IsColumnCountNote);
                 if (_acad.CancelRequested) throw new OperationCanceledException();
@@ -889,7 +900,7 @@ namespace AttributeMakerApp.UI
 
             Log.Write("labels: picked " + items.Count + " texts");
 
-            int? columnTypeCount = ReadColumnTypeCount(items);
+            int? columnTypeCount = ReadMemberTypeCount(items, false);
 
             string lengthInputUnit = ChooseInputUnit("واحد طول میلگرد", "طول‌های بدون واحد در متن انتخاب‌شده با چه واحدی نوشته شده‌اند؟");
             if (lengthInputUnit == null) throw new OperationCanceledException();
@@ -1257,7 +1268,7 @@ namespace AttributeMakerApp.UI
             Log.Write("stirrups: code=" + code + " picked=" + items.Count);
 
             if (!_continuingShapeBatch) ChooseCrossRow();
-            int? columnTypeCount = ReadColumnTypeCount(items);
+            int? columnTypeCount = ReadMemberTypeCount(items, true);
 
             string sectionInputUnit = ChooseInputUnit("واحد ابعاد مقطع", "ابعاد بدون واحد ستون یا تیر در نقشه با چه واحدی نوشته شده‌اند؟");
             if (sectionInputUnit == null) throw new OperationCanceledException();
