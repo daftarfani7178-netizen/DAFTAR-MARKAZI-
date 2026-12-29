@@ -54,7 +54,7 @@ namespace AttributeMakerApp.Core
         /// <summary>کادر همهٔ متن‌های نقشه؛ همهٔ برچسب‌ها باید از آن‌ها دوری کنند.</summary>
         public static List<LabelPlan> Build(List<TextItem> items, AmSettings s, LabelMode mode,
                                             bool autoSize, int maxLabels, string stirrupCode,
-                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null, string sectionInputUnit = null, string spacingInputUnit = null, string lengthInputUnit = null, int? columnTypeCount = null, CrossZone crossZone = null)
+                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null, string sectionInputUnit = null, string spacingInputUnit = null, string lengthInputUnit = null, int? columnTypeCount = null, CrossZone crossZone = null, Func<BarCallout,int> resolveSpacing = null, Func<bool> cancelled = null)
         {
             stats = new Stats { Texts = items == null ? 0 : items.Count };
             var plans = new List<LabelPlan>();
@@ -83,6 +83,7 @@ namespace AttributeMakerApp.Core
             var lengthSpots = new List<LengthSpot>();
             foreach (var it in items)
             {
+                if (cancelled?.Invoke()==true) throw new OperationCanceledException();
                 var list = TextParser.ParseAll(it.Raw, cfg);
                 if (list.Count > 0)
                 {
@@ -110,6 +111,7 @@ namespace AttributeMakerApp.Core
             if (crossZone != null) stats.Callouts = 1;
             foreach (var c in scope)
             {
+                if (cancelled?.Invoke()==true) throw new OperationCanceledException();
                 if (maxLabels > 0 && plans.Count >= maxLabels) break;
 
                 var src = c.Source;
@@ -128,8 +130,9 @@ namespace AttributeMakerApp.Core
                 }
                 else if (mode == LabelMode.Longitudinal)
                 {
-                    // در حالت طولی، خاموت‌ها خوانده نمی‌شوند (ولی میلگرد توزیعی مثل 14#20@100 بله)
-                    if (c.IsStirrup)
+                    // A wall horizontal distribution bar may contain @ even without
+                    // an explicit quantity. Explicit longitudinal mode owns this choice.
+                    if (c.IsStirrup && !c.HasSpacing)
                     {
                         stats.ExcludedStirrup++;
                         if (stats.Skips.Count < 40) stats.Skips.Add("stirrup-in-long: " + c.Raw);
@@ -164,6 +167,12 @@ namespace AttributeMakerApp.Core
                         if (nEq <= 0) { stats.AmbiguousCount++; continue; }
                         count = nEq;
                     }
+
+                    if (c.HasSpacing && !c.ExplicitCount && count==1 && !countOwners.ContainsKey(src)
+                        && resolveSpacing!=null && s.UsesSpacing("long"))
+                        count=resolveSpacing(c);
+                    if (c.HasSpacing && string.IsNullOrEmpty(spacingInputUnit) && !string.IsNullOrEmpty(lengthInputUnit))
+                        c.SpacingRaw=ConvertSpacing(c.SpacingRaw,lengthInputUnit,cfg.Unit);
 
                     string shape = longShape ?? s.Shapes.Straight;
                     double lengthMm = TextParser.ToCm(lenRaw, string.IsNullOrEmpty(lenUnit) ? lengthInputUnit : lenUnit, cfg) * 10;

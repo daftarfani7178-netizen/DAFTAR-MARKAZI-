@@ -161,6 +161,7 @@
       setTimeout(() => {
         if (!pending.has(id)) return;
         pending.delete(id);
+        if (picks.has(type)) call("cancel").catch(() => {});
         reject(new Error("پاسخی از موتور برنامه نرسید"));
       }, timeoutMs || (picks.has(type) ? 320000 : 120000));
     });
@@ -530,7 +531,7 @@
   }
 
   const TABS = [
-    ["general","تنظیمات کلی"], ["long","میلگرد طولی"], ["stirrup","میلگرد عرضی"], ["attr","اتریبیوت‌ها"], ["shape-bank","بانک اشکال خم"]
+    ["general","تنظیمات کلی"], ["spacing","شمارش فاصله‌ها"], ["long","میلگرد طولی"], ["stirrup","میلگرد عرضی"], ["attr","اتریبیوت‌ها"], ["shape-bank","بانک اشکال خم"]
   ];
 
   function settingsHtml() {
@@ -552,6 +553,19 @@
 
   function settingsTabHtml() {
     switch (state.settingsTab) {
+      case "spacing": {
+        const s = state.settings, targets = s.SpacingTargets || {};
+        return settingsPanel("۱","تنظیم نحوه شمارش فاصله‌ها","فقط برای متن دارای @ و بدون تعداد مشخص", `
+          <div class="field-grid">
+            ${selectField("گرد کردن طول محدوده ÷ فاصله","SpacingRounding",s.SpacingRounding || "nearest",
+              [["nearest","نزدیک‌ترین عدد صحیح (نیم به بالا)"],["up","رو به بالا"],["down","رو به پایین"]])}
+            ${field("پس از گرد کردن",switchHtml("SpacingAddOne",s.SpacingAddOne !== false,"یک میلگرد اضافه شود"),"")}
+          </div>`) + settingsPanel("۲","محدودهٔ اعمال","برای گزینه‌های فعال، طول محدوده پرسیده می‌شود.",SECTIONS.map(({id,name}) =>
+          `<div class="field-grid">${["long","cross"].map((dir,i)=>{
+            const key = id+"_"+dir;
+            return field(name,switchHtml("SpacingTargets."+key,targets[key] !== false,i?"عرضی":"طولی"),"");
+          }).join("")}</div>`).join(""));
+      }
       case "long": return longHtml();
       case "stirrup": return stirrupHtml() + bendHtml("stirrup");
       case "attr": return attrHtml();

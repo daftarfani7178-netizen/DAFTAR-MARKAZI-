@@ -59,13 +59,14 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
   file.type='file';file.accept='.xlsx';no.value=store.nextOrderNo();date.value=U.jStr(U.todayJ());basis.add(new Option('انتخاب مبنا',''));basis.add(new Option('جزئیات خالص','net'));basis.add(new Option('جمع ذخیره‌شده با پرت','waste'));
   let ref=null;const location=el('div',undefined,'dm-warehouse-location-controls');location.append(dest,button('انتخاب پروژه',async()=>{try{const r=await pickLocation(ref);if(!r||!d.open)return;ref=r.dmProjectRef;dest.value=[r.project,r.block,r.floor,r.unit].filter(Boolean).join(' / ')}catch(e){status.textContent=e.message}}));dest.oninput=()=>{ref=null};
   controls.append(field('فایل Rev-02',file),field('مبنای مقدار',basis),field('شماره',no),field('تاریخ',date),field('درخواست‌کننده',requester),field('واحد درخواست‌کننده',unitName),field('پروژه / مقصد',location));
-  const maps=el('div',undefined,'dm-warehouse-import-fields'),preview=el('div',undefined,'tbl-wrap'),status=el('p','','dm-cf-status');let parsed=null,generation=0,choices={};
+  const maps=el('div',undefined,'dm-warehouse-import-fields'),preview=el('div',undefined,'tbl-wrap'),status=el('p','','dm-cf-status');const reductions=el('div'),accepted=new Set();
+  let parsed=null,generation=0,choices={};
   const apply=button('ثبت سفارش',()=>{
    try{
     if(!d.open||!parsed||!basis.value||!window.dmWarehouseSaved())throw Error('ابتدا فایل، مبنا و وضعیت ذخیره را بررسی کنید');
     if(!U.jParse(date.value))throw Error('تاریخ معتبر وارد کنید');
     const mapping=Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,v.value])),db=store.get(),before=structuredClone(db);
-    const next=importer.prepareMatrix(db,parsed.matrix,basis.value,mapping,{no:no.value.trim(),date:U.jStr(date.value),destination:dest.value.trim(),requester:requester.value.trim(),unitName:unitName.value.trim(),hash:parsed.hash,fileName:parsed.fileName,dmProjectRef:ref},()=>crypto.randomUUID());
+    const next=importer.prepareMatrix(db,parsed.matrix,basis.value,mapping,{approvedReductions:[...accepted],no:no.value.trim(),date:U.jStr(date.value),destination:dest.value.trim(),requester:requester.value.trim(),unitName:unitName.value.trim(),hash:parsed.hash,fileName:parsed.fileName,dmProjectRef:ref},()=>crypto.randomUUID());
     if(!confirm('سفارش با واحدهای انتخاب‌شده و مقادیر پیش‌نمایش ثبت شود؟ مقدار ذخیره‌شده فرمول ممکن است به‌روز نباشد. موجودی افزایش نمی‌یابد.'))return;
     for(const k of Object.keys(db))delete db[k];Object.assign(db,next);
     if(!store.save(true)){for(const k of Object.keys(db))delete db[k];Object.assign(db,before);throw Error('ذخیره ناموفق؛ سفارش ثبت نشد')}
@@ -76,18 +77,24 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
    preview.replaceChildren();apply.disabled=true;if(!parsed||!basis.value)return;
    const mapping=Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,v.value]));
    try{
-    const rows=importer.matrixRows(store.get(),parsed.matrix,basis.value,mapping);
+    const rows=importer.matrixRows(store.get(),parsed.matrix,basis.value,mapping,[...accepted]);
     const t=el('table',undefined,'tbl tbl-compact'),head=t.createTHead().insertRow();for(const l of ['سلول','سایز','کد','شرح','واحد','مقدار','محل مصرف'])head.append(el('th',l));
     const body=t.createTBody();for(const r of rows){const tr=body.insertRow();for(const x of [r.dmMatrixSource.cell,r.dmMatrixSource.size,r.code,r.name,r.unit,r.qty,r.dest])tr.insertCell().textContent=String(x)}
-    preview.append(t);status.textContent='واحد از کالای انتخابی؛ بدون تبدیل ضمنی. '+rows.length+' ردیف؛ جمع و پرت دوباره شمرده نمی‌شوند.';apply.disabled=false;
+    preview.append(t);status.textContent='واحد فایل و کالا کیلوگرم است. '+rows.length+' ردیف؛ جمع و پرت دوباره شمرده نمی‌شوند.';apply.disabled=false;
    }catch(e){status.textContent=e.message}
   }
   function mapControls(){
-   maps.replaceChildren();choices={};if(!parsed||!basis.value){paint();return}
+   maps.replaceChildren();choices={};accepted.clear();reductions.replaceChildren();if(!parsed||!basis.value){paint();return}
+   if(basis.value==='waste')for(const issue of importer.wasteShortfalls(parsed.matrix)){
+    const row=el('label'),box=el('input'),wrap=el('div');box.type='checkbox';
+    box.onchange=()=>{if(box.checked)accepted.add(issue.cell);else accepted.delete(issue.cell);paint()};
+    row.append(box,el('span',' کاهش را تأیید می‌کنم · '+importer.reductionLabel(issue)));
+    wrap.append(row);reductions.append(wrap);
+   }
    const used=new Set(parsed.matrix.items.filter(r=>r.basis===basis.value).map(r=>r.size));
    for(const size of parsed.matrix.sizes.filter(x=>used.has(x))){
-    const sel=el('select',undefined,'select');sel.add(new Option('انتخاب کالا و واحد',''));
-    for(const m of store.get().materials.filter(m=>m.active!==false&&m.code&&m.name&&m.unit))sel.add(new Option([m.code,m.name,m.spec,m.unit].filter(Boolean).join(' · '),m.id));
+    const sel=el('select',undefined,'select');sel.add(new Option('انتخاب کالای کیلوگرمی',''));
+    for(const m of store.get().materials.filter(m=>m.active!==false&&m.code&&m.name&&importer.kgUnit(m.unit)))sel.add(new Option([m.code,m.name,m.spec,m.unit].filter(Boolean).join(' · '),m.id));
     choices[size]=sel;sel.onchange=paint;maps.append(field('سایز '+size,sel))
    }paint();
   }
@@ -99,11 +106,11 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
   const warning=el('p','','dm-cf-status');
   function showMatrix(r){
    parsed=r;mapControls();
-   warning.textContent=r.fileName+' — این فایل درخواست کالا است. فقط سفارش ثبت می‌شود و موجودی تغییر نمی‌کند. '+(r.cachedFormulaCount?r.cachedFormulaCount+' نتیجه ذخیره‌شده فرمول ممکن است قدیمی باشد. پیش از ثبت در Excel بررسی کنید.':'');
+   warning.textContent=r.fileName+' — واحد Rev-02 کیلوگرم است. این فایل درخواست کالا است. فقط سفارش ثبت می‌شود و موجودی تغییر نمی‌کند. '+(r.cachedFormulaCount?r.cachedFormulaCount+' نتیجه ذخیره‌شده فرمول ممکن است قدیمی باشد. پیش از ثبت در Excel بررسی کنید.':'');
    if(!basis.value)status.textContent='مبنای مقدار و کالاهای متناظر را مشخص کنید.';
   }
   if(initial)showMatrix(initial);
-  d.append(h,warning,controls,maps,preview,status,apply);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
+  d.append(h,warning,controls,reductions,maps,preview,status,apply);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
  }
  function importDialog(kind){
   if(document.querySelector('dialog[open]'))return;

@@ -9,6 +9,18 @@ spec.loader.exec_module(m)
 
 
 class MemberCouplersTest(unittest.TestCase):
+    def test_mixed_pair_review(self):
+        sources = ['attribute', 'text', 'attribute', 'text', 'text']
+        records = [(4, 22)] * 4 + [(3, 22)]
+        calls = []
+        def review(a, b, row):
+            calls.append((a, b))
+            return b == 0
+        result = m.shared_representations(sources, records, review)
+        self.assertEqual(calls, [(1, 0), (3, 2)])
+        self.assertEqual(m.combine(result), (15, 22))
+        self.assertIsNone(m.shared_representations(sources, records, lambda *_: None))
+
     def test_equal_diameters_and_unmatched(self):
         result = m.match_members([m.parse_text('20Ø28')], [m.parse_text('16%%c28')])
         self.assertEqual((result['count'], result['kind'], result['first_unmatched'], result['second_unmatched']), (16, 'میانی', 4, 0))

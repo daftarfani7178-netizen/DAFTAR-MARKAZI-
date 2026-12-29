@@ -89,7 +89,7 @@ namespace AttributeMakerApp.Core
                     double a,b;
                     if (!bar.HasSpacing && bar.Legs == 0 && bar.Suffix != "Ties" &&
                         (bar.HasLength || !AutoLabeler.FindSection(selection, text, out a, out b, sectionUnit))) continue;
-                    var zone = new CrossZone { Reading=bar, Explicit=bar.Count>1, Source=text, Ordinal=number, Quantity=bar.Count,
+                    var zone = new CrossZone { Reading=bar, Explicit=bar.ExplicitCount || bar.Count>1, Source=text, Ordinal=number, Quantity=bar.Count,
                         HandleKey=text.Handle+":"+number, Preview=(bar.Raw??text.Raw).Trim() };
                     if (zone.Preview.Length>65) zone.Preview=zone.Preview.Substring(0,65);
                     var local = Count.Matches(Clean(bar.Raw));

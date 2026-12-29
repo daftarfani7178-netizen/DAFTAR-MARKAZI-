@@ -49,6 +49,7 @@ namespace AttributeMakerApp.Core
         public string Raw = "";
 
         public int Partial = 1;          // ضریب/پارتیکال: 2x1T25 → ۲ ، *2T10 → ۲
+        public bool ExplicitCount;
         public int Count = 1;            // تعداد
         public int Diameter = 0;         // قطر
         public int Legs = 0;             // تعداد شاخه در خاموت مرکب: 24x(3Ø8) → ۳
@@ -264,7 +265,7 @@ namespace AttributeMakerApp.Core
                         var cl = new BarCallout
                         {
                             Raw = line,
-                            Count = lc,
+                            Count = lc, ExplicitCount = true,
                             Partial = 1,
                             Legs = ll,
                             Diameter = ld,
@@ -387,6 +388,7 @@ namespace AttributeMakerApp.Core
                     if (cnt > MaxReasonableCount) cnt = 0;   // عدد ابعاد، نه تعداد
 
                     c.Partial = pn > 0 ? pn : 1;
+                    c.ExplicitCount = cnt > 0 && !leadingStar;
                     c.Count = cnt > 0 ? cnt : 1;
 
                     // --- فاصله (@)
@@ -498,13 +500,13 @@ namespace AttributeMakerApp.Core
                 int dia;
                 if (int.TryParse(m.Groups["dia"].Value, out dia) && IsValidDia(dia))
                 {
-                    int cnt = 1;
+                    int cnt = 0;
                     if (m.Groups["cnt"].Success) int.TryParse(m.Groups["cnt"].Value, out cnt);
-                    if (cnt > MaxReasonableCount) cnt = 1;
+                    if (cnt > MaxReasonableCount) cnt = 0;
                     return new BarCallout
                     {
                         Raw = line,
-                        Count = cnt > 0 ? cnt : 1,
+                        ExplicitCount = cnt > 0, Count = cnt > 0 ? cnt : 1,
                         Diameter = dia,
                         SpacingRaw = m.Groups["sp"].Value.Replace(',', '.') +
                                      (m.Groups["u"].Success ? m.Groups["u"].Value.ToLowerInvariant() : ""),

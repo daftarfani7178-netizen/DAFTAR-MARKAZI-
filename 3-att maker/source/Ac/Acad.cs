@@ -134,6 +134,7 @@ namespace AttributeMakerApp.Ac
         const int RPC_E_SERVERCALL_RETRYLATER = unchecked((int)0x8001010A);
 
         /// <summary>هر تماس COM را تا ۲۰ ثانیه دوباره تلاش می‌کند اگر اتوکد مشغول باشد.</summary>
+        [ThreadStatic] internal static Func<bool> StopRetry;
         public static T Retry<T>(Func<T> call, int seconds = 20)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -145,6 +146,7 @@ namespace AttributeMakerApp.Ac
                     bool busy = ex.HResult == RPC_E_CALL_REJECTED || ex.HResult == RPC_E_SERVERCALL_RETRYLATER;
                     if (!busy || sw.Elapsed.TotalSeconds > seconds)
                         throw;
+                    if (StopRetry?.Invoke()==true) throw new OperationCanceledException();
                     Thread.Sleep(250);
                 }
             }
@@ -170,6 +172,7 @@ namespace AttributeMakerApp.Ac
         bool _pickInProgress;
         public bool StopLabelCreation()
         {
+            if (CancelRequested) return true;
             Application.DoEvents();
             if (DrawingHasFocus() && GetAsyncKeyState(27) < 0) CancelRequested = true;
             return CancelRequested;
@@ -238,7 +241,7 @@ namespace AttributeMakerApp.Ac
         bool RunPickOffThread(string lisp, int timeoutMs)
         {
             if (_pickInProgress || (_pickWorker != null && _pickWorker.IsAlive)) { LastError = "عملیات انتخاب قبلی هنوز در حال اجراست."; return false; }
-            CancelRequested = false;
+            if (CancelRequested) throw new OperationCanceledException();
             LastError = "";
             Exception err = null;
             CacheHwnd();
@@ -832,6 +835,7 @@ namespace AttributeMakerApp.Ac
             // 0) اگر کاربر از قبل در اتوکد انتخاب کرده باشد، همان را می‌خوانیم
             try
             {
+                if (CancelRequested) return result;
                 int pre = (int)Doc.PickfirstSelectionSet.Count;
                 Log.Write("pick: pre-existing selection = " + pre);
                 if (pre > 0)
@@ -839,6 +843,7 @@ namespace AttributeMakerApp.Ac
                     dynamic preSel = Doc.PickfirstSelectionSet;
                     foreach (dynamic ent in preSel)
                     {
+                        if (StopLabelCreation()) return new List<TextItem>();
                         var t0 = ToItem(ent, "");
                         if (t0 != null && (filter != "MTEXT" || t0.IsMText)) result.Add(t0);
                     }
@@ -884,6 +889,7 @@ namespace AttributeMakerApp.Ac
                     dynamic sel = Doc.PickfirstSelectionSet;
                     foreach (dynamic ent in sel)
                     {
+                        if (StopLabelCreation()) return new List<TextItem>();
                         var ti = ToItem(ent, "");
                         if (ti != null) result.Add(ti);
                     }
@@ -1460,27 +1466,56 @@ namespace AttributeMakerApp.Ac
 
             double[] bestBox = null;
             double bestDist = double.MaxValue;
-            foreach (string side in SideOrder(d.Placement == "none" ? "auto" : d.Placement))
+            // Probe smaller rectangles in memory. Scale the same reference only once.
+            double factor=1;
+            for(int attempt=0;attempt<32;attempt++)
             {
-                for (int n=0; n<14; n++)
+                if (StopLabelCreation()) throw new OperationCanceledException();
+                foreach (string side in SideOrder(d.Placement == "none" ? "auto" : d.Placement))
                 {
-                    double gap=gapBase+n*step;
-                    if (gap > bestDist) break;
-                    foreach (var candidate in Candidates(side,d,bw,bh,gap,textCx,textCy))
+                    for (int n=0; n<14; n++)
                     {
-                        var box = new[] {candidate[0],candidate[1],candidate[0]+bw,candidate[1]+bh};
-                        if (HitsAny(box,d,nearby)) continue;
-                        double distance=GapDistance(box,d);
-                        if (distance < bestDist-1e-9) { bestDist=distance; bestBox=box; }
+                        double gap=Math.Max(gapBase*factor,Math.Max(d.TextHeight*.081,1.01e-6))+n*step*factor;
+                        if (gap > bestDist) break;
+                        foreach (var candidate in Candidates(side,d,bw*factor,bh*factor,gap,textCx,textCy))
+                        {
+                            var box = new[] {candidate[0],candidate[1],candidate[0]+bw*factor,candidate[1]+bh*factor};
+                            if (HitsAny(box,d,nearby)) continue;
+                            double distance=GapDistance(box,d);
+                            if (distance < bestDist-1e-9) { bestDist=distance; bestBox=box; }
+                        }
                     }
                 }
+                if(bestBox!=null)break;
+                factor*=.8;
+                if(Math.Min(bw,bh)*factor<1e-6)break;
             }
-            if (bestBox == null)
-                throw new InvalidOperationException("جای خالی نزدیک متن در محدوده انتخابی پیدا نشد.");
+            if(bestBox==null)
+                throw new InvalidOperationException("در محدودهٔ مجاز حتی با کوچک‌سازی نیز جای بدون تداخل پیدا نشد.");
+            if(factor<1)
+            {
+                double ratio=factor;
+                Retry(()=>{br.ScaleEntity(ip0,ratio);},3);
+                scale*=ratio;
+                if(!GetBox(br,out mn,out mx))
+                    throw new InvalidOperationException("ابعاد برچسب پس از تغییر مقیاس خوانده نشد.");
+                offL=mn[0]-ip0[0]; offB=mn[1]-ip0[1];
+                bestBox[2]=bestBox[0]+mx[0]-mn[0];
+                bestBox[3]=bestBox[1]+mx[1]-mn[1];
+                if (HitsAny(bestBox,d,nearby))
+                    throw new InvalidOperationException("ابعاد واقعی بلوک کوچک‌شده با مانع تداخل دارد.");
+                d.CrossWarning=(d.CrossWarning+" مقیاس برچسب به "+factor.ToString("P1")+" کاهش یافت.").Trim();
+            }
             ip = new[] { bestBox[0]-offL,bestBox[1]-offB,ip0[2] };
 
             var finalIp = ip;
             Retry(() => br.InsertionPoint = new[] { finalIp[0], finalIp[1], finalIp[2] });
+            double[] actualMin,actualMax;
+            if (!GetBox((object)br,out actualMin,out actualMax))
+                throw new InvalidOperationException("خواندن محل نهایی برچسب ممکن نشد.");
+            bestBox=new[]{actualMin[0],actualMin[1],actualMax[0],actualMax[1]};
+            if(HitsAny(bestBox,d,nearby))
+                throw new InvalidOperationException("محل نهایی برچسب با مانع تداخل دارد.");
             _placed.Add(bestBox);
 
             Log.Write("place: obs=" + (d.Obstacles == null ? -1 : d.Obstacles.Count) +
@@ -1676,6 +1711,7 @@ namespace AttributeMakerApp.Ac
         /// </summary>
         public bool CreateLabel(LabelData d, string blockName, string templatePath)
         {
+            if (StopLabelCreation()) throw new OperationCanceledException();
             bool custom = !string.IsNullOrWhiteSpace(blockName) &&
                           !string.Equals(blockName.Trim(), "buble", StringComparison.OrdinalIgnoreCase);
             if (!custom && d.ColumnCounts)
@@ -1703,6 +1739,7 @@ namespace AttributeMakerApp.Ac
                 double target = d.TextHeight > 0 ? d.TextHeight : 0.1;
                 double scale = target / Math.Max(refH, 1e-9);
 
+                if (StopLabelCreation()) throw new OperationCanceledException();
                 br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
                                                          blockName, scale, scale, scale, 0));
 
@@ -1752,6 +1789,7 @@ namespace AttributeMakerApp.Ac
 
                 // حالا که متن اتریبیوت‌ها نوشته شده، کادر واقعی معلوم است
                 double[] ip;
+                if (StopLabelCreation()) throw new OperationCanceledException();
                 var placedBox = PlaceInserted(br, d, ref scale, out ip);
 
                 try { br.Update(); } catch { }
@@ -2197,6 +2235,7 @@ namespace AttributeMakerApp.Ac
                 double target = d.TextHeight > 0 ? d.TextHeight : 0.1;
                 double scale = target / Math.Max(refH, 1e-9);
 
+                if (StopLabelCreation()) throw new OperationCanceledException();
                 br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
                                                          "buble", scale, scale, scale, 0));
 
@@ -2237,6 +2276,7 @@ namespace AttributeMakerApp.Ac
 
                 try { br.Update(); } catch { }
                 double[] ip;
+                if (StopLabelCreation()) throw new OperationCanceledException();
                 var placedBox = PlaceInserted(br, d, ref scale, out ip);
                 try { br.Update(); } catch { }
                 VerifyInserted((object)br);
@@ -2335,7 +2375,7 @@ namespace AttributeMakerApp.Ac
             dynamic block = reference;
             string handle = (string)block.Handle;
             dynamic saved = Retry(() => Doc.HandleToObject(handle));
-            if (!(bool)saved.HasAttributes || ReadLabelRow((object)saved) == null)
+            if (!Retry<bool>(()=>(bool)saved.HasAttributes,3) || Retry<string[]>(()=>ReadLabelRow((object)saved),3) == null)
                 throw new InvalidOperationException("بلوک درج‌شده فاقد مشخصات قابل خواندن در لیستوفر است.");
         }
 

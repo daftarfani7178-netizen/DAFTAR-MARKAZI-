@@ -18,6 +18,23 @@ test('reject incomplete, formula and ambiguous imports rather than guessing',()=
  assert.throws(()=>m.parse([{cells:[['code','name','unit'],['001','میلگرد','kg'],['۰۰۱','میلگرد','kg']]}],'materials'));
 });
 
+test('Rev-02 reduction approvals and kg only',()=>{
+ const cells=Array.from({length:17},()=>Array(10).fill(''));
+ for(const start of [0,7,14]){cells[start][0]='گروه '+start;['10','12','16','18','22','28','32'].forEach((x,i)=>cells[start][i+2]=x)}
+ for(const r of [1,2,3,4,8,9,10,11,15])cells[r][1]='مقطع '+r;
+ cells[1][2]='100';cells[1][3]='50';cells[6][2]='80';cells[6][3]='0';
+ const matrix=m.parseMatrix([{cells,merges:[[0,0,6,0],[7,0,13,0],[14,0,16,0]]}]);
+ const data={...db,materials:[{id:'k',code:'0010',name:'میلگرد',unit:'کیلوگرم'}]};
+ const run=approvedReductions=>m.prepareMatrix(data,matrix,'waste',{10:'k'},{approvedReductions,no:'QA',date:'1405/09/26',destination:'تست',hash:'qa'},()=> 'o');
+ assert.throws(()=>run([]),/C7[\s\S]*D7/);
+ assert.throws(()=>run(['C7']),/D7/);
+ const order=run(['C7','D7']).orders.at(-1);
+ assert.equal(order.items[0].qty,80);
+ assert.deepEqual(order.dmApprovedReductions.map(r=>r.delta),[20,50]);
+ data.materials[0].unit='متر';
+ assert.throws(()=>run(['C7','D7']),/کیلوگرم/);
+});
+
 test('Rev-02 matrix requires explicit material/unit mapping and imports orders, not receipts',()=>{
  const cells=Array.from({length:17},()=>Array(10).fill('')),sizes=['10','12','16','18','22','28','32'];
  for(const [start,end] of [[0,6],[7,13],[14,16]]){cells[start][0]='گروه '+start;sizes.forEach((x,i)=>cells[start][i+2]=x);cells[end][2]='10.5';cells[end][9]='999'}

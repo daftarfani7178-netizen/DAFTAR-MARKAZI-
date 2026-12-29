@@ -106,22 +106,46 @@ function createWarehouseImport(){
   if(!items.length)throw Error('هیچ مقدار قابل سفارش وجود ندارد');
   return {profile:'rev-02',sizes,items};
  }
- function matrixRows(db,matrix,basis,mapping){
+ function kgUnit(unit){
+  const u=String(unit??'').normalize('NFKC').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c\u200d\u200e\u200f-]+/g,'');
+  return ['kg','kilogram','kilograms','کیلوگرم'].includes(u);
+ }
+ function wasteShortfalls(matrix){
+  const cells=new Map(matrix.items.map(r=>[r.cell,r.value])),alerts=[];
+  for(const [first,last] of [[2,7],[9,14],[16,17]]){
+   matrix.sizes.forEach((size,i)=>{
+    const col=String.fromCharCode(67+i),cell=col+last,end=last===17?16:last-2;
+    let net=0;
+    for(let row=first;row<=end;row++)net+=Math.round((cells.get(col+row)||0)*1000);
+    const amount=Math.round((cells.get(cell)||0)*1000);
+    if(amount<net)alerts.push({size,cell,source:col+first+(end===first?'':':'+col+end),net:net/1000,waste:amount/1000,delta:(net-amount)/1000});
+   });
+  }
+  return alerts;
+ }
+ function reductionLabel(d){
+  return 'قطر '+d.size+'، '+d.source+' خالص '+d.net+'، '+d.cell+' با پرت '+d.waste+'، کاهش '+d.delta+' کیلوگرم'+(d.waste===0?' (حذف از سفارش)':'');
+ }
+ function matrixRows(db,matrix,basis,mapping,accepted=[]){
   if(matrix?.profile!=='rev-02'||!['net','waste'].includes(basis)||!Array.isArray(matrix.items)||matrix.items.length>84)throw Error('مبنای درخواست نامعتبر');
+  const missing=basis==='waste'?wasteShortfalls(matrix).filter(d=>!Array.isArray(accepted)||!accepted.includes(d.cell)):[];
+  if(missing.length)throw Error('کاهش مقدار نیاز به تأیید جداگانه دارد: '+missing.map(reductionLabel).join(' / '));
   const selected=matrix.items.filter(r=>r.basis===basis);
   if(!selected.length)throw Error('مقدار قابل سفارش در مبنای انتخاب‌شده وجود ندارد');
   const used=new Set(selected.map(r=>r.size)),ids=new Set();
-  for(const size of used){const id=mapping[size],mat=db.materials.find(m=>m.id===id&&m.active!==false&&m.code&&m.name&&m.unit);if(!mat||ids.has(id))throw Error('برای هر سایز، یک کالای دارای واحد و متفاوت انتخاب کنید: '+size);ids.add(id)}
+  for(const size of used){const id=mapping[size],mat=db.materials.find(m=>m.id===id&&m.active!==false&&m.code&&m.name&&m.unit);if(mat&&!kgUnit(mat.unit))throw Error('واحد سفارش قطر '+size+' کیلوگرم است. واحد کالای انتخابی «'+mat.unit+'» است.');
+   if(!mat||ids.has(id))throw Error('برای هر سایز، یک کالای دارای واحد و متفاوت انتخاب کنید: '+size);ids.add(id)}
   return selected.map(r=>{
    const mat=db.materials.find(m=>m.id===mapping[r.size]),qty=Math.round(r.value*1000)/1000;
    if(!Number.isFinite(qty)||qty<=0)throw Error('مقدار '+r.cell+' خارج از دقت سه رقم اعشار است');
-   return {code:mat.code,name:mat.name,spec:mat.spec||'',unit:mat.unit,qty,dest:r.basis==='net'?r.group+' / '+r.place:r.group,materialId:mat.id,category:mat.category||'',dmMatrixSource:{cell:r.cell,size:r.size,raw:r.value,basis}};
+   return {code:mat.code,name:mat.name,spec:mat.spec||'',unit:mat.unit,qty,dest:r.basis==='net'?r.group+' / '+r.place:r.group,materialId:mat.id,category:mat.category||'',dmMatrixSource:{cell:r.cell,size:r.size,raw:r.value,basis,unit:'kg'}};
   });
  }
  function prepareMatrix(db,matrix,basis,mapping,meta,id){
   if(!meta?.no||!meta.date||!meta.destination||!meta.hash||db.orders.some(o=>o.no===meta.no||o.dmImportHash===meta.hash))throw Error('شماره، تاریخ، محل مصرف یا فایل تکراری/نامعتبر است');
-  const next=structuredClone(db),now=new Date().toISOString(),items=matrixRows(db,matrix,basis,mapping);
-  next.orders.push({id:id(),no:meta.no,date:meta.date,destination:meta.destination,requester:meta.requester||'',unitName:meta.unitName||'',status:'ثبت‌شده',items,dmImportHash:meta.hash,dmMatrixBasis:basis,dmImportFile:meta.fileName,...(meta.dmProjectRef?{dmProjectRef:meta.dmProjectRef}:{}),createdAt:now,updatedAt:now});
+  const next=structuredClone(db),now=new Date().toISOString(),items=matrixRows(db,matrix,basis,mapping,meta.approvedReductions);
+  const approved=basis==='waste'?wasteShortfalls(matrix):[];
+  next.orders.push({id:id(),no:meta.no,date:meta.date,destination:meta.destination,requester:meta.requester||'',unitName:meta.unitName||'',status:'ثبت‌شده',items,dmImportHash:meta.hash,dmMatrixBasis:basis,...(approved.length?{dmApprovedReductions:approved}:{}),dmImportFile:meta.fileName,...(meta.dmProjectRef?{dmProjectRef:meta.dmProjectRef}:{}),createdAt:now,updatedAt:now});
   return next;
  }
  function parseRequest(sheets,kind){
@@ -132,6 +156,6 @@ function createWarehouseImport(){
   }
   return {rows:parse(sheets,kind)};
  }
- return {receiptQuantity,parseRequest,parse,prepare,parseMatrix,matrixRows,prepareMatrix};
+ return {receiptQuantity,parseRequest,parse,prepare,parseMatrix,matrixRows,prepareMatrix,kgUnit,wasteShortfalls,reductionLabel};
 }
 module.exports={createWarehouseImport};

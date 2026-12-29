@@ -27,9 +27,11 @@ namespace AttributeMakerApp.UI
         Label _pageTitle, _pageSub;
         Label _statConn, _statUnit, _statScale, _statModel;
 
-        public MainForm()
+        public MainForm() : this(AmSettings.Load()) { }
+
+        internal MainForm(AmSettings settings)
         {
-            _settings = AmSettings.Load();
+            _settings = settings;
 
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -406,7 +408,6 @@ namespace AttributeMakerApp.UI
         {
             try
             {
-                if (!_acad.Picking && !_creatingLabels) return;
                 _acad.CancelRequested = true;
                 Log.Write("cancel requested from UI");
             }
@@ -689,11 +690,13 @@ namespace AttributeMakerApp.UI
             try
             {
                 // هر دستوری که به اتوکد نیاز دارد، خودش وصل می‌شود
+                if (_acad.CancelRequested) throw new OperationCanceledException();
                 if (!_acad.Connected && !TryConnect(true)) return LastMessage ?? "اتصال برقرار نشد.";
                 if (!_acad.CanStartCadOperation()) return _acad.LastError;
 
                 _creatingLabels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
 
+                if (_acad.CancelRequested) throw new OperationCanceledException();
                 if (_creatingLabels) _acad.BeginLabelSequence();
                 if (_creatingLabels) _acad.FocusAcad();
                 switch ((action ?? "").ToLowerInvariant())
@@ -851,6 +854,58 @@ namespace AttributeMakerApp.UI
             return n;
         }
 
+        DialogResult ShowDuringAction(Form dialog)
+        {
+            if (_acad.CancelRequested) throw new OperationCanceledException();
+            using (var stop=new System.Windows.Forms.Timer { Interval=75 })
+            {
+                stop.Tick+=(sender,args)=>{
+                    if (_acad.CancelRequested && dialog.Visible) dialog.DialogResult=DialogResult.Cancel;
+                };
+                stop.Start();
+                var result=dialog.ShowDialog();
+                if (_acad.CancelRequested) throw new OperationCanceledException();
+                return result;
+            }
+        }
+
+        int ReadSpacingRange(BarCallout bar,string unit)
+        {
+            var match=System.Text.RegularExpressions.Regex.Match(bar.SpacingRaw,@"^([0-9]+(?:[.,][0-9]+)?)(mm|cm|m)?$");
+            decimal spacing;
+            if (!match.Success || !decimal.TryParse(match.Groups[1].Value.Replace(',','.'),System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture,out spacing) || spacing<=0)
+                throw new InvalidOperationException("فاصله باید عدد مثبت باشد.");
+            if (match.Groups[2].Success) unit=match.Groups[2].Value;
+            bool light=string.Equals(OfficeTheme ?? _settings.Theme,"light",StringComparison.OrdinalIgnoreCase);
+            using(var f=new Form {Text="محدودهٔ اجرای فاصله",TopMost=true,StartPosition=FormStartPosition.CenterScreen,
+                FormBorderStyle=FormBorderStyle.FixedDialog,ClientSize=new Size(490,242),MaximizeBox=false,MinimizeBox=false,
+                RightToLeft=RightToLeft.Yes,Font=Theme.F(10f),BackColor=light?Color.White:Color.FromArgb(29,32,37),
+                ForeColor=light?Color.Black:Color.White})
+            {
+                var title=new Label {Left=12,Top=8,Width=466,Height=76,TextAlign=ContentAlignment.MiddleCenter,
+                    Text=bar.Raw+"\nطول محدوده برای فاصلهٔ "+spacing+" بر حسب "+unit+" چقدر است؟"};
+                var input=new TextBox {Left=85,Width=320,Top=90,RightToLeft=RightToLeft.No,TextAlign=HorizontalAlignment.Center};
+                var result=new Label {Left=10,Width=470,Top=127,Height=40,TextAlign=ContentAlignment.MiddleCenter};
+                var ok=new Button {Text="تأیید",Left=250,Width=150,Top=184,Height=40,FlatStyle=FlatStyle.Flat,Enabled=false,DialogResult=DialogResult.OK};
+                var cancel=new Button {Text="لغو",Left=90,Width=150,Top=184,Height=40,FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
+                int value=0;
+                input.TextChanged+=(sender,args)=>{
+                    value=0;
+                    decimal range;
+                    if(decimal.TryParse(TextParser.NormalizeDigits(input.Text.Trim()).Replace('٫','.').Replace(',','.'),
+                        System.Globalization.NumberStyles.AllowDecimalPoint,System.Globalization.CultureInfo.InvariantCulture,out range) && range>0)
+                        try {value=_settings.SpacingCount(range,spacing);} catch(OverflowException) {}
+                    ok.Enabled=value>0;
+                    result.Text=value>0 ? "تعداد میلگرد در محدوده  "+value : "محدوده باید به تعداد مثبت و معتبر برسد.";
+                };
+                f.Controls.AddRange(new Control[]{title,input,result,ok,cancel});
+                f.AcceptButton=ok; f.CancelButton=cancel;
+                if(ShowDuringAction(f)!=DialogResult.OK || value<=0) throw new OperationCanceledException();
+                return value;
+            }
+        }
+
         int ReadPositiveCount(bool transverse, string detail = "")
         {
             bool light = string.Equals(OfficeTheme ?? _settings.Theme,"light",StringComparison.OrdinalIgnoreCase);
@@ -891,7 +946,7 @@ namespace AttributeMakerApp.UI
                 f.AcceptButton=save;f.CancelButton=cancel;f.Shown+=(s,e)=>input.Focus();
                 while (true)
                 {
-                    var result=f.ShowDialog();
+                    var result=ShowDuringAction(f);
                     if (result==DialogResult.OK && manual.HasValue) return manual.Value;
                     if (result!=DialogResult.Yes) throw new OperationCanceledException();
                     _acad.FocusAcad();
@@ -923,7 +978,7 @@ namespace AttributeMakerApp.UI
                 foreach (var b in new[] { select, skip, cancel }) { b.FlatStyle = FlatStyle.Flat; b.ForeColor = form.ForeColor; b.Cursor = Cursors.Hand; }
                 form.Controls.Add(text); form.Controls.Add(select); form.Controls.Add(skip); form.Controls.Add(cancel);
                 form.AcceptButton = select; form.CancelButton = cancel;
-                return form.ShowDialog();
+                return ShowDuringAction(form);
             }
         }
 
@@ -985,13 +1040,14 @@ namespace AttributeMakerApp.UI
 
             int? columnTypeCount = ReadMemberTypeCount(items, false);
 
-            string lengthInputUnit = ChooseInputUnit("واحد طول میلگرد", "طول‌های بدون واحد در متن انتخاب‌شده با چه واحدی نوشته شده‌اند؟");
+            string lengthInputUnit = ChooseInputUnit("واحد طول میلگرد", "طول و فاصلهٔ @ بدون واحد در متن انتخاب‌شده با چه واحدی نوشته شده‌اند؟");
             if (lengthInputUnit == null) throw new OperationCanceledException();
 
             AutoLabeler.Stats st;
             var plans = AutoLabeler.Build(items, _settings, LabelMode.Longitudinal,
                                           _settings.Label.AutoSize, 0, null,
-                                          null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension, null, null, null, lengthInputUnit, columnTypeCount);
+                                          null, out st, ChoosePinDimension, _forcedShape, ReadShapeDimension, null, null, null, lengthInputUnit, columnTypeCount,
+                                          resolveSpacing:bar=>ReadSpacingRange(bar,lengthInputUnit),cancelled:()=>_acad.CancelRequested);
             if (_acad.StopLabelCreation()) return;
             int failed;
             int made = InsertPlans(plans, "main", out failed);
@@ -1226,7 +1282,7 @@ namespace AttributeMakerApp.UI
                 dialog.Controls.Add(input);
                 dialog.Controls.Add(accept);
                 dialog.AcceptButton=accept;
-                var result=dialog.ShowDialog();
+                var result=ShowDuringAction(dialog);
                 _acad.FocusAcad();
                 if (result!=DialogResult.OK) throw new OperationCanceledException();
                 return (double)input.Value * LabelSettings.UnitFactor(_settings.LongBar.Unit);
@@ -1263,7 +1319,7 @@ namespace AttributeMakerApp.UI
                     ForeColor = foreground, DialogResult = DialogResult.Cancel, Anchor = AnchorStyles.Bottom, Left = 165, Top = 135 };
                 cancel.FlatAppearance.BorderColor = border;
                 form.Controls.Add(cancel); form.Controls.Add(row); form.Controls.Add(heading); form.CancelButton = cancel;
-                form.ShowDialog();
+                ShowDuringAction(form);
                 _acad.FocusAcad();
                 return chosen;
             }
@@ -1291,7 +1347,7 @@ namespace AttributeMakerApp.UI
                     button.Cursor = Cursors.Hand;
                 }
                 form.Controls.Add(text); form.Controls.Add(yes); form.Controls.Add(no);
-                var result = form.ShowDialog();
+                var result = ShowDuringAction(form);
                 if (result == DialogResult.Yes) return "mm";
                 if (result == DialogResult.No) return "cm";
                 return null;
@@ -1332,27 +1388,30 @@ namespace AttributeMakerApp.UI
             bool member=SupportsMemberTypeCount(_settings.ActiveSection,true);
             var zones = CrossReading.Resolve(items, _settings, member, _settings.LongBar.Unit);
             if (zones.Count==0) {Info("متن قطر و فاصله میلگرد عرضی شناسایی نشد. متن انتخاب‌شده را بررسی کنید.");return;}
-            int? common = null;
-            bool multipleTypes=zones.Any(z=>z.TypeCount.HasValue) || items.Count(t=>CrossReading.Standalone(t.Raw).HasValue)>1;
-            foreach (var z in zones)
+            // Resolve N1 once before asking for per-callout N2 values or building any shape.
+            var pendingTypes=zones.Where(z=>!z.TypeCount.HasValue).ToList();
+            if (member && pendingTypes.Count>0)
             {
-                if (!z.Quantity.HasValue)
-                    z.Quantity=ReadPositiveCount(true,z.Location+"\n"+z.Problem);
-                if (member && !z.TypeCount.HasValue)
-                {
-                    if (multipleTypes || !common.HasValue)
-                    {
-                        string purpose=multipleTypes?"تعداد تیپ عضو را برای این محدوده مشخص کنید":"تعداد تیپ عضو برای همهٔ محدوده‌های انتخابی این عضو";
-                        common=ReadPositiveCount(false,purpose+"\n"+z.Location);
-                    }
-                    z.TypeCount=common.Value;
-                }
+                var locations=string.Join("\n",pendingTypes.Take(2).Select(z=>z.Location));
+                string detail=pendingTypes.Count==1 ? "یک محدوده بدون تیپ مشخص" :
+                    "تعداد تیپ مشترک برای "+pendingTypes.Count+" محدودهٔ فاقد تیپ در این انتخاب";
+                int sharedType=ReadPositiveCount(false,detail+"\n"+locations);
+                foreach (var zone in pendingTypes) zone.TypeCount=sharedType;
+            }
+            foreach (var zone in zones)
+            {
+                if (_acad.StopLabelCreation()) throw new OperationCanceledException();
+                if (!zone.Quantity.HasValue)
+                    zone.Quantity=ReadPositiveCount(true,zone.Location+"\n"+zone.Problem);
             }
 
             string sectionInputUnit = ChooseInputUnit("واحد ابعاد مقطع", "ابعاد بدون واحد ستون یا تیر در نقشه با چه واحدی نوشته شده‌اند؟");
             if (sectionInputUnit == null) throw new OperationCanceledException();
             string spacingInputUnit = ChooseInputUnit("واحد فاصله میلگردها", "فاصلهٔ میلگردها از یکدیگر (عدد بعد از @) در متن انتخاب‌شده بر حسب میلی‌متر است یا سانتی‌متر؟ مقدار در واحد تنظیم‌شدهٔ " + _settings.LongBar.Unit + " درج می‌شود.");
             if (spacingInputUnit == null) throw new OperationCanceledException();
+            if (_settings.UsesSpacing("cross"))
+                foreach(var z in zones.Where(x=>!x.Explicit && x.Reading.HasSpacing && string.IsNullOrEmpty(x.Problem)))
+                    z.Quantity=ReadSpacingRange(z.Reading,spacingInputUnit);
             var issues = new List<string>();
             var pending = new List<LabelPlan>();
             var pins = new Dictionary<Tuple<double,double>,double>();
@@ -1392,7 +1451,7 @@ namespace AttributeMakerApp.UI
                                     else throw new InvalidOperationException("ابعاد مقطع خوانده نشد یا چند مقطع محتمل است.");
                                 }
                                 return cached;
-                            },sectionInputUnit,spacingInputUnit,null,zone.TypeCount,zone);
+                            },sectionInputUnit,spacingInputUnit,null,zone.TypeCount,zone,cancelled:()=>_acad.CancelRequested);
                         if (list.Count!=1)
                         {
                             issues.Add(title+" — "+(st.NoSection>0?"ابعاد مقطع یا کاور نامعتبر":st.NoLength>0?"طول لازم پیدا نشد":st.AmbiguousCount>0?"تعداد نامشخص":"خواندن مشخصات کامل نشد"));

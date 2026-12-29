@@ -217,6 +217,25 @@ namespace AttributeMakerApp.Core
         /// بخش فعال ساختمان: ستون، تیر، فونداسیون، دیوار برشی یا دیوار حائل.
         /// هر بخش مدل اتریبیوت خودش را برای میلگرد اصلی، عرضی و هندسه دارد.
         /// </summary>
+        public Dictionary<string,bool> SpacingTargets { get; set; } = new Dictionary<string,bool>();
+        public string SpacingRounding { get; set; } = "nearest";
+        public bool SpacingAddOne { get; set; } = true;
+
+        public bool UsesSpacing(string direction)
+        {
+            bool enabled;
+            return SpacingTargets == null || !SpacingTargets.TryGetValue(ActiveSection+"_"+direction,out enabled) || enabled;
+        }
+
+        public int SpacingCount(decimal range, decimal spacing)
+        {
+            if (range<=0 || spacing<=0) throw new System.ArgumentOutOfRangeException();
+            decimal q=range/spacing;
+            decimal n=SpacingRounding=="up" ? decimal.Ceiling(q) : SpacingRounding=="down" ? decimal.Floor(q)
+                : decimal.Round(q,0,MidpointRounding.AwayFromZero);
+            return checked((int)n + (SpacingAddOne ? 1 : 0));
+        }
+
         public string ActiveSection { get; set; } = "column";
 
         /// <summary>

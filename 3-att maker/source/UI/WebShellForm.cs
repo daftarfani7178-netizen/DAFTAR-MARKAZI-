@@ -82,7 +82,7 @@ namespace AttributeMakerApp.UI
                 if (_busy || _addingModel || _engine.Picking)
                 {
                     _closeWhenIdle = true;
-                    _engine.CancelCurrent();
+                    CancelAction();
                     e.Cancel = true;
                     return;
                 }
@@ -314,6 +314,7 @@ namespace AttributeMakerApp.UI
             {
                 if (InvokeRequired) { BeginInvoke(new Action<bool>(OnPickState), active); return; }
 
+                if (_stopJob && _drawingAction) return;
                 if (active)
                 {
                     ShowProgress("انتخاب در اتوکد", true);
@@ -517,7 +518,53 @@ namespace AttributeMakerApp.UI
             BeginInvoke(new Action(() => HandleMessage(json)));
         }
 
-        void HandleMessage(string requestJson)
+        // Keep WebView2's STA free, even while AutoCAD blocks a synchronous COM call.
+        // The job owns its forms, COM references and selection state on a separate STA.
+        volatile MainForm _job;
+        volatile bool _stopJob;
+
+        void CancelAction()
+        {
+            if (_drawingAction) _stopJob=true;
+            _job?.CancelCurrent();
+            _engine.CancelCurrent();
+        }
+
+        System.Threading.Tasks.Task<Tuple<string,int,bool>> RunDrawingJob(string action,string arg)
+        {
+            var done=new System.Threading.Tasks.TaskCompletionSource<Tuple<string,int,bool>>(
+                System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+            var config=_engine.Settings;
+            string theme=_officeTheme;
+            var thread=new System.Threading.Thread(()=>
+            {
+                try
+                {
+                    AttributeMakerApp.Ac.ComRetryFilter.Register();
+                    using (var form=new MainForm(config) { OfficeTheme=theme })
+                    {
+                        _job=form;
+                        AttributeMakerApp.Ac.Acad.StopRetry=()=>_stopJob;
+                        form.PickStateChanged+=OnPickState;
+                        try
+                        {
+                            if (_stopJob) throw new OperationCanceledException();
+                            string result=form.RunWebAction(action,arg);
+                            done.TrySetResult(Tuple.Create(result,form.CreatedCount,
+                                form.IncompleteLabels || _stopJob));
+                        }
+                        finally { AttributeMakerApp.Ac.Acad.StopRetry=null; form.PickStateChanged-=OnPickState; _job=null; }
+                    }
+                }
+                catch (Exception ex) { done.TrySetException(ex); }
+            });
+            thread.IsBackground=true;
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.Start();
+            return done.Task;
+        }
+
+        async void HandleMessage(string requestJson)
         {
             if (IsDisposed || Disposing) return;
             object id = "";
@@ -588,7 +635,8 @@ namespace AttributeMakerApp.UI
                         }
 
                     case "cancel":
-                        _engine.CancelCurrent();
+                        CancelAction();
+                        if (_drawingAction) ShowProgress("در حال توقف عملیات…",false);
                         message = "درخواست لغو";
                         break;
 
@@ -611,12 +659,27 @@ namespace AttributeMakerApp.UI
                             else action = Convert.ToString(payload);
 
                             bool labels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
+                            _stopJob=false;
+                            int created=0;
+                            bool partial=false;
                             _drawingAction = true;
                             _busy = true;
                             try
                             {
                                 if (labels) ShowProgress("در حال آماده‌سازی…", true);
-                                message = _engine.RunWebAction(action, arg);
+                                if (labels)
+                                {
+                                    var result=await RunDrawingJob(action,arg);
+                                    message=result.Item1;
+                                    created=result.Item2;
+                                    partial=result.Item3;
+                                }
+                                else
+                                {
+                                    message = _engine.RunWebAction(action, arg);
+                                    created=_engine.CreatedCount;
+                                    partial=_engine.IncompleteLabels;
+                                }
                             }
                             finally
                             {
@@ -624,9 +687,9 @@ namespace AttributeMakerApp.UI
                                 _busy = false;
                                 _drawingAction = false;
                             }
-                            if (labels && _engine.CreatedCount == 0 && string.IsNullOrWhiteSpace(message))
+                            if (labels && created == 0 && string.IsNullOrWhiteSpace(message))
                                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "برچسبی ثبت نشد." : message);
-                            data = new { message = message, created = _engine.CreatedCount, partial = _engine.IncompleteLabels };
+                            data = new { message = message, created = created, partial = partial };
                             break;
                         }
 

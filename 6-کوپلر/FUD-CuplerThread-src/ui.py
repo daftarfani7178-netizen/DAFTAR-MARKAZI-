@@ -1270,25 +1270,29 @@ class MemberCouplerDialog(QDialog):
             selected = acad.pick_member_data(app, self.source.currentData())
             records = [(member_couplers.parse_text(value) if kind == 'text'
                         else member_couplers.parse_attributes(value)) for kind, value in selected]
-            overlaps = set(record for (kind, _), record in zip(selected, records) if kind == 'text').intersection(
-                record for (kind, _), record in zip(selected, records) if kind == 'attribute')
-            if overlaps:
+            def confirm_pair(text_index, block_index, row):
                 self.show()
-                groups = '، '.join('%sØ%s' % pair for pair in sorted(overlaps))
                 dialog = QMessageBox(self)
                 dialog.setWindowTitle('کنترل شمارش مشترک')
-                dialog.setText('تعداد و قطر یکسان در متن و بلوک دیده شد: ' + groups)
-                dialog.setInformativeText('اگر متن و بلوک نمایش یک گروه هستند، هر جفت یک بار شمرده می‌شود.')
-                shared = dialog.addButton('نمایش مشترک؛ یک بار بشمار', QMessageBox.ActionRole)
-                independent = dialog.addButton('گروه‌ها مستقل‌اند؛ جمع کن', QMessageBox.AcceptRole)
-                retry = dialog.addButton('انتخاب دوباره', QMessageBox.RejectRole)
+                dialog.setText('متن ردیف %s و بلوک ردیف %s · %s شاخه با قطر %s' %
+                               (text_index + 1, block_index + 1, *row))
+                dialog.setInformativeText('این دو مورد یک گروه را نشان می‌دهند؟ تصمیم فقط برای همین جفت اعمال می‌شود.')
+                dialog.setDetailedText(str(selected[text_index][1]) + '\n' + str(selected[block_index][1]))
+                shared = dialog.addButton('مشترک؛ یک بار بشمار', QMessageBox.ActionRole)
+                independent = dialog.addButton('مستقل؛ جمع کن', QMessageBox.AcceptRole)
+                retry = dialog.addButton('لغو انتخاب', QMessageBox.RejectRole)
                 dialog.setDefaultButton(retry)
                 dialog.exec()
                 if dialog.clickedButton() == shared:
-                    records = member_couplers.shared_representations(
-                        [kind for kind, _ in selected], records)
-                elif dialog.clickedButton() != independent:
-                    return
+                    return True
+                if dialog.clickedButton() == independent:
+                    return False
+                return None
+
+            records = member_couplers.shared_representations(
+                [kind for kind, _ in selected], records, confirm_pair)
+            if records is None:
+                return
             count, diameter = member_couplers.combine(records)
             self.records[side] = records
             self.labels[side].setText('%s شاخه، قطر %s — %s مورد' % (count, diameter, len(records)))

@@ -53,17 +53,26 @@ def parse_attributes(attrs):
     return parsed
 
 
-def shared_representations(sources, records):
+def shared_representations(sources, records, confirm=None):
     """Pair a text with at most one matching block when the operator confirms."""
-    from collections import Counter
+    from collections import defaultdict, deque
 
-    text_counts = Counter(row for source, row in zip(sources, records) if source == 'text')
+    if len(sources) != len(records):
+        raise ValueError('تعداد منابع با ردیف‌های انتخاب سازگار نیست.')
+    texts = defaultdict(deque)
+    for index, (source, row) in enumerate(zip(sources, records)):
+        if source == 'text':
+            texts[row].append(index)
     filtered = []
-    for source, row in zip(sources, records):
-        if source == 'attribute' and text_counts[row]:
-            text_counts[row] -= 1
-        else:
-            filtered.append(row)
+    for index, (source, row) in enumerate(zip(sources, records)):
+        if source == 'attribute' and texts[row]:
+            other = texts[row].popleft()
+            decision = True if confirm is None else confirm(other, index, row)
+            if decision is None:
+                return None
+            if decision:
+                continue
+        filtered.append(row)
     return filtered
 
 

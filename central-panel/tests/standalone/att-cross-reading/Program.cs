@@ -3,6 +3,17 @@ using System.Collections.Generic;
 using System.Linq;
 using AttributeMakerApp.Core;
 
+public class TestBlock
+{
+    public double[] InsertionPoint {get;set;} = new double[3];
+    public double Scale=1;
+    public void ScaleEntity(double[] point,double ratio) {Scale*=ratio;}
+    public void GetBoundingBox(out object a,out object b) {
+        a=InsertionPoint;
+        b=new[]{InsertionPoint[0]+6*Scale,InsertionPoint[1]+3*Scale,0};
+    }
+}
+
 class Program
 {
     static TextItem Note(string text,double x=0,double y=0) => new TextItem {
@@ -14,12 +25,66 @@ class Program
         if(!result) throw new InvalidOperationException(detail);
     }
 
-    static void Main()
+    static void Main(string[] args)
     {
         var settings=new AmSettings();
         List<CrossZone> Read(params TextItem[] texts) =>
             CrossReading.Resolve(texts.ToList(),settings,true,"mm");
 
+        if(args.Contains("spacing-units"))
+        {
+            settings.LongBar.Unit="cm";
+            var items=new List<TextItem>{Note("#12@100 L=4000mm")};
+            AutoLabeler.Stats stats;
+            var plan=AutoLabeler.Build(items,settings,LabelMode.Longitudinal,true,0,null,null,out stats,
+                lengthInputUnit:"mm",resolveSpacing:b=>settings.SpacingCount(630,decimal.Parse(b.SpacingRaw))).Single();
+            Check(plan.Data.Diameter.EndsWith("@10") && plan.Data.Count=="7","unit conversion");
+            try {
+                AutoLabeler.Build(items,settings,LabelMode.Longitudinal,true,0,null,null,out stats,cancelled:()=>true);
+                throw new Exception("parse cancellation ignored");
+            } catch(OperationCanceledException) {}
+            Console.WriteLine("units and parse cancellation OK");
+            return;
+        }
+        if(args.Contains("placement"))
+        {
+            var acad=new AttributeMakerApp.Ac.Acad();
+            var block=new TestBlock();
+            var data=new AttributeMakerApp.Ac.LabelData {TextHeight=1,AvoidMinX=-1,AvoidMinY=-1,AvoidMaxX=1,AvoidMaxY=1,
+                Obstacles=new List<double[]> {new[]{-100d,-100,-3,100},new[]{3d,-100,100,100},new[]{-100d,3,100,100},new[]{-100d,-100,100,-3}}};
+            var place=acad.GetType().GetMethod("PlaceInserted",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            var box=(double[])place.Invoke(acad,new object[]{block,data,1d,null});
+            Check(block.Scale>0 && block.Scale<1 && box[0]>-3 && box[1]>-3 && box[2]<3 && box[3]<3,"shrink");
+            acad.CancelRequested=true;
+            try {place.Invoke(acad,new object[]{new TestBlock(),data,1d,null});throw new Exception("cancel ignored");}
+            catch(System.Reflection.TargetInvocationException ex) when(ex.InnerException is OperationCanceledException) {}
+            Console.WriteLine("placement and stop OK");
+            return;
+        }
+        if(args.Contains("spacing"))
+        {
+            Check(settings.SpacingCount(630,100)==7 && settings.SpacingCount(680,100)==8 && settings.SpacingCount(650,100)==8,"nearest");
+            settings.SpacingAddOne=false;
+            settings.SpacingRounding="up";
+            Check(settings.SpacingCount(630,100)==7,"ceil");
+            settings.SpacingRounding="down";
+            Check(settings.SpacingCount(680,100)==6,"floor");
+            settings.ActiveSection="shearwall";
+            int prompts=0;
+            string Count(string text) {
+                AutoLabeler.Stats stats;
+                return AutoLabeler.Build(new List<TextItem>{Note(text)},settings,LabelMode.Longitudinal,true,0,null,null,out stats,
+                    lengthInputUnit:"mm",resolveSpacing:b=>{prompts++;return 8;}).Single().Data.Count;
+            }
+            Check(Count("#12@100 L=4000mm")=="8","missing");
+            Check(Count("1T12@100 L=4000mm")=="1","explicit one");
+            Check(Count("#12@100 L=4000mm n=4")=="4","inline");
+            settings.SpacingTargets["shearwall_long"]=false;
+            Check(Count("#12@100 L=4000mm")=="1" && prompts==1 && settings.UsesSpacing("cross"),"scope");
+            Check(Read(Note("1T12@100")).Single().Explicit && !Read(Note("#12@100")).Single().Explicit,"cross");
+            Console.WriteLine("spacing OK");
+            return;
+        }
         var a=Note("#12@100 n=4");
         a.Handle="A";
         var b=Note("#12@150 n=6",0,-8);
