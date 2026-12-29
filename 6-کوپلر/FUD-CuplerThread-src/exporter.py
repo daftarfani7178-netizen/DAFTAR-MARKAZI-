@@ -98,6 +98,8 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
     r = 4
     for m in res['marks']:
         src = 'نیاز به بررسی' if m['uncertain_pieces'] else 'شاهد اتصال / شکل'
+        if m.get('reviewed'):
+            src += ' · تأیید کاربر'
         vals = [m['pos'], 'Ø%d' % m['size'] if m['size'] else '', m['shape'] or '',
                 (engine.mark_length_display(m) if m.get('length_missing') or m.get('length_mixed') else round(m['len'], 2) if m['len'] is not None else ''), m['pieces'], m['e0'], m['e1'],
                 m['e2'], m['ends'], m['couplers'], m.get('cpl_end', 0),
@@ -147,6 +149,8 @@ def export_xlsx(path, res, cfg, drawing_name, scope_label=''):
     labels = {'connected': 'اتصال دوطرفه', 'one-sided': 'نماد تک‌طرف', 'unknown': 'بدون شاهد', 'ambiguous': 'انتساب مبهم', 'shape-conflict': 'تعارض با شکل'}
     for row in res.get('thread_review', []):
         evidence = [labels.get(v, v) for v in row['evidence']]
+        if row.get('reviewed'):
+            evidence = ['تأیید کاربر · ' + label for label in evidence]
         bar = row.get('bar') or []
         endpoints = list(bar[0]) + list(bar[-1]) if bar else [None] * 4
         review.append([row['pos'], row['size'], row['shape'], row['sheet'], row['pieces'],
@@ -215,7 +219,7 @@ def export_csv(path, res, cfg):
             w.writerow([m['pos'], m['size'], m['shape'],
                         (engine.mark_length_display(m) if m.get('length_missing') or m.get('length_mixed') else round(m['len'], 2) if m['len'] is not None else ''),
                         m['pieces'], m['e0'], m['e1'], m['e2'],
-                        m['ends'], m['couplers'], 'needs-review' if m['uncertain_pieces'] else 'evidence', m['uncertain_pieces']])
+                        m['ends'], m['couplers'], 'needs-review' if m['uncertain_pieces'] else 'reviewed' if m.get('reviewed') else 'evidence', m['uncertain_pieces']])
         t = res['totals']
         w.writerow(['ALL', '', '', '', t['pieces'], t['e0'], t['e1'], t['e2'],
                     t['ends'], t['couplers'], 'طول کل ناقص است' if any(m.get('length_missing') for m in res['marks']) else '', t['uncertain_pieces']])

@@ -1718,12 +1718,12 @@
       </div>
       <div class="modal-body">
         <div class="choice-list">
-          ${options.map((o) => `<div class="shape-choice-wrap"><button class="choice shape-choice ${selected.has(o.id) ? "active" : ""}" type="button" data-choice="${esc(o.id)}" aria-pressed="${selected.has(o.id)}" aria-label="${esc(o.title+'، کد '+o.code)}">
-            <span class="shape-choice-graphic">${shapeDiagram(o.code,'cross')}</span><span class="code-badge">${esc(o.code || "—")}</span>
+          ${options.map((o) => `<div class="shape-choice-wrap cross-pick"><button class="choice shape-choice ${selected.has(o.id) ? "active" : ""}" type="button" data-choice="${esc(o.id)}" aria-pressed="${selected.has(o.id)}" aria-label="${esc(o.title+'، کد '+o.code)}">
+            <span class="cross-check" aria-hidden="true">✓</span><span class="shape-choice-graphic">${shapeDiagram(o.code,'cross')}</span><span class="code-badge">${esc(o.code || "—")}</span>
           </button>${o.removable?`<button type="button" class="icon-btn danger" data-remove-choice="${esc(o.id)}" aria-label="حذف ${esc(o.code)} از این بخش">${icon('trash')}</button>`:''}</div>`).join("")}
           <button class="btn ghost" type="button" data-bank>افزودن از بانک اشکال خم</button>
         </div>
-        <p class="modal-hint">می‌توانید چند شکل انتخاب کنید؛ متن مربوط به هر شکل جداگانه در نقشه انتخاب می‌شود.</p>
+        <p class="modal-hint">متن تمام محدوده‌ها و تعداد تیپ عضو را یک‌بار انتخاب کنید. اشکال انتخاب‌شده برای هر محدوده با تعداد همان محدوده ساخته می‌شوند.</p>
       </div>
       <div class="modal-foot">
         <button class="btn accent" type="button" data-ok>ساخت برچسب عرضی</button>
@@ -1767,7 +1767,8 @@
     });
 
     q("[data-ok]").addEventListener("click", () => {
-      const chosen = options.filter(o => selected.has(o.id));
+      const chosen = options.filter(o => selected.has(o.id)).filter(o=>o.code?.trim());
+      if (!chosen.length) { toast("یک شکل با کد معتبر انتخاب کنید.",true); return; }
       close();
       runShapeBatch(chosen);
     });
@@ -1893,23 +1894,25 @@
     }
   }
 
-  async function runAction(action, label, arg, continueRow = false) {
+  async function runAction(action, label, arg) {
     if (state.busy) return {ok:false, message:"عملیات دیگری در حال اجراست."};
     if (["labels", "create", "labelsone", "stirrups"].includes(action)) { state.busy = true; updateSummary(); }
     else setBusy(true, label || "در حال اجرا…", "در اتوکد انتخاب کن؛ برای انصراف دکمهٔ «لغو» را بزن", true);
     try {
-      const r = await call("action", arg === undefined && !continueRow ? action : { action, arg, continueRow });
-      if (["labels", "create", "labelsone", "stirrups"].includes(action) && !(r?.created > 0))
+      const r = await call("action", arg === undefined ? action : { action, arg });
+      if (["labels", "create", "labelsone", "stirrups"].includes(action) && !r?.message)
         throw new Error(r?.message || "برچسبی ثبت نشد.");
       const msg = (r && r.message) || "انجام شد";
       addLog(label || action, msg);
-      toast(msg);
+      if (["labels", "create", "labelsone", "stirrups"].includes(action)) labelOutcome(action==="stirrups" ? "نتیجه ساخت عرضی" : "نتیجه ساخت طولی", msg, !!r?.partial || !(r?.created>0));
+      else toast(msg);
       await refreshState();
       if (state.view === "dashboard") render();
-      return {ok:true, message:msg};
+      return {ok:!r?.partial, message:msg, created:r?.created||0};
     } catch (e) {
       addLog(label || action, e.message, true);
-      toast(e.message || "خطا", true);
+      if (["labels", "create", "labelsone", "stirrups"].includes(action)) labelOutcome("گزارش ساخت برچسب", e.message||"عملیات انجام نشد", true);
+      else toast(e.message || "خطا", true);
       if (state.view === "dashboard") render();
       return {ok:false, message:e.message || "خطا"};
     } finally {
@@ -1917,21 +1920,24 @@
     }
   }
 
-  async function runShapeBatch(options) {
-    const results = [];
-    for (let i = 0; i < options.length; i++) {
-      const opt = options[i];
-      toast(`برای ${opt.title} متن مربوط را در نقشه انتخاب کنید.`);
-      const result = await runAction("stirrups", opt.title, opt.code, i > 0);
-      results.push({opt, ...result});
-      if ((!result.ok && /لغو|انصراف/.test(result.message)) || /حذف برچسب ناقص تأیید نشد/.test(result.message)) break;
-    }
-    if (options.length < 2) return;
-    const back = document.createElement("div");
-    back.className = "modal-backdrop";
-    back.innerHTML = `<div class="modal narrow"><div class="modal-head"><h3>نتیجه ساخت برچسب‌ها</h3></div><div class="modal-body">${results.map(r => `<p>${esc(r.opt.title)} (${esc(r.opt.code)}): ${esc(r.message)}</p>`).join("")}${results.length < options.length ? "<p>شکل‌های باقی‌مانده اجرا نشدند.</p>" : ""}</div><div class="modal-foot"><button class="btn" data-close>بستن</button></div></div>`;
-    back.querySelector('[data-close]').onclick = () => back.remove();
-    document.body.append(back);
+  function labelOutcome(title, message, warning) {
+    const modal=document.createElement("div");
+    modal.className="label-outcome modal-backdrop";
+    modal.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="label-summary-title" class="modal narrow"><div class="modal-head"><h3 id="label-summary-title"></h3></div><div class="modal-body"><p dir="rtl"></p></div><div class="modal-foot"><button type="button" class="btn accent">بستن</button></div></section>';
+    modal.querySelector("h3").textContent=title;
+    modal.querySelector("p").textContent=message;
+    if(warning) modal.classList.add("with-issues");
+    const prior=document.activeElement;
+    const dismiss=()=>{modal.remove();if(prior?.isConnected)prior.focus();};
+    const button=modal.querySelector("button");
+    button.onclick=dismiss;
+    modal.onkeydown=e=>{if(e.key==="Escape"){e.stopPropagation();dismiss();}else if(e.key==="Tab"){e.preventDefault();button.focus();}};
+    document.body.append(modal);
+    button.focus();
+  }
+
+  function runShapeBatch(options) {
+    return runAction("stirrups", "برچسب عرضی", options.map(o=>o.code).join("|"));
   }
 
 

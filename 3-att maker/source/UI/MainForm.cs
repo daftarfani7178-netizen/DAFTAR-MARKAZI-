@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using AttributeMakerApp.Ac;
@@ -432,7 +433,8 @@ namespace AttributeMakerApp.UI
                     if (_acad.StopLabelCreation()) break;
                     plan.Data.ScanDrawingNearPlacement = true;
                     if (CreateLabelSmart(plan.Data, role)) made++;
-                    else failed++;
+                    else { failed++; _insertErrors.Add((plan.Callout?.Source?.Handle??"")+" — "+_acad.LastError); }
+                    CreatedCount=made;
                     if (_acad.UnsafePartialLabel) break;
                 }
                 return made;
@@ -507,6 +509,7 @@ namespace AttributeMakerApp.UI
 
         bool _creatingLabels;
         public int CreatedCount { get; private set; }
+        public bool IncompleteLabels { get; private set; }
         public bool Picking { get { return _acad.Picking; } }
         public bool SelectionCancelled { get { return _acad.CancelRequested; } }
         public void ResetCancellation() { if (!_acad.Picking) _acad.CancelRequested = false; }
@@ -675,9 +678,11 @@ namespace AttributeMakerApp.UI
             }
         }
 
-        bool _continuingShapeBatch;
-        public string RunWebAction(string action, string arg = null, bool continueRow = false)
+        readonly List<string> _insertErrors = new List<string>();
+        public string RunWebAction(string action, string arg = null)
         {
+            _insertErrors.Clear();
+            IncompleteLabels = false;
             CreatedCount = 0;
             LastMessage = null;
             bool actionFailed = false;
@@ -688,8 +693,8 @@ namespace AttributeMakerApp.UI
                 if (!_acad.CanStartCadOperation()) return _acad.LastError;
 
                 _creatingLabels = action == "create" || action == "labels" || action == "labelsone" || action == "stirrups";
-                _continuingShapeBatch = continueRow;
-                if (_creatingLabels && !continueRow) _acad.BeginLabelSequence();
+
+                if (_creatingLabels) _acad.BeginLabelSequence();
                 if (_creatingLabels) _acad.FocusAcad();
                 switch ((action ?? "").ToLowerInvariant())
                 {
@@ -723,10 +728,11 @@ namespace AttributeMakerApp.UI
                 Log.Write("web action " + action + ": " + ex);
             }
             _creatingLabels = false;
-            _continuingShapeBatch = false;
+
+            if (actionFailed || _acad.CancelRequested) IncompleteLabels = true;
             if (_acad.CancelRequested)
             {
-                if (!actionFailed) LastMessage = CreatedCount > 0 ? "عملیات متوقف شد. تعداد ثبت‌شده: " + CreatedCount : "لغو شد";
+                if (!actionFailed) LastMessage = "عملیات متوقف شد. تعداد ثبت‌شده: " + CreatedCount + "\n" + LastMessage;
                 _acad.CancelRequested = false;
             }
 
@@ -845,6 +851,61 @@ namespace AttributeMakerApp.UI
             return n;
         }
 
+        int ReadPositiveCount(bool transverse, string detail = "")
+        {
+            bool light = string.Equals(OfficeTheme ?? _settings.Theme,"light",StringComparison.OrdinalIgnoreCase);
+            Color back = light ? Color.FromArgb(250,250,251) : Color.FromArgb(29,32,37);
+            Color fore = light ? Color.FromArgb(31,37,45) : Color.FromArgb(235,238,244);
+            string title = transverse ? "تعداد میلگرد عرضی در این محدوده (N2)" : "تعداد تیپ عضو (N1)";
+            using (var f = new Form { Text=title, TopMost=true, ShowInTaskbar=false, ClientSize=new Size(550,264),
+                AutoScaleMode=AutoScaleMode.Dpi, FormBorderStyle=FormBorderStyle.FixedDialog,
+                MaximizeBox=false, MinimizeBox=false, RightToLeft=RightToLeft.Yes, RightToLeftLayout=true,
+                StartPosition=FormStartPosition.CenterScreen, Font=Theme.F(9f), BackColor=back, ForeColor=fore })
+            {
+                var hint = new Label { Left=16, Top=10, Width=518, Height=82, TextAlign=ContentAlignment.MiddleCenter,
+                    Text=title+" مشخص نیست. یک متن تعداد مستقل را از نقشه بخوانید یا عدد صحیح مثبت وارد کنید.\n"+detail };
+                var caption = new Label { Text="وارد کردن دستی", Top=102, Left=33, Width=170, Height=37,
+                    TextAlign=ContentAlignment.MiddleCenter };
+                var input = new TextBox { Left=209,Top=106,Width=299,MaxLength=15,RightToLeft=RightToLeft.No,
+                    TextAlign=HorizontalAlignment.Center,ForeColor=fore,BackColor=light?Color.White:Color.FromArgb(44,48,56), Font=Theme.F(11f) };
+                var error = new Label { Left=20,Width=510,Height=38,Top=145,TextAlign=ContentAlignment.MiddleCenter,
+                    ForeColor=light?Color.Firebrick:Color.LightSalmon };
+                Button ButtonFor(string name,int left,DialogResult result)
+                {
+                    var button = new Button { Text=name,Left=left,Width=156,Height=42,Top=197,FlatStyle=FlatStyle.Flat,
+                        BackColor=back,ForeColor=fore,DialogResult=result,Cursor=Cursors.Hand };
+                    button.FlatAppearance.BorderColor=light?Color.Silver:Color.FromArgb(86,92,105);
+                    return button;
+                }
+                var save=ButtonFor("تأیید تعداد",22,DialogResult.None);
+                save.BackColor=Color.FromArgb(70,78,166); save.ForeColor=Color.White;
+                var pick=ButtonFor("خواندن از نقشه",193,DialogResult.Yes);
+                var cancel=ButtonFor("انصراف",364,DialogResult.Cancel);
+                int? manual=null;
+                save.Click+=(s,e)=>{
+                    manual=CrossReading.Positive(input.Text);
+                    if (!manual.HasValue) {error.Text="فقط عدد صحیح مثبت مجاز است.";input.Focus();input.SelectAll();return;}
+                    f.DialogResult=DialogResult.OK;
+                };
+                f.Controls.AddRange(new Control[] { hint,caption,input,error,save,pick,cancel });
+                f.AcceptButton=save;f.CancelButton=cancel;f.Shown+=(s,e)=>input.Focus();
+                while (true)
+                {
+                    var result=f.ShowDialog();
+                    if (result==DialogResult.OK && manual.HasValue) return manual.Value;
+                    if (result!=DialogResult.Yes) throw new OperationCanceledException();
+                    _acad.FocusAcad();
+                    var notes=_acad.PickTexts();
+                    if (_acad.CancelRequested) throw new OperationCanceledException();
+                    int? selected=notes.Count==1?CrossReading.Standalone(notes[0].Raw):null;
+                    if (!selected.HasValue && notes.Count==1) selected=CrossReading.Positive(notes[0].Raw);
+                    if (selected.HasValue) return selected.Value;
+                    error.Text="یک متن مستقل مانند n=10 انتخاب کنید.";
+                }
+            }
+        }
+
+
         DialogResult ConfirmMemberCountSelection()
         {
             bool light = string.Equals(OfficeTheme ?? _settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
@@ -941,8 +1002,9 @@ namespace AttributeMakerApp.UI
             string msg = string.Format("{0} برچسب ساخته شد؛ {1} بدون طول، {2} خاموت خارج از حالت طولی، {3} خطای درج.",
                                        made, st.NoLength, st.ExcludedStirrup, failed) + (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : "") +
                                        (failed > 0 && !string.IsNullOrWhiteSpace(_acad.LastError) ? " علت آخرین خطا: " + _acad.LastError : "");
-            Info(made > 0 ? msg : failed > 0 ? "درج برچسب انجام نشد. " + _acad.LastError :
-                "متن انتخاب‌شده مشخصات کافی برای ساخت برچسب ندارد.");
+            IncompleteLabels = failed>0 || st.NoLength>0 || st.AmbiguousCount>0 || made<plans.Count;
+            Info("طولی · " + msg + (st.Skips.Count == 0 ? "" : "\n"+string.Join("\n",st.Skips)) +
+                (_insertErrors.Count == 0 ? "" : "\n"+string.Join("\n",_insertErrors)));
         }
 
         void OpenSettings(int page)
@@ -1236,32 +1298,7 @@ namespace AttributeMakerApp.UI
             }
         }
 
-        void ChooseCrossRow()
-        {
-            bool light = string.Equals(OfficeTheme ?? _settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
-            using (var form = new Form { Text = "جانمایی برچسب‌های عرضی", ClientSize = new Size(500, 170),
-                StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
-                TopMost = true, MaximizeBox = false, MinimizeBox = false, RightToLeft = RightToLeft.Yes, RightToLeftLayout = true,
-                BackColor = light ? Color.FromArgb(250,250,251) : Color.FromArgb(29,32,37),
-                ForeColor = light ? Color.FromArgb(32,38,45) : Color.FromArgb(235,238,244), Font = Theme.F(9f) })
-            {
-                var text = new Label { Dock = DockStyle.Top, Height = 95, TextAlign = ContentAlignment.MiddleCenter,
-                    Padding = new Padding(12), Text = "برچسب‌ها در یک ردیف ساخته می‌شوند. برای ادامهٔ ردیف قبلی، یکی از برچسب‌های همان ردیف را در نقشه انتخاب کنید." };
-                var previous = new Button { Text = "ادامهٔ ردیف موجود", Left = 315, Top = 110, Width = 160, Height = 38, DialogResult = DialogResult.Yes };
-                var fresh = new Button { Text = "ردیف جدید", Left = 165, Top = 110, Width = 135, Height = 38, DialogResult = DialogResult.No };
-                var cancel = new Button { Text = "انصراف", Left = 25, Top = 110, Width = 125, Height = 38, DialogResult = DialogResult.Cancel };
-                foreach (var b in new[] { previous, fresh, cancel }) { b.FlatStyle = FlatStyle.Flat; b.ForeColor = form.ForeColor; b.Cursor = Cursors.Hand; }
-                form.Controls.Add(text); form.Controls.Add(previous); form.Controls.Add(fresh); form.Controls.Add(cancel); form.CancelButton = cancel;
-                var result = form.ShowDialog();
-                if (result == DialogResult.Cancel || result == DialogResult.None) throw new OperationCanceledException();
-                if (result != DialogResult.Yes) return;
-            }
-            _acad.FocusAcad();
-            var handles = _acad.PickBlockHandles();
-            if (_acad.CancelRequested) throw new OperationCanceledException();
-            if (handles.Count != 1 || !_acad.SetRowAnchor(handles[0]))
-                throw new InvalidOperationException("یک برچسب معتبر از همان ردیف را انتخاب کنید؛ برچسب جدید ساخته نشد.");
-        }
+        static bool SameCrossCode(string x, string y) => string.Equals(x,y,StringComparison.OrdinalIgnoreCase);
 
         void Stirrups(string code)
         {
@@ -1276,46 +1313,155 @@ namespace AttributeMakerApp.UI
                 }
             }
 
-            var items = PickWorkTexts();
-            if (items.Count == 0) { Info(string.IsNullOrWhiteSpace(_acad.LastError) ? "متنی خوانده نشد." : _acad.LastError); return; }
-            Log.Write("stirrups: code=" + code + " picked=" + items.Count);
-
-            if (!_continuingShapeBatch) ChooseCrossRow();
-            int? columnTypeCount = ReadMemberTypeCount(items, true);
+            // Single selection, no document-wide look-up for the member note.
+            SelectInAcad();
+            object selectedDrawing=Acad.Retry<object>(()=>(object)_acad.Doc,3);
+            var items = _acad.PickTexts();
+            if (_acad.CancelRequested) throw new OperationCanceledException();
+            if (items.Count == 0) { Info(string.IsNullOrWhiteSpace(_acad.LastError) ? "متنی انتخاب نشد." : _acad.LastError); return; }
+            var codes = new List<string>();
+            foreach (string part in code.Split('|'))
+            {
+                string token=part.Trim();
+                if (token.Length>0 && !codes.Exists(x=>SameCrossCode(x,token))) codes.Add(token);
+            }
+            if (codes.Count==0) throw new InvalidOperationException("حداقل یک شکل انتخاب کنید.");
+            string first=_settings.Shapes.Stirrup;
+            int rank(string key) => SameCrossCode(key,"TO") ? 0 : SameCrossCode(key,first) ? 1 : 2;
+            codes.Sort((x,y)=>rank(x)!=rank(y)?rank(x).CompareTo(rank(y)):StringComparer.OrdinalIgnoreCase.Compare(x,y));
+            bool member=SupportsMemberTypeCount(_settings.ActiveSection,true);
+            var zones = CrossReading.Resolve(items, _settings, member, _settings.LongBar.Unit);
+            if (zones.Count==0) {Info("متن قطر و فاصله میلگرد عرضی شناسایی نشد. متن انتخاب‌شده را بررسی کنید.");return;}
+            int? common = null;
+            bool multipleTypes=zones.Any(z=>z.TypeCount.HasValue) || items.Count(t=>CrossReading.Standalone(t.Raw).HasValue)>1;
+            foreach (var z in zones)
+            {
+                if (!z.Quantity.HasValue)
+                    z.Quantity=ReadPositiveCount(true,z.Location+"\n"+z.Problem);
+                if (member && !z.TypeCount.HasValue)
+                {
+                    if (multipleTypes || !common.HasValue)
+                    {
+                        string purpose=multipleTypes?"تعداد تیپ عضو را برای این محدوده مشخص کنید":"تعداد تیپ عضو برای همهٔ محدوده‌های انتخابی این عضو";
+                        common=ReadPositiveCount(false,purpose+"\n"+z.Location);
+                    }
+                    z.TypeCount=common.Value;
+                }
+            }
 
             string sectionInputUnit = ChooseInputUnit("واحد ابعاد مقطع", "ابعاد بدون واحد ستون یا تیر در نقشه با چه واحدی نوشته شده‌اند؟");
             if (sectionInputUnit == null) throw new OperationCanceledException();
             string spacingInputUnit = ChooseInputUnit("واحد فاصله میلگردها", "فاصلهٔ میلگردها از یکدیگر (عدد بعد از @) در متن انتخاب‌شده بر حسب میلی‌متر است یا سانتی‌متر؟ مقدار در واحد تنظیم‌شدهٔ " + _settings.LongBar.Unit + " درج می‌شود.");
             if (spacingInputUnit == null) throw new OperationCanceledException();
-
-            AutoLabeler.Stats st;
-            var plans = AutoLabeler.Build(items, _settings, LabelMode.Stirrup,
-                                          _settings.Label.AutoSize, 0, code,
-                                          null, out st, ChoosePinDimension, null, ReadShapeDimension, callout => {
-                                              var drawingTexts = _acad.NearbySectionTexts(callout.Source, sectionInputUnit);
-                                              double a, b;
-                                              return AutoLabeler.FindSection(drawingTexts, callout.Source, out a, out b, sectionInputUnit) ? Tuple.Create(a, b) : null;
-                                          }, sectionInputUnit, spacingInputUnit, null, columnTypeCount);
-            if (_acad.StopLabelCreation()) return;
-            int failed;
-            int made = InsertPlans(plans, "cross", out failed);
-
-            CreatedCount = made;
-            if (made == 0)
+            var issues = new List<string>();
+            var pending = new List<LabelPlan>();
+            var pins = new Dictionary<Tuple<double,double>,double>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var zone in zones)
             {
-                Info(failed > 0 ? "درج برچسب عرضی انجام نشد. " + _acad.LastError :
-                     st.Callouts == 0 ? "فراخوان میلگرد در متن انتخاب‌شده پیدا نشد؛ متن قطر میلگرد را انتخاب کنید." :
-                     st.NoLength > 0 ? "طول موردنیاز شکل در متن انتخاب‌شده پیدا نشد." :
-                     st.NoSection > 0 ? "ابعاد مقطع معتبر نزدیک فراخوان پیدا نشد یا مبهم است؛ نزدیکی متن ابعاد، واحد نقشه و کاور را بررسی کنید." :
-                     st.AmbiguousCount > 0 ? "تعداد میلگرد مبهم است؛ متن تعداد را بررسی کنید." :
-                     "فراخوان مناسب برای شکل عرضی انتخاب‌شده پیدا نشد.");
-                return;
+                Tuple<double,double> cached=null;
+                bool looked=false;
+                var dimensions = new Dictionary<string,double>();
+                var area=new List<TextItem> {zone.Source};
+                area.AddRange(zone.Nearby);
+                foreach (var key in codes)
+                {
+                    if (_acad.StopLabelCreation()) throw new OperationCanceledException();
+                    string title = key+" · "+zone.Location;
+                    try
+                    {
+                        AutoLabeler.Stats st;
+                        var list=AutoLabeler.Build(area, _settings, LabelMode.Stirrup, _settings.Label.AutoSize, 0, key,
+                            null, out st, (a,b)=>{
+                                var pair=Tuple.Create(a,b);
+                                if (!pins.ContainsKey(pair)) pins.Add(pair,ChoosePinDimension(a,b));
+                                return pins[pair];
+                            }, null, name=>{
+                                string id=key+"|"+name;
+                                if (!dimensions.ContainsKey(id)) dimensions[id]=ReadShapeDimension(name);
+                                return dimensions[id];
+                            }, callout=>{
+                                if (!looked)
+                                {
+                                    looked=true;
+                                    var texts=_acad.NearbySectionTexts(callout.Source, sectionInputUnit);
+                                    double x,y;
+                                    if (AutoLabeler.FindSection(texts,callout.Source,out x,out y,sectionInputUnit))
+                                        cached=Tuple.Create(x,y);
+                                    else throw new InvalidOperationException("ابعاد مقطع خوانده نشد یا چند مقطع محتمل است.");
+                                }
+                                return cached;
+                            },sectionInputUnit,spacingInputUnit,null,zone.TypeCount,zone);
+                        if (list.Count!=1)
+                        {
+                            issues.Add(title+" — "+(st.NoSection>0?"ابعاد مقطع یا کاور نامعتبر":st.NoLength>0?"طول لازم پیدا نشد":st.AmbiguousCount>0?"تعداد نامشخص":"خواندن مشخصات کامل نشد"));
+                            continue;
+                        }
+                        var plan=list[0];
+                        plan.Data.CrossFirst=rank(key)<2;
+                        if (seen.Add(plan.Data.CrossKey+"|"+key)) pending.Add(plan);
+                    }
+                    catch (OperationCanceledException) {throw;}
+                    catch (Exception ex) {issues.Add(title+" — "+ex.Message);}
+                }
             }
-            Log.Write("stirrups: made=" + made + " failed=" + failed + " noSec=" + st.NoSection);
-            Info(string.Format("{0} برچسب عرضی ساخته شد؛ {1} بدون مقطع معتبر، {2} بدون طول لازم، {3} خارج از حالت عرضی، {4} خطای درج.",
-                               made, st.NoSection, st.NoLength, st.ExcludedLongitudinal, failed) +
-                               (st.AmbiguousCount > 0 ? " تعداد مبهم: " + st.AmbiguousCount : "") +
-                               (failed > 0 && !string.IsNullOrWhiteSpace(_acad.LastError) ? " علت آخرین خطا: " + _acad.LastError : ""));
+            // Prompting and dimension resolution finish before opening the undo mark.
+            int requested=zones.Count*codes.Count,duplicates=0;
+            if (pending.Count>0)
+            {
+                object drawing=selectedDrawing;
+                if (!object.Equals(drawing,Acad.Retry<object>(()=>(object)_acad.Doc,3)))
+                    throw new InvalidOperationException("نقشهٔ فعال تغییر کرد. انتخاب را در نقشهٔ اولیه انجام دهید.");
+                bool mark=false;
+                try
+                {
+                    try { ((dynamic)drawing).StartUndoMark(); mark=true; }
+                    catch(Exception err) {issues.Add("امکان تشکیل گروه Undo در این نقشه وجود نداشت: "+err.Message);}
+                    _acad.PrepareCrossRows(pending);
+                    _acad.SetPlacementBatch(true);
+                    foreach (var plan in pending)
+                    {
+                        if (_acad.StopLabelCreation()) break;
+                        if (!object.Equals(drawing,Acad.Retry<object>(()=>(object)_acad.Doc,3)))
+                            throw new InvalidOperationException("نقشه فعال عوض شد؛ ادامه عملیات متوقف شد.");
+                        var d=plan.Data;
+                        string title=d.CrossCode+" · "+plan.Callout.Source.Handle;
+                        bool present;
+                        try { present=_acad.SameCrossLabel(d); }
+                        catch(Exception error) { issues.Add(title+" — "+error.Message); continue; }
+                        if (present)
+                        {
+                            duplicates++;
+                            issues.Add(title+" — برچسب قبلی این شکل حفظ شد.");
+                            continue;
+                        }
+                        d.ScanDrawingNearPlacement=true;
+                        if (CreateLabelSmart(d,"cross"))
+                        {
+                            CreatedCount++;
+                            if (!string.IsNullOrWhiteSpace(d.CrossWarning)) issues.Add(title+" — "+d.CrossWarning);
+                        }
+                        else issues.Add(title+" — "+(_acad.LastError??"خطای درج"));
+                        if (_acad.UnsafePartialLabel) break;
+                    }
+                }
+                finally
+                {
+                    _acad.SetPlacementBatch(false);
+                    _acad.EndCrossRows();
+                    if (mark) try { ((dynamic)drawing).EndUndoMark(); }
+                        catch (Exception ex) { issues.Add("بسته‌شدن گروه Undo تأیید نشد. "+ex.Message); }
+                }
+            }
+            int missed=requested-CreatedCount-duplicates;
+            string result=string.Format("عرضی، {0} محدوده و {1} شکل\nساخته شد: {2} | موجود: {3} | ساخته‌نشده: {4}",
+                zones.Count,codes.Count,CreatedCount,duplicates,missed);
+            IncompleteLabels = missed>0 || issues.Count>duplicates;
+            if (missed>0) result+="\nعملیات ناقص ماند.";
+            if (issues.Count>0) result+="\n"+string.Join("\n",issues);
+            Log.Write("cross batch: zones="+zones.Count+" plans="+requested+" made="+CreatedCount+" ms="+watch.ElapsedMilliseconds);
+            Info(result);
         }
 
         void PlToRebar()

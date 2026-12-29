@@ -236,7 +236,7 @@
       },
       {
         "path": "1-سامانه قرارداد/app/js/stmt-xlsx.js",
-        "blob": "75b832c7a5c320b90d329e5cce4ee36f9919643a"
+        "blob": "c67f462e2b8f36e90cda0ef5a93c058ac0e58893"
       },
       {
         "path": "1-سامانه قرارداد/app/js/store.js",
@@ -264,7 +264,7 @@
       },
       {
         "path": "1-سامانه قرارداد/app/js/ui-statements.js",
-        "blob": "f308632d26fdfc1bf68be9ab91ca409d3a5798a0"
+        "blob": "378750024c6c80d314a2bfb58fa62ab371f3e263"
       },
       {
         "path": "1-سامانه قرارداد/app/js/ui-wizard.js",
@@ -329,7 +329,7 @@
       },
       {
         "path": "2-انبار/app/js/pages.js",
-        "blob": "eaa090d7b3d05a1773c040b82b7014f680e84cef"
+        "blob": "081e3734e357cfc7207bc491ad807e6bae516689"
       },
       {
         "path": "2-انبار/app/js/store.js",

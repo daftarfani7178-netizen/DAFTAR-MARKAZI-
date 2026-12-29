@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CATALOG,calculate,empty,register,aggregate,load,persist,reportRows,cloneRecord,applyCadSource,linkGeometry,typeDrafts,withTypeDrafts,registerTypeDrafts} from '../src/modules/total-takeoff-model.js';
+import {CATALOG,calculate,empty,register,aggregate,load,persist,reportRows,cloneRecord,linkStatus,refreshLinks,applyCadSource,linkGeometry,typeDrafts,withTypeDrafts,registerTypeDrafts} from '../src/modules/total-takeoff-model.js';
 import {TOP_LEVEL_MODULES,isTakeoff,ROUTES} from '../src/modules/registry.js';
 const find=m=>CATALOG.find(x=>x.method===m).id;
 test('total takeoff remains independent under the takeoff group with all four disciplines',()=>{assert.ok(ROUTES.includes('total-takeoff'));assert.equal(TOP_LEVEL_MODULES.some(x=>x.id==='total-takeoff'),false);assert.equal(isTakeoff('total-takeoff'),true);assert.equal(new Set(CATALOG.map(x=>x.group)).size,4)});
@@ -44,3 +44,29 @@ test('scoped openings and transfer retain repetitions, location, materials and a
 test('report identifies wall thicknesses without overriding the explicit specification',()=>{let s=empty();for(const [i,thickness] of [.2,.3].entries())s=register(s,{item:find('wall'),project:'P',specification:'AAC',inputs:{length:5,height:3,thickness,blockLength:.6,blockHeight:.2}},'w'+i,'t');const rows=reportRows(s.records).slice(1);assert.ok(rows.some(r=>r[4].includes('AAC')&&r[4].includes('0.2 m')));assert.ok(rows.some(r=>r[4].includes('AAC')&&r[4].includes('0.3 m')));assert.equal(s.records[0].specification,'AAC')});
 
 test('stacked type drafts persist independently and register atomically in original order',()=>{const item=find('wall'),a={item,project:'P',specification:'20',inputs:{length:5,height:3,thickness:.2,blockLength:.6,blockHeight:.2}},b={item,project:'P',specification:'30',inputs:{length:6,height:3,thickness:.3,blockLength:.6,blockHeight:.2}};let state=withTypeDrafts(empty(),[a,b],1),raw;const storage={setItem:(_,v)=>raw=v,getItem:()=>raw};persist(storage,state);state=load(storage);assert.deepEqual(typeDrafts(state).map(d=>d.inputs.thickness),['0.2','0.3']);assert.equal(state.typeIndex,1);assert.equal(state.records.length,0);state=withTypeDrafts(state,typeDrafts(state),0);assert.equal(state.draft.specification,'20');const invalid=withTypeDrafts(state,[a,{...b,inputs:{}}],1);assert.throws(()=>registerTypeDrafts(invalid,invalid.draft,['a','b'],'t'),/تیپ 2/);assert.equal(invalid.records.length,0);const saved=registerTypeDrafts(state,state.draft,['a','b'],'t');assert.deepEqual(saved.records.map(r=>r.specification),['20','30']);assert.equal(saved.draft,null);assert.equal(saved.typeDrafts,undefined);assert.equal(state.records.length,0);assert.throws(()=>withTypeDrafts(state,[a,{...b,item:find('pipe')}],0));});
+test('a linked copy keeps project and frozen geometry across revisions and reload',()=>{
+ const ref={projectId:'a'.repeat(36),locationId:'b'.repeat(36)};
+ const base={project:'P',dmProjectRef:ref};
+ let state=register(empty(),{...base,item:find('area'),inputs:{area:21,deduct:3}},'geometry','t1');
+ const draft=linkGeometry({...base,item:find('material'),inputs:{rate:3}},'area',state.records[0],2);
+ state=register(state,draft,'linked','t2');
+ state=register(state,{...draft,editId:'linked',inputs:{...draft.inputs,rate:4}},'unused','t3');
+ state=cloneRecord(state,'linked','frozen','t4');
+ state=register(state,{...base,editId:'geometry',item:find('area'),inputs:{area:60,deduct:5}},'unused','t5');
+ let data;
+ const storage={getItem:()=>data,setItem:(key,value)=>{data=value}};
+ persist(storage,state);
+ const saved=load(storage);
+ const [source,original,copy]=saved.records;
+ assert.deepEqual(copy.dmProjectRef,ref);
+ assert.deepEqual(copy.copiedFrom,{id:'linked',revision:2});
+ assert.equal(copy.sources[0].kind,'snapshot');
+ assert.equal(original.sources[0].kind,'record');
+ assert.equal(original.history.length,1);
+ assert.deepEqual(copy.history,[]);
+ assert.equal(source.revision,2);
+ assert.equal(refreshLinks(saved,original).inputs.area,'55');
+ assert.equal(refreshLinks(saved,copy).inputs.area,'18');
+ assert.equal(copy.rows.find(x=>x.kind==='consumption').value,72);
+ assert.deepEqual(linkStatus(saved,copy),[]);
+});

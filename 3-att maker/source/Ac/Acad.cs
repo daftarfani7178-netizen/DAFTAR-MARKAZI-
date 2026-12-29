@@ -31,12 +31,15 @@ namespace AttributeMakerApp.Ac
         /// <summary>کادر همهٔ متن‌های نقشه؛ برچسب هرگز نباید روی هیچ‌کدام بیفتد.</summary>
         public List<double[]> Obstacles;
         public bool ScanDrawingNearPlacement;
+        internal string CrossKey, CrossCode, CrossWarning;
+        internal bool CrossFirst;
+        internal Action CrossRollback, CrossCommit;
 
         /// <summary>مقادیر دلخواه برای بقیهٔ تگ‌ها (کلید با حروف بزرگ).</summary>
         public Dictionary<string, string> Extra;
     }
 
-    public class Acad
+    public partial class Acad
     {
         dynamic _app;
         public string LastError = "";
@@ -904,7 +907,7 @@ namespace AttributeMakerApp.Ac
             min = null; max = null;
             try
             {
-                object a, b;
+                object a=null, b=null;
                 ent.GetBoundingBox(out a, out b);
                 min = a as double[];
                 max = b as double[];
@@ -1402,7 +1405,12 @@ namespace AttributeMakerApp.Ac
             double offL = mn[0] - ip0[0], offB = mn[1] - ip0[1];
             double offR = mx[0] - ip0[0], offT = mx[1] - ip0[1];
 
-            if (d.AlignInRow && _rowLast != null)
+            if (!string.IsNullOrEmpty(d.CrossKey))
+            {
+                double[] crossBox;
+                if (PlaceCrossRow((object)br,d,mn,mx,ip0,out ip,out crossBox))return crossBox;
+            }
+            if (string.IsNullOrEmpty(d.CrossKey) && d.AlignInRow && _rowLast != null)
             {
                 var obstacles = new List<double[]>();
                 if (d.Obstacles != null) obstacles.AddRange(d.Obstacles);
@@ -1425,7 +1433,7 @@ namespace AttributeMakerApp.Ac
 
             bool hasText = d.AvoidMaxX > d.AvoidMinX && d.AvoidMaxY > d.AvoidMinY;
 
-            if (d.Placement == "none" || !hasText)
+            if ((d.Placement == "none" && string.IsNullOrEmpty(d.CrossKey)) || !hasText)
             {
                 var b0 = new[] { mn[0], mn[1], mx[0], mx[1] };
                 _placed.Add(b0);
@@ -1442,7 +1450,7 @@ namespace AttributeMakerApp.Ac
             var nearby = new List<double[]>();
             var search = new[] { d.AvoidMinX-reach,d.AvoidMinY-reach,d.AvoidMaxX+reach,d.AvoidMaxY+reach };
             if (d.ScanDrawingNearPlacement)
-                nearby.AddRange(ObstacleBoxesCore(true, search, (string)br.Handle));
+                nearby.AddRange(LocalObstacles(d, search, (string)br.Handle));
             foreach (var source in new[] { d.Obstacles, _placed })
                 if (source != null)
                     foreach (var obstacle in source)
@@ -1452,7 +1460,7 @@ namespace AttributeMakerApp.Ac
 
             double[] bestBox = null;
             double bestDist = double.MaxValue;
-            foreach (string side in SideOrder(d.Placement))
+            foreach (string side in SideOrder(d.Placement == "none" ? "auto" : d.Placement))
             {
                 for (int n=0; n<14; n++)
                 {
@@ -1698,6 +1706,7 @@ namespace AttributeMakerApp.Ac
                 br = Retry(() => ms.InsertBlock(new[] { d.InsertPoint.X, d.InsertPoint.Y, d.InsertPoint.Z },
                                                          blockName, scale, scale, scale, 0));
 
+                if (!(bool)br.HasAttributes && d.ColumnCounts) throw new InvalidOperationException("بلوک انتخابی اتریبیوت قابل‌نوشتن N1 و N2 ندارد.");
                 if (br.HasAttributes)
                 {
                     var atts = (System.Array)br.GetAttributes();
@@ -1747,12 +1756,18 @@ namespace AttributeMakerApp.Ac
 
                 try { br.Update(); } catch { }
                 VerifyInserted((object)br);
-                if (d.AlignInRow) _rowLast = placedBox;
+                FinishCross((object)br,d,placedBox);
+                if (d.AlignInRow && string.IsNullOrEmpty(d.CrossKey)) _rowLast = placedBox;
                 return true;
             }
             catch (Exception ex)
             {
                 bool rollbackFailed = false;
+                if (d.CrossRollback != null)
+                {
+                    try { d.CrossRollback(); } catch (Exception rb) { rollbackFailed=true; Log.Write(rb.Message); }
+                    finally { d.CrossRollback=null; d.CrossCommit=null; }
+                }
                 if (br != null) try { br.Delete(); } catch (Exception cleanup) { rollbackFailed = true; Log.Write("rollback: " + cleanup.Message); }
                 UnsafePartialLabel = rollbackFailed;
                 Log.Write("custom label: FAILED " + ex.Message);
@@ -2301,7 +2316,7 @@ namespace AttributeMakerApp.Ac
             // labels retain their existing interpretation and are never rewritten.
             try
             {
-                object types, values;
+                object types=null, values=null;
                 ent.GetXData("DM_ATT_COLUMN_V1", out types, out values);
                 var data = values as System.Array;
                 bool marked = false;
@@ -2357,6 +2372,14 @@ namespace AttributeMakerApp.Ac
                 dynamic source = doc.HandleToObject(item.Handle);
                 if (source.ObjectName != "AcDbMText" || (string)source.TextString != item.Raw)
                     throw new InvalidOperationException("متن انتخابی تغییر کرده است.");
+                // A locked source rejects deletion and can leave the first new line stranded.
+                string layerName=Retry<string>(()=>(string)source.Layer,3);
+                if (!string.Equals(layerName,item.Layer,StringComparison.OrdinalIgnoreCase) ||
+                    Retry<bool>(()=>(bool)doc.Layers.Item(layerName).Lock,3))
+                {
+                    Log.Write("MText skipped: locked or changed layer " + item.Handle);
+                    return 0;
+                }
                 dynamic space = doc.ObjectIDToObject(source.OwnerID);
                 double y = item.Y;
                 foreach (var line in item.Raw.Replace("\\P", "\n").Split('\n'))
@@ -2378,7 +2401,7 @@ namespace AttributeMakerApp.Ac
             {
                 bool incomplete = false;
                 foreach (dynamic line in created)
-                    try { line.Delete(); } catch (Exception cleanup) { incomplete = true; Log.Write(cleanup.Message); }
+                    try { Retry(()=>line.Delete(),3); } catch (Exception cleanup) { incomplete = true; Log.Write(cleanup.Message); }
                 if (incomplete) throw new InvalidOperationException("حذف خطوط ناقص تأیید نشد. عملیات را با Undo برگردانید.", ex);
                 if (ex is OperationCanceledException) throw;
                 Log.Write("MText " + item.Handle + ": " + ex.Message);

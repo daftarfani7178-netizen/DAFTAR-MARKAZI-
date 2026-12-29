@@ -1068,3 +1068,34 @@ def analyze(model, cfg):
             'leaders': len(leaders),
         },
     }
+
+
+def review_threads(result, row, count):
+    """Override one callout in the current report. A new extraction starts clean."""
+    if not any(candidate is row for candidate in result['thread_review']):
+        raise ValueError('ردیف متعلق به گزارش جاری نیست.')
+    original = row.get('observed', row['confirmed'])
+    if count is not None and (type(count) is not int or count < original or count > 2):
+        raise ValueError('تعداد باید بین تعداد اتصال‌های قطعی و دو باشد.')
+    mark = next(m for m in result['marks'] if m['key'] == mark_key(row['pos'], row['size']))
+    size = next(s for s in result['sizes'] if s['size'] == row['size'])
+    sheet = next((s for s in result['sheets'] if s['name'] == row['sheet']), None)
+    targets = [mark, size, result['totals']] + ([sheet] if sheet is not None else [])
+    pieces = row['pieces']
+    uncertain = row.get('unresolved_count', row['unknown'])
+    ends, unknown = (original, uncertain) if count is None else (count, 0)
+    for target in targets:
+        target['ends'] += (ends - row['confirmed']) * pieces
+        target['thread_unknown'] += (unknown - row['unknown']) * pieces
+        if row['unknown']:
+            target['uncertain_pieces'] -= pieces
+        else:
+            target['e%d' % row['confirmed']] -= pieces
+        if unknown:
+            target['uncertain_pieces'] += pieces
+        else:
+            target['e%d' % ends] += pieces
+    row.update(observed=original, unresolved_count=uncertain, confirmed=ends,
+               unknown=unknown, reviewed=count is not None)
+    mark['reviewed'] = any(r.get('reviewed') and mark_key(r['pos'], r['size']) == mark['key']
+                           for r in result['thread_review'])

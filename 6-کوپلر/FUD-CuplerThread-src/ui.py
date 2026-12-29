@@ -1655,6 +1655,11 @@ class MainWindow(QMainWindow):
             v.setContentsMargins(8, 8, 8, 8)
             if w is self.tbl_cpl:
                 v.addWidget(self._cpl_legend())
+            if w is self.tbl_threads:
+                action = QPushButton('تأیید تعداد سر رزوه ردیف انتخابی')
+                action.clicked.connect(self.review_thread_row)
+                v.addWidget(action)
+                w.cellDoubleClicked.connect(self.review_thread_row)
             v.addWidget(w)
             self.tabs.addTab(page, name)
         body.addWidget(self.tabs, 1)
@@ -2166,7 +2171,7 @@ class MainWindow(QMainWindow):
                 '(⚠ در ستون منبع).' % res['conflicts'])
         if t['thread_unknown']:
             self.end_note.setText(self.end_note.text() +
-                '  %s سر رزوه نامشخص است؛ جمع سر رزوه فقط موارد دارای شاهد را نشان می‌دهد. شاخه نامشخص ممکن است یک سر دارای شاهد داشته باشد. جزئیات در «بررسی رزوه‌ها» است.' %
+                '  %s سر رزوه نامشخص است؛ جمع شامل موارد دارای شاهد و تأیید کاربر است. شاخه نامشخص ممکن است یک سر دارای شاهد داشته باشد. جزئیات در «بررسی رزوه‌ها» است.' %
                 '{:,}'.format(t['thread_unknown']))
         if res.get('element') == 'foundation_retro' and self.scope != 'pick':
             self.end_note.setText(self.end_note.text() + '  محدوده برداشت کل نقشه است؛ برای تقویتی محدوده آن را انتخاب کنید.')
@@ -2236,6 +2241,8 @@ class MainWindow(QMainWindow):
         tbl.setRowCount(len(marks))
         for r, m in enumerate(marks):
             src = 'نیاز به بررسی' if m['uncertain_pieces'] else 'شاهد اتصال / شکل'
+            if m.get('reviewed'):
+                src += ' · تأیید کاربر'
             if m.get('conflict'):
                 src += ' \u26a0'
             vals = [m['pos'], 'Ø%d' % m['size'] if m['size'] else '—', m['shape'] or '—',
@@ -2289,12 +2296,35 @@ class MainWindow(QMainWindow):
             self._tint(tbl, r, 6, VIOLET)
             self._tint(tbl, r, 7, GREEN)
 
+    def review_thread_row(self, *args):
+        index = self.tbl_threads.currentRow()
+        rows = self.res.get('thread_review', []) if self.res else []
+        if not 0 <= index < len(rows):
+            self.status('ابتدا یک ردیف از جدول بررسی رزوه‌ها انتخاب کنید.')
+            return
+        row = rows[index]
+        menu = QMenu(self)
+        low = row.get('observed', row['confirmed'])
+        actions = {menu.addAction(f"{n} سر در هر شاخه · {n * row['pieces']} سر برای همین ردیف"): n
+                   for n in range(low, 3)}
+        if row.get('reviewed'):
+            actions[menu.addAction('بازگشت به تشخیص نقشه')] = None
+        chosen = menu.exec(QCursor.pos())
+        if chosen not in actions:
+            return
+        engine.review_threads(self.res, row, actions[chosen])
+        self.populate()
+        self.tbl_threads.selectRow(index)
+        self.status('تعداد در گزارش جاری اعمال شد. برداشت مجدد تأییدها را پاک می‌کند.')
+
     def refresh_threads(self):
         rows = self.res.get('thread_review', []) if self.res else []
         self.tbl_threads.setRowCount(len(rows))
         labels = {'connected': 'اتصال دوطرفه', 'one-sided': 'نماد تک‌طرف', 'unknown': 'بدون شاهد', 'ambiguous': 'انتساب مبهم', 'shape-conflict': 'تعارض با شکل'}
         for i, row in enumerate(rows):
             evidence = [labels.get(v, v) for v in row['evidence']]
+            if row.get('reviewed'):
+                evidence = ['تأیید کاربر · ' + label for label in evidence]
             bar = row.get('bar') or []
             ends = list(bar[0]) + list(bar[-1]) if bar else ['—'] * 4
             self._fill_row(self.tbl_threads, i, [row['pos'], row['size'] or '—', row['shape'], row['sheet'],

@@ -1202,3 +1202,16 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 .placement-controls { display:flex; flex-wrap:wrap; gap:6px; }
 .placement-grid { display:grid; grid-template-columns:repeat(3,minmax(80px,1fr)); gap:5px; width:100%; }
 .placement-grid span { text-align:center; align-self:center; color:var(--muted); }
+
+/* A checked transverse shape keeps its check mark when the pointer leaves. */
+.cross-pick { border-color:var(--line); outline:none; }
+.cross-pick:not(:hover) { border-color:var(--line) !important; box-shadow:none !important; transform:none; }
+.cross-pick:hover { border-color:var(--accent); }
+.cross-pick button[data-choice], .cross-pick button[data-choice].active,
+.cross-pick button[data-choice]:focus { border:0 !important; outline:none; box-shadow:none !important; }
+.cross-pick button[data-choice].active::after { content:none; }
+.cross-pick button[data-choice]:focus-visible { outline:2px dashed var(--txt); outline-offset:-5px; }
+.cross-check { display:none; position:absolute; inset-inline-start:12px; top:10px; line-height:23px; text-align:center; width:23px; border-radius:50%; background:#1c7456; color:white; font-weight:bold; }
+.cross-pick [aria-pressed="true"] .cross-check { display:block; }
+.label-outcome [dir=rtl] { text-align:right; overflow-wrap:anywhere; white-space:pre-line; line-height:2; margin:0; }
+.label-outcome.with-issues h3 { color:var(--amber); }

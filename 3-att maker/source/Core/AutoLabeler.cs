@@ -54,7 +54,7 @@ namespace AttributeMakerApp.Core
         /// <summary>کادر همهٔ متن‌های نقشه؛ همهٔ برچسب‌ها باید از آن‌ها دوری کنند.</summary>
         public static List<LabelPlan> Build(List<TextItem> items, AmSettings s, LabelMode mode,
                                             bool autoSize, int maxLabels, string stirrupCode,
-                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null, string sectionInputUnit = null, string spacingInputUnit = null, string lengthInputUnit = null, int? columnTypeCount = null)
+                                            List<double[]> blockBoxes, out Stats stats, Func<double,double,double> choosePinDimension = null, string longShape = null, Func<string,double> readDimension = null, Func<BarCallout,Tuple<double,double>> readSection = null, string sectionInputUnit = null, string spacingInputUnit = null, string lengthInputUnit = null, int? columnTypeCount = null, CrossZone crossZone = null)
         {
             stats = new Stats { Texts = items == null ? 0 : items.Count };
             var plans = new List<LabelPlan>();
@@ -89,6 +89,7 @@ namespace AttributeMakerApp.Core
                     foreach (var c in list)
                     {
                         c.Source = it;
+                        if (crossZone != null && it == crossZone.Source && list.IndexOf(c) == crossZone.Ordinal) crossZone.Reading = c;
                         if (c.HasSpacing && !string.IsNullOrEmpty(spacingInputUnit))
                             c.SpacingRaw = ConvertSpacing(c.SpacingRaw, spacingInputUnit, cfg.Unit);
                         callouts.Add(c);
@@ -102,10 +103,12 @@ namespace AttributeMakerApp.Core
                 }
             }
             stats.Callouts = callouts.Count;
-            var countOwners = CountOwners(items, callouts);
+            var countOwners = crossZone == null ? CountOwners(items, callouts) : new Dictionary<TextItem, int>();
 
             // ۲) ساخت برچسب
-            foreach (var c in callouts)
+            var scope = crossZone == null ? callouts : new List<BarCallout> { crossZone.Reading };
+            if (crossZone != null) stats.Callouts = 1;
+            foreach (var c in scope)
             {
                 if (maxLabels > 0 && plans.Count >= maxLabels) break;
 
@@ -193,7 +196,7 @@ namespace AttributeMakerApp.Core
                     double h90 = s.HookTotalCm(s.StirrupBends, c.Diameter);
                     double h135 = s.HookTotalCm(s.StirrupBends135, c.Diameter);
 
-                    int count = c.Count;
+                    int count = crossZone == null ? c.Count : crossZone.Quantity ?? throw new InvalidOperationException("تعداد عرضی مشخص نیست.");
                     int nEq;
                     if (countOwners.TryGetValue(src,out nEq))
                     {
@@ -307,6 +310,7 @@ namespace AttributeMakerApp.Core
 
                     double labelHeightS = LabelH(s, src, autoSize);
                     var label = MakeData(s, src, c, cfg.LengthFromMm(total * 10), shape, count, labelHeightS, obstacles);
+                    if (crossZone != null) { label.CrossKey = crossZone.HandleKey; label.CrossCode = code; }
                     AttachShapeDimensions(label, shapeDimensions, cfg);
                     plans.Add(new LabelPlan
                     {
