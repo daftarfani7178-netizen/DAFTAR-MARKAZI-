@@ -318,9 +318,9 @@ function createPilots(win,options={}){
     }
    }catch{warnings.push(type)}
   }
-  const saved=ledger.handle({op:'load'});
+  const saved=ledger.handle({op:'load'}),catalogDb=saved&&JSON.parse(saved.data);
   if(saved){
-   const db=JSON.parse(saved.data),contracts=new Map(db.contracts.map(c=>[c.id,c]));
+   const db=catalogDb,contracts=new Map(db.contracts.map(c=>[c.id,c]));
    const ambiguous=require('../shared/project-progress.cjs').ambiguousContracts(db);
    for(const c of db.contracts){
     const id=c.dmProjectRef?.projectId;
@@ -335,12 +335,13 @@ function createPilots(win,options={}){
   try{
    const stock=warehouse.handle({op:'load'});
    if(stock){
-    const db=JSON.parse(stock.data),links=new Map(db.orders.map(o=>[o.id,o.dmProjectRef?.projectId]));
+    const db=JSON.parse(stock.data),resolve=require('../shared/project-management.cjs').stockProject(db,catalogDb?.dmProjects);
     for(const [key,type] of [['orders','سفارش'],['arrivals','رسید'],['usages','مصرف']]){
      for(const doc of db[key]){
-      const linked=key==='arrivals'&&links.get(doc.orderId),ref=doc.dmProjectRef?.projectId;
-      if(linked&&ref&&linked!==ref||!include(linked||ref))continue;
-      for(const it of key==='usages'?[doc]:doc.items)emit({id:linked||ref,type,title:[doc.no,doc.refNo,doc.orderNo,it.name].filter(Boolean).join(' · '),note:[it.code,it.spec].filter(Boolean).join(' · '),qty:it.qty,unit:it.unit,date:doc.date});
+      const id=resolve(doc,key);
+      if(id===false){if(admin&&!warnings.includes('مغایرت محل انبار'))warnings.push('مغایرت محل انبار');continue}
+      if(!include(id))continue;
+      for(const it of key==='usages'?[doc]:doc.items)emit({id,type,title:[doc.no,doc.refNo,doc.orderNo,it.name].filter(Boolean).join(' · '),note:[it.code,it.spec].filter(Boolean).join(' · '),qty:it.qty,unit:it.unit,date:doc.date});
      }
     }
    }

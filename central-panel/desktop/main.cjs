@@ -4,7 +4,7 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {createPilots}=require('./pilots.cjs');
 const {fontLibrary}=require('./font-library.cjs');
-const indexFile=path.join(__dirname,'..','dist','index.html');
+const indexFile=require('node:fs').realpathSync.native(path.join(__dirname,'..','dist','index.html'));
 const allowedURL=pathToFileURL(indexFile).href;
 let win=null,pilots=null;
 if(!app.requestSingleInstanceLock())app.quit();
@@ -98,7 +98,7 @@ else{
   win.on('close',e=>{if(closing){nativeCad.dispose();pilots?.dispose();return}e.preventDefault();if(closePending)return;closePending=true;Promise.resolve(pilots?.contractLeave()??true).then(ok=>ok&&(pilots?.warehouseLeave()??true)).then(ok=>ok&&nativeCad.closeAll()).then(ok=>{if(ok&&win&&!win.isDestroyed()){closing=true;win.close()}}).catch(()=>{}).finally(()=>{closePending=false})});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   for(const name of ['will-navigate','will-redirect','will-attach-webview'])win.webContents.on(name,e=>e.preventDefault());
-  ipcMain.handle('panel:info',e=>{if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==allowedURL)throw Error('Untrusted IPC sender');return {version:app.getVersion(),platform:process.platform,phase:3};});
+  ipcMain.handle('panel:info',e=>{if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==allowedURL)throw Error('Untrusted IPC sender');return {version:app.getVersion(),platform:process.platform,phase:8};});
   win.once('ready-to-show',()=>win?.show());
   win.on('closed',()=>{win=null;});
   await win.loadFile(indexFile);await refreshFonts();

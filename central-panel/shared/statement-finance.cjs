@@ -30,9 +30,33 @@ function createStatementFinance(U){
   const price=parse(it.price);
   return {before,after,dmQuantity:{itemId:it.id,fromSeq,delta},amountDelta:round(after*price)-round(before*price)};
  }
+ function approvedRows(st){
+  const rows=st.dmApprovedPeriod.rows,seen=new Set();
+  if(!Array.isArray(rows))throw Error('ردیف‌های نسخه تأییدشده ناقص است');
+  for(const row of rows){
+   const id=row?.item?.id;
+   if(!id||seen.has(id))throw Error('شناسه ردیف تأییدشده نامعتبر یا تکراری است');
+   seen.add(id);
+   for(const k of ['qty','approved','claimed']){
+    if(k==='claimed'&&row[k]===undefined)continue;
+    if(!Number.isFinite(row[k])||Math.abs(row[k])>Number.MAX_SAFE_INTEGER)
+     throw Error('مقدار یا مبلغ نسخه تأییدشده نامعتبر است');
+   }
+  }
+  return rows;
+ }
+ function checkPeriods(contract,list){
+  const ids=new Set(),numbers=new Set();
+  for(const s of list)if(s.contractId===contract.id&&s.status==='approved'){
+   const n=seq(s);
+   if((s.id&&ids.has(s.id))||!Number.isSafeInteger(n)||n<1||numbers.has(n))
+    throw Error('شماره یا شناسه صورت‌وضعیت تأییدشده نامعتبر یا تکراری است');
+   ids.add(s.id);numbers.add(n);
+  }
+ }
  function period(contract,st){
   if(st.status==='approved' && st.dmApprovedPeriod?.version===1)
-   return structuredClone(st.dmApprovedPeriod.rows);
+   return structuredClone(approvedRows(st));
   const qty=new Map();
   for(const r of st.riz||[])if(r.itemId)qty.set(r.itemId,(qty.get(r.itemId)||0)+rizQty(r));
   return (contract.items||[]).map(it=>{
@@ -41,13 +65,14 @@ function createStatementFinance(U){
   });
  }
  function calc(contract,st,list){
-  if(st.status==='approved' && st.dmApprovedPeriod?.version===1)return structuredClone(st.dmApprovedPeriod);
+  checkPeriods(contract,list);
+  if(st.status==='approved' && st.dmApprovedPeriod?.version===1){approvedRows(st);return structuredClone(st.dmApprovedPeriod)}
   const rows=period(contract,st),prior=list.filter(x=>x.contractId===contract.id&&x.id!==st.id&&x.status==='approved'&&seq(x)<seq(st)).sort((a,b)=>seq(a)-seq(b)),byItem=new Map(rows.map(r=>[r.item.id,{qty:0,approved:0}]));
   const pay=contract.pay||{},d=st.deductions||{},advance=Math.max(0,parse(pay.advance)),recPct=Math.max(0,parse(pay.advanceRecoveryPct));
   let recovered=0;
   for(const p of prior){
    let gross=0;
-   for(const row of period(contract,p)){const prev=byItem.get(row.item.id);if(!prev)throw Error("ردیف تأییدشده از قرارداد حذف شده است");prev.qty=round(prev.qty+row.qty,3);prev.approved=round(prev.approved+row.approved);gross+=row.approved}
+   for(const row of period(contract,p)){const prev=byItem.get(row.item.id);if(!prev)throw Error("ردیف تأییدشده از قرارداد حذف شده است");prev.qty=round(prev.qty+row.qty,3);prev.approved=round(prev.approved+row.approved);gross=round(gross+row.approved)}
    const previousRecovery=p.dmApprovedPeriod?.version===1?parse(p.dmApprovedPeriod.advanceRecovery):Math.min(Math.max(0,round(gross*recPct/100)),Math.max(0,advance-recovered));
    recovered=round(recovered+previousRecovery);
   }
@@ -59,6 +84,7 @@ function createStatementFinance(U){
   return {rows,grossClaimed,grossApproved,prevGross,cumGross,retentionPct,retention,advanceRecovery,penalties,other,net,vatPct,vat,payable:round(net+vat),recoveryPct:recPct,recoveryLimit:Math.max(0,advance-recovered),periodAmount:grossApproved};
  }
  function cumulative(contract,list){
+  checkPeriods(contract,list);
   let approved=0,claimed=0,proposed=0,count=0,approvedCount=0,lastDate='';
   for(const s of list.filter(x=>x.contractId===contract.id)){
    count++;if(String(s.date||'')>lastDate)lastDate=s.date;

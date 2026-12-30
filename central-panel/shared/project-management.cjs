@@ -4,17 +4,32 @@ const balance=require('./warehouse-balance.cjs').createWarehouseBalance({
  parseNum:number,round,toEn:s=>s.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16)),
  norm:s=>s.replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLowerCase()
 });
-function materials(report,db,catalog){
+function stockProject(db,catalog){
  const locations=new Map((catalog?.nodes||[]).map(n=>[n.id,n.parent]));
+ const orders=new Map(db.orders.map(o=>[o.id,o.dmProjectRef]));
+ function root(ref){
+  if(!ref)return null;
+  let key=ref.locationId||ref.projectId;
+  for(let i=0;i<4&&locations.has(key);i++){
+   const parent=locations.get(key);
+   if(parent===null)return key===ref.projectId?key:false;
+   key=parent;
+  }
+  return false;
+ }
+ return (doc,kind)=>{
+  const direct=root(doc.dmProjectRef),linked=kind==='arrivals'?root(orders.get(doc.orderId)):null;
+  if(direct===false||linked===false||(direct&&linked&&direct!==linked))return false;
+  return direct||linked;
+ };
+}
+function materials(report,db,catalog){
+ const resolve=stockProject(db,catalog);
  const buckets=new Map(report.projects.map(p=>[p.id,{materials:[],orders:[],arrivals:[],usages:[]}]));
- const orders=new Map();
  let missing=0;
- function assign(doc,kind,ref){
-  const project=ref?.projectId;
-  let key=ref?.locationId||project;
-  while(locations.get(key))key=locations.get(key);
-  if(!key||key!==project||!locations.has(key)){missing++;return}
-  // Archived projects remain outside the current view.
+ function assign(doc,kind){
+  const key=resolve(doc,kind);
+  if(!key){missing++;return}
   const bucket=buckets.get(key);
   if(!bucket)return;
   const items=kind==='usages'?[doc]:doc.items;
@@ -24,13 +39,7 @@ function materials(report,db,catalog){
   if(kind==='usages'){if(valid.length)bucket.usages.push({...doc,date:null})}
   else bucket[kind].push({items:valid});
  }
- for(const o of db.orders){orders.set(o.id,o.dmProjectRef);assign(o,'orders',o.dmProjectRef)}
- for(const a of db.arrivals){
-  const linked=orders.get(a.orderId);
-  if(linked&&a.dmProjectRef&&linked.projectId!==a.dmProjectRef.projectId){missing++;continue}
-  assign(a,'arrivals',linked||a.dmProjectRef);
- }
- for(const u of db.usages)assign(u,'usages',u.dmProjectRef);
+ for(const kind of ['orders','arrivals','usages'])for(const doc of db[kind])assign(doc,kind);
  report.unlinkedStock=missing;
  for(const p of report.projects){
   const bucket=buckets.get(p.id);
@@ -122,4 +131,4 @@ function management(p,saved){
  p.trend=timeline(p,entries);
  p.parties=Array.from(groups.values(),({contracts,...g})=>({...g,physical:physical(contracts),size:contracts.length}));
 }
-module.exports={materials,management,validateWeights};
+module.exports={stockProject,materials,management,validateWeights};
