@@ -2,7 +2,11 @@
 // Shared exact-takeoff primitives. SI geometry; diameter and bend radius in mm.
 // No reinforcement design assumptions, default spacings, or inferred overlaps.
 function createExactEngine(){
- const number=(v,name,min=0)=>{if((typeof v!=='number'&&typeof v!=='string')||String(v).trim()===''||!Number.isFinite(Number(v))||Number(v)<min)throw Error('Invalid '+name);return Number(v)};
+ const number=(v,name,min=0)=>{
+  if(typeof v!=='number'&&(typeof v!=='string'||!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())))throw Error('Invalid '+name);
+  if(!Number.isFinite(Number(v))||Number(v)<min)throw Error('Invalid '+name);
+  return Number(v);
+ };
  const positive=(v,name)=>{const n=number(v,name);if(n===0)throw Error('Invalid '+name);return n};
  const count=(v,name='count')=>{const n=number(v,name);if(!Number.isSafeInteger(n))throw Error('Invalid '+name);return n};
  const result=(v)=>{if(!Number.isFinite(v)||v<0)throw Error('Invalid quantity');return v};
@@ -64,7 +68,7 @@ function createExactEngine(){
    case 'voided':unit=subtract(p('length')*p('width')*p('height'),c('voidCount')*n('voidVolume')+n('deduct'));break;
    case 'ribbed':{
     const L=p('length'),W=p('width'),H=p('height'),t=n('topping'),X=c('nx')*n('wx'),Y=c('ny')*n('wy');
-    if(t>H||X>W+1e-9||Y>L+1e-9)throw Error('Ribs exceed footprint');
+    if((c('nx')&&X===0)||(c('ny')&&Y===0)||t>H||X>W+1e-9||Y>L+1e-9)throw Error('Invalid rib width or footprint');
     const base=L*W*t+(X*L+Y*W-X*Y)*(H-t);
     const gross=base+n('solidExtra');if(gross>L*W*H+1e-9)throw Error('Solid zones exceed envelope');
     unit=subtract(gross,n('deduct'));break;
@@ -103,7 +107,11 @@ function createExactEngine(){
    case 'gridCount':unit=count(stations(n('extentX'),p('spacingX'))*stations(n('extentY'),p('spacingY'))*c('perStation'),'pieces');piecesPerItem=unit;break;
    case 'bar':case 'bent':case 'bentMulti':case 'spacedBar':case 'spiral':{
     const dia=p('diameter'),m=n('mass');kgm=m||Math.PI*(dia/1000)**2/4*7850;
-    if(row.method==='bent')cut=n('straight')+p('radius')/1000*n('angle')*Math.PI/180+n('extra');
+    if(row.method==='bent'){
+     const angle=n('angle');
+     if(angle>360)throw Error('Invalid bend angle');
+     cut=n('straight')+p('radius')/1000*angle*Math.PI/180+n('extra');
+    }
     else if(row.method==='bentMulti')cut=n('straight')+bendLength(d.bends)+n('extra');
     else if(row.method==='spiral')cut=p('turns')*Math.hypot(Math.PI*p('axisDiameter'),p('pitch'))+n('extra');
     else cut=p('cut');

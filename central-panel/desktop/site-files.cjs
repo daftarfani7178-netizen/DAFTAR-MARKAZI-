@@ -24,7 +24,18 @@ async function bytesOf(file,max){
  check(data.length===st.size,'حجم فایل تغییر کرده است.');
  return data;
 }
-async function verified(dir,meta){
+async function evidenceDir(root,create=false){
+ let dir=root;
+ for(const segment of ['pilot-data','management','evidence']){
+  dir=path.join(dir,segment);
+  if(create)await fs.mkdir(dir).catch(e=>{if(e.code!=='EEXIST')throw e});
+  const stat=await fs.lstat(dir);
+  check(stat.isDirectory()&&!stat.isSymbolicLink(),'مسیر پیوست معتبر نیست.');
+ }
+ return dir;
+}
+async function verified(root,meta){
+ const dir=await evidenceDir(root);
  check(meta&&/^[a-f0-9-]{36}$/.test(meta.id)&&types.includes(meta.ext));
  const bytes=await bytesOf(path.join(dir,meta.id),128*1024*1024);
  check(bytes.length===meta.size&&digest(bytes)===meta.hash,'فایل ذخیره‌شده با نسخهٔ ثبت‌شده یکسان نیست.');
@@ -42,12 +53,19 @@ async function verifyDecision(root,team,p){
  if(r.source)sources.push(docs.find(x=>x.id===r.source));
  for(const record of sources){
   check(record,'پروندهٔ مرجع در دسترس نیست.');
-  for(const file of record.files||[])await verified(path.join(root,'pilot-data','management','evidence'),file);
+  for(const file of record.files||[])await verified(root,file);
  }
 }
 async function siteFile({root,read,save,dialogs},p){
- const dir=path.join(root,'pilot-data','management','evidence');
- const add=p.action==='attach',record=scope(read(),p,add);
+ const initial=read(),actorId=initial.actor.id;
+ const add=p.action==='attach',record=scope(initial,p,add);
+ function current(){
+  const ctx=read();
+  check(ctx.actor?.id===actorId,'کاربر فعال تغییر کرده است.');
+  const r=scope(ctx,p,add);
+  check(r.project===record.project&&r.version===record.version,'پرونده تغییر کرده است.');
+  return {ctx,r};
+ }
  if(add){
   const note=text(p.note,300);
   const file=await dialogs.pick(types);
@@ -57,11 +75,12 @@ async function siteFile({root,read,save,dialogs},p){
   const bytes=await bytesOf(file,(ext==='dwg'?128:20)*1024*1024);
   check(ext==='dwg'?/^AC10\d{2}/.test(bytes.subarray(0,6).toString()):signature(bytes,ext),'محتوای فایل با پسوند آن سازگار نیست.');
   const id=randomUUID(),hash=digest(bytes);
-  await fs.mkdir(dir,{recursive:true});
+  current();
+  const dir=await evidenceDir(root,true);
   const dest=path.join(dir,id);
   await fs.writeFile(dest,bytes,{flag:'wx'});
   try{
-   const ctx=read(),r=scope(ctx,p,true);
+   const {ctx,r}=current();
    r.files??=[];
    check(!r.files.some(f=>f.hash===hash),'فایل قبلاً پیوست شده است.');
    const event={at:new Date().toISOString(),by:ctx.actor.name,byId:ctx.actor.id,note};
@@ -71,7 +90,8 @@ async function siteFile({root,read,save,dialogs},p){
   }catch(e){await fs.unlink(dest).catch(()=>{});throw e}
  }
  const meta=record.files?.find(f=>f.id===p.file);
- const bytes=await verified(dir,meta);
+ const bytes=await verified(root,meta);
+ current();
  if(p.action==='preview'){
   check(['png','jpeg','jpg','webp'].includes(meta.ext));
   return 'data:image/'+(meta.ext==='jpg'?'jpeg':meta.ext)+';base64,'+bytes.toString('base64');
@@ -79,6 +99,7 @@ async function siteFile({root,read,save,dialogs},p){
  check(p.action==='export');
  const target=await dialogs.save(meta);
  if(!target)return false;
+ current();
  check(path.extname(target).toLowerCase()==='.'+meta.ext,'پسوند فایل اصلی را حفظ کنید.');
  await require('./atomic-output.cjs').writeAtomic(target,bytes);
  return true;

@@ -1,9 +1,10 @@
 'use strict';
 const projects=require('./contract-projects.cjs').createProjectModel();
 function number(value){
- const s=String(value??'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16))
-  .replace(/[٬،,\s]/g,'').replace(/٫/g,'.').replace(/−/g,'-');
- const n=Number(s);
+ const s=String(value??'').trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16))
+  .replace(/٫/g,'.').replace(/−/g,'-');
+ if(s&&!/^[+-]?(?:(?:\d{1,3}([٬،,])\d{3}(?:\1\d{3})*|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s))throw Error('قالب عدد نامعتبر است');
+ const n=Number(s.replace(/[٬،,]/g,''));
  if(!Number.isFinite(n)||Math.abs(n)>Number.MAX_SAFE_INTEGER)throw Error('مقدار نامعتبر');
  return n;
 }
