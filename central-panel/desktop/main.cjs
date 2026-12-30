@@ -16,8 +16,31 @@ else{
   win=new BrowserWindow({width:1440,height:900,minWidth:850,minHeight:600,show:false,title:'دفتر مرکزی',backgroundColor:'#fbfaf8',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false}});
   win.setMenuBarVisibility(false);
   pilots=createPilots(win);
-  const trusted=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
+  const shellSender=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
   const workItems=require('./work-items.cjs').createWorkItems(app.getPath('userData'),{dataRoot:pilots.dataRoot});
+  const team=require('./team.cjs').createTeam({
+   home:app.getPath('userData'),root:pilots.dataRoot,catalog:pilots.projectCatalog,progress:pilots.projectProgress,
+   extra:async(ids,admin)=>{
+    const result=pilots.reportSources(ids,admin);
+    if(admin)for(const item of await workItems.list())result.rows.push({type:item.kind,title:item.title,date:item.updatedAt});
+    if(admin)try{for(const row of await workItems.archiveRows())result.rows.push(row)}catch{result.warnings.push('بایگانی مکاتبات')}
+    return result;
+   }
+  });
+  const trusted=e=>shellSender(e)&&team.admin();
+  ipcMain.handle('panel:team',async(e,op,p)=>{
+   if(!shellSender(e))throw Error('Untrusted IPC sender');
+   try{
+    if(op==='report'||op==='export'){
+     const api=require('./management-reports.cjs');
+     const {all,...view}=await api.report(team,p);
+     if(op==='export')return {value:await api.exportReport(win,{...view,all})};
+     return {value:view};
+    }
+    if(!['status','login','setup','user','task','list','read'].includes(op))throw Error('درخواست نامعتبر');
+    return {value:await team.handle(op,p)};
+   }catch(err){return {error:/^[\u0600-\u06ff]/.test(err.message)?err.message:'عملیات مدیریت انجام نشد'}}
+  });
   ipcMain.handle('panel:work-items',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return workItems.list()});
   ipcMain.handle('panel:project-weights',(e,id,version,values)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.projectProgress({id,version,values})});
   ipcMain.handle('panel:project-progress',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.projectProgress()});

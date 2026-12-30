@@ -305,7 +305,47 @@ function createPilots(win,options={}){
   }catch{report.stockUnavailable=true}
   return report;
  }
- return {projectProgress,archive,dataRoot,readStructure:()=>require('./total-structure.cjs').readStructure(app.getPath('userData'),storage),centralStatus:central.status,totalStorage:takeoffStorage,update,hide,dispose,refreshFonts,back,contractLeave,warehouseLeave,projectCatalog:()=>ledger.projectCatalog(),
+ function reportSources(ids,admin){
+  const rows=[],warnings=[];
+  const include=id=>ids.has(id)||(admin&&!id);
+  for(const [source,type] of [['total','متره'],['concrete','بتن'],['exact-rebar','میلگرد دقیق']]){
+   try{
+    for(const r of transfers.records(source)){
+     const id=r.dmProjectRef?.projectId;
+     if(!include(id))continue;
+     for(const line of r.rows||[])rows.push({id,type,title:line.label,note:[r.description,r.space].filter(Boolean).join(' · '),qty:line.value,unit:line.unit});
+    }
+   }catch{warnings.push(type)}
+  }
+  const saved=ledger.handle({op:'load'});
+  if(saved){
+   const db=JSON.parse(saved.data),contracts=new Map(db.contracts.map(c=>[c.id,c]));
+   for(const c of db.contracts){
+    const id=c.dmProjectRef?.projectId;
+    if(include(id)&&(!id||!['approved','signed'].includes(c.status)))rows.push({id,type:'قرارداد',title:[c.no,c.subject].filter(Boolean).join(' · '),status:({draft:'پیش‌نویس',canceled:'ملغی',signed:'امضاشده',approved:'تأییدشده'})[c.status]||c.status});
+   }
+   for(const s of db.statements){
+    const c=contracts.get(s.contractId),id=c?.dmProjectRef?.projectId;
+    if(!c||!include(id))continue;
+    rows.push({id,type:'صورت‌وضعیت',title:String(s.no||s.seq||''),note:c.subject,date:s.date,status:({approved:'تأییدشده',draft:'پیش‌نویس'})[s.status]||s.status});
+   }
+  }
+  try{
+   const stock=warehouse.handle({op:'load'});
+   if(stock){
+    const db=JSON.parse(stock.data),links=new Map(db.orders.map(o=>[o.id,o.dmProjectRef?.projectId]));
+    for(const [key,type] of [['orders','سفارش'],['arrivals','رسید'],['usages','مصرف']]){
+     for(const doc of db[key]){
+      const linked=key==='arrivals'&&links.get(doc.orderId),ref=doc.dmProjectRef?.projectId;
+      if(linked&&ref&&linked!==ref||!include(linked||ref))continue;
+      for(const it of key==='usages'?[doc]:doc.items)rows.push({id:linked||ref,type,title:[doc.no,doc.refNo,doc.orderNo,it.name].filter(Boolean).join(' · '),note:[it.code,it.spec].filter(Boolean).join(' · '),qty:it.qty,unit:it.unit,date:doc.date});
+     }
+    }
+   }
+  }catch{warnings.push('اسناد انبار')}
+  return {rows,warnings};
+ }
+ return {reportSources,projectProgress,archive,dataRoot,readStructure:()=>require('./total-structure.cjs').readStructure(app.getPath('userData'),storage),centralStatus:central.status,totalStorage:takeoffStorage,update,hide,dispose,refreshFonts,back,contractLeave,warehouseLeave,projectCatalog:()=>ledger.projectCatalog(),
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
   totalCadVerify:(token,handles)=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token,handles),
   totalCadCancel:()=>totalCad.cancel(),totalCadSettle:()=>totalCad.settle()

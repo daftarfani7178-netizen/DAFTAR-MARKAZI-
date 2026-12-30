@@ -39,7 +39,14 @@ function createWorkItems(root,{io=fs,dataRoot=root}={}){
   }
   return result;
  }
- return {list(){if(!pending)pending=collect().finally(()=>{pending=null});return pending.then(items=>items.map(x=>({...x})))}};
+ async function archiveRows(){
+  const rows=await readSummary(files.archive,32*1024*1024,'search-archive',items=>items.map(x=>({
+   type:'بایگانی مکاتبات',title:String(x.title||x.fileName||''),note:[x.number,x.subtitle,x.kindLabel].filter(Boolean).join(' · '),date:x.date
+  })));
+  if(rows===undefined)throw Error('Archive unavailable');
+  return rows||[];
+ }
+ return {archiveRows,list(){if(!pending)pending=collect().finally(()=>{pending=null});return pending.then(items=>items.map(x=>({...x})))}};
 }
 // Stateless entry for one-off callers; the desktop host owns a reusable service.
 async function listWork(root){return createWorkItems(root).list()}

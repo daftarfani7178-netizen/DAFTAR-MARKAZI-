@@ -3,6 +3,7 @@ import '@fontsource/vazirmatn/500.css';
 import '@fontsource/vazirmatn/600.css';
 import '@fontsource/vazirmatn/700.css';
 import './styles/tokens.css';
+import {teamPanel} from './modules/team.js';
 import {projectProgress} from './modules/project-progress.js';
 import numericFit from '../shared/numeric-fit.cjs';
 import './styles/shell.css';
@@ -26,7 +27,7 @@ const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 function button(text,cls,action){const b=node('button',cls,text);b.type='button';b.addEventListener('click',action);return b}
 function title(id){if(['attribute-maker','coupler'].includes(id))return 'ابزار / '+findModule(id).label;if(isTakeoff(id)&&id!==TAKEOFF_GROUP.id)return TAKEOFF_GROUP.label+' / '+findModule(id).label;return id==='dashboard'?'داشبورد مرکزی':id==='settings'?'تنظیمات پنل':id==='design-system'?'سیستم طراحی':(id==='checklists-asbuilt-shop'?'چک لیست و پرمیت / ازبیلت و شاپ':findModule(id)?.label)||'داشبورد مرکزی'}
-app.innerHTML='<aside class="sidebar"><div class="brand"><div class="logo">DF</div><div class="brand-copy"><strong>دفتر مرکزی</strong><small>فضای کار مهندسی</small></div></div><nav id="nav" aria-label="ناوبری اصلی"></nav><div id="foot"></div></aside><div class="shell"><header><div class="crumb"><button class="icon" id="collapse" aria-label="جمع کردن منو">'+ico('panel')+'</button><span class="root-label">دفتر مرکزی /</span><strong id="route-title"></strong></div><div class="tools"><div class="search-wrap"><label class="search">'+ico('search')+'<input id="query" type="search" autocomplete="off" placeholder="جستجوی ابزارها" aria-label="جستجوی ابزارها" aria-controls="results" aria-expanded="false"><kbd>Ctrl K</kbd></label><div id="results" hidden></div></div><button id="theme" class="icon" aria-label="تغییر تم">'+ico('moon')+'</button></div></header><main id="workspace" tabindex="-1"></main><footer><span><i></i> هسته پنل · فاز سه</span><span id="runtime">نسخه توسعه</span></footer></div><div id="toast" role="status" aria-live="polite" hidden></div><dialog id="reset"><form method="dialog"><h2>بازنشانی تنظیمات پنل</h2><p>فقط تنظیمات همین پوسته بازنشانی می‌شوند؛ داده برنامه‌های اصلی تغییری نمی‌کند.</p><div class="actions"><button class="btn" value="cancel">انصراف</button><button class="btn primary" value="confirm">بازنشانی</button></div></form></dialog>';
+app.innerHTML='<aside class="sidebar"><div class="brand"><div class="logo">DF</div><div class="brand-copy"><strong>دفتر مرکزی</strong><small>فضای کار مهندسی</small></div></div><nav id="nav" aria-label="ناوبری اصلی"></nav><div id="foot"></div></aside><div class="shell"><header><div class="crumb"><button class="icon" id="collapse" aria-label="جمع کردن منو">'+ico('panel')+'</button><span class="root-label">دفتر مرکزی /</span><strong id="route-title"></strong></div><div class="tools"><div class="search-wrap"><label class="search">'+ico('search')+'<input id="query" type="search" autocomplete="off" placeholder="جست‌وجوی سراسری" aria-label="جست‌وجوی سراسری" aria-controls="results" aria-expanded="false"><kbd>Ctrl K</kbd></label><div id="results" hidden></div></div><button id="theme" class="icon" aria-label="تغییر تم">'+ico('moon')+'</button></div></header><main id="workspace" tabindex="-1"></main><footer><span><i></i> هسته پنل · فاز شش</span><span id="runtime">نسخه توسعه</span></footer></div><div id="toast" role="status" aria-live="polite" hidden></div><dialog id="reset"><form method="dialog"><h2>بازنشانی تنظیمات پنل</h2><p>فقط تنظیمات همین پوسته بازنشانی می‌شوند؛ داده برنامه‌های اصلی تغییری نمی‌کند.</p><div class="actions"><button class="btn" value="cancel">انصراف</button><button class="btn primary" value="confirm">بازنشانی</button></div></form></dialog>';
 const $=id=>document.getElementById(id),workspace=$('workspace'),input=$('query'),results=$('results'),dialog=$('reset');
 const pilots=createPilotHost({workspace,getRoute:()=>state.route,isObscured:()=>!results.hidden||dialog.open,notify:text=>notify(text),navigate:id=>go(id)});
 window.centralPanel?.onOrderSource?.(async row=>{
@@ -55,7 +56,7 @@ function continuation(){
  }).catch(()=>{});
  return section;
 }
-function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));v.append(projectProgress({node,button,go}));
+function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));if(window.centralPanel?.team)v.append(teamPanel());v.append(projectProgress({node,button,go}));
  const notice=node('div','notice');notice.append(node('strong','','هسته یکپارچه دفتر مرکزی'),node('p','muted','پنج فضای کاری فاز سه در حالت آزمایشی داخلی در دسترس‌اند؛ اطلاعات عملیاتی قبلی هنوز منتقل نشده‌اند.'));v.append(notice,continuation());
  if(state.recent.length){const recent=node('section','section');recent.append(node('h2','','آخرین فضاهای بازشده'));const row=node('div','recent');for(const m of state.recent.map(findModule).filter(Boolean))row.append(nav(m));recent.append(row);v.append(recent)}
  const section=node('section','section');section.append(node('h2','','سامانه‌های دفتر فنی'));const grid=node('div','grid');for(const m of TOP_LEVEL_MODULES)grid.append(card(m));section.append(grid);v.append(section);
@@ -202,8 +203,21 @@ async function goBack(){
  finally{returning=false}
 }
 function renderBack(){let b=document.getElementById('shell-back');if(!b){b=backButton();b.id='shell-back';document.querySelector('.crumb').prepend(b)}b.hidden=!routeHistory.length&&state.route==='dashboard'}
-function renderSearch(){results.replaceChildren();const matches=searchModules(SEARCH_MODULES,input.value);if(!matches.length)results.append(node('p','muted','ابزاری پیدا نشد.'));for(const m of matches)results.append(nav(m));results.hidden=false;input.setAttribute('aria-expanded','true');pilots.hide()}
-input.addEventListener('input',renderSearch);input.addEventListener('focus',renderSearch);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const m=searchModules(SEARCH_MODULES,input.value)[0];if(m)go(m.id)}if(e.key==='Escape'){closeSearch();input.blur()}});
+if(window.centralPanel?.team){
+ const alerts=button('اعلان‌ها','',async()=>{
+  await go('dashboard');
+  if(state.route==='dashboard')await views.get('dashboard').querySelector('.tm')?.search(null);
+ });
+ alerts.id='team-alerts';$('theme').before(alerts);
+}
+async function searchRecords(){
+ const query=input.value.trim();closeSearch();
+ await go('dashboard');
+ if(state.route==='dashboard')await views.get('dashboard').querySelector('.tm')?.search(query);
+}
+function renderSearch(){results.replaceChildren();
+ if(window.centralPanel?.team&&input.value.trim())results.append(button('جست‌وجو در اطلاعات پروژه‌ها','nav-item',searchRecords));const matches=searchModules(SEARCH_MODULES,input.value);if(!matches.length&&!results.childElementCount)results.append(node('p','muted','ابزاری پیدا نشد.'));for(const m of matches)results.append(nav(m));results.hidden=false;input.setAttribute('aria-expanded','true');pilots.hide()}
+input.addEventListener('input',renderSearch);input.addEventListener('focus',renderSearch);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const m=searchModules(SEARCH_MODULES,input.value)[0];if(m)go(m.id);else if(window.centralPanel?.team&&input.value.trim())searchRecords()}if(e.key==='Escape'){closeSearch();input.blur()}});
 document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))closeSearch()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open){e.preventDefault();input.focus();input.select()}if(e.key==='Escape'&&!dialog.open)closeSearch()});
 $('collapse').addEventListener('click',()=>{state={...state,collapsed:!state.collapsed};applyTheme();persist()});
 $('theme').addEventListener('click',()=>{state={...state,theme:document.documentElement.dataset.theme==='dark'?'light':'dark'};applyTheme();persist();if(views.has('settings')){const old=views.get('settings'),v=settings();v.hidden=state.route!=='settings';old.replaceWith(v);views.set('settings',v)}});

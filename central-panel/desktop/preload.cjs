@@ -1,6 +1,7 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
+ team:async(op,p)=>{const r=await ipcRenderer.invoke('panel:team',op,p);if(r.error)throw Error(r.error);return r.value},
  pilotBack:(id,entry)=>ipcRenderer.invoke('panel:back',id,entry),
  centralArchive:(op,name)=>ipcRenderer.invoke('panel:central-archive',op,name),
  centralStatus:retry=>ipcRenderer.invoke('panel:central-status',retry===true),
