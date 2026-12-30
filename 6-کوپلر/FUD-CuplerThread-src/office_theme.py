@@ -6,17 +6,17 @@ def office_color(color, theme):
     if theme not in ('light', 'dark'):
         return color
     colors = {
-        '#38bdf8': ('#a5b4fc', '#4b5bd6'),
-        '#a78bfa': ('#a5b4fc', '#4b5bd6'),
+        '#38bdf8': ('#91c6ff', '#145cce'),
+        '#a78bfa': ('#91c6ff', '#145cce'),
         '#34d399': ('#81d1a2', '#25754b'),
         '#fbbf24': ('#f0c271', '#8f5e0e'),
         '#f472b6': ('#9dbdf6', '#345c9f'),
         '#7dd3fc': ('#9dbdf6', '#345c9f'),
         '#f87171': ('#ff9b91', '#b23c30'),
-        '#b9c7db': ('#a0a5af', '#6d6963'),
-        '#8b9cb4': ('#a0a5af', '#6d6963'),
-        '#a9b6cc': ('#a0a5af', '#6d6963'),
-        '#e7eefb': ('#e8eaed', '#1d1c1a'),
+        '#b9c7db': ('#b4c3de', '#536380'),
+        '#8b9cb4': ('#b4c3de', '#536380'),
+        '#a9b6cc': ('#b4c3de', '#536380'),
+        '#e7eefb': ('#f1f6ff', '#152342'),
     }
     pair = colors.get(str(color).lower())
     return pair[0 if theme == 'dark' else 1] if pair else color
@@ -30,14 +30,14 @@ def office_style(stylesheet, theme):
     light = theme == 'light'
     palette = {}
     groups = [
-        ('#070b12', '#111214', '#fbfaf8'),
-        ('#0f1724 #0c1420 #101a28 #121722 #0c111a #141a26 #121a26', '#202226', '#ffffff'),
-        ('#161c29 #131d2c #1e2634 #141d2b', '#292b30', '#f4f3f0'),
-        ('#1b2637 #2c3648 #2b3850 #1a2130 #212a37 #1f2b3d #2a3346', '#383b42', '#e9e7e2'),
-        ('#e7eefb #dbe6f5', '#e8eaed', '#1d1c1a'),
-        ('#8b9cb4 #a9b6cc #b9c7db #8b98ad #647084 #6f7f96 #566174', '#a0a5af', '#6d6963'),
-        ('#0ea5e9 #0284c7', '#4b5bd6', '#4b5bd6'),
-        ('#22d3ee #38bdf8 #7dd3fc #2f6f8f', '#a5b4fc', '#4b5bd6'),
+        ('#070b12', '#0c1225', '#eff3fb'),
+        ('#0f1724 #0c1420 #101a28 #121722 #0c111a #141a26 #121a26', '#18233e', '#ffffff'),
+        ('#161c29 #131d2c #1e2634 #141d2b', '#21304d', '#f8faff'),
+        ('#1b2637 #2c3648 #2b3850 #1a2130 #212a37 #1f2b3d #2a3346', '#394967', '#ccd7eb'),
+        ('#e7eefb #dbe6f5', '#f1f6ff', '#152342'),
+        ('#8b9cb4 #a9b6cc #b9c7db #8b98ad #647084 #6f7f96 #566174', '#b4c3de', '#536380'),
+        ('#0ea5e9 #0284c7', '#145cce', '#145cce'),
+        ('#22d3ee #38bdf8 #7dd3fc #2f6f8f', '#91c6ff', '#145cce'),
         ('#16324a', '#303658', '#eef0ff'),
         ('#04121c', '#ffffff', '#ffffff'),
     ]
@@ -53,8 +53,8 @@ def office_style(stylesheet, theme):
                         stylesheet)
     stylesheet = office_recolor(stylesheet, theme)
     surface, border, hover, focus = (
-        ('#ffffff', '#dedbd5', '#aaa69f', '#4b5bd6') if light else
-        ('#202226', '#383b42', '#707681', '#a5b4fc'))
+        ('#ffffff', '#dedbd5', '#aaa69f', '#145cce') if light else
+        ('#18233e', '#394967', '#707681', '#91c6ff'))
     fields = ('QLineEdit', 'QComboBox', 'QSpinBox', 'QDoubleSpinBox')
     for state, color in (('', border), (':hover', hover), (':focus', focus)):
         selectors = ', '.join(field + state for field in fields)
@@ -68,16 +68,30 @@ def office_style(stylesheet, theme):
     QPushButton, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { border-radius: 6px; }
     QTableWidget { border-radius: 8px; }
     """
-    table_bg = '#ffffff' if light else '#202226'
-    table_alt = '#f4f3f0' if light else '#292b30'
+    table_bg = '#ffffff' if light else '#18233e'
+    table_alt = '#f8faff' if light else '#21304d'
     stylesheet += f'\nQTableWidget {{ background: {table_bg}; alternate-background-color: {table_alt}; }}'
     if light:
         stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.62)', '#ffffff')
-        stylesheet = stylesheet.replace('rgba(16, 25, 39, 0.50)', '#f4f3f0')
+        stylesheet = stylesheet.replace('rgba(16, 25, 39, 0.50)', '#f8faff')
         stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.55)', '#ffffff')
-        stylesheet += '\nQListWidget::item:selected, QPushButton#cascLeaf:hover {color:#1d1c1a;}'
+        stylesheet += '\nQListWidget::item:selected, QPushButton#cascLeaf:hover {color:#152342;}'
     else:
-        stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.62)', '#202226')
-        stylesheet = stylesheet.replace('rgba(16, 25, 39, 0.50)', '#292b30')
-        stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.55)', '#202226')
+        stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.62)', '#18233e')
+        stylesheet = stylesheet.replace('rgba(16, 25, 39, 0.50)', '#21304d')
+        stylesheet = stylesheet.replace('rgba(12, 20, 32, 0.55)', '#18233e')
+    edge, field, accent = ('#788cac', '#fbfdff', '#1559bc') if light else ('#778eb4', '#111d36', '#91c6ff')
+    a, b = ('#dbeaff', '#ede7ff') if light else ('#122f57', '#251e48')
+    stylesheet += f"""
+    QMainWindow {{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 {a},stop:1 {b});}}
+    QFrame#panel, QFrame#kpi, QFrame#strip, QTableWidget {{border-radius:14px;}}
+    QPushButton {{border-radius:9px;}}
+    QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QAbstractSpinBox {{
+      border:1px solid {edge};background-color:{field};border-radius:8px;
+    }}
+    QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QAbstractSpinBox:focus {{
+      border-color:{accent};
+    }}
+    QAbstractSpinBox QLineEdit,QComboBox QLineEdit {{border:none;background:transparent;}}
+    """
     return stylesheet

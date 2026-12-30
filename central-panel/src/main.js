@@ -12,6 +12,7 @@ import './styles/pilot.css';
 import './styles/takeoff-overview.css';
 import './styles/total-takeoff.css';
 import './styles/total-transfer.css';
+import './styles/office-glass.css';
 import {createNativeCadWorkspace} from './modules/native-cad-workspace.js';
 import {createTotalTakeoff} from './modules/total-takeoff.js';
 import {isPilot,createPilotHost} from './modules/pilot-host.js';

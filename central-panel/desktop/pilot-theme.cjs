@@ -3,6 +3,7 @@
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const tokens=readFileSync(path.join(__dirname,'../src/styles/tokens.css'),'utf8');
+const officeGlass=readFileSync(path.join(__dirname,'../src/styles/office-glass.css'),'utf8');
 const vars=(selector)=>{const start=tokens.indexOf(selector+' {');if(start<0)throw Error('Missing design tokens');return (tokens.slice(start,tokens.indexOf('}',start)).match(/--dm-[\w-]+\s*:[^;{}]+;/g)||[]).join('')};
 const light=vars(':root'),dark=vars(':root[data-theme=dark]');
 const fontRoot=path.dirname(require.resolve('@fontsource/vazirmatn/package.json'));
@@ -146,6 +147,6 @@ function pilotTheme(id,theme){
   ['.toolbar','background:var(--dm-bg)!important;']
  ]:[];
  const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules,...perf].map(([sel,decl])=>sel+'{'+decl+'}').join('');
- return '@media screen{'+screenFonts+root+scoped+'}';
+ return '@media screen{'+screenFonts+root+scoped+'}'+officeGlass.replace(':root[data-theme=dark]',theme==='dark'?':root:root':':root:not(*)');
 }
 module.exports={pilotTheme};
