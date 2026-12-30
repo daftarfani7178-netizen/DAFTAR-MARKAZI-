@@ -25,7 +25,7 @@ async function secret(password,salt=randomBytes(16).toString('hex')){
  const hash=await derive(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024});
  return {salt,hash:hash.toString('hex')};
 }
-function createTeam({home,root,catalog,progress,extra=async()=>[]}){
+function createTeam({home,root,catalog,progress,extra=async()=>({rows:[],warnings:[]})}){
  // Authentication is local to the desktop profile and independent of restored project data.
  const accounts=store(home,'office-users-v1',null);
  const work=store(root,'office-tasks-v1',{schema:1,tasks:[],read:[]});
@@ -81,6 +81,12 @@ function createTeam({home,root,catalog,progress,extra=async()=>[]}){
   check(actor);
   const list=projects(),ids=new Set(list.map(x=>x.id)),state=work.read();
   const tasks=state.tasks.filter(t=>visible(t,ids));
+  if(op==='quality'){
+   check(!busy);
+   const result=require('./quality.cjs').quality({state,actor,ids,users:users(ids),catalog:catalog()},p);
+   if(p.action!=='list')work.write(state);
+   return result;
+  }
   if(op==='list')return {...status(),projects:list,tasks,users:users(ids),read:state.read.filter(r=>r.user===actor.id&&tasks.some(t=>t.id===r.id))};
   if(actor.role==='member'&&['reports','extra'].includes(op))throw Error('دسترسی به گزارش مجاز نیست');
   if(op==='reports'){
@@ -96,6 +102,7 @@ function createTeam({home,root,catalog,progress,extra=async()=>[]}){
   }else{
    check(!busy&&op==='task'&&actor.role!=='viewer');
    check(!p.id||t&&t.version===p.version,'وظیفه تغییر کرده است. فهرست را تازه کنید');
+   check(!t?.inspection,'وظیفهٔ اصلاحی را از کنترل کیفیت پیگیری کنید.');
    check(['open','doing','done','cancelled'].includes(p.status));
    const update={status:p.status,version:(t?.version||0)+1,byId:actor.id,by:actor.name,updated:new Date().toISOString()};
    if(actor.role==='member'){

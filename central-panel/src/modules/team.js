@@ -1,4 +1,5 @@
 import '../styles/team.css';
+import {qualityPanel} from './quality.js';
 const api=(op,data)=>window.centralPanel.team(op,data);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b};
@@ -47,7 +48,7 @@ export function teamPanel(standalone=false){
   nav.replaceChildren();
   const count=state.tasks.filter(unread).length;
   if(box.isConnected&&document.getElementById('team-alerts'))document.getElementById('team-alerts').textContent='اعلان‌ها · '+fmt(count);
-  for(const [key,text] of [['tasks','وظایف'],['alerts','اعلان‌ها · '+fmt(count)],['reports','جست‌وجو و گزارش‌ساز'],['users','کاربران و دسترسی']]){
+  for(const [key,text] of [['tasks','وظایف'],['quality','کنترل کیفیت'],['alerts','اعلان‌ها · '+fmt(count)],['reports','جست‌وجو و گزارش‌ساز'],['users','کاربران و دسترسی']]){
    if(key==='users'&&state.user.role!=='admin'||key==='reports'&&state.user.role==='member')continue;
    const b=button(text,()=>open(!standalone&&current===key?'':key));b.dataset.team=key;
    b.setAttribute('aria-pressed',String(current===key));if(key==='alerts'&&count)b.className='tm-badge';
@@ -68,6 +69,7 @@ export function teamPanel(standalone=false){
  function open(tab,query=''){
   current=tab;generation++;error.textContent='';view.replaceChildren();menu();
   if(tab==='tasks'||tab==='alerts')tasks(tab==='alerts');
+  if(tab==='quality')qualityPanel({view,state,api,el,button,field,label,select,submit,projectSelect,projectName,persian,today,refresh,initial:query});
   if(tab==='users')accounts();
   if(tab==='reports')reports(query);
  }
@@ -93,7 +95,8 @@ export function teamPanel(standalone=false){
     if(t.note)info.append(el('p',t.note));
     row.append(info,el('span',persian(t.due)+(active||alerts?' · '+reasons[reason(t)]:''),active&&reason(t)==='late'?'tm-error':''));
     if(alerts)row.append(button('خواندم',async()=>{try{await api('read',{id:t.id,version:t.version,reason:reason(t)});await refresh()}catch(e){error.textContent=e.message}}));
-    if(['admin','planner'].includes(state.user.role)||state.user.role==='member'&&t.status!=='cancelled')row.append(button('ویرایش',()=>editTask(t)));
+    if(t.inspection)row.append(button('پروندهٔ بازرسی',()=>open('quality',t.inspection)));
+    else if(['admin','planner'].includes(state.user.role)||state.user.role==='member'&&t.status!=='cancelled')row.append(button('ویرایش',()=>editTask(t)));
     list.append(row);
    }
   }

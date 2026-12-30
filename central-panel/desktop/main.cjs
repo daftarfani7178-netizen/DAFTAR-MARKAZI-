@@ -37,7 +37,7 @@ else{
      if(op==='export')return {value:await api.exportReport(win,{...view,all})};
      return {value:view};
     }
-    if(!['status','login','setup','user','task','list','read'].includes(op))throw Error('درخواست نامعتبر');
+    if(!['status','login','setup','user','task','list','read','quality'].includes(op))throw Error('درخواست نامعتبر');
     return {value:await team.handle(op,p)};
    }catch(err){return {error:/^[\u0600-\u06ff]/.test(err.message)?err.message:'عملیات مدیریت انجام نشد'}}
   });

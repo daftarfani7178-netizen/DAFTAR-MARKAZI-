@@ -35,6 +35,14 @@ async function report(team,filter={}){
   for(const m of p.trend||[])add(p.id,'روند ماهانه',m.month,'','',m.month,'','','','',m.gross,value(m.physical),value(m.financial));
   for(const r of p.stock||[])add(p.id,'مصالح',r.name,[r.code,r.spec].join(' '),'','',r.status,'',r.unit,'','','','',r.ordered,r.arrived,r.consumed,r.onSite,r.remaining);
  }
+ const qc=team.handle('quality',{action:'list'});
+ for(const r of qc.records){
+  const status={passed:'بدون نقص',open:'در انتظار اصلاح',review:'در انتظار بازبینی',closed:'بسته'}[r.status];
+  const location=[r.site,r.area,r.reference].filter(Boolean).join(' · ');
+  add(r.project,'بازرسی',r.number+' · '+r.title,location,r.events[0].by,jalali(r.date),status,r.items.length,'بند');
+  for(const i of r.items.filter(i=>i.result==='fail'))add(r.project,r.ncr?'NCR':'نقص اجرایی',
+   [r.number,r.ncr,i.criterion].filter(Boolean).join(' · '),[location,i.note].join(' · '),r.assignedName,jalali(r.due),status);
+ }
  for(const t of state.tasks)add(t.project,'وظیفه',t.title,t.note,state.users.find(u=>u.id===t.assignee)?.name||t.assignedName,jalali(t.due),stages[t.status]);
  for(const r of extra.rows)add(r.id,r.type,r.title,r.note,'',date(r.date),r.status,r.qty,r.unit);
  const warnings=extra.warnings;
