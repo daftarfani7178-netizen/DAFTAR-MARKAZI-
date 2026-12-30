@@ -1,4 +1,5 @@
 import '../styles/project-progress.css';
+import {projectReports} from './project-reports.js';
 const fmt=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:3});
 const num=v=>v==null?'—':fmt.format(v);
 const percent=(a,b)=>b>0?a/b*100:null;
@@ -41,8 +42,15 @@ export function projectProgress({node,button,go}){
   const p=data.projects.find(x=>x.id===select.value);
   body.replaceChildren();
   if(data.unlinked)body.append(node('p','pp-alert',num(data.unlinked)+' قرارداد بدون پیوند معتبر پروژه در گزارش نیامده است.'));
+  function reports(){
+   projectReports({p,data,node,button,num,pct,percent,gauge,body,save:async(project,values)=>{
+    const report=await window.centralPanel.saveProjectWeights(project.id,project.version,values);
+    if(data.projects.includes(project)){data=report;draw()}
+   }});
+  }
   if(!p||!p.contracts.length){
    body.append(node('p','muted',p?'برای این پروژه قرارداد امضاشده یا تأییدشده‌ای ثبت نشده است.':'برای شروع، در بخش قراردادها پروژه بسازید و قرارداد را به آن پیوند دهید.'));
+   if(p)reports();
    return;
   }
   const bad=p.contracts.filter(c=>c.invalid),good=p.contracts.filter(c=>!c.invalid);
@@ -52,21 +60,24 @@ export function projectProgress({node,button,go}){
   else if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(gross))body.append(node('p','pp-alert','مبالغ پروژه خارج از محدودهٔ محاسبهٔ دقیق ریالی هستند.'));
   else{
    const cards=node('div','pp-cards'),rate=percent(gross,amount);
-   const items=good.flatMap(c=>c.rows).filter(r=>r.planned>0);
-   const done=items.filter(r=>r.done>=r.planned).length;
+   const basis=p.mode==='manual'?'وزن نسبی دستی':'وزن بر پایهٔ مبلغ ردیف‌ها';
    for(const [name,value,note] of [
     ['پیشرفت مالی',pct(rate),rate==null?'مبلغ مبنا مثبت نیست':'ناخالص تأییدشده نسبت به مبلغ پیمان'],
     ['کارکرد تأییدشده · ریال',num(gross),num(total('count'))+' صورت‌وضعیت تأییدشده'],
     ['مبلغ پیمان · ریال',num(amount),num(good.length)+' قرارداد با احتساب الحاقیه‌ها'],
-    ['پیشرفت فیزیکی',items.length?num(done)+' از '+num(items.length):'—','ردیف‌های رسیده به مقدار قرارداد از ردیف‌های با مقدار مثبت']
+    ['پیشرفت فیزیکی وزنی',pct(p.physical),p.physical==null?'نیازمند بررسی مقدار و وزن فعالیت‌ها':basis]
    ]){
     const card=node('div','pp-card');
     card.append(node('span','muted',name),node('strong','',value),node('small','muted',note));
     if(!cards.children.length&&rate!=null)card.append(gauge(rate));
+    if(cards.children.length===3&&p.physical!=null)card.append(gauge(p.physical));
     cards.append(card);
    }
    body.append(cards);
   }
+  if(p.mode==='stale')body.append(node('p','pp-alert','فهرست فعالیت‌ها تغییر کرده است. وزن‌های پروژه را دوباره تعیین کنید.'));
+  if(p.contracts.some(c=>!c.invalid&&!c.rows.some(r=>r.planned>0)))body.append(node('p','pp-alert','برای محاسبهٔ فیزیکی کل پروژه، هر قرارداد باید ردیف با مقدار مثبت داشته باشد.'));
+  reports();
   if(good.length){
    body.append(node('p','muted','هر قرارداد را برای مشاهدهٔ پیشرفت ردیف‌ها باز کنید. مبنای گزارش، صورت‌وضعیت‌های تأییدشدهٔ دفتر آزمایشی است.'));
    for(const c of good)body.append(contract(c));

@@ -25,3 +25,18 @@
 .pp-table progress{accent-color:var(--dm-success)}
 .project-progress progress.excess{accent-color:var(--dm-warning)}
 .pp-alert{color:var(--dm-warning)}
+.pp-switch{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 10px}
+.pp-switch button,.pp-report input{font:inherit;color:inherit;border:1px solid var(--dm-border);border-radius:var(--dm-radius);background:var(--dm-bg);padding:8px 12px;max-width:100%}
+.pp-switch button:hover{background:var(--dm-hover)}
+.pp-switch button[aria-pressed=true]{color:var(--dm-accent-contrast);background:var(--dm-accent-solid)}
+.pp-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px;margin-bottom:10px}
+.pp-party{border-radius:var(--dm-radius-card);border:1px solid var(--dm-border);padding:14px;display:grid;gap:8px}
+.pp-measure{display:grid;grid-template-columns:1fr auto;gap:4px 8px;min-width:110px}
+.pp-measure progress{grid-column:1/-1;margin:0;accent-color:var(--dm-success)}
+.pp-trend td:last-child .pp-measure progress,.pp-party .pp-measure+.pp-measure progress{accent-color:var(--dm-accent)}
+.pp-report>input{margin-top:10px;width:300px}
+.pp-report td input{width:140px;direction:ltr;text-align:center;border-color:var(--dm-control-border)}
+.pp-report input[aria-invalid=true]{border-color:var(--dm-danger)}
+.pp-report{padding-bottom:6px}
+.pp-report button:disabled{opacity:.6;cursor:default}
+.pp-card:last-child progress{accent-color:var(--dm-success)}

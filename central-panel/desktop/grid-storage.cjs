@@ -1,8 +1,8 @@
 'use strict';
 // Dedicated, bounded, atomic local data files. Never accept a renderer path.
 const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
-const limits=new Map([['dm-grid-rebar-v1',128],['dm-takeoff-library-rebar-v1',256],['dm-grid-rebar-v1:before-restore',384],['dm-bend-shapes-v1',16],['dm-concrete-transfer-v1',16],['dm-total-takeoff-v1',64],['dm-detail-v1',192]]);
-function createGridStorage(root){
+const defaultLimits=new Map([['dm-grid-rebar-v1',128],['dm-takeoff-library-rebar-v1',256],['dm-grid-rebar-v1:before-restore',384],['dm-bend-shapes-v1',16],['dm-concrete-transfer-v1',16],['dm-total-takeoff-v1',64],['dm-detail-v1',192]]);
+function createGridStorage(root,limits=defaultLimits){
  function file(key){if(!limits.has(key))throw Error('Unknown grid storage key');return path.join(root,key.replace(':','-')+'.json')}
  function get(key){const name=file(key);try{const st=fs.statSync(name);if(!st.isFile()||st.size>limits.get(key)*1024*1024*3)throw Error('Grid storage invalid');return fs.readFileSync(name,'utf8')}catch(e){if(e.code==='ENOENT')return null;throw e}}
  function set(key,value){const name=file(key);if(typeof value!=='string'||value.length>limits.get(key)*1024*1024)throw Error('Grid storage limit');JSON.parse(value);fs.mkdirSync(root,{recursive:true});const temp=name+'.'+randomUUID()+'.tmp';let fd;

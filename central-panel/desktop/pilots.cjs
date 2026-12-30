@@ -278,9 +278,32 @@ function createPilots(win,options={}){
     "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";
   return !!await wc.executeJavaScript(code);
  }
- function projectProgress(){
+ const weightKey='project-weights-v1';
+ const weights=createGridStorage(path.join(dataRoot,'pilot-data','management'),new Map([[weightKey,16]]));
+ function projectProgress(change){
+  const {materials,management,validateWeights}=require('../shared/project-management.cjs');
   const saved=ledger.handle({op:'load'});
-  return require('../shared/project-progress.cjs').projectProgress(saved?JSON.parse(saved.data):{contracts:[],statements:[]});
+  const db=saved?JSON.parse(saved.data):{contracts:[],statements:[]};
+  const report=require('../shared/project-progress.cjs').projectProgress(db);
+  const raw=weights.handle({op:'get',key:weightKey});
+  const plans=new Map(raw===null?[]:JSON.parse(raw));
+  if(change){
+   const p=report.projects.find(p=>p.id===change.id);
+   if(!p||!Number.isSafeInteger(change.version)||change.version!==(plans.get(p.id)?.version??0))
+    throw Error('گزارش تغییر کرده است');
+   if(change.values!==null)validateWeights(p,change.values);
+   plans.set(p.id,{version:change.version+1,values:change.values});
+   weights.handle({op:'set',key:weightKey,value:JSON.stringify([...plans])});
+  }
+  for(const p of report.projects){
+   p.version=plans.get(p.id)?.version??0;
+   management(p,plans.get(p.id)?.values);
+  }
+  try{
+   const stock=warehouse.handle({op:'load'});
+   materials(report,stock?JSON.parse(stock.data):{orders:[],arrivals:[],usages:[]},db.dmProjects);
+  }catch{report.stockUnavailable=true}
+  return report;
  }
  return {projectProgress,archive,dataRoot,readStructure:()=>require('./total-structure.cjs').readStructure(app.getPath('userData'),storage),centralStatus:central.status,totalStorage:takeoffStorage,update,hide,dispose,refreshFonts,back,contractLeave,warehouseLeave,projectCatalog:()=>ledger.projectCatalog(),
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
