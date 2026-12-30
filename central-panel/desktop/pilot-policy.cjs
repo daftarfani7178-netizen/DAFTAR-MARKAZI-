@@ -11,6 +11,7 @@ function safeBounds(rect,content){
 }
 function allowedDownload(module,name){
  if(!module||typeof name!=='string'||!name||name!==path.win32.basename(name)||name!==path.posix.basename(name)||/[\x00-\x1f<>:"|?*]/.test(name))return false;
+ if(/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$)/i.test(name))return false;
  return module.extensions.includes(path.extname(name).slice(1).toLowerCase());
 }
 function allowedRequest(url,entry,resources=[]){

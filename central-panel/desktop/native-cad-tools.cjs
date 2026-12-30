@@ -61,7 +61,9 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
   if(entries.has(id)||opening.has(id)){await sync();return {status:'running'}}
   opening.add(id);
   const source=path.resolve(__dirname,'../..',...tools[id]);
-  const executable=id==='attribute-maker'?source:process.env.DM_COUPLER_PYTHON||path.join(process.env.LOCALAPPDATA||'','DaftarMarkazi','phase5-python','Scripts','pythonw.exe');
+  const packaged=id==='coupler'&&path.join(__dirname,'../coupler/Coupler.exe');
+  const bundled=packaged&&require('node:fs').existsSync(packaged);
+  const executable=bundled?packaged:id==='attribute-maker'?source:process.env.DM_COUPLER_PYTHON||path.join(process.env.LOCALAPPDATA||'','DaftarMarkazi','phase5-python','Scripts','pythonw.exe');
   const folder=path.join(profileRoot,id),token=randomUUID(),ready=path.join(folder,'host-'+token+'.txt'),themeFile=path.join(folder,'theme-'+token+'.txt');
   try{
    await fs.access(source);await fs.access(executable);await fs.access(helper);
@@ -69,7 +71,7 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
    await fs.writeFile(themeFile,theme,'utf8');
    const env={...process.env,DM_NATIVE_HWND_FILE:ready,DM_NATIVE_THEME_FILE:themeFile};
    env[id==='attribute-maker'?'DM_ATT_PROFILE':'DM_COUPLER_PROFILE']=folder;
-   const args=id==='attribute-maker'?['--office-theme',theme]:[source,'--office-theme',theme];
+   const args=bundled||id==='attribute-maker'?['--office-theme',theme]:[source,'--office-theme',theme];
    const child=spawn(executable,args,{cwd:path.dirname(source),env,shell:false,windowsHide:false,stdio:'ignore'});
    const entry={child,ready,themeFile,theme,geometry:null,attached:false};
    entries.set(id,entry);

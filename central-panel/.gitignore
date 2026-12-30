@@ -2,3 +2,4 @@ node_modules/
 dist/
 .exact-cad-bin/
 *.log
+release-local/
