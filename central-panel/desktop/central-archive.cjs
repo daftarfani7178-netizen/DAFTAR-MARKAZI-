@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
+const management=require('./management-archive.cjs');
 const pointer='central-active.json';
 const pattern=/^(\d{13})-(manual|auto|before)-([a-f0-9]{64})\.sqlite$/;
 function activeRoot(home){
@@ -63,6 +64,7 @@ function packDocuments(file,root){
    verifyDocument(doc);
    insert.run(doc.scope,doc.id,doc.meta,doc.bytes);
   }
+  management.pack(db,root);
   db.exec('COMMIT');
  }finally{db.close()}
 }
@@ -130,7 +132,13 @@ function archive(home,central){
    const ids=input.prepare('SELECT source FROM snapshots').all().map(r=>r.source);
    if(!ids.length)throw Error('EMPTY_BACKUP');
    const current=central.status(true);
-   if(!current.failed.length&&current.rows.length)backup('before');
+   if(!current.failed.length&&current.rows.length){
+    try{backup('before')}catch(e){
+     // A verified older copy can recover lost evidence. Keep the old profile intact.
+     if(!ids.includes(management.keys[0])||!['MISSING_EVIDENCE','DAMAGED_EVIDENCE'].includes(e.message))throw e;
+    }
+   }
+   let work;
    fs.mkdirSync(root,{mode:0o700});
    // Keep sources introduced after this backup. Never reset a missing module to an empty ledger.
    for(const id of new Set([...ids,...current.rows.map(x=>x.source),...current.failed])){
@@ -142,6 +150,12 @@ function archive(home,central){
      const factory=id==='contracts'?require('./contract-ledger.cjs').createContractLedger:require('./warehouse-ledger.cjs').createWarehouseLedger;
      const store=factory(path.join(root,'pilot-data',id,'ledger'));
      if(store.handle({op:'save',expected:0,data:row.payload}).status!=='saved'||store.handle({op:'load'}).data!==row.payload)throw Error('RESTORE_FAILED');
+    }else if(management.keys.includes(id)){
+     management.validate(id,value);
+     const store=require('./grid-storage.cjs').createGridStorage(path.join(root,'pilot-data','management'),new Map([[id,16]]));
+     store.handle({op:'set',key:id,value:row.payload});
+     if(store.handle({op:'get',key:id})!==row.payload)throw Error('RESTORE_FAILED');
+     if(id===management.keys[0])work=value;
     }else{
      const group=['dm-takeoff-library-rebar-v1','dm-grid-rebar-v1','dm-bend-shapes-v1'].includes(id)?'rebar-grid-store':['dm-total-takeoff-v1','dm-detail-v1','dm-concrete-transfer-v1'].includes(id)?'total-takeoff-store':null;
      if(!group)throw Error('UNKNOWN_SOURCE');
@@ -150,6 +164,7 @@ function archive(home,central){
      if(grid.handle({op:'get',key:id})!==row.payload)throw Error('RESTORE_FAILED');
     }
    }
+   management.restore(input,root,activeRoot(home),work,ids.includes(management.keys[0]));
    unpackDocuments(input,root,activeRoot(home));
    fs.writeFileSync(path.join(root,'ready'),name,{flush:true});
   }finally{input.close()}

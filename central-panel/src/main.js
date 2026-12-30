@@ -145,7 +145,7 @@ function fontSettings(){
 }
 function settings(){const v=node('section','page');v.append(head('تنظیمات پنل','ظاهر، خروجی و پایگاه محلی'));const box=node('div','settings');box.append(node('h2','','ظاهر'));for(const [key,label,options] of [['theme','تم پنل',[['light','روشن'],['dark','تاریک'],['system','مطابق سیستم']]],['density','تراکم نمایش',[['normal','معمولی'],['compact','متراکم']]]]){const row=node('label','setting-row');row.append(node('span','',label));const select=node('select','');for(const [value,name] of options){const opt=node('option','',name);opt.value=value;opt.selected=state[key]===value;select.append(opt)}select.addEventListener('change',()=>{state={...state,[key]:select.value};applyTheme();persist();notify('تنظیمات پوسته ذخیره شد.')});row.append(select);box.append(row)}const output=node('label','setting-row');output.append(node('span','','پس از ساخت فایل خروجی (Excel، PDF، سایر فایل‌ها) باز شود'));const open=node('input','');open.id='output-open-after';open.type='checkbox';open.disabled=true;output.append(open);box.append(node('h2','','خروجی فایل'),output);if(window.centralPanel?.outputSetting){window.centralPanel.outputSetting().then(v=>{open.checked=v;open.disabled=false}).catch(()=>notify('تنظیم خروجی در دسترس نیست'));open.onchange=async()=>{open.disabled=true;try{await window.centralPanel.outputSetting(open.checked);notify('تنظیم باز کردن خروجی ذخیره شد.')}catch{open.checked=!open.checked;notify('ذخیره تنظیم ناموفق بود.')}finally{open.disabled=false}}}box.append(fontSettings());
  if(window.centralPanel?.centralStatus){
-  const status=node('p',''),names={contracts:'قراردادها و صورت‌وضعیت',warehouse:'مصالح','dm-concrete-transfer-v1':'بتن و سطوح','dm-total-takeoff-v1':'متره کل','dm-detail-v1':'جزئیات','dm-takeoff-library-rebar-v1':'کتابخانه میلگرد','dm-grid-rebar-v1':'جدول میلگرد','dm-bend-shapes-v1':'اشکال خم'};
+  const status=node('p',''),names={'office-tasks-v1':'وظایف و کنترل کیفیت','project-weights-v1':'وزن‌های پروژه',contracts:'قراردادها و صورت‌وضعیت',warehouse:'مصالح','dm-concrete-transfer-v1':'بتن و سطوح','dm-total-takeoff-v1':'متره کل','dm-detail-v1':'جزئیات','dm-takeoff-library-rebar-v1':'کتابخانه میلگرد','dm-grid-rebar-v1':'جدول میلگرد','dm-bend-shapes-v1':'اشکال خم'};
   const refresh=async retry=>{
    sync.disabled=true;status.textContent='در حال بررسی…';
    try{
@@ -178,7 +178,7 @@ function settings(){const v=node('section','page');v.append(head('تنظیمات
     finally{save.disabled=restore.disabled=false}
    };
    const save=button('ثبت پشتیبان','btn',()=>execute('backup')),restore=button('بازیابی و اجرای مجدد','btn',()=>execute('restore'));
-   box.append(node('h2','','پشتیبان یکپارچه'),node('p','','فقط داده‌های ثبت‌شدهٔ هشت منبع مرکزی، بدون فایل‌های پیوست. شش نسخه خودکار آخر با فاصله پنج دقیقه در صورت تغییر نگه داشته می‌شود. منابع خارج از نسخه حفظ می‌شوند.'),save,versions,restore);
+   box.append(node('h2','','پشتیبان یکپارچه'),node('p','','داده‌های مرکزی، وزن‌ها، وظایف، سوابق کنترل کیفیت و پیوست‌های قرارداد و کارگاه. حساب‌های محلی و پرونده‌های مکاتبات جدا هستند. هر پنج دقیقه تغییرات بررسی و شش نسخهٔ خودکار آخر نگهداری می‌شود.'),save,versions,restore);
    box.append(button('به‌روزرسانی فهرست پشتیبان‌ها','btn',()=>list().catch(()=>notify('خطای خواندن پشتیبان‌ها'))));
    list().catch(()=>notify('خطای خواندن پشتیبان‌ها'));
   }

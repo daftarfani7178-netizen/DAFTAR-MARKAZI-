@@ -9,8 +9,9 @@ const clean=(v,max,empty=false)=>{
  return v.trim();
 };
 const loginKey=s=>s.normalize('NFKC').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک');
-function store(root,key,initial){
+function store(root,key,initial,watch){
  const file=createGridStorage(path.join(root,'pilot-data','management'),new Map([[key,16]]));
+ watch?.(file);
  return {
   read(){
    const raw=file.handle({op:'get',key});
@@ -25,10 +26,10 @@ async function secret(password,salt=randomBytes(16).toString('hex')){
  const hash=await derive(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024});
  return {salt,hash:hash.toString('hex')};
 }
-function createTeam({home,root,catalog,progress,dialogs,extra=async()=>({rows:[],warnings:[]})}){
+function createTeam({home,root,catalog,progress,dialogs,watchWork,extra=async()=>({rows:[],warnings:[]})}){
  // Authentication is local to the desktop profile and independent of restored project data.
  const accounts=store(home,'office-users-v1',null);
- const work=store(root,'office-tasks-v1',{schema:1,tasks:[],read:[]});
+ const work=store(root,'office-tasks-v1',{schema:1,tasks:[],read:[]},watchWork);
  let directory=accounts.read(),actor=directory?null:{id:'local',name:'مدیر محلی',role:'admin',projects:[]};
  if(directory)check(directory.users?.some(u=>u.active&&u.role==='admin'),'پروندهٔ کاربران ناقص است');
  let busy=false,attempts=0,nextLogin=0;
@@ -100,13 +101,14 @@ function createTeam({home,root,catalog,progress,dialogs,extra=async()=>({rows:[]
    if(p.action!=='list')work.write(state);
    return result;
   }
-  if(op==='list')return {...status(),projects:list,tasks,decisions:(state.siteDocuments||[]).filter(r=>ids.has(r.project)&&['admin','planner'].includes(actor.role)&&r.status==='pending'&&r.reviewers.some(u=>u.id===actor.id&&!u.approved)).map(({id,number,title,project})=>({id,number,title,project})),users:users(ids),read:state.read.filter(r=>r.user===actor.id&&tasks.some(t=>t.id===r.id))};
+  const taskIds=op==='list'?new Set(tasks.map(t=>t.id)):null;
+  if(op==='list')return {...status(),projects:list,tasks,decisions:(state.siteDocuments||[]).filter(r=>ids.has(r.project)&&['admin','planner'].includes(actor.role)&&r.status==='pending'&&r.reviewers.some(u=>u.id===actor.id&&!u.approved)).map(({id,number,title,project})=>({id,number,title,project})),users:users(ids),read:state.read.filter(r=>r.user===actor.id&&taskIds.has(r.id))};
   if(actor.role==='member'&&['reports','extra'].includes(op))throw Error('دسترسی به گزارش مجاز نیست');
   if(op==='reports'){
    const report=progress();
    return {projects:report.projects.filter(x=>ids.has(x.id)),stockUnavailable:report.stockUnavailable};
   }
-  if(op==='extra')return extra(ids,admin());
+  if(op==='extra')return extra(ids,admin(),typeof p==='function'?p:null);
   const t=tasks.find(t=>t.id===p.id);
   if(op==='read'){
    check(t&&t.version===p.version&&['due','late','soon','changed','finished','cancelled'].includes(p.reason));

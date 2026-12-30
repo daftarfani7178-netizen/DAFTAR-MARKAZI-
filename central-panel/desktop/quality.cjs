@@ -13,9 +13,10 @@ function day(d){
  return d;
 }
 function locations(catalog,ids){
- const out=[];
+ const out=[],indexed=new Map(catalog.nodes.map(n=>[n.id,n]));
  for(const node of catalog.nodes){
-  const chain=projectModel.chain(catalog,node.id);
+  const chain=[];
+  for(let n=node;n;n=indexed.get(n.parent))chain.unshift(n);
   if(ids.has(chain[0].id)&&chain.every(n=>!n.archived))
    out.push({project:chain[0].id,id:node.id,name:chain.slice(1).map(n=>n.name).join(' / ')||'کل پروژه'});
  }
@@ -25,7 +26,7 @@ function quality({state,actor,ids,users,catalog},p){
  const manager=['admin','planner'].includes(actor.role);
  const records=state.inspections??=[];
  const allowed=r=>ids.has(r.project)&&(actor.role!=='member'||r.assignee===actor.id);
- if(p.action==='list')return {records:records.filter(allowed),locations:manager?locations(catalog,ids):[]};
+ if(p.action==='list')return {records:records.filter(allowed),locations:manager&&!p.skipLocations?locations(catalog,ids):[]};
  const now=new Date().toISOString();
  const event={at:now,by:actor.name,byId:actor.id,action:p.action};
  const stamp={updated:now,by:actor.name,byId:actor.id};

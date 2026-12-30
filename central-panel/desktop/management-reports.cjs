@@ -8,24 +8,30 @@ const percent=(n,d)=>d>0?Math.round(10000*n/d)/100:'';
 const value=n=>n==null?'':Math.round(n*100)/100;
 const calendar=new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeZone:'UTC'});
 const jalali=d=>calendar.format(new Date(d));
-async function report(team,filter={}){
- const state=team.handle('list'),projects=team.handle('reports'),extra=await team.handle('extra');
+async function report(team,filter={},mode='full'){
+ const state=team.handle('list'),projects=team.handle('reports');
+ const page=mode==='page',offset=Math.max(0,Number.isSafeInteger(filter.offset)?filter.offset:0);
+ let total=0;
  const rows=[],types=new Set(),terms=norm(filter.query).split(' '),names=new Map(state.projects.map(p=>[p.id,p.name]));
  const selected=filter.columns??columns.map((_,i)=>i);
  if(!Array.isArray(selected)||!selected.length||selected.length>columns.length||!selected.every(i=>Number.isInteger(i)&&i>=0&&i<columns.length))throw Error('ستون نامعتبر');
  function add(id,type,...cells){
   types.add(type);
   if(filter.project&&filter.project!==id||filter.type&&filter.type!==type)return;
+  if(page&&!terms[0]&&(total<offset||rows.length>=100)){total++;return}
   const all=[names.get(id)||'عمومی',type,...cells];
   if(terms[0]){
    const s=norm(all.join(' '));
    if(!terms.every(t=>s.includes(t)))return;
   }
+  const position=total++;
+  if(page&&(position<offset||rows.length>=100))return;
+  if(mode==='export'&&position>=100000)return;
   rows.push(selected.map(i=>all[i]??''));
  }
  for(const p of projects.projects){
   const sum=k=>p.contracts.reduce((v,c)=>v+c[k],0);
-  const valid=!p.contracts.some(c=>c.invalid);
+  const valid=!p.contracts.some(c=>c.invalid)&&Number.isSafeInteger(sum('amount'))&&Number.isSafeInteger(sum('gross'));
   add(p.id,'پروژه',p.name,'','','',valid?'':'مغایرت','', '',valid?sum('amount'):'',valid?sum('gross'):'',value(p.physical),valid?percent(sum('gross'),sum('amount')):'');
   for(const c of p.contracts){
    add(p.id,'قرارداد',c.label,c.location,c.party,'',c.invalid?'مغایرت':'',c.count,'صورت‌وضعیت',c.amount,c.gross,'',percent(c.gross,c.amount));
@@ -45,7 +51,7 @@ async function report(team,filter={}){
   for(const e of d.events.filter(e=>['approve','reject'].includes(e.action)))add(d.project,'تصمیم تأییدکننده',title,e.note,e.by,jalali(e.at),e.action==='approve'?'تأیید':'رد');
   files(d,title);
  }
- const qc=team.handle('quality',{action:'list'});
+ const qc=team.handle('quality',{action:'list',skipLocations:true});
  for(const r of qc.records){
   files(r,r.number);
   const status={passed:'بدون نقص',open:'در انتظار اصلاح',review:'در انتظار بازبینی',closed:'بسته'}[r.status];
@@ -54,12 +60,15 @@ async function report(team,filter={}){
   for(const i of r.items.filter(i=>i.result==='fail'))add(r.project,r.ncr?'NCR':'نقص اجرایی',
    [r.number,r.ncr,i.criterion].filter(Boolean).join(' · '),[location,i.note].join(' · '),r.assignedName,jalali(r.due),status);
  }
- for(const t of state.tasks)add(t.project,'وظیفه',t.title,t.note,state.users.find(u=>u.id===t.assignee)?.name||t.assignedName,jalali(t.due),stages[t.status]);
- for(const r of extra.rows)add(r.id,r.type,r.title,r.note,'',date(r.date),r.status,r.qty,r.unit);
+ const userNames=new Map(state.users.map(u=>[u.id,u.name]));
+ for(const t of state.tasks)add(t.project,'وظیفه',t.title,t.note,userNames.get(t.assignee)||t.assignedName,jalali(t.due),stages[t.status]);
+ const consume=r=>add(r.id,r.type,r.title,r.note,'',date(r.date),r.status,r.qty,r.unit);
+ const extra=await team.handle('extra',consume);
+ for(const r of extra.rows)consume(r);
+ if(mode==='export'&&total>100000)throw Error('خروجی بیش از ۱۰۰ هزار ردیف است. فیلتر را محدود کنید.');
  const warnings=extra.warnings;
  if(projects.stockUnavailable||projects.projects.some(p=>!p.stock))warnings.push('انبار');
- const offset=Math.max(0,Number.isSafeInteger(filter.offset)?filter.offset:0);
- return {columns,header:selected.map(i=>columns[i]),types:[...types],total:rows.length,rows:rows.slice(offset,offset+100),warnings,all:rows};
+ return {columns,header:selected.map(i=>columns[i]),types:[...types],total,rows:page?rows:rows.slice(offset,offset+100),warnings,all:page?undefined:rows};
 }
 function workbook(result,fontFamily){
  if(!result.total||result.total>100000||result.warnings.length)throw Error('گزارش خالی، ناقص یا بزرگ‌تر از حد مجاز است');

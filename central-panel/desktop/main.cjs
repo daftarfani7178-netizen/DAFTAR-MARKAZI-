@@ -19,10 +19,10 @@ else{
   const shellSender=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
   const workItems=require('./work-items.cjs').createWorkItems(app.getPath('userData'),{dataRoot:pilots.dataRoot});
   const team=require('./team.cjs').createTeam({
-   dialogs:require('./site-files.cjs').nativeDialogs(win),
+   dialogs:require('./site-files.cjs').nativeDialogs(win),watchWork:pilots.watchWork,
    home:app.getPath('userData'),root:pilots.dataRoot,catalog:pilots.projectCatalog,progress:pilots.projectProgress,
-   extra:async(ids,admin)=>{
-    const result=pilots.reportSources(ids,admin);
+   extra:async(ids,admin,consume)=>{
+    const result=pilots.reportSources(ids,admin,consume);
     if(admin)for(const item of await workItems.list())result.rows.push({type:item.kind,title:item.title,date:item.updatedAt});
     if(admin)try{for(const row of await workItems.archiveRows())result.rows.push(row)}catch{result.warnings.push('بایگانی مکاتبات')}
     return result;
@@ -36,7 +36,7 @@ else{
     if(op==='siteReport')return {value:await require('./site-report.cjs').save(win,team,p)};
     if(op==='report'||op==='export'){
      const api=require('./management-reports.cjs');
-     const {all,...view}=await api.report(team,p);
+     const {all,...view}=await api.report(team,p,op==='export'?'export':'page');
      if(op==='export')return {value:await api.exportReport(win,{...view,all})};
      return {value:view};
     }

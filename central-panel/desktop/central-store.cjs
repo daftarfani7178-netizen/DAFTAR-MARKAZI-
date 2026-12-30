@@ -33,6 +33,7 @@ function createCentralStore(root){
    }else{
     const value=JSON.parse(raw);
     if(!value||typeof value!=='object')throw Error('INVALID_SOURCE');
+    if(['office-tasks-v1','project-weights-v1'].includes(id))require('./management-archive.cjs').validate(id,value);
     if(id==='dm-total-takeoff-v1'&&(value.version!==1||!Array.isArray(value.records)))throw Error('INVALID_TOTAL');
     if(['dm-concrete-transfer-v1','dm-takeoff-library-rebar-v1'].includes(id)&&!Array.isArray(value))throw Error('INVALID_LIBRARY');
     const digest=createHash('sha256').update(raw).digest('hex');
