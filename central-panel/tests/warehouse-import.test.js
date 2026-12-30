@@ -8,8 +8,11 @@ test('explicit headers, text codes and atomic append only import',()=>{
  const a=m.prepare(db,'materials',rows,{},()=> 'm');assert.equal(a.materials.length,1);assert.equal(db.materials.length,0);
  assert.throws(()=>m.prepare(a,'materials',rows,{},()=> 'm2'),/قبلاً/);
  const r=m.parse([{cells:[['کد کالا','شرح کالا','واحد','مقدار'],['001','میلگرد','تن','۱٫۲۵']]}],'arrivals');assert.equal(r[0].qty,1.25);
- const b=m.prepare(a,'arrivals',r,{date:'1405/09/26',hash:'h',fileName:'x.xlsx'},()=> 'a');assert.equal(b.arrivals[0].items[0].unit,'تن');
- assert.throws(()=>m.prepare(b,'arrivals',r,{date:'1405/09/26',hash:'h'},()=> 'b'),/قبلاً/);
+ assert.throws(()=>m.prepare(a,'arrivals',r,{date:'1405/09/26',hash:'h'},()=> 'a'),/کد یا واحد رسید/);
+ assert.equal(a.arrivals.length,0);
+ const valid=r.map(row=>({...row,unit:'کیلوگرم'}));
+ const b=m.prepare(a,'arrivals',valid,{date:'1405/09/26',hash:'h',fileName:'x.xlsx'},()=> 'a');assert.equal(b.arrivals[0].items[0].unit,'کیلوگرم');
+ assert.throws(()=>m.prepare(b,'arrivals',valid,{date:'1405/09/26',hash:'h'},()=> 'b'),/قبلاً/);
 });
 test('reject incomplete, formula and ambiguous imports rather than guessing',()=>{
  assert.throws(()=>m.parse([{cells:[['code','name'],['1','میلگرد']]}],'materials'));

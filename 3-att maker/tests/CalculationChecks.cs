@@ -99,8 +99,11 @@ public class CalculationChecks
             }
             Equal(36,validated);
             var all = ((System.Collections.ArrayList)catalog["shapes"]).Cast<Dictionary<string,object>>().ToList();
-            Equal(67,all.Select(x=>(string)x["code"]).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-            foreach (var id in new[]{"U2","V1","SHW1","SHW2","BNE","TNN"})
+            Equal(61,all.Count);
+            foreach(var omitted in new[]{"A","BS","CH","OV","TNN","Z"})
+                Equal(false,all.Any(x=>String.Equals((string)x["code"],omitted,StringComparison.OrdinalIgnoreCase)));
+            Equal(61,all.Select(x=>(string)x["code"]).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            foreach (var id in new[]{"U2","V1","SHW1","SHW2","BNE"})
             {
                 var shape=all.Single(x=>(string)x["code"]==id);
                 Equal(true,((string)shape["notation"]).StartsWith(id+",",StringComparison.OrdinalIgnoreCase));

@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {CATALOG,empty,register,aggregate,linkGeometry,linkStatus,refreshLinks} from '../src/modules/total-takeoff-model.js';
+test('same-name takeoffs stay separate and linked geometry cannot move across projects',()=>{
+ const item=m=>CATALOG.find(x=>x.method===m).id;
+ const area=c=>({project:'P',dmProjectRef:{projectId:c.repeat(36),locationId:c.repeat(36)},item:item('area'),inputs:{area:21,deduct:3}});
+ const a=area('a'),b=area('b');
+ let state=register(empty(),a,'geometry','t1');
+ const source=state.records[0];
+ state=register(state,b,'other','t2');
+ assert.deepEqual(aggregate(state.records).map(x=>x.value).sort((x,y)=>x-y),[3,3,18,18,21,21]);
+ const link=d=>linkGeometry({...d,item:item('material'),inputs:{rate:3}},'area',source,2);
+ assert.throws(()=>link(b));
+ const draft=link(a),moved={...draft,project:'Q',dmProjectRef:b.dmProjectRef};
+ assert.throws(()=>register(state,moved,'wrong','t3'),/مرجع/);
+ assert.equal(linkStatus(state,moved).length,1);
+ assert.throws(()=>refreshLinks(state,moved),/مرجع/);
+ state=register(state,draft,'valid','t4');
+ assert.throws(()=>register(state,{...b,editId:'geometry'},'ignored','t5'),/مرجع/);
+});

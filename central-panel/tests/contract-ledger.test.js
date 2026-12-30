@@ -35,13 +35,18 @@ test('automatic backup uses five-minute host timer, snapshots committed data and
   now+=interval;tick();assert.equal(a.handle({op:'automatic-backup'}).data,data('first'));
   a.handle({op:'save',expected:1,data:data('second')});
   for(let i=0;i<27;i++){now+=interval;tick()}
-  assert.deepEqual(a.handle({op:'backup-info'}),{at:now,rev:2,count:24,error:false});
-  assert.equal(a.handle({op:'automatic-backup'}).data,data('second'));
-  assert.equal(a.handle({op:'load'}).rev,2);
+  assert.deepEqual(a.handle({op:'backup-info'}),{at:now-26*interval,rev:2,count:2,error:false});
+  for(let rev=3;rev<=27;rev++){
+   a.handle({op:'save',expected:rev-1,data:data('update-'+rev)});
+   now+=interval;tick();
+  }
+  assert.deepEqual(a.handle({op:'backup-info'}),{at:now,rev:27,count:24,error:false});
+  assert.equal(a.handle({op:'automatic-backup'}).data,data('update-27'));
+  assert.equal(a.handle({op:'load'}).rev,27);
   fs.writeFileSync(path.join(root,'automatic-backups','unrelated.txt'),'keep');
   fs.writeFileSync(path.join(root,'state.json'),'{broken');now+=interval;tick();
   assert.equal(a.handle({op:'backup-info'}).error,true);
-  assert.equal(a.handle({op:'automatic-backup'}).data,data('second'));
+  assert.equal(a.handle({op:'automatic-backup'}).data,data('update-27'));
   assert.equal(fs.readFileSync(path.join(root,'automatic-backups','unrelated.txt'),'utf8'),'keep');
   stop();assert.ok(stopped);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
