@@ -28,6 +28,13 @@
     radial-gradient(ellipse 55% 60% at 18% 100%,var(--ui-mint),transparent),var(--dm-bg)!important;
   color:var(--dm-text);
  }
+ html body::before {
+  content:"";position:fixed;inset:-18%;pointer-events:none;z-index:-1;
+  background:radial-gradient(closest-side,var(--ui-blue),transparent) 5% 10%/50% 65% no-repeat,
+   radial-gradient(closest-side,var(--ui-violet),transparent) 90% 40%/50% 65% no-repeat,
+   radial-gradient(closest-side,var(--ui-mint),transparent) 25% 100%/45% 55% no-repeat;
+  filter:blur(38px);opacity:.6;
+ }
  html body :is(#app,.main,#workspace,.page,.takeoff-overview){background-color:transparent!important}
  html body :is(#app>.sidebar,.sidebar,.topbar,.toolbar,.app-header,.summary-strip),
  html body #app>.sidebar,html body #app header {
@@ -111,5 +118,11 @@
  html body :is(.search,.search-box):focus-within{outline:2px solid var(--dm-accent)}
  @media (prefers-reduced-motion:no-preference){
   html body :is(.module-card,.takeoff-category-card,.nav-item,.btn){transition:box-shadow .16s,border-color .16s,background-color .16s}
+  html body::before{animation:office-ambient 24s ease-in-out infinite alternate}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.45s;animation-timing-function:ease-in-out}
  }
+}
+@keyframes office-ambient {
+ from{transform:translate3d(-1%,0,0) scale(1)}
+ to{transform:translate3d(2%,-1%,0) scale(1.04)}
 }
