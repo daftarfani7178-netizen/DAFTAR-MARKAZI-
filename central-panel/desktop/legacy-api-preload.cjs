@@ -6,6 +6,7 @@ const api={
  contractFiles:p=>invoke('contract-files',p),
  publishConcrete:p=>invoke('publish-concrete',p),
  orderSources:p=>invoke('order-sources',p),
+ orderSource:p=>invoke('order-source',p),
  statementTakeoff:p=>invoke('statement-takeoff',p),
  contractLedger:p=>ipcRenderer.sendSync('panel:contract-ledger',p),
  warehouseLedger:p=>ipcRenderer.sendSync('panel:warehouse-ledger',p),

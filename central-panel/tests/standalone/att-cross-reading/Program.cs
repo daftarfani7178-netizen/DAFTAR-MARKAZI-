@@ -31,6 +31,26 @@ class Program
         List<CrossZone> Read(params TextItem[] texts) =>
             CrossReading.Resolve(texts.ToList(),settings,true,"mm");
 
+        if(args.Contains("aligned-notes"))
+        {
+            TextItem Aligned(string raw,double y,double start,double left,double right)
+            {
+                var item=Note(raw,start,y);
+                item.Height=.18;item.MinX=left;item.MaxX=right;item.MinY=y;item.MaxY=y+.18;
+                return item;
+            }
+            var first=Aligned("#12@100",138.162,20.355,20.381,21.615);
+            var qty=Aligned(" n=15",138.162,21.992,22.206,22.875);
+            var second=Aligned("#12@75",141.281,20.355,20.381,21.443);
+            var qty2=Aligned(" n=9",141.281,21.821,22.035,22.523);
+            var pair=Read(first,qty,second,qty2);
+            Check(pair.Count==2 && pair.All(z=>z.TypeCount==null) && pair[0].Quantity==15 && pair[1].Quantity==9,"N2 only");
+            var title=Note("n=22",20.93,13.86);title.Layer="TITLE";
+            Check(Read(first,qty,second,qty2,title).All(z=>z.TypeCount==22),"separate title N1");
+            Check(!Read(first,Aligned(" n=15",138.162,25,25.2,26)).Single().Explicit,"remote count");
+            Console.WriteLine("aligned count OK");
+            return;
+        }
         if(args.Contains("spacing-units"))
         {
             settings.LongBar.Unit="cm";
@@ -44,6 +64,18 @@ class Program
                 throw new Exception("parse cancellation ignored");
             } catch(OperationCanceledException) {}
             Console.WriteLine("units and parse cancellation OK");
+            return;
+        }
+        if(args.Contains("strip"))
+        {
+            var acad=new AttributeMakerApp.Ac.Acad();
+            var block=new TestBlock();
+            var data=new AttributeMakerApp.Ac.LabelData {TextHeight=1,Placement="right",AvoidMinX=-1,AvoidMinY=-1,AvoidMaxX=1,AvoidMaxY=1,
+                Obstacles=new List<double[]> {new[]{1d,-100,14,100},new[]{19.9,-100,100,100}}};
+            var place=acad.GetType().GetMethod("PlaceInserted",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            var box=(double[])place.Invoke(acad,new object[]{block,data,1d,null});
+            Check(Math.Abs(block.Scale-.8)<.0001 && box[0]>14 && box[2]<19.9,"shrink should keep search radius");
+            Console.WriteLine("dense strip OK");
             return;
         }
         if(args.Contains("placement"))

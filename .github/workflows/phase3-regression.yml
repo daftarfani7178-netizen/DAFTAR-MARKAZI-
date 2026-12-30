@@ -122,6 +122,9 @@ jobs:
       - name: Windows real legacy pilot integration
         if: runner.os == 'Windows'
         run: npx --no-install electron --disable-gpu tests/electron-rebar-integration.cjs
+      - name: Warehouse order and revised takeoff source
+        if: runner.os == 'Windows'
+        run: npx --no-install electron --disable-gpu tests/electron-order-source.cjs
       - name: Installed Office acceptance probe (explicit NOT TESTED if unavailable)
         if: runner.os == 'Windows'
         run: npm run acceptance:prepare -- --native
@@ -156,6 +159,16 @@ jobs:
         run: dotnet run --project central-panel/tests/standalone/att-column-counts/AttColumnCounts.csproj -c Release
       - name: ATT scoped placement and shape dimensions
         run: dotnet run --project central-panel/tests/standalone/att-scoped/AttScoped.csproj -c Release
+      - name: ATT quantities, spacing and dense placement
+        shell: pwsh
+        run: |
+          $project = 'central-panel/tests/standalone/att-cross-reading/AttCrossReading.csproj'
+          dotnet run --project $project -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($case in 'aligned-notes','spacing-units','strip','placement','spacing') {
+            dotnet run --project $project -c Release --no-build -- $case
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - name: ATT Maker Phase 3 calculation, placement and shape checks
         shell: pwsh
         run: |

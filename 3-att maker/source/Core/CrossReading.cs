@@ -115,7 +115,7 @@ namespace AttributeMakerApp.Core
                 var value=Standalone(note.Raw);
                 if (!value.HasValue) { typeNotes.Add(note); continue; }
                 var near = result.Where(z=>SameContent(note,z.Source)).Select(z=>new {
-                    Zone=z, Distance=Gap(note,z.Source) }).OrderBy(x=>x.Distance).ToList();
+                    Zone=z, Distance=NoteGap(note,z.Source) }).OrderBy(x=>x.Distance).ToList();
                 if (near.Count==0 || near[0].Distance>3.0)
                 {
                     typeNotes.Add(note);
@@ -143,7 +143,8 @@ namespace AttributeMakerApp.Core
                     continue;
                 }
                 double ht=Math.Max(.000001, Math.Max(note.Height,z1.Source.Height));
-                bool attached=Math.Abs(note.Y-z1.Source.Y)<=ht*.4 && closest<=1.5;
+                bool attached=Math.Abs(note.Y-z1.Source.Y)<=ht*.4 && (closest<=1.5 ||
+                    (HasLeadingSpace(note) && closest<=3 && note.X>=z1.Source.MaxX));
                 if (!useType || attached || (free.Count>1 && free.All(other=>other==note || Gap(other,z1.Source)>closest+.45)))
                 {
                     z1.Quantity=value;
@@ -183,6 +184,20 @@ namespace AttributeMakerApp.Core
         }
 
         static bool HasCount(CrossZone z) => z.Explicit || !z.Quantity.HasValue;
+
+        static bool HasLeadingSpace(TextItem note) => !string.IsNullOrEmpty(note.Raw) && char.IsWhiteSpace(note.Raw[0]);
+
+        // AutoCAD omits leading blanks from the ink box of an aligned " n=..." note.
+        // Only include the insertion point for a nearby right-hand note on the same baseline.
+        static double NoteGap(TextItem note,TextItem source)
+        {
+            double gap=Gap(note,source);
+            double h=Math.Max(.000001,Math.Max(note.Height,source.Height));
+            if (HasLeadingSpace(note) && Math.Abs(note.Y-source.Y)<=h*.4 &&
+                note.X>=source.MaxX && note.X<=note.MinX && note.MinX-note.X<=2*h)
+                return Math.Min(gap,(note.X-source.MaxX)/h);
+            return gap;
+        }
 
         static double Gap(TextItem a,TextItem b)
         {

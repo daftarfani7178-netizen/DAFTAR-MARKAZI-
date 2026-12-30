@@ -166,6 +166,18 @@ namespace AttributeMakerApp.Ac
         public event Action<bool> PickStateChanged;
 
         int _hwnd;
+        internal Action<IntPtr> RequestDrawingFocus;
+        internal bool StopPending => (_pickWorker != null && _pickWorker.IsAlive) ||
+            (_commandWorker != null && _commandWorker.IsAlive);
+
+        // The embedded UI thread shares its input queue with the panel; the CAD worker does not.
+        void ActivateDrawing(IntPtr target)
+        {
+            if (DrawingHasFocus()) return;
+            if (RequestDrawingFocus!=null) RequestDrawingFocus(target);
+            else SetForegroundWindow(target);
+            for(int i=0;i<12 && !DrawingHasFocus();i++) Thread.Sleep(15);
+        }
         Thread _pickWorker;
         Thread _commandWorker;
         public bool UnsafePartialLabel { get; private set; }
@@ -218,7 +230,7 @@ namespace AttributeMakerApp.Ac
                 if (_hwnd == 0) return;
 
                 if (IsIconic((IntPtr)_hwnd)) ShowWindow((IntPtr)_hwnd, 9);
-                SetForegroundWindow((IntPtr)_hwnd);
+                ActivateDrawing((IntPtr)_hwnd);
                 Thread.Sleep(120);
 
                 for (int i = 0; i < 2; i++)
@@ -229,7 +241,7 @@ namespace AttributeMakerApp.Ac
                     keybd_event(0x1B, 0, 2, UIntPtr.Zero);   // KEYEVENTF_KEYUP
                     Thread.Sleep(120);
                 }
-                Log.Write("pick: ESC sent to AutoCAD");
+                Log.Write("pick: stop requested; CAD foreground="+DrawingHasFocus());
             }
             catch (Exception ex) { Log.Write("PressEsc: " + ex.Message); }
         }
@@ -253,6 +265,15 @@ namespace AttributeMakerApp.Ac
                 expectedDoc = Convert.ToInt64((object)target.HWND);
                 expectedName = (string)target.FullName;
             } catch (Exception ex) { LastError = ex.Message; return false; }
+            if (!lisp.Contains("ssget \"X\"") && !DrawingHasFocus())
+            {
+                ActivateDrawing((IntPtr)_hwnd);
+                if (!DrawingHasFocus())
+                {
+                    LastError="اتوکد فعال نشد. ابتدا در نقشه انتخاب کنید و دوباره دکمهٔ برداشت را بزنید.";
+                    return false;
+                }
+            }
             _pickInProgress = true;
 
             var onPick = PickStateChanged;
@@ -1473,10 +1494,13 @@ namespace AttributeMakerApp.Ac
                 if (StopLabelCreation()) throw new OperationCanceledException();
                 foreach (string side in SideOrder(d.Placement == "none" ? "auto" : d.Placement))
                 {
-                    for (int n=0; n<14; n++)
+                    // Keep searching the original neighbourhood when shrinking the block.
+                    // A dense strip next to a note may hide a much larger free interval beyond it.
+                    for (int n=0; n<(attempt==0 ? 14 : 40); n++)
                     {
-                        double gap=Math.Max(gapBase*factor,Math.Max(d.TextHeight*.081,1.01e-6))+n*step*factor;
-                        if (gap > bestDist) break;
+                        double offset=n<14 ? n*step*factor : (n-13)*step*.5;
+                        double gap=Math.Max(gapBase*factor,Math.Max(d.TextHeight*.081,1.01e-6))+offset;
+                        if (gap > bestDist) continue;
                         foreach (var candidate in Candidates(side,d,bw*factor,bh*factor,gap,textCx,textCy))
                         {
                             var box = new[] {candidate[0],candidate[1],candidate[0]+bw*factor,candidate[1]+bh*factor};
@@ -1929,8 +1953,8 @@ namespace AttributeMakerApp.Ac
                 if (hwnd == 0) return;
 
                 if (IsIconic((IntPtr)hwnd)) ShowWindow((IntPtr)hwnd, 9);
-                SetForegroundWindow((IntPtr)hwnd);
-                Log.Write("acad focused, hwnd=" + hwnd);
+                ActivateDrawing((IntPtr)hwnd);
+                Log.Write("acad focus=" + DrawingHasFocus() + " hwnd=" + hwnd);
             }
             catch (Exception ex) { Log.Write("FocusAcad: " + ex.Message); }
         }

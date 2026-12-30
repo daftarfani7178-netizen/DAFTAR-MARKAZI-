@@ -84,6 +84,17 @@ function createPilots(win,options={}){
  automatic.unref();
  const stopWarehouseBackups=startAutomaticBackups(warehouse,{onError:()=>console.warn('Warehouse automatic backup failed'),...options.warehouseBackupClock});
  const isEntry=(e,item)=>e.senderFrame?.url===item.entry||item.module.id==='warehouse'&&e.senderFrame?.url.split('#')[0]===item.entry;
+ function findOrderSource({orderId,index,open}={}){
+  if(active!=='warehouse'||typeof orderId!=='string')throw Error('صفحهٔ سفارش فعال نیست');
+  const saved=warehouse.handle({op:'load'});
+  const order=saved&&JSON.parse(saved.data).orders.find(o=>o.id===orderId);
+  const row=transfers.orderSource(order,index);
+  if(open===true){
+   if(row.source!=='total')throw Error('این مرجع مربوط به مترهٔ تخصصی است');
+   win.webContents.send('panel:order-source',{recordId:row.recordId,revision:row.revision,index:row.index});
+  }
+  return row;
+ }
  const warehouseListener=(e,p)=>{try{const item=entries.get('warehouse');if(!item||item.view.webContents!==e.sender||e.senderFrame!==e.sender.mainFrame||!isEntry(e,item))throw Error('Untrusted warehouse sender');e.returnValue={ok:true,value:warehouse.handle(p)}}catch(error){e.returnValue={ok:false,error:error.message}}};
  ipcMain.on('panel:warehouse-ledger',warehouseListener);
  ipcMain.handle('panel:legacy-api',async(e,name,payload)=>{
@@ -151,7 +162,7 @@ function createPilots(win,options={}){
    item.handlers.set('prepare-workbook',async bytes=>{if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('Workbook limit');return new Uint8Array(await selectedOfficeFont(bytes,'xlsx'))});
    if(disposed)throw Error('Host closed');
    await wc.loadFile(file);
-   if(id==='warehouse'){item.handlers.set('order-sources',transfers.choices);item.handlers.set('warehouse-office',warehouseOffice(win,options.warehouseOffice));item.handlers.set('project-catalog',()=>ledger.projectCatalog());await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Warehouse initialization timeout'));else setTimeout(tick,100)};tick()})`);await wc.executeJavaScript(warehouseScript());}
+   if(id==='warehouse'){item.handlers.set('order-sources',transfers.choices);item.handlers.set('order-source',findOrderSource);item.handlers.set('warehouse-office',warehouseOffice(win,options.warehouseOffice));item.handlers.set('project-catalog',()=>ledger.projectCatalog());await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Warehouse initialization timeout'));else setTimeout(tick,100)};tick()})`);await wc.executeJavaScript(warehouseScript());}
    if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());await wc.executeJavaScript(contractProjectsScript());await wc.executeJavaScript(statementTakeoffScript());await wc.executeJavaScript(contractPriceScript());await wc.executeJavaScript(statementFinanceScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());

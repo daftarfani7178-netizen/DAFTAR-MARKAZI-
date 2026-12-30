@@ -20,5 +20,6 @@ contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
  info:()=>ipcRenderer.invoke('panel:info'),
  pilot:payload=>ipcRenderer.invoke('panel:pilot',payload),
  onPilotStatus:callback=>{const handler=(_event,value)=>callback(value);ipcRenderer.on('panel:pilot-status',handler);return()=>ipcRenderer.removeListener('panel:pilot-status',handler)},
+ onOrderSource:callback=>{const handler=(_event,row)=>callback(row);ipcRenderer.on('panel:order-source',handler);return()=>ipcRenderer.removeListener('panel:order-source',handler)},
  onPilotSearch:callback=>{const handler=()=>callback();ipcRenderer.on('panel:pilot-search',handler);return()=>ipcRenderer.removeListener('panel:pilot-search',handler)}
 }));

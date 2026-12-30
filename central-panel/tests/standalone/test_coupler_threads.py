@@ -84,6 +84,30 @@ class ThreadEvidenceTests(unittest.TestCase):
         self.assertEqual(r['thread_review'][0]['sheet'], 'محدوده انتخابی')
         self.assertEqual(r['sheets'][0]['name'], 'محدوده انتخابی')
 
+    def test_leader_touch_near_parallel_bar_is_local_to_thread_count(self):
+        data = model()
+        data['bars'].append({'pts': [(1, .3), (9, .3)]})
+        data['leaders'][0]['tip'] = (5, .001)
+        result = self.analyze(data, element='foundation_retro')
+        self.assertEqual(result['totals']['ends'], 3)
+        self.assertEqual(result['totals']['thread_unknown'], 3)
+        data['bars'].append({'pts': [(5, -1), (5, 1)]})
+        self.assertEqual(self.analyze(data)['totals']['ends'], 0)
+        data['bars'].pop()
+        data['bars'][1]['pts'] = [(10, 0), (10, 5)]
+        self.assertEqual(self.analyze(data)['totals']['ends'], 0)
+        data['bars'][1]['pts'] = [(10, 0), (20, 0)]
+        data['leaders'].append({'tip': (5, .3), 'end': (5, 5)})
+        self.assertEqual(self.analyze(data)['totals']['ends'], 0)
+
+    def test_closed_shape_without_any_candidate_symbol(self):
+        data = model('TO45,85', right=False)
+        data['bars'].append({'pts': [(0, .05), (10, .05)]})
+        self.assertEqual(self.analyze(data)['totals']['thread_unknown'], 0)
+        self.assertEqual(self.analyze(data, use_shape=False)['totals']['thread_unknown'], 6)
+        data['couplers'].append({'x': 10, 'y': .05})
+        self.assertEqual(self.analyze(data)['totals']['thread_unknown'], 6)
+
     def test_existing_coupler_modes_are_preserved(self):
         for left, right, symbol_count, old_end_count in (
                 (False, True, 3, 2), (True, True, 6, 3), (False, False, 0, 0)):

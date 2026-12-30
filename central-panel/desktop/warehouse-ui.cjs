@@ -156,7 +156,49 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
    cell.title=qty===null?'مصالح و واحد را انتخاب کنید':'پای کار همین واحد؛ بدون تبدیل ضمنی';
   }
  }
+ function showOrderSource(order){
+  if(document.querySelector('dialog[open]'))return;
+  const d=document.createElement('dialog');d.className='dm-contract-files';d.id='dm-order-origin';
+  function add(tag,text,cls){
+   const node=document.createElement(tag);node.textContent=text;node.className=cls||'';d.append(node);return node;
+  }
+  add('h2','مترهٔ مبنای سفارش '+order.no);
+  const lines=add('select','','select');lines.setAttribute('aria-label','ردیف سفارش');
+  order.items.forEach((item,i)=>{if(item.dmSource)lines.add(new Option(item.code+' · '+item.name,String(i)))});
+  lines.hidden=lines.length===1;
+  const old=add('p',''),live=add('p',''),status=add('p','');
+  status.setAttribute('role','status');
+  const go=add('button','باز کردن ردیف در کتابخانهٔ متره','btn btn-primary');
+  add('button','بستن','btn').onclick=()=>d.close();
+  let seq=0;
+  async function resolve(open){
+   const id=++seq,index=Number(lines.value),item=order.items[index];
+   old.textContent='مقدار سفارش از نسخهٔ '+item.dmSource.revision+' · '+item.dmSource.label+' · '+item.qty+' '+item.unit;
+   go.hidden=true;live.textContent='';status.textContent='در حال بررسی مرجع…';
+   try{
+    if(!window.dmWarehouseSaved())throw Error('ذخیرهٔ انبار کامل نشده است.');
+    const row=await window.api.orderSource({orderId:order.id,index,open});
+    if(!d.open||seq!==id)return;
+    if(open){d.close();return}
+    live.textContent='مترهٔ فعلی · '+[row.project,row.location,row.description,row.label,'نسخهٔ '+row.revision,row.value+' '+row.unit].filter(Boolean).join(' · ');
+    status.textContent=row.revision!==item.dmSource.revision?'نسخهٔ متره تغییر کرده است. مقدار سفارش حفظ شده است.':'مرجع با نسخهٔ سفارش یکسان است.';
+    go.hidden=row.source!=='total';
+   }catch(e){if(id===seq)status.textContent=e.message}
+  }
+  lines.onchange=()=>resolve(false);go.onclick=()=>resolve(true);
+  d.onclose=()=>d.remove();document.body.append(d);d.showModal();resolve(false);
+ }
  function enhance(){
+  if(location.hash==='#orders')for(const row of document.querySelectorAll('#view [data-edit-order]')){
+   const ops=row.querySelector('.ops');
+   if(!ops||ops.querySelector('[data-order-origin]'))continue;
+   const id=row.dataset.editOrder;
+   if(!store.byId('orders',id)?.items?.some(item=>item.dmSource))continue;
+   const origin=document.createElement('button');
+   origin.dataset.orderOrigin=id;origin.className='btn btn-xs';origin.textContent='مبدأ متره';
+   origin.onclick=e=>{e.stopPropagation();showOrderSource(store.byId('orders',id))};
+   ops.append(origin);
+  }
   document.querySelectorAll('[data-act=backup]').forEach(b=>b.remove());
   document.querySelectorAll('[data-act=open-data],[data-act=quit]').forEach(b=>{b.hidden=true;b.style.display='none'});
   for(const [selector,kind] of [['[data-act=material-import]','materials'],['[data-act=arrival-import]','arrivals']]){

@@ -487,6 +487,26 @@ def analyze(model, cfg):
                 hit.add(bar['i'])
         cpl_bars[c['i']] = hit
 
+    def opposing_pair(symbol, bar):
+        """Extra check before resolving an otherwise ambiguous leader."""
+        indices = cpl_bars[symbol['i']]
+        if len(indices) != 2 or bar['i'] not in indices:
+            return False
+        centre = symbol['x'], symbol['y']
+        vectors = []
+        for index in indices:
+            path = bars[index]['pts']
+            ends = [k for k in (0, -1) if dist(centre, path[k]) < cpl_tol]
+            if len(ends) != 1 or len(path) < 2:
+                return False
+            k = ends[0]
+            first, second = path[k], path[1 if k == 0 else -2]
+            length = dist(first, second)
+            if length <= 1e-9 or dist(first, centre) > cpl_tol * .01:
+                return False
+            vectors.append(((first[0]-second[0])/length, (first[1]-second[1])/length))
+        return sum(x*y for x, y in zip(*vectors)) <= -.9999
+
     count_one_sided = bool(cfg.get('count_one_sided', False))
 
     def near_lead(p, tol):
@@ -609,13 +629,22 @@ def analyze(model, cfg):
         # Thread evidence is tracked independently from the existing coupler
         # allocation. A missing symbol does not prove an end is unthreaded.
         endpoint_evidence = []
+        direct_hit = False
         confirmed = 0
         if selected_bar is not None:
             anchor = lead['tip'] if lead is not None else (b['x'], b['y'])
             radius = tol_b if lead is not None else rad * 4.0
             candidates = [bar for bar in g_bar.query(anchor[0], anchor[1], radius)
                           if dist_pt_poly(anchor, bar['pts']) < radius]
-            thread_ambiguous = thread_ambiguous or len(candidates) > 1
+            if len(candidates) > 1:
+                # A leader can end on one bar while a parallel bar is also inside
+                # the search radius. Keep crossings and near-coincident bars open.
+                direct_hit = (lead is not None and len(leader_candidates) == 1
+                              and dist_pt_poly(anchor, selected_bar['pts']) <= rad * .01
+                              and all(other is selected_bar or
+                                      dist_pt_poly(anchor, other['pts']) > rad * .5
+                                      for other in candidates))
+                thread_ambiguous = thread_ambiguous or not direct_hit
         if selected_bar is not None and not thread_ambiguous:
             points = [selected_bar['pts'][0], selected_bar['pts'][-1]]
             seen_couplers = set()
@@ -629,7 +658,10 @@ def analyze(model, cfg):
                     endpoint_evidence.append('unknown')
                 elif symbol['i'] in seen_couplers:
                     endpoint_evidence.append('unknown')
-                elif len(cpl_bars.get(symbol['i'], ())) >= 2:
+                elif direct_hit and not opposing_pair(symbol, selected_bar):
+                    endpoint_evidence.append('ambiguous')
+                elif (selected_bar['i'] in cpl_bars.get(symbol['i'], ()) and
+                      len(cpl_bars[symbol['i']]) >= 2):
                     seen_couplers.add(symbol['i'])
                     confirmed += 1
                     endpoint_evidence.append('connected')
@@ -650,6 +682,13 @@ def analyze(model, cfg):
             uncertain = 2
         if thread_ambiguous:
             uncertain = 2 - confirmed
+            # A configured closed shape has no simple ends. Ambiguous bar
+            # identity alone cannot create two potential threads. Retain the
+            # conflict for review if any candidate actually touches a symbol.
+            if (possible == 0 and selected_bar is not None and len(leader_candidates) == 1
+                    and not any(near_cpl(point, tol_c) for candidate in candidates
+                                for point in (candidate['pts'][0], candidate['pts'][-1]))):
+                uncertain = 0
         uncertain = min(2 - confirmed, uncertain)
         recs.append({
             'pos': pos, 'size': size, 'shape': shape, 'len': length,

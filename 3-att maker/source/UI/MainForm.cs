@@ -395,6 +395,8 @@ namespace AttributeMakerApp.UI
 
         /// <summary>پل ارتباطی UI وب با همان موتور قبلی؛ هیچ منطق تکراری ساخته نمیشود.</summary>
         /// <summary>شروع/پایان انتظار انتخاب در اتوکد.</summary>
+        internal Action<IntPtr> RequestDrawingFocus { set { _acad.RequestDrawingFocus=value; } }
+        internal bool StopPending => _acad.StopPending;
         internal void FocusDrawing() { _acad.FocusAcad(); }
 
         public event Action<bool> PickStateChanged

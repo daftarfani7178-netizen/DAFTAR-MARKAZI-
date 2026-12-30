@@ -526,8 +526,8 @@ namespace AttributeMakerApp.UI
         void CancelAction()
         {
             if (_drawingAction) _stopJob=true;
-            _job?.CancelCurrent();
-            _engine.CancelCurrent();
+            if (_drawingAction && _job!=null) _job?.CancelCurrent();
+            else _engine.CancelCurrent();
         }
 
         System.Threading.Tasks.Task<Tuple<string,int,bool>> RunDrawingJob(string action,string arg)
@@ -535,13 +535,16 @@ namespace AttributeMakerApp.UI
             var done=new System.Threading.Tasks.TaskCompletionSource<Tuple<string,int,bool>>(
                 System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
             var config=_engine.Settings;
+            Action<IntPtr> focus=target=>Invoke(new Action(()=>{
+                if (!IsDisposed && _drawingAction) SetForegroundWindow(target);
+            }));
             string theme=_officeTheme;
             var thread=new System.Threading.Thread(()=>
             {
                 try
                 {
                     AttributeMakerApp.Ac.ComRetryFilter.Register();
-                    using (var form=new MainForm(config) { OfficeTheme=theme })
+                    using (var form=new MainForm(config) { OfficeTheme=theme, RequestDrawingFocus=focus })
                     {
                         _job=form;
                         AttributeMakerApp.Ac.Acad.StopRetry=()=>_stopJob;
@@ -550,6 +553,8 @@ namespace AttributeMakerApp.UI
                         {
                             if (_stopJob) throw new OperationCanceledException();
                             string result=form.RunWebAction(action,arg);
+                            if (form.StopPending)
+                                throw new TimeoutException("فرمان اتوکد هنوز پایان نیافته است. در نقشه Esc بزنید و پیش از برداشت بعدی پایان فرمان را بررسی کنید.");
                             done.TrySetResult(Tuple.Create(result,form.CreatedCount,
                                 form.IncompleteLabels || _stopJob));
                         }

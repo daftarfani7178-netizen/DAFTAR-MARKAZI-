@@ -55,6 +55,17 @@ function createTransfers(storage,takeoffStorage,ledger){
     });
   });
  }
- return {records,publish,choices};
+ function orderSource(order,index){
+  const item=order?.items?.[index],ref=item?.dmSource,place=order?.dmProjectRef;
+  if(!Number.isSafeInteger(index)||index<0||!ref||!place?.projectId||!place.locationId)throw Error('سفارش به ردیف متره متصل نیست');
+  const source=ref.source||'total';
+  const matches=choices(source).filter(row=>row.dmProjectRef.projectId===place.projectId&&
+   row.dmProjectRef.locationId===place.locationId&&row.recordId===ref.recordId&&model.sameRow(ref,row));
+  if(matches.length!==1)throw Error('ردیف یکتای متره در محل این سفارش پیدا نشد. حذف، جایگزینی یا تغییر محل را بررسی کنید.');
+  const row=matches[0];
+  if(row.revision<ref.revision||model.unit(item.unit)!==model.unit(row.unit))throw Error('نسخه یا واحد متره با سفارش سازگار نیست');
+  return row;
+ }
+ return {records,publish,choices,orderSource};
 }
 module.exports={createTransfers};

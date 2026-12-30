@@ -28,6 +28,11 @@ function title(id){if(['attribute-maker','coupler'].includes(id))return 'ابز�
 app.innerHTML='<aside class="sidebar"><div class="brand"><div class="logo">DF</div><div class="brand-copy"><strong>دفتر مرکزی</strong><small>فضای کار مهندسی</small></div></div><nav id="nav" aria-label="ناوبری اصلی"></nav><div id="foot"></div></aside><div class="shell"><header><div class="crumb"><button class="icon" id="collapse" aria-label="جمع کردن منو">'+ico('panel')+'</button><span class="root-label">دفتر مرکزی /</span><strong id="route-title"></strong></div><div class="tools"><div class="search-wrap"><label class="search">'+ico('search')+'<input id="query" type="search" autocomplete="off" placeholder="جستجوی ابزارها" aria-label="جستجوی ابزارها" aria-controls="results" aria-expanded="false"><kbd>Ctrl K</kbd></label><div id="results" hidden></div></div><button id="theme" class="icon" aria-label="تغییر تم">'+ico('moon')+'</button></div></header><main id="workspace" tabindex="-1"></main><footer><span><i></i> هسته پنل · فاز سه</span><span id="runtime">نسخه توسعه</span></footer></div><div id="toast" role="status" aria-live="polite" hidden></div><dialog id="reset"><form method="dialog"><h2>بازنشانی تنظیمات پنل</h2><p>فقط تنظیمات همین پوسته بازنشانی می‌شوند؛ داده برنامه‌های اصلی تغییری نمی‌کند.</p><div class="actions"><button class="btn" value="cancel">انصراف</button><button class="btn primary" value="confirm">بازنشانی</button></div></form></dialog>';
 const $=id=>document.getElementById(id),workspace=$('workspace'),input=$('query'),results=$('results'),dialog=$('reset');
 const pilots=createPilotHost({workspace,getRoute:()=>state.route,isObscured:()=>!results.hidden||dialog.open,notify:text=>notify(text),navigate:id=>go(id)});
+window.centralPanel?.onOrderSource?.(async row=>{
+ if(state.route!=='warehouse'||!row?.recordId)return;
+ await go('total-takeoff','library');
+ if(state.route==='total-takeoff')views.get('total-takeoff')?.openOrderSource(row);
+});
 window.centralPanel?.onPilotSearch?.(()=>{input.focus();input.select()});
 function notify(text){const n=$('toast');n.textContent=text;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,3200)}
 function persist(){if(!writePreferences(localStorage,state))notify('ذخیره تنظیمات پوسته ممکن نبود.')}
