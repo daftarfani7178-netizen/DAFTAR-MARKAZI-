@@ -25,7 +25,7 @@ async function secret(password,salt=randomBytes(16).toString('hex')){
  const hash=await derive(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024});
  return {salt,hash:hash.toString('hex')};
 }
-function createTeam({home,root,catalog,progress,extra=async()=>({rows:[],warnings:[]})}){
+function createTeam({home,root,catalog,progress,dialogs,extra=async()=>({rows:[],warnings:[]})}){
  // Authentication is local to the desktop profile and independent of restored project data.
  const accounts=store(home,'office-users-v1',null);
  const work=store(root,'office-tasks-v1',{schema:1,tasks:[],read:[]});
@@ -81,13 +81,26 @@ function createTeam({home,root,catalog,progress,extra=async()=>({rows:[],warning
   check(actor);
   const list=projects(),ids=new Set(list.map(x=>x.id)),state=work.read();
   const tasks=state.tasks.filter(t=>visible(t,ids));
+  if(op==='templates'){
+   check(['admin','planner'].includes(actor.role));return require('./quality-templates.cjs').library();
+  }
+  if(op==='documents'){
+   check(!busy);
+   const result=require('./site-documents.cjs').documents({state,actor,ids,users:users(ids),catalog:catalog()},p);
+   if(p.action!=='list')work.write(state);
+   return result;
+  }
+  if(op==='siteFile'){
+   const read=()=>{check(!busy);return {state:work.read(),actor,ids:new Set(projects().map(x=>x.id))}};
+   return require('./site-files.cjs').siteFile({root,read,save:work.write,dialogs},p);
+  }
   if(op==='quality'){
    check(!busy);
    const result=require('./quality.cjs').quality({state,actor,ids,users:users(ids),catalog:catalog()},p);
    if(p.action!=='list')work.write(state);
    return result;
   }
-  if(op==='list')return {...status(),projects:list,tasks,users:users(ids),read:state.read.filter(r=>r.user===actor.id&&tasks.some(t=>t.id===r.id))};
+  if(op==='list')return {...status(),projects:list,tasks,decisions:(state.siteDocuments||[]).filter(r=>ids.has(r.project)&&['admin','planner'].includes(actor.role)&&r.status==='pending'&&r.reviewers.some(u=>u.id===actor.id&&!u.approved)).map(({id,number,title,project})=>({id,number,title,project})),users:users(ids),read:state.read.filter(r=>r.user===actor.id&&tasks.some(t=>t.id===r.id))};
   if(actor.role==='member'&&['reports','extra'].includes(op))throw Error('دسترسی به گزارش مجاز نیست');
   if(op==='reports'){
    const report=progress();

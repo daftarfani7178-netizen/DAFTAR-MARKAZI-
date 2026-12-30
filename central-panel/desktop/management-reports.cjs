@@ -35,8 +35,19 @@ async function report(team,filter={}){
   for(const m of p.trend||[])add(p.id,'روند ماهانه',m.month,'','',m.month,'','','','',m.gross,value(m.physical),value(m.financial));
   for(const r of p.stock||[])add(p.id,'مصالح',r.name,[r.code,r.spec].join(' '),'','',r.status,'',r.unit,'','','','',r.ordered,r.arrived,r.consumed,r.onSite,r.remaining);
  }
+ const docs=team.handle('documents',{action:'list'});
+ const kinds=require('./site-documents.cjs').kinds;
+ const labels={pending:'در انتظار تأیید',approved:'تأییدشده',draft:'پیش‌نویس',closed:'بسته',revoked:'لغوشده',expired:'منقضی',scheduled:'در انتظار شروع',active:'معتبر',superseded:'جایگزین‌شده',cancelled:'باطل'};
+ const files=(r,title)=>{for(const f of r.files||[])add(r.project,'مستند کارگاهی',f.name,[title,f.note].join(' · '),f.by,jalali(f.at),f.ext)};
+ for(const d of docs){
+  const title=[d.number,d.rev&&'Rev '+d.rev,d.title].filter(Boolean).join(' · ');
+  add(d.project,kinds[d.kind],title,[d.site,d.completed,d.description].filter(Boolean).join(' · '),d.events[0].by,d.start?jalali(d.start)+' تا '+jalali(d.until):jalali(d.events[0].at),labels[d.display]);
+  for(const e of d.events.filter(e=>['approve','reject'].includes(e.action)))add(d.project,'تصمیم تأییدکننده',title,e.note,e.by,jalali(e.at),e.action==='approve'?'تأیید':'رد');
+  files(d,title);
+ }
  const qc=team.handle('quality',{action:'list'});
  for(const r of qc.records){
+  files(r,r.number);
   const status={passed:'بدون نقص',open:'در انتظار اصلاح',review:'در انتظار بازبینی',closed:'بسته'}[r.status];
   const location=[r.site,r.area,r.reference].filter(Boolean).join(' · ');
   add(r.project,'بازرسی',r.number+' · '+r.title,location,r.events[0].by,jalali(r.date),status,r.items.length,'بند');

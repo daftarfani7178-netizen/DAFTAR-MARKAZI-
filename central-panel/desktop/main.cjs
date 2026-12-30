@@ -19,6 +19,7 @@ else{
   const shellSender=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
   const workItems=require('./work-items.cjs').createWorkItems(app.getPath('userData'),{dataRoot:pilots.dataRoot});
   const team=require('./team.cjs').createTeam({
+   dialogs:require('./site-files.cjs').nativeDialogs(win),
    home:app.getPath('userData'),root:pilots.dataRoot,catalog:pilots.projectCatalog,progress:pilots.projectProgress,
    extra:async(ids,admin)=>{
     const result=pilots.reportSources(ids,admin);
@@ -31,13 +32,15 @@ else{
   ipcMain.handle('panel:team',async(e,op,p)=>{
    if(!shellSender(e))throw Error('Untrusted IPC sender');
    try{
+    if(op==='documents'&&['submit','approve'].includes(p?.action))await require('./site-files.cjs').verifyDecision(pilots.dataRoot,team,p);
+    if(op==='siteReport')return {value:await require('./site-report.cjs').save(win,team,p)};
     if(op==='report'||op==='export'){
      const api=require('./management-reports.cjs');
      const {all,...view}=await api.report(team,p);
      if(op==='export')return {value:await api.exportReport(win,{...view,all})};
      return {value:view};
     }
-    if(!['status','login','setup','user','task','list','read','quality'].includes(op))throw Error('درخواست نامعتبر');
+    if(!['status','login','setup','user','task','list','read','quality','templates','documents','siteFile'].includes(op))throw Error('درخواست نامعتبر');
     return {value:await team.handle(op,p)};
    }catch(err){return {error:/^[\u0600-\u06ff]/.test(err.message)?err.message:'عملیات مدیریت انجام نشد'}}
   });

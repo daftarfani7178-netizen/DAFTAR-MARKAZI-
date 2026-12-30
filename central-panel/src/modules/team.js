@@ -46,7 +46,7 @@ export function teamPanel(standalone=false){
  const unread=t=>(!['done','cancelled'].includes(t.status)||t.byId!==state.user.id)&&!state.read.some(r=>r.id===t.id&&r.version===t.version&&r.reason===reason(t));
  function menu(){
   nav.replaceChildren();
-  const count=state.tasks.filter(unread).length;
+  const count=state.tasks.filter(unread).length+state.decisions.length;
   if(box.isConnected&&document.getElementById('team-alerts'))document.getElementById('team-alerts').textContent='اعلان‌ها · '+fmt(count);
   for(const [key,text] of [['tasks','وظایف'],['quality','کنترل کیفیت'],['alerts','اعلان‌ها · '+fmt(count)],['reports','جست‌وجو و گزارش‌ساز'],['users','کاربران و دسترسی']]){
    if(key==='users'&&state.user.role!=='admin'||key==='reports'&&state.user.role==='member')continue;
@@ -69,7 +69,7 @@ export function teamPanel(standalone=false){
  function open(tab,query=''){
   current=tab;generation++;error.textContent='';view.replaceChildren();menu();
   if(tab==='tasks'||tab==='alerts')tasks(tab==='alerts');
-  if(tab==='quality')qualityPanel({view,state,api,el,button,field,label,select,submit,projectSelect,projectName,persian,today,refresh,initial:query});
+  if(tab==='quality')qualityPanel({view,state,onDecisions:items=>{state.decisions=items;menu()},api,el,button,field,label,select,submit,projectSelect,projectName,persian,today,refresh,initial:query});
   if(tab==='users')accounts();
   if(tab==='reports')reports(query);
  }
@@ -88,7 +88,10 @@ export function teamPanel(standalone=false){
    list.replaceChildren();
    const items=state.tasks.filter(t=>alerts?unread(t):(!project.value||project.value===t.project)&&(!filter.value||filter.value===t.status)&&
     [t.title,t.note,owner(t)].join(' ').toLowerCase().includes(q.value.trim().toLowerCase())).sort((a,b)=>a.due.localeCompare(b.due)||a.priority.localeCompare(b.priority));
-   if(!items.length)list.append(el('p',alerts?'اعلان تازه‌ای ندارید.':'وظیفه‌ای با این مشخصات وجود ندارد.'));
+   if(alerts)for(const d of state.decisions){
+    const row=el('article');row.append(el('strong',d.number+' · '+d.title),el('span',projectName(d.project)),button('بررسی درخواست',()=>open('quality',{doc:d.id})));list.append(row);
+   }
+   if(!items.length&&!list.childElementCount)list.append(el('p',alerts?'اعلان تازه‌ای ندارید.':'وظیفه‌ای با این مشخصات وجود ندارد.'));
    for(const t of items){
     const row=el('article'),info=el('div'),active=!['cancelled','done'].includes(t.status);
     info.append(el('strong',t.title),el('small',[projectName(t.project),owner(t),states[t.status],t.priority==='high'?'اولویت بالا':''].filter(Boolean).join(' · ')));

@@ -48,6 +48,16 @@ function quality({state,actor,ids,users,catalog},p){
   const r={id:randomUUID(),number:'QC-'+String(records.length+1).padStart(5,'0'),project:p.project,
    location:ref.locationId,site:ref.site||'کل پروژه',area:text(p.area||'',160,true),reference:text(p.reference||'',160,true),
    title,date,items,status:failed.length?'open':'passed',version:1,events:[event]};
+  if(p.template){
+   const tpl=require('./quality-templates.cjs').library().find(x=>x.id===p.template);
+   check(tpl&&tpl.items.every((s,i)=>items[i]?.criterion===s),'معیارهای قالب باید به همان ترتیب حفظ شوند.');
+   r.template=tpl.id;r.templateName=tpl.name;
+  }
+  if(p.drawing){
+   const doc=state.siteDocuments?.find(x=>x.project===r.project&&x.id===p.drawing&&['shop','asbuilt'].includes(x.kind)&&x.status==='approved');
+   check(doc,'ویرایش نقشه تأییدشده و جاری نیست.');
+   r.drawing=doc.id;r.reference=doc.number+' · Rev '+doc.rev;
+  }
   if(failed.length){
    const person=assignee(p.project,p.assignee);
    const ncr=text(p.ncr||'',80,true);
@@ -85,4 +95,4 @@ function quality({state,actor,ids,users,catalog},p){
  state.read=state.read.filter(a=>a.id!==task.id);
  return r.id;
 }
-module.exports={quality};
+module.exports={quality,check,text,day};
