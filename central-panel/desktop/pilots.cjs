@@ -278,7 +278,11 @@ function createPilots(win,options={}){
     "(()=>{const d=document.querySelector('#dm-exact-dialog[open]');if(!d)return false;d.close();document.getElementById('dm-concrete-dashboard-open')?.click();return true})()";
   return !!await wc.executeJavaScript(code);
  }
- return {archive,dataRoot,readStructure:()=>require('./total-structure.cjs').readStructure(app.getPath('userData'),storage),centralStatus:central.status,totalStorage:takeoffStorage,update,hide,dispose,refreshFonts,back,contractLeave,warehouseLeave,projectCatalog:()=>ledger.projectCatalog(),
+ function projectProgress(){
+  const saved=ledger.handle({op:'load'});
+  return require('../shared/project-progress.cjs').projectProgress(saved?JSON.parse(saved.data):{contracts:[],statements:[]});
+ }
+ return {projectProgress,archive,dataRoot,readStructure:()=>require('./total-structure.cjs').readStructure(app.getPath('userData'),storage),centralStatus:central.status,totalStorage:takeoffStorage,update,hide,dispose,refreshFonts,back,contractLeave,warehouseLeave,projectCatalog:()=>ledger.projectCatalog(),
   totalCadPreview:request=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.preview(request),
   totalCadVerify:(token,handles)=>disposed||active!==null||requestedId!==null?{status:'error',code:'BUSY'}:totalCad.verify(token,handles),
   totalCadCancel:()=>totalCad.cancel(),totalCadSettle:()=>totalCad.settle()

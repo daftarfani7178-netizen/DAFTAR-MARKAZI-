@@ -1,0 +1,27 @@
+.project-progress{padding:16px;margin-bottom:20px;border:1px solid var(--dm-border);border-radius:var(--dm-radius-lg);background:var(--dm-surface);overflow-wrap:anywhere}
+.pp-bar,.project-progress summary{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pp-bar h2{margin-inline-end:auto;font-size:var(--dm-fs-section)}
+.pp-bar select,.pp-bar button{font:inherit;color:inherit;max-width:100%;background:var(--dm-surface);border:1px solid var(--dm-control-border);border-radius:var(--dm-radius);min-height:36px;padding:4px 12px;cursor:pointer}
+.pp-bar select{width:220px}
+.pp-bar button:hover,.project-progress summary:hover{background:var(--dm-accent-soft)}
+.pp-body{margin-top:14px}
+.pp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:10px}
+.pp-card{display:flex;flex-direction:column;gap:5px;background:var(--dm-bg);padding:14px;border-radius:var(--dm-radius-card)}
+.pp-card:first-child{background:var(--dm-accent-soft);color:var(--dm-accent)}
+.pp-card strong{font-size:20px}
+.project-progress small{display:block;font-size:12px}
+.project-progress p{margin:12px 0}
+.project-progress details{border-top:1px solid var(--dm-border);padding-block:5px}
+.project-progress summary{cursor:pointer;padding:9px;border-radius:6px}
+.project-progress summary:before{content:'＋';color:var(--dm-accent)}
+.project-progress details[open] summary:before{content:'−'}
+.project-progress summary span:first-child{flex:1 1 180px}
+.project-progress summary b{color:var(--dm-accent)}
+.pp-table{overflow:auto;max-height:380px;margin-block:12px}
+.pp-table table{width:100%;min-width:660px;border-spacing:0}
+.pp-table :is(th,td){padding:9px;text-align:right;border-bottom:1px solid var(--dm-border)}
+.pp-table th{position:sticky;top:0;background:var(--dm-sidebar)}
+.project-progress progress{display:block;width:100%;height:9px;margin-top:6px;accent-color:var(--dm-accent)}
+.pp-table progress{accent-color:var(--dm-success)}
+.project-progress progress.excess{accent-color:var(--dm-warning)}
+.pp-alert{color:var(--dm-warning)}

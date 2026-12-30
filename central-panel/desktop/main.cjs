@@ -19,6 +19,7 @@ else{
   const trusted=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===allowedURL;
   const workItems=require('./work-items.cjs').createWorkItems(app.getPath('userData'),{dataRoot:pilots.dataRoot});
   ipcMain.handle('panel:work-items',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return workItems.list()});
+  ipcMain.handle('panel:project-progress',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.projectProgress()});
   ipcMain.handle('panel:project-catalog',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.projectCatalog()});
   ipcMain.handle('panel:back',(e,id,entry)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.back(id,entry)});
   ipcMain.handle('panel:pilot', (e,payload)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.update(payload)});

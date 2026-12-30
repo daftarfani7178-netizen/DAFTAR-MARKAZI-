@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('centralPanel',Object.freeze({
  fonts:(operation,value)=>ipcRenderer.invoke('panel:fonts',operation,value),
  outputSetting:value=>ipcRenderer.invoke('panel:output-setting',value),
  workItems:()=>ipcRenderer.invoke('panel:work-items'),
+ projectProgress:()=>ipcRenderer.invoke('panel:project-progress'),
  projectCatalog:()=>ipcRenderer.invoke('panel:project-catalog'),
  info:()=>ipcRenderer.invoke('panel:info'),
  pilot:payload=>ipcRenderer.invoke('panel:pilot',payload),

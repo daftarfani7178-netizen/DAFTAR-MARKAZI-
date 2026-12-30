@@ -3,6 +3,7 @@ import '@fontsource/vazirmatn/500.css';
 import '@fontsource/vazirmatn/600.css';
 import '@fontsource/vazirmatn/700.css';
 import './styles/tokens.css';
+import {projectProgress} from './modules/project-progress.js';
 import numericFit from '../shared/numeric-fit.cjs';
 import './styles/shell.css';
 import './styles/design-system.css';
@@ -54,11 +55,11 @@ function continuation(){
  }).catch(()=>{});
  return section;
 }
-function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));const metrics=node('div','metrics');for(const [label,value,detail] of [['گروه‌های نرم‌افزاری',fa(new Set(MODULES.map(m=>m.group)).size)],['فضاهای کاری',fa(MODULES.length)],['ماژول عملیاتی','—']]){const n=node('div','metric');n.append(node('span','muted',label),node('strong','value',value));metrics.append(n)}v.append(metrics);
+function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));v.append(projectProgress({node,button,go}));
  const notice=node('div','notice');notice.append(node('strong','','هسته یکپارچه دفتر مرکزی'),node('p','muted','پنج فضای کاری فاز سه در حالت آزمایشی داخلی در دسترس‌اند؛ اطلاعات عملیاتی قبلی هنوز منتقل نشده‌اند.'));v.append(notice,continuation());
  if(state.recent.length){const recent=node('section','section');recent.append(node('h2','','آخرین فضاهای بازشده'));const row=node('div','recent');for(const m of state.recent.map(findModule).filter(Boolean))row.append(nav(m));recent.append(row);v.append(recent)}
  const section=node('section','section');section.append(node('h2','','سامانه‌های دفتر فنی'));const grid=node('div','grid');for(const m of TOP_LEVEL_MODULES)grid.append(card(m));section.append(grid);v.append(section);
- const analytics=node('section','section');analytics.append(node('h2','','نمای مدیریتی'));const empty=node('div','empty');empty.append(node('strong','','داده‌های مدیریتی هنوز متصل نیستند'),node('p','muted','نمودارهای واقعی در فاز شش، پس از اتصال منابع و تأیید شاخص‌ها نمایش داده می‌شوند.'));analytics.append(empty);v.append(analytics);return v}
+ return v}
 function backButton(){const b=button('بازگشت','btn route-back',goBack);b.setAttribute('aria-label','بازگشت به مرحله قبل');b.innerHTML=ico('arrow')+'<span>بازگشت</span>';return b}
 function categoryCard(module,action,description=module.description,items=[]){
  const card=button('','takeoff-category-card',action);card.dataset.category=module.id;card.dataset.accent=module.accent||'cyan';
