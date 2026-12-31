@@ -244,3 +244,22 @@
  #app:not(.collapsed) .sidebar :is(.brand-copy,.nav-label){animation:dm-sidebar-label .32s ease-out}
 }
 @keyframes dm-sidebar-label{0%,35%{opacity:0;transform:translateX(12px)}100%{opacity:1;transform:none}}
+@media screen{
+ #app .dt-catalog:has(.dt-family-card),#app .dt-catalog .dm-panel:has(.dt-tool),#app .takeoff-category-grid{align-items:stretch;grid-auto-rows:1fr}
+ #app .dt-catalog .dm-panel:has(.dt-tool){grid-template-rows:auto}
+ #app .dt-tool:has(.dt-calculator-card){display:flex;align-items:stretch}
+ #app .dt-catalog .takeoff-category-card{display:flex;flex-direction:column;height:auto;align-items:flex-start;overflow-wrap:anywhere;white-space:normal}
+ #app .dt-catalog .takeoff-category-go{margin-top:auto}
+ #app .dt-tool>.dt-calculator-card{flex:1}
+ #app .settings .wall-control{grid-template-columns:minmax(95px,auto) minmax(80px,1fr) 86px;gap:14px;padding:12px 16px;border:1px solid var(--dm-border);border-radius:16px;background:var(--ui-field)}
+ #app .settings .wall-control input[type=range]{cursor:pointer;direction:ltr;accent-color:var(--dm-accent-solid);min-width:0}
+ #app .settings .wall-control:has(:disabled){opacity:.68}
+ #app .wall-control output{text-align:center;font-variant-numeric:tabular-nums}
+ html[data-tint]:not([data-tint=minimal]) body #app{--ui-glass:color-mix(in srgb,var(--dm-surface) var(--glass-fill,75%),transparent);--ui-rail:var(--ui-glass)}
+ html[data-tint=frost] body #app{--ui-glass:color-mix(in srgb,var(--dm-surface) calc(25% + var(--glass-fill)*.75),transparent)}
+ html[data-tint=satin] body #app{--ui-glass:linear-gradient(135deg,color-mix(in srgb,var(--dm-surface) var(--glass-fill),transparent),var(--dm-accent-soft))}
+ html[data-tint]:not([data-tint=minimal]) #app :is(.settings,.module-card,.takeoff-category-card,.sidebar,.shell>header,.sys-body){backdrop-filter:blur(var(--glass-blur)) saturate(130%);background:var(--ui-glass)!important}
+ html[data-wallpaper] body::after{transform:translateZ(0);filter:blur(var(--wall-blur))!important;opacity:var(--wall-alpha)!important}
+ #app .settings .office-options{display:flex;flex-wrap:wrap;gap:10px}
+ #app :is(.btn,.dm-button,.module-card h3,.takeoff-category-card strong){white-space:normal;overflow-wrap:anywhere;line-height:1.65;height:auto}
+}

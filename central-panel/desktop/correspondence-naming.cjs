@@ -1,6 +1,8 @@
 'use strict';
 // Functions preserved from legacy main.js at cbe835d9eddee02b32a9a6fcf1b94f6bb7e50060; settings passed explicitly.
 const DEFAULT_NAME_PATTERNS = {
+  checklist: '{نوع} {شماره} - {تاریخ}',
+  permit: '{نوع} {شماره} - {تاریخ}',
   minutes: '{نوع} {شماره} - {تاریخ}',
   letter: '{نوع} - {موضوع} - {تاریخ}',
   tq: '{نوع} {شماره} - {تاریخ}',

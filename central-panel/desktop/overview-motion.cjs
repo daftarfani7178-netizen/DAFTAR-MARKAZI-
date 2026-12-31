@@ -18,7 +18,7 @@ function installOverview(id){
   // Only the first numeric text node changes; the suffix and exact formatting survive.
   function step(now){
    if(seen.get(node)!==token)return;
-   const t=Math.min(1,Math.max(0,(now-start)/460));
+   const t=Math.min(1,Math.max(0,(now-start)/1060));
    node.data=t===1||!node.isConnected?original:original.replace(raw,format.format(Math.round(total*(1-(1-t)**3))));
    if(t<1&&node.isConnected)requestAnimationFrame(step);
   }

@@ -105,6 +105,9 @@ def office_style(stylesheet, theme, brand=None, finish='ambient'):
         rail = mix(242 if light else 20, .09)
         hover = mix(236 if light else 42, .15)
         stylesheet += f"""
+        QPushButton#chip, QPushButton#chipOn {{min-height:28px;min-width:68px;padding:4px 10px;border-radius:10px;font-size:13px;}}
+        QPushButton#chip {{background:{field};color:{text};border:1px solid {edge};}}
+        QPushButton#chip:hover {{background:{hover};border-color:{accent};}}
         QLabel#step, QPushButton#chipOn {{background:{brand};color:white;border-color:{brand};}}
         QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{background:{edge};}}
         QWidget#root, QDialog, QScrollArea > QWidget > QWidget {{background:{rail};color:{text};}}

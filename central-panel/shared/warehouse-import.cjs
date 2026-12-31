@@ -16,18 +16,20 @@ function createWarehouseImport(){
    throw Error('مقدار '+source+' نامعتبر است');
   return Number(q);
  }
- const fields={code:['کد','کد کالا','code','PartNo'],name:['شرح','شرح کالا','نام کالا','شرح متریال','name','PartNoDsc'],spec:['مشخصات','spec'],unit:['واحد','unit','UntName'],category:['گروه','category','PartGrpDsc'],qty:['مقدار','تعداد','qty','quantity']};
+ const fields={code:['کد','کد کالا','کد متریال','کد مصالح','کدینگ','کد جنس','کد انبار','کد آیتم','Item Code','Material Code','code','PartNo'],name:['شرح','شرح کالا','نام کالا','نام','نام متریال','نام مصالح','شرح آیتم','شرح مصالح','Item Name','Description','شرح متریال','name','PartNoDsc'],spec:['مشخصات','spec'],unit:['واحد','واحد سنجش','واحد اندازه گیری','unit','UntName'],category:['گروه','گروه کالا','دسته بندی','category','PartGrpDsc'],qty:['مقدار','تعداد','qty','quantity']};
  const codeKey=v=>digits(v).trim().toLowerCase();
  const aliases=new Map(Object.entries(fields).flatMap(([k,a])=>a.map(x=>[norm(x),k])));
  const required=kind=>kind==='materials'?['code','name','unit']:kind==='arrivals'?['code','name','unit','qty']:null;
- function parse(sheets,kind){
+ function parse(sheets,kind,fallback=''){
+  const common=kind==='materials'&&typeof fallback==='string'?fallback.trim():'';
+  if(common.length>40||/^=|[\x00-\x1f]/.test(common))throw Error('واحد مشترک نامعتبر است');
   const req=required(kind);if(!req)throw Error('نوع ورود نامعتبر');
   const matches=[];
   for(const sh of sheets){
    for(let i=0;i<Math.min(10,sh.cells.length);i++){
     const map={};let duplicate=false;
     sh.cells[i].forEach((v,j)=>{const k=aliases.get(norm(v));if(k){if(Object.hasOwn(map,k))duplicate=true;map[k]=j}});
-    if(!duplicate&&req.every(k=>Object.hasOwn(map,k)))matches.push({sh,i,map});
+    if(!duplicate&&req.every(k=>Object.hasOwn(map,k)||(k==='unit'&&common)))matches.push({sh,i,map});
    }
   }
   if(matches.length!==1)throw Error('یک جدول با سرستون‌های مشخص کد، شرح، واحد'+(kind==='arrivals'?' و مقدار':'')+' لازم است');
@@ -35,6 +37,7 @@ function createWarehouseImport(){
   for(let r=i+1;r<sh.cells.length;r++){
    const cells=sh.cells[r];if(cells.every(x=>!String(x??'').trim()))continue;
    const row=Object.fromEntries(Object.entries(map).map(([k,j])=>[k,String(cells[j]??'').trim()]));
+   if(common&&!Object.hasOwn(map,'unit'))row.unit=common;
    if(req.some(k=>!row[k])||Object.values(row).some(v=>v.length>500||/[\x00-\x1f]/.test(v)||v.startsWith('=')))throw Error('ردیف '+(r+1)+' نامعتبر است');
    row.code=digits(row.code);if(row.code.length>80||row.unit.length>40)throw Error('کد یا واحد طولانی');
    const codeStyle=sh.styles?.[r+','+map.code];
@@ -148,13 +151,13 @@ function createWarehouseImport(){
   next.orders.push({id:id(),no:meta.no,date:meta.date,destination:meta.destination,requester:meta.requester||'',unitName:meta.unitName||'',status:'ثبت‌شده',items,dmImportHash:meta.hash,dmMatrixBasis:basis,...(approved.length?{dmApprovedReductions:approved}:{}),dmImportFile:meta.fileName,...(meta.dmProjectRef?{dmProjectRef:meta.dmProjectRef}:{}),createdAt:now,updatedAt:now});
   return next;
  }
- function parseRequest(sheets,kind){
+ function parseRequest(sheets,kind,fallback){
   if(kind==='order-matrix')return {matrix:parseMatrix(sheets)};
   const sheet=sheets[0];
   if(sheets.length===1&&sheet.cells.length===17&&sheet.merges?.length===3){
    try{return {matrix:parseMatrix(sheets)}}catch{/* Other layouts still require explicit column headers. */}
   }
-  return {rows:parse(sheets,kind)};
+  return {rows:parse(sheets,kind,fallback)};
  }
  return {receiptQuantity,parseRequest,parse,prepare,parseMatrix,matrixRows,prepareMatrix,kgUnit,wasteShortfalls,reductionLabel};
 }

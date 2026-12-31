@@ -42,7 +42,7 @@ window.centralPanel?.onPilotSearch?.(()=>{input.focus();input.select()});
 function notify(text){const n=$('toast');n.textContent=text;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,3200)}
 function persist(){if(!writePreferences(localStorage,state))notify('ذخیره تنظیمات پوسته ممکن نبود.')}
 const appearanceKey='dm.office.material.v1';
-const finishes={ambient:'شیشه‌ای',frost:'شیشهٔ مات',minimal:'مات',satin:'ساتن'};
+const finishes={ambient:'شیشه‌ای · شفاف',frost:'شیشه مات · نرم',minimal:'یکدست · بدون شفافیت',satin:'ساتن · طیف رنگی'};
 const palettes=[['اقیانوس','#2365cd'],['یشمی','#087963'],['فیروزه‌ای','#007789'],['زیتونی','#596c2d'],['کهربایی','#985900'],['سفالی','#ae472d'],['تمشکی','#af355f'],['آلویی','#894090'],['زنبقی','#664cc8'],['نیلی','#454fbf']];
 function readAppearance(){
  try{return JSON.parse(localStorage.getItem(appearanceKey))||{}}catch{return {}}
@@ -51,11 +51,15 @@ const look=readAppearance();
 let material=Object.hasOwn(finishes,look.tint)?look.tint:'ambient';
 let accent=palettes.some(([,color])=>color===look.accent)?look.accent:palettes[0][1];
 let image=typeof look.image==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(look.image)?look.image:'';
+let glass=Number.isFinite(look.glass)?Math.max(0,Math.min(100,look.glass)):46;
 let opacity=Number.isFinite(look.opacity)?Math.min(100,Math.max(0,look.opacity)):35;
 let blur=Number.isFinite(look.blur)?Math.min(32,Math.max(0,look.blur)):4;
 function syncAppearance(){
  const root=document.documentElement;
  root.dataset.tint=material;
+ root.style.setProperty('--glass-fill',(100-glass*.55)+'%');
+ root.style.setProperty('--glass-blur',Math.round(glass*.34)+'px');
+
  root.style.setProperty('--office-color',accent);
  root.style.setProperty('--wallpaper',image?'url("'+image+'")':'none');
  root.style.setProperty('--wall-alpha',opacity/100);
@@ -73,7 +77,7 @@ function appearancePicker(){
  function save(){
   syncAppearance();
   for(const b of swatches.children)b.setAttribute('aria-pressed',String(b.dataset.color===accent));
-  try{localStorage.setItem(appearanceKey,JSON.stringify({tint:material,accent,image,opacity,blur}))}
+  try{localStorage.setItem(appearanceKey,JSON.stringify({tint:material,accent,image,opacity,blur,glass}))}
   catch{notify('فضای ذخیره‌سازی ظاهر کافی نیست')}
  }
  for(const [name,color] of palettes){
@@ -100,18 +104,19 @@ function appearancePicker(){
  const fields=[];
  function slider(name,max,value,change){
   const label=node('label','wall-control'),range=node('input'),out=node('output');
-  range.type='range';range.max=max;range.value=value;
+  range.type='range';range.setAttribute('aria-label',name);range.max=max;range.value=value;
   const display=()=>out.textContent=Number(range.value).toLocaleString('fa-IR')+(max===100?'٪':' پیکسل');
   range.oninput=()=>{change(Number(range.value));display();syncAppearance()};
   range.onchange=save;display();fields.push(range);
   label.append(node('span','',name),range,out);return label;
  }
- function updateFields(){remove.disabled=!image;for(const field of fields)field.disabled=!image}
+ const hint=node('small','muted');
+ function updateFields(){remove.disabled=!image;hint.textContent=image?'تغییرات روی تصویر پس‌زمینه اعمال می‌شود.':'برای مشاهده شدت و تاری تصویر، ابتدا عکس انتخاب کنید.';for(const field of fields.slice(1))field.disabled=!image}
  controls.append(select,upload,remove,file,button('پیش‌فرض','btn',()=>{
   material=select.value='ambient';accent=palettes[0][1];image='';opacity=35;blur=4;
-  fields.forEach((field,i)=>{field.value=i?blur:opacity;field.oninput()});save();updateFields();
+  fields.forEach((field,i)=>{field.value=[46,35,4][i];field.oninput()});save();updateFields();
  }));
- row.append(node('strong','','رنگ پنل'),swatches,controls,slider('شدت تصویر',100,opacity,v=>opacity=v),slider('تاری تصویر',32,blur,v=>blur=v));
+ row.append(node('strong','','رنگ پنل'),swatches,controls,slider('شدت شیشه',100,glass,v=>{glass=v;if(material==='minimal')material=select.value='ambient'}),hint,slider('شدت تصویر',100,opacity,v=>opacity=v),slider('تاری تصویر',32,blur,v=>blur=v));
  updateFields();return row;
 }
 function applyTheme(){const dark=state.theme==='dark'||state.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.density=state.density;app.classList.toggle('collapsed',state.collapsed);$('collapse').setAttribute('aria-expanded',String(!state.collapsed));syncAppearance()}
@@ -343,7 +348,7 @@ $('collapse').addEventListener('click',()=>{state={...state,collapsed:!state.col
 $('theme').addEventListener('click',()=>revealTheme(()=>{state={...state,theme:document.documentElement.dataset.theme==='dark'?'light':'dark'};applyTheme();persist();if(views.has('settings')){const old=views.get('settings'),v=settings();v.hidden=state.route!=='settings';old.replaceWith(v);views.set('settings',v)}}));
 const resetScrollLock=()=>{workspace.style.overflow=dialog.open?'hidden':'';workspace.style.overscrollBehavior=dialog.open?'none':''};new MutationObserver(resetScrollLock).observe(dialog,{attributes:true,attributeFilter:['open']});
 dialog.addEventListener('close',()=>{resetScrollLock();if(dialog.returnValue!=='confirm')return;state=normalizeState(null,ROUTES);
- material='ambient';accent=palettes[0][1];image='';opacity=35;blur=4;
+ material='ambient';glass=46;accent=palettes[0][1];image='';opacity=35;blur=4;
  try{localStorage.removeItem(appearanceKey)}catch{notify('بازنشانی ظاهر ذخیره نشد')}
  for(const [id,v] of views)if(!isPilot(id)){v.remove();views.delete(id)}applyTheme();go('dashboard');notify('تنظیمات پوسته بازنشانی شد.')});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.theme==='system')applyTheme()});applyTheme();renderNav();if(state.route==='takeoff-library'||state.route.startsWith('takeoff-library-'))go(state.route,'home',true);else {show();animateRoute()}renderBack();numericFit.installNumericFit();

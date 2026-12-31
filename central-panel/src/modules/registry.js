@@ -92,8 +92,8 @@ export const ROUTES=Object.freeze(['dashboard','systems',...SEARCH_MODULES.map(m
 export const findModule=id=>[...SEARCH_MODULES,...MODULES,...TAKEOFF_LIBRARY_CATEGORIES].find(m=>m.id===id);
 
 export const CHECKLIST_SECTIONS=Object.freeze([
- Object.freeze({id:'checklists-permit',label:'چک‌لیست‌های اجرایی و پرمیت'}),
- Object.freeze({id:'correspondence',label:'مکاتبات'})
+ Object.freeze({id:'checklists-permit',label:'چک‌لیست نظارت کارگاهی'}),
+ Object.freeze({id:'correspondence',label:'مکاتبات و صدور اسناد'})
 ]);
 export const isChecklist=id=>id==='checklists-permit';
 export const TOP_LEVEL_MODULES=Object.freeze(MODULES.flatMap(m=>m.id==='attribute-maker'?[TOOLS_GROUP]:m.id==='coupler'?[]:m.id==='rebar'?[TAKEOFF_GROUP]:m.group==='takeoff'||m.id==='total-takeoff'||isChecklist(m.id)?[]:[m]));

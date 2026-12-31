@@ -37,7 +37,7 @@ export function systemRoom({node,button,go,card},full=false){
   const shown=full?results.filter(match):alerts;
   const plotted=full?shown:rows;
   const chart=node('div','sys-chart'),legend=node('div','sys-legend');
-  const colors=['var(--dm-success)','var(--dm-danger)','var(--dm-warning)','var(--dm-border)'];
+  const colors=['var(--dm-success)','var(--dm-danger)','var(--dm-warning)','var(--dm-muted)'];
   let start=0;
   const stops=Object.entries(names).map(([key,label],i)=>{
    const count=results.filter(r=>r.status===key).length;
@@ -49,12 +49,13 @@ export function systemRoom({node,button,go,card},full=false){
    });
    if(full)item.setAttribute('aria-pressed',String(filter.value===key));
    item.style.setProperty('--dot',colors[i]);legend.append(item);
-   const stop=colors[i]+' '+start+'% '+end+'%';start=end;return stop;
+   const stop=end>start?colors[i]+' '+(start*3)+'deg '+(end*3-2)+'deg,transparent '+(end*3-2)+'deg '+end*3+'deg':'';
+   start=end;return stop;
   });
-  chart.style.setProperty('--segments',plotted.length?'conic-gradient('+stops.join(',')+')':'var(--dm-border)');
+  chart.style.setProperty('--segments',plotted.length?'conic-gradient(from 210deg,'+stops.filter(Boolean).join(',')+',transparent 300deg)':'var(--dm-border)');
   chart.append(node('strong','',plotted.length.toLocaleString('fa-IR')));
   chart.title='تعداد سامانه‌های نمایش‌داده‌شده';
-  const initial=started===undefined||performance.now()-started<720;
+  const initial=started===undefined||performance.now()-started<1450;
   chart.dataset.caption=filter.value==='all'&&!term?'سامانه':'نتیجه';
   const list=node('div','sys-list');
   if(initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -63,10 +64,10 @@ export function systemRoom({node,button,go,card},full=false){
    const startTime=started??=performance.now();
    chart.style.setProperty('--dm-sweep','0deg');
    function tick(time){
-    const t=Math.min(1,Math.max(0,(time-startTime)/660));
-    chart.style.setProperty('--dm-sweep',360*(1-(1-t)**3)+'deg');
+    const t=Math.min(1,Math.max(0,(time-startTime)/1450));
+    chart.style.setProperty('--dm-sweep',300*(.5-.5*Math.cos(Math.PI*t))+'deg');
     if(!value.isConnected||t===1){value.textContent=final;return}
-    value.textContent=Math.round(plotted.length*(1-(1-t)**3)).toLocaleString('fa-IR');
+    value.textContent=Math.round(plotted.length*(.5-.5*Math.cos(Math.PI*t))).toLocaleString('fa-IR');
     requestAnimationFrame(tick);
    }
    requestAnimationFrame(tick);

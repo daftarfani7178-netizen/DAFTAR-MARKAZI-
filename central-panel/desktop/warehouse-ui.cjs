@@ -117,9 +117,11 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
   const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n};
   const btn=(v,fn,cls='btn btn-ghost')=>{const n=el('button',v,cls);n.type='button';n.onclick=fn;return n};
   const field=(v,n)=>{const l=el('label',undefined,'field');l.append(el('span',v),n);return l};
-  const d=el('dialog',undefined,'dm-contract-files');d.id='dm-warehouse-import';const h=el('header',undefined,'dm-cf-header');h.append(el('h2',kind==='materials'?'ورود مصالح از Excel':'ورود مصالح دریافتی از Excel'),btn('بازگشت',()=>d.close()));
+  const d=el('dialog',undefined,'dm-contract-files');d.id='dm-warehouse-import';const h=el('header',undefined,'dm-cf-header');h.append(el('h2',kind==='materials'?'ورود گروهی کدینگ مصالح':'ورود مصالح دریافتی از Excel'),btn('بازگشت',()=>d.close()));
   const file=el('input',undefined,'input');file.type='file';file.accept='.xlsx';file.dataset.whImportFile='';
   const controls=el('div',undefined,'dm-warehouse-import-fields');controls.append(field('فایل XLSX',file));
+  const common=el('input',undefined,'input');common.maxLength=40;common.placeholder='فقط برای فایل بدون ستون واحد';
+  if(kind==='materials')controls.append(field('واحد مشترک اختیاری',common),el('p','سرستون‌ها: کد کالا، شرح، واحد، مشخصات و گروه. دو ستون آخر اختیاری‌اند. برای حفظ صفرهای اول، کدها را در Excel متنی ذخیره کنید. حداکثر ۳۰۰ ردیف.','muted'));
   const date=el('input',undefined,'input'),order=el('select',undefined,'select');date.value=U.jStr(U.todayJ());order.add(new Option('بدون سفارش',''));
   if(kind==='arrivals'){for(const o of store.get().orders)order.add(new Option(o.no||o.id,o.id));controls.append(field('تاریخ ورود',date),field('سفارش',order))}
   const preview=el('div',undefined,'tbl-wrap'),status=el('p','','dm-cf-status');let parsed=null,generation=0;
@@ -137,7 +139,7 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
   file.onchange=async()=>{const g=++generation;parsed=null;preview.replaceChildren();apply.disabled=true;status.textContent='';const f=file.files[0];if(!f)return;
    try{
     if(f.size>16*1024*1024)throw Error('حداکثر حجم ۱۶ مگابایت');
-    const r=await window.api.warehouseOffice({op:'parse',kind,name:f.name,bytes:new Uint8Array(await f.arrayBuffer())});
+    const r=await window.api.warehouseOffice({op:'parse',kind,commonUnit:common.value,name:f.name,bytes:new Uint8Array(await f.arrayBuffer())});
     if(g!==generation||!d.open)return;if(r.matrix){d.close();matrixDialog(r);return}parsed=r;
     const keys=kind==='materials'?['code','name','spec','unit','category']:['code','name','spec','unit','qty'],labels={code:'کد',name:'شرح',spec:'مشخصات',unit:'واحد',category:'گروه',qty:'مقدار'};
     const table=el('table',undefined,'tbl tbl-compact'),head=table.createTHead().insertRow();for(const k of keys)head.append(el('th',labels[k]));
@@ -145,6 +147,8 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
     preview.append(table);status.textContent=U.toFa(parsed.rows.length)+' ردیف'+(parsed.cachedFormulaCount?' · '+U.toFa(parsed.cachedFormulaCount)+' نتیجه ذخیره‌شده فرمول؛ محاسبه یا تازگی آن تأیید نشده است.':'');apply.disabled=false;
    }catch(e){if(g===generation)status.textContent=e.message}
   };
+  common.oninput=()=>{generation++;parsed=null;apply.disabled=true;preview.replaceChildren();status.textContent='برای به‌روزرسانی پیش‌نمایش از فیلد خارج شوید'};
+  common.onchange=()=>file.onchange();
   d.append(h,controls,preview,status,apply);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
  }
  const style2=document.createElement('style');style2.textContent='@media screen{.dm-warehouse-import-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-block:14px}.dm-warehouse-import-fields>.field{display:grid;gap:5px;min-width:0}.dm-warehouse-import-fields :is(input,select){width:100%;min-width:0;max-width:100%}}';document.head.append(style2);
@@ -203,7 +207,7 @@ function installWarehouse(pickLocation,createBalance,createImport,orderTransfer,
   document.querySelectorAll('[data-act=open-data],[data-act=quit]').forEach(b=>{b.hidden=true;b.style.display='none'});
   for(const [selector,kind] of [['[data-act=material-import]','materials'],['[data-act=arrival-import]','arrivals']]){
    const anchor=document.querySelector(selector);if(!anchor||anchor.dataset.dmImport)continue;
-   const b=anchor.cloneNode(false);b.removeAttribute('data-act');b.dataset.dmImport=kind;b.textContent='ورود Excel';b.onclick=()=>importDialog(kind);anchor.replaceWith(b);
+   const b=anchor.cloneNode(false);b.removeAttribute('data-act');b.dataset.dmImport=kind;b.textContent=kind==='materials'?'ورود کدینگ از اکسل':'ورود Excel';b.onclick=()=>importDialog(kind);anchor.replaceWith(b);
   }
   const filters=document.querySelector('#view .filters');if(location.hash==='#orders'&&filters&&!filters.querySelector('[data-dm-matrix-import]')){const b=document.createElement('button');b.className='btn btn-sm';b.dataset.dmMatrixImport='';b.textContent='ورود درخواست Excel';b.onclick=()=>matrixDialog();const t=document.createElement('button');t.id='dm-order-transfer-open';t.className='btn btn-sm';t.textContent='درخواست از متره و مقایسه مصرف';t.onclick=openTransfer;filters.append(b,t)}
   if(location.hash==='#balance'&&filters&&!filters.querySelector('[data-dm-balance-export]')){
