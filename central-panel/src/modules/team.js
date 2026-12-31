@@ -106,6 +106,10 @@ export function teamPanel(standalone=false){
      chip.dataset.taskState=key;
      chip.setAttribute('aria-pressed',String(filter.value===key));
      chip.append(icon(symbol),el('span',label),el('strong',fmt(totals.get(key)||0)));
+     const share=el('i',null,'task-share');
+     share.setAttribute('aria-hidden','true');
+     share.style.width=(matches.length?100*(totals.get(key)||0)/matches.length:0)+'%';
+     chip.append(share);
      overview.append(chip);
     }
    }

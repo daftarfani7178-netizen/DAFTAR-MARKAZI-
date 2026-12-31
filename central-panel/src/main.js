@@ -42,45 +42,82 @@ window.centralPanel?.onPilotSearch?.(()=>{input.focus();input.select()});
 function notify(text){const n=$('toast');n.textContent=text;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,3200)}
 function persist(){if(!writePreferences(localStorage,state))notify('ذخیره تنظیمات پوسته ممکن نبود.')}
 const appearanceKey='dm.office.material.v1';
-const materials=['ambient','minimal'];
+const finishes={ambient:'شیشه‌ای',frost:'شیشهٔ مات',minimal:'مات',satin:'ساتن'};
+const palettes=[['اقیانوس','#2365cd'],['یشمی','#087963'],['فیروزه‌ای','#007789'],['زیتونی','#596c2d'],['کهربایی','#985900'],['سفالی','#ae472d'],['تمشکی','#af355f'],['آلویی','#894090'],['زنبقی','#664cc8'],['نیلی','#454fbf']];
 function readAppearance(){
  try{return JSON.parse(localStorage.getItem(appearanceKey))||{}}catch{return {}}
 }
 const look=readAppearance();
-let material=materials.includes(look.tint)?look.tint:'ambient';
-let accent=/^#[a-f0-9]{6}$/i.test(look.accent)?look.accent:'#0a84ff';
+let material=Object.hasOwn(finishes,look.tint)?look.tint:'ambient';
+let accent=palettes.some(([,color])=>color===look.accent)?look.accent:palettes[0][1];
+let image=typeof look.image==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(look.image)?look.image:'';
+let opacity=Number.isFinite(look.opacity)?Math.min(100,Math.max(0,look.opacity)):35;
+let blur=Number.isFinite(look.blur)?Math.min(32,Math.max(0,look.blur)):4;
 function syncAppearance(){
  const root=document.documentElement;
  root.dataset.tint=material;
  root.style.setProperty('--office-color',accent);
+ root.style.setProperty('--wallpaper',image?'url("'+image+'")':'none');
+ root.style.setProperty('--wall-alpha',opacity/100);
+ root.style.setProperty('--wall-blur',blur+'px');
+ root.toggleAttribute('data-wallpaper',!!image);
  pilots.sync();
 }
 function appearancePicker(){
  const row=node('div','setting-row office-picker');
+ const swatches=node('div','swatches'),controls=node('div','office-options');
  const select=node('select');
  select.setAttribute('aria-label','جنس سطوح');
- select.add(new Option('شیشه‌ای و نور محیطی','ambient'));
- select.add(new Option('مینیمال','minimal'));
+ for(const [value,name] of Object.entries(finishes))select.add(new Option(name,value));
  select.value=material;
- const color=node('input');color.type='color';color.value=accent;
- color.setAttribute('aria-label','رنگ تأکیدی پنل');
- const controls=node('div','office-options');
- const update=()=>{
-  material=select.value;accent=color.value;
+ function save(){
   syncAppearance();
-  try{localStorage.setItem(appearanceKey,JSON.stringify({tint:material,accent}))}catch{notify('ذخیرهٔ ظاهر انجام نشد')}
+  for(const b of swatches.children)b.setAttribute('aria-pressed',String(b.dataset.color===accent));
+  try{localStorage.setItem(appearanceKey,JSON.stringify({tint:material,accent,image,opacity,blur}))}
+  catch{notify('فضای ذخیره‌سازی ظاهر کافی نیست')}
+ }
+ for(const [name,color] of palettes){
+  const b=button(name,'swatch',()=>{accent=color;save()});
+  b.dataset.color=color;b.style.setProperty('--swatch',color);
+  b.setAttribute('aria-pressed',String(color===accent));swatches.append(b);
+ }
+ select.onchange=()=>{material=select.value;save()};
+ const file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;
+ const upload=button('انتخاب تصویر','btn',()=>file.click());
+ const remove=button('حذف تصویر','btn',()=>{image='';save();updateFields()});
+ file.onchange=async()=>{
+  const source=file.files[0];file.value='';
+  if(!source)return;
+  upload.disabled=true;
+  try{
+   const bitmap=await createImageBitmap(source);
+   const scale=Math.min(1,1920/Math.max(bitmap.width,bitmap.height));
+   const canvas=node('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+   image=canvas.toDataURL('image/jpeg',.82);save();updateFields();
+  }catch{notify('خواندن تصویر انجام نشد')}finally{upload.disabled=false}
  };
- select.onchange=()=>revealTheme(update);
- color.onchange=update;
- const reset=button('پیش‌فرض','btn',()=>{select.value='ambient';color.value='#0a84ff';update()});
- controls.append(select,color,reset);
- row.append(node('span','','سطوح و رنگ پنل'),controls);
- return row;
+ const fields=[];
+ function slider(name,max,value,change){
+  const label=node('label','wall-control'),range=node('input'),out=node('output');
+  range.type='range';range.max=max;range.value=value;
+  const display=()=>out.textContent=Number(range.value).toLocaleString('fa-IR')+(max===100?'٪':' پیکسل');
+  range.oninput=()=>{change(Number(range.value));display();syncAppearance()};
+  range.onchange=save;display();fields.push(range);
+  label.append(node('span','',name),range,out);return label;
+ }
+ function updateFields(){remove.disabled=!image;for(const field of fields)field.disabled=!image}
+ controls.append(select,upload,remove,file,button('پیش‌فرض','btn',()=>{
+  material=select.value='ambient';accent=palettes[0][1];image='';opacity=35;blur=4;
+  fields.forEach((field,i)=>{field.value=i?blur:opacity;field.oninput()});save();updateFields();
+ }));
+ row.append(node('strong','','رنگ پنل'),swatches,controls,slider('شدت تصویر',100,opacity,v=>opacity=v),slider('تاری تصویر',32,blur,v=>blur=v));
+ updateFields();return row;
 }
 function applyTheme(){const dark=state.theme==='dark'||state.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.density=state.density;app.classList.toggle('collapsed',state.collapsed);$('collapse').setAttribute('aria-expanded',String(!state.collapsed));syncAppearance()}
 function nav(m,child=false,action=()=>go(m.id)){const b=button('', 'nav-item'+(child?' nav-child':''),action);b.dataset.route=m.id;b.title=m.label;b.innerHTML=sectionIconMarkup(m.id,m.icon);b.append(node('span','nav-label',m.label));if(state.route===m.id||(m.id==='correspondence'&&isChecklist(state.route))){b.classList.add('active');b.setAttribute('aria-current','page')}else if((m.id==='tools'&&['attribute-maker','coupler'].includes(state.route))||(m.id===TAKEOFF_GROUP.id&&isTakeoff(state.route)))b.classList.add('active-parent');return b}
 function navGroup(parent,label,items){if(!items.length)return;if(label)parent.append(node('p','nav-heading',label));for(const m of items)parent.append(nav(m))}
-function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'},{id:'systems',label:'سامانه‌ها',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES)n.append(nav(m));$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
+function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES)n.append(nav(m));$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
 function head(t,desc){const h=node('div','page-head');h.append(node('h1','',t));if(desc)h.title=desc;return h}
 function card(m){const n=node('article','module-card'),top=node('div','card-top'),symbol=node('div','symbol');n.dataset.module=m.id;symbol.innerHTML=sectionIconMarkup(m.id,m.icon);const star=button('','icon star',()=>{state=favorite(state,m.id,ROUTES);persist();renderNav();views.get('systems')?.querySelector('.system-room').refresh();refreshDashboard();refreshTakeoff();notify(state.favorites.includes(m.id)?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});star.innerHTML=ico('star');star.setAttribute('aria-label','علاقه‌مندی: '+m.label);star.setAttribute('aria-pressed',String(state.favorites.includes(m.id)));star.classList.toggle('selected',state.favorites.includes(m.id));top.append(symbol,star);
  const open=button('','open-module',()=>go(m.id));open.append(node('strong','',m.label),node('span','muted',m.description));const bottom=node('div','card-bottom');bottom.append(node('span','tag',m.kind==='group'?'گروه ابزارها':m.kind==='library'?'کتابخانه میلگرد فعال':m.kind==='native'?'متره و ثبت احجام':isPilot(m.id)?'اجرای آزمایشی داخلی':'در انتظار انتقال · فاز '+fa(m.phase)));const a=node('span','arrow');a.innerHTML=ico('arrow');bottom.append(a);open.append(bottom);n.append(top,open);return n}
@@ -95,7 +132,7 @@ function continuation(){
  }).catch(()=>{});
  return section;
 }
-function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));v.append(systemRoom({node,button,go,card}),projectProgress({node,button,go,report}));if(window.centralPanel?.team)v.append(teamPanel());
+function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی'));v.append(projectProgress({node,button,go,report}),systemRoom({node,button,go,card},true));if(window.centralPanel?.team)v.append(teamPanel());
  const notice=node('div','notice');notice.append(node('strong','','هسته یکپارچه دفتر مرکزی'),node('p','muted','داده‌های آزمایشی این پنل از سوابق عملیاتی مستقل‌اند.'));v.append(notice,continuation());
  if(state.recent.length){const recent=node('section','section');recent.append(node('h2','','آخرین فضاهای بازشده'));const row=node('div','recent');for(const m of state.recent.map(findModule).filter(Boolean))row.append(nav(m));recent.append(row);v.append(recent)}
 
@@ -246,10 +283,14 @@ function animateRoute(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const page=views.get(state.route);
  if(!page||page.hidden)return;
- const cards=page.querySelectorAll('.page-head,.module-card,.takeoff-card,.pilot-bar,.tm,.project-progress,.sys-top,.notice,.recent');
- const items=cards.length?[...cards]:[page];
- items.forEach((item,i)=>item.animate([{opacity:0,transform:'translateY(14px) scale(.985)'},{opacity:1,transform:'none'}],
-  {duration:600,delay:60+45*Math.min(i,10),fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'}));
+ // Animate sibling surfaces together so nested content never fades twice.
+ const surfaces=[...page.querySelectorAll('.page-head,.module-card,.takeoff-card,.pilot-bar,.tm,.project-progress,.system-room,.notice,.recent,.takeoff-category-card,.pp-card,.work-history')];
+ const items=surfaces.filter(item=>!surfaces.some(parent=>parent!==item&&parent.contains(item)));
+ if(!items.length)items.push(page);
+ items.forEach((item,i)=>item.animate([
+  {opacity:0,transform:'translateY(14px) scale(.985)'},
+  {opacity:1,transform:'none'}
+ ],{duration:600,delay:60+45*Math.min(i,10),fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'}));
 }
 function revealTheme(apply){
  if(document.hidden||!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches){apply();return}
@@ -302,7 +343,7 @@ $('collapse').addEventListener('click',()=>{state={...state,collapsed:!state.col
 $('theme').addEventListener('click',()=>revealTheme(()=>{state={...state,theme:document.documentElement.dataset.theme==='dark'?'light':'dark'};applyTheme();persist();if(views.has('settings')){const old=views.get('settings'),v=settings();v.hidden=state.route!=='settings';old.replaceWith(v);views.set('settings',v)}}));
 const resetScrollLock=()=>{workspace.style.overflow=dialog.open?'hidden':'';workspace.style.overscrollBehavior=dialog.open?'none':''};new MutationObserver(resetScrollLock).observe(dialog,{attributes:true,attributeFilter:['open']});
 dialog.addEventListener('close',()=>{resetScrollLock();if(dialog.returnValue!=='confirm')return;state=normalizeState(null,ROUTES);
- material='ambient';accent='#0a84ff';
+ material='ambient';accent=palettes[0][1];image='';opacity=35;blur=4;
  try{localStorage.removeItem(appearanceKey)}catch{notify('بازنشانی ظاهر ذخیره نشد')}
  for(const [id,v] of views)if(!isPilot(id)){v.remove();views.delete(id)}applyTheme();go('dashboard');notify('تنظیمات پوسته بازنشانی شد.')});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.theme==='system')applyTheme()});applyTheme();renderNav();if(state.route==='takeoff-library'||state.route.startsWith('takeoff-library-'))go(state.route,'home',true);else {show();animateRoute()}renderBack();numericFit.installNumericFit();

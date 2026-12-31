@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import re
 import sys
 import os
 
@@ -39,24 +40,41 @@ def main():
         app.setFont(QFont(families[0] if families else 'Tahoma', 9))
     else:
         app.setFont(QFont('Segoe UI', 9))
-    app.setStyleSheet(office_style(QSS, theme))
-    win = MainWindow(office_theme=theme)
     theme_file = os.environ.get('DM_NATIVE_THEME_FILE')
+    def read_palette():
+        try:
+            with open(theme_file, encoding='utf-8') as stream:
+                value = stream.read().strip()
+            if re.fullmatch(r'(light|dark)\|#[0-9a-fA-F]{6}\|(frost|ambient|minimal|satin)', value):
+                return tuple(value.split('|'))
+        except (OSError, UnicodeError):
+            pass
+        return None
+
+    current_theme = read_palette() if theme and theme_file else None
+    if current_theme:
+        theme = current_theme[0]
+    app.setStyleSheet(office_style(QSS, *(current_theme or (theme,))))
+    win = MainWindow(office_theme=theme)
     if theme_file and theme:
         def sync_theme():
-            try:
-                with open(theme_file, encoding='utf-8') as stream:
-                    win.apply_office_theme(stream.read().strip())
-            except (OSError, UnicodeError):
-                pass
+            nonlocal current_theme
+            value = read_palette()
+            if value and value != current_theme:
+                mode, accent, finish = value
+                if mode != win.office_theme:
+                    win.apply_office_theme(mode)
+                app.setStyleSheet(office_style(QSS, mode, accent, finish))
+                current_theme = value
         theme_timer = QTimer(win)
         theme_timer.timeout.connect(sync_theme)
-        theme_timer.start(500)
+        theme_timer.start(80)
     host_file = os.environ.get('DM_NATIVE_HWND_FILE')
     if host_file:
         win.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         win.setWindowFlag(Qt.WindowType.NoDropShadowWindowHint)
         win.setMinimumSize(0, 0)
+        win.move(-32000, -32000)
     win.show()
     if host_file:
         with open(host_file, 'w', encoding='ascii') as handle:

@@ -107,3 +107,121 @@
 @keyframes trace-ledger{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes dial-enter{from{stroke-dasharray:0 100}}
 @keyframes panel-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+
+@media screen {
+ .history-legend{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+ .history-legend button{
+  display:flex;align-items:center;gap:7px;padding:5px 12px;
+  border:1px solid var(--dm-border);border-radius:20px;
+  background:var(--dm-surface);color:var(--dm-text);font:inherit;cursor:pointer;
+ }
+ .history-legend button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--history-financial)}
+ .history-legend .history-physical::before{background:var(--history-physical)}
+ .history-legend button[aria-pressed=false]{opacity:.55}
+ .history-legend button:focus-visible{outline:2px solid var(--dm-accent)}
+ .project-progress{
+  background:radial-gradient(ellipse at 0% 0%,var(--dm-accent-soft),transparent 45%),var(--dm-surface);
+  border-radius:22px;box-shadow:var(--ui-depth,none);padding:clamp(16px,2vw,26px);
+ }
+ .pp-cards{gap:14px;margin-block:14px}
+ .pp-card{
+  border:1px solid var(--dm-border);border-radius:18px;
+  background:linear-gradient(145deg,var(--ui-glass,var(--dm-surface)),var(--dm-surface));
+  min-height:94px;justify-content:center;
+ }
+ .pp-card strong{font-size:clamp(20px,2vw,28px);font-variant-numeric:tabular-nums}
+ .work-history{border:1px solid var(--dm-border);border-radius:18px;padding:16px;background:var(--dm-surface)}
+ .history-plot{border-radius:12px;background:linear-gradient(180deg,var(--dm-accent-soft),transparent)}
+ .history-plot svg{width:100%;display:block}
+ .history-heading select{margin-inline-start:auto}
+}
+@media (prefers-reduced-motion:no-preference){
+ .pp-cards .pp-card{animation:sys-rise .6s backwards}
+ .pp-cards .pp-card:nth-child(2){animation-delay:45ms}
+ .pp-cards .pp-card:nth-child(3){animation-delay:90ms}
+ .pp-cards .pp-card:nth-child(4){animation-delay:135ms}
+ .work-history,.sys-bars button{animation:panel-in .5s .12s backwards}
+}
+
+@media screen {
+ :root:root:root{
+  --dm-accent-solid:var(--office-color);
+  --dm-accent:color-mix(in srgb,var(--office-color) 80%,#101827);
+  --dm-chart-1:var(--dm-accent);
+  --dm-chart-2:color-mix(in srgb,var(--office-color) 20%,#00796b);
+
+  --ui-brand:linear-gradient(120deg,var(--office-color),color-mix(in srgb,var(--office-color) 78%,#171828));
+  --ui-violet:color-mix(in srgb,var(--office-color) 18%,transparent);
+  --ui-mint:color-mix(in srgb,var(--office-color) 10%,transparent);
+  --ui-field:color-mix(in srgb,var(--office-color) 4%,var(--dm-surface));
+  --dm-sidebar:color-mix(in srgb,var(--office-color) 5%,var(--dm-surface));
+ }
+ :root:root[data-theme=dark]{--dm-chart-2:color-mix(in srgb,var(--office-color) 20%,#73efd2);--dm-accent:color-mix(in srgb,var(--office-color) 40%,white)}
+ :root:root[data-tint=frost]{--ui-glass:color-mix(in srgb,var(--dm-surface) 88%,transparent);--ui-rail:var(--ui-glass)}
+ :root:root[data-tint=satin]{--ui-glass:linear-gradient(135deg,var(--dm-surface),var(--dm-accent-soft));--ui-rail:var(--dm-sidebar)}
+ :root:root[data-tint=minimal]{--ui-glass:var(--dm-surface);--ui-rail:var(--dm-sidebar);--ui-depth:none}
+ html[data-wallpaper] body::after{content:"";position:fixed;inset:-5%;background:var(--wallpaper) center/cover;opacity:var(--wall-alpha);filter:blur(var(--wall-blur));pointer-events:none;z-index:0}
+ html[data-wallpaper] #app{position:relative;z-index:1}
+ html[data-wallpaper] #app .page-head{background:var(--dm-surface);border-radius:15px;padding:12px}
+ html[data-wallpaper] #app .page{background:color-mix(in srgb,var(--dm-bg) 80%,transparent)!important}
+ html[data-wallpaper] #app{--ui-glass:color-mix(in srgb,var(--dm-surface) 91%,transparent);--ui-rail:var(--ui-glass)}
+ html[data-wallpaper][data-tint=minimal] #app{--ui-glass:var(--dm-surface)}
+ html[data-wallpaper][data-tint=frost] #app{--ui-glass:color-mix(in srgb,var(--dm-surface) 94%,transparent)}
+ html[data-wallpaper][data-tint=satin] #app{--ui-glass:linear-gradient(135deg,var(--dm-surface),var(--dm-accent-soft))}
+ #app .settings .setting-row{padding:14px 16px;margin-block:10px;border-radius:16px;border:1px solid var(--dm-border);background:var(--ui-field);gap:12px;flex-wrap:wrap}
+ #app .settings .office-picker{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch}
+ #app .settings :is(select,.btn){border-radius:13px!important;min-height:40px}
+ .swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:10px}
+ #app .swatches .swatch{background:var(--swatch);color:white;border:0;border-radius:14px;padding:12px 4px;font-weight:600}
+ .swatch[aria-pressed=true]{outline:2px solid var(--dm-text);outline-offset:3px}
+ .swatch[aria-pressed=true]::before{content:'✓ '}
+ .office-options{flex-wrap:wrap;margin-block:6px}
+ .wall-control{display:grid;grid-template-columns:90px minmax(60px,1fr) 76px;align-items:center;gap:10px}
+ .wall-control input{width:100%;accent-color:var(--office-color)}
+ #app .pp-alert{background:var(--dm-accent-soft);color:var(--dm-text);border-inline-start:4px solid var(--dm-warning);padding:12px;border-radius:12px}
+ .native-cad-page [role=status]:not([hidden]){padding:18px;border-radius:16px;background:var(--dm-accent-soft);color:var(--dm-text)}
+ .native-cad-page [role=status]::before{display:inline-block;content:'';margin-inline-end:10px;width:10px;height:10px;background:var(--dm-accent);border-radius:50%}
+}
+@media(prefers-reduced-motion:no-preference){
+ body #app{transition:grid-template-columns .36s cubic-bezier(.22,1,.36,1)}
+ #app .sidebar .nav-item{transition:padding .3s,background-color .2s,border-color .2s}
+ .native-cad-page [role=status]::before{animation:dm-pulse .65s alternate infinite}
+ .sys-bars b,.pp-measure progress{animation:dm-fill .85s cubic-bezier(.22,1,.36,1) backwards;transform-origin:right}
+ .progress-dial circle:last-child{animation:dm-fill-dial 1s ease-out backwards}
+}
+@keyframes dm-pulse{to{opacity:.35;transform:scale(.65)}}
+@keyframes dm-fill{from{transform:scaleX(0)}}
+@keyframes dm-fill-dial{from{stroke-dasharray:0 100}}
+
+@media screen{
+ .project-snapshot{margin-block:16px;overflow:auto;border-radius:16px;border:1px solid var(--dm-border)}
+ .project-snapshot table{width:100%;border-collapse:collapse;background:var(--ui-glass);text-align:start}
+ .project-snapshot :is(td,th){padding:11px 16px;text-align:start;border-bottom:1px solid var(--dm-border)}
+ .project-snapshot th{background:var(--dm-accent-soft)}
+ .project-snapshot td:last-child{width:31%;min-width:110px}
+ .project-snapshot tr:last-child td{border:0}
+ .project-snapshot tr:hover td{background:var(--dm-accent-soft)}
+ .project-snapshot tr:last-child progress{accent-color:var(--dm-warning)}
+ .team-counts button{position:relative;overflow:hidden}
+ .team-counts .task-share{position:absolute;bottom:0;right:0;height:4px;background:currentColor;transform-origin:right}
+ .native-cad-page:has([role=status]:not([hidden])) [data-native-viewport]{background:linear-gradient(110deg,var(--dm-surface),var(--dm-accent-soft),var(--dm-surface));background-size:200% 100%;border-radius:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .team-counts .task-share,.project-snapshot progress{animation:dm-fill .85s ease-out backwards;transform-origin:right}
+ .native-cad-page:has([role=status]:not([hidden])) [data-native-viewport]{animation:dm-loading 1.4s ease-in-out infinite alternate}
+}
+@keyframes dm-loading{to{background-position:100% 0}}
+
+@media screen{
+ .sys-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin-bottom:18px}
+ .sys-breakdown{display:grid;grid-template-columns:1fr auto;gap:10px;background:var(--ui-glass);padding:14px;border-radius:15px;border:1px solid var(--dm-border);align-items:center}
+ .sys-segments{display:flex;gap:3px;grid-column:1/-1;overflow:hidden;border-radius:10px;height:9px;transform-origin:right}
+ .sys-segments i{border-radius:6px}
+ .sys-segments i:hover{outline:2px solid var(--dm-accent);outline-offset:-2px}
+ .settings .office-picker input[type=file][hidden]{display:none!important}
+ #app .settings .wall-control input[type=range]{appearance:auto!important;height:22px;min-height:0!important;box-shadow:none!important;border:0!important;padding:0!important}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sys-segments{animation:dm-fill .75s ease-out backwards}
+ .native-cad-page [role=status]:not([hidden]){animation:panel-in .32s ease-out backwards}
+}

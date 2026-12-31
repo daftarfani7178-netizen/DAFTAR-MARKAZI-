@@ -20,13 +20,14 @@ export function createNativeCadWorkspace(module,report){
    return;
   }
   pending=true;
+  root.setAttribute('aria-busy','true');
   status.textContent='در حال اجرای '+module.label+'…';
   try{
    const {status:result}=await window.centralPanel.openNativeCad(module.id,document.documentElement.dataset.theme);
    if(['opened','running'].includes(result)){report?.(module.id,'ready');status.hidden=true;return}
    report?.(module.id,'failed');status.textContent=result==='missing'?'فایل اجرایی یا پیش‌نیاز برنامه پیدا نشد.':'اجرای برنامه انجام نشد.';
   }catch{report?.(module.id,'offline');status.textContent='ارتباط با پنل برقرار نشد.'}
-  finally{pending=false;retry.hidden=status.hidden}
+  finally{root.removeAttribute('aria-busy');pending=false;retry.hidden=status.hidden}
  };
  return root;
 }

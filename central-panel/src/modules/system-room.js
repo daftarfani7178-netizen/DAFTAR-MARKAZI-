@@ -16,7 +16,7 @@ export function systemRoom({node,button,go,card},full=false){
  filter.setAttribute('aria-label','فیلتر وضعیت سامانه‌ها');
  for(const [key,label] of Object.entries({all:'همه وضعیت‌ها',alert:'دارای هشدار',...names}))filter.add(new Option(label,key));
  query.type='search';query.placeholder='جست‌وجوی سامانه…';query.setAttribute('aria-label','نام سامانه');
- top.append(node(full?'h1':'h2','','سامانه‌ها'),stamp);
+ top.append(node('h2','','سامانه‌ها'),stamp);
  if(full)top.append(query,filter);
  else top.append(button('همه سامانه‌ها ←','btn',()=>go('systems')));
  root.append(top,body);
@@ -44,6 +44,18 @@ export function systemRoom({node,button,go,card},full=false){
   chart.style.background='conic-gradient('+stops.join(',')+')';
   chart.append(node('strong','',rows.length.toLocaleString('fa-IR')));
   const list=node('div','sys-list');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const value=chart.querySelector('strong');
+   const final=value.textContent;
+   const startTime=performance.now();
+   function tick(time){
+    const t=Math.min(1,Math.max(0,(time-startTime)/660));
+    if(!value.isConnected||t===1){value.textContent=final;return}
+    value.textContent=Math.round(rows.length*(1-(1-t)**3)).toLocaleString('fa-IR');
+    requestAnimationFrame(tick);
+   }
+   requestAnimationFrame(tick);
+  }
   list.append(node('strong','',full?'جزئیات اجرای سامانه‌های داخلی':'هشدارهای این نشست · '+alerts.length.toLocaleString('fa-IR')));
   const match=r=>filter.value==='all'||filter.value===r.status||filter.value==='alert'&&alerts.includes(r);
   const shown=full?rows.filter(r=>match(r)&&(r.label+' '+r.description).includes(query.value.trim())):alerts;
@@ -53,7 +65,25 @@ export function systemRoom({node,button,go,card},full=false){
    list.append(b);
   }
   if(!shown.length)list.append(node('small','muted',full?'نتیجه‌ای یافت نشد':'هشداری ثبت نشده است. وضعیت هر ابزار پس از اجرا مشخص می‌شود.'));
+  const summary=node('div','sys-summary');
+  for(const group of TOP_LEVEL_MODULES){
+   const subset=shown.filter(r=>r.group===group.id);
+   if(!subset.length)continue;
+   const item=node('div','sys-breakdown');
+   const track=node('div','sys-segments');
+   item.append(node('strong','',group.label),node('small','muted',subset.length.toLocaleString('fa-IR')+' ابزار'));
+   Object.entries(names).forEach(([key,label],i)=>{
+    const count=subset.filter(r=>r.status===key).length;
+    if(!count)return;
+    const part=node('i');
+    part.style.flex=count;part.style.background=colors[i];
+    part.title=label+' · '+count.toLocaleString('fa-IR');track.append(part);
+   });
+   item.append(track);summary.append(item);
+  }
   body.replaceChildren(chart,legend,list);
+  if(body.nextElementSibling?.matches('.sys-summary'))body.nextElementSibling.remove();
+  if(full)body.after(summary);
   if(full){
    const all=TOP_LEVEL_MODULES.filter(m=>filter.value==='all'&&(m.label+' '+m.description).includes(query.value.trim())||shown.some(r=>r.group===m.id));
    grid.replaceChildren(...all.map(card));

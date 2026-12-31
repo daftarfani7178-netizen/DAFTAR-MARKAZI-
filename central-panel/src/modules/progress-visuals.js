@@ -1,4 +1,5 @@
 import {icon} from '../design-system/icons.js';
+let chartId=0;
 
 function vector(name,attrs){
  const svg=document.createElementNS('http://www.w3.org/2000/svg',name);
@@ -18,6 +19,7 @@ export function progressDial(value){
 
 // Show approved periods in ledger order. Missing values break the line.
 export function progressHistory({trend,node,pct,num}){
+ const gradientId='progress-fill-'+(++chartId);
  const chart=node('section','work-history');
  const top=node('div','history-heading');
  top.append(icon('monthly-trend'),node('h3','','روند پیشرفت پروژه'));
@@ -31,6 +33,21 @@ export function progressHistory({trend,node,pct,num}){
  cursor.setAttribute('aria-label','مرور دوره‌های تأییدشده');
  chart.append(top,graphic,cursor,readout);
  const signals=[['financial','مالی'],['physical','فیزیکی']];
+ const visible=new Set(signals.map(([key])=>key));
+ const legend=node('div','history-legend');
+ chart.insertBefore(legend,graphic);
+ for(const [key,label] of signals){
+  const toggle=node('button','history-'+key,label);
+  toggle.type='button';
+  toggle.setAttribute('aria-pressed','true');
+  toggle.onclick=()=>{
+   if(visible.has(key))visible.delete(key);
+   else visible.add(key);
+   toggle.setAttribute('aria-pressed',String(visible.has(key)));
+   draw();
+  };
+  legend.append(toggle);
+ }
  function draw(){
   const rows=trend.slice(-Number(selector.value));
   const values=rows.flatMap(row=>signals.map(([key])=>row[key])).filter(Number.isFinite);
@@ -38,13 +55,32 @@ export function progressHistory({trend,node,pct,num}){
   const x=i=>rows.length===1?300:12+576*i/(rows.length-1);
   const y=v=>12+126*(max-v)/(max-min);
   const plot=vector('svg',{viewBox:'0 0 600 152',preserveAspectRatio:'none','aria-hidden':true});
+  const defs=vector('defs',{}),gradient=vector('linearGradient',{id:gradientId,x1:0,y1:0,x2:0,y2:1});
+  gradient.append(vector('stop',{offset:'0%','stop-color':'var(--history-financial)','stop-opacity':.28}),
+   vector('stop',{offset:'100%','stop-color':'var(--history-financial)','stop-opacity':.02}));
+  defs.append(gradient);plot.append(defs);
   for(let i=0;i<=4;i++){
    const h=y(min+(max-min)*i/4);
    plot.append(vector('line',{x1:0,x2:600,y1:h,y2:h,stroke:'var(--dm-border)','stroke-dasharray':'3 5'}));
   }
   const marker=vector('line',{y1:0,y2:152,stroke:'var(--dm-muted)','stroke-dasharray':'4 4'});
+  const points=rows.map((row,i)=>Number.isFinite(row.financial)?[x(i),y(row.financial)]:null);
+  let segment=[];
+  function closeArea(){
+   if(segment.length>1){
+    const first=segment[0],last=segment[segment.length-1];
+    const d='M'+first[0]+' 150 '+segment.map(([px,py])=>'L'+px+' '+py).join(' ')+' L'+last[0]+' 150 Z';
+    plot.append(vector('path',{d,fill:'url(#'+gradientId+')',class:'history-area'}));
+   }
+   segment=[];
+  }
+  if(visible.has('financial')){
+   for(const point of points){if(point)segment.push(point);else closeArea()}
+   closeArea();
+  }
   plot.append(marker);
   const dots=signals.map(([key])=>{
+   if(!visible.has(key))return vector('circle',{visibility:'hidden'});
    let move=true,d='';
    rows.forEach((row,i)=>{
     if(!Number.isFinite(row[key])){move=true;return}
@@ -67,7 +103,7 @@ export function progressHistory({trend,node,pct,num}){
    readout.replaceChildren(node('strong','',month));
    signals.forEach(([key,label],j)=>{
     const value=row[key],dot=dots[j];
-    dot.setAttribute('visibility',Number.isFinite(value)?'visible':'hidden');
+    dot.setAttribute('visibility',visible.has(key)&&Number.isFinite(value)?'visible':'hidden');
     dot.setAttribute('cx',x(i));dot.setAttribute('cy',Number.isFinite(value)?y(value):0);
     readout.append(node('span','history-'+key,label+' '+pct(value)));
    });

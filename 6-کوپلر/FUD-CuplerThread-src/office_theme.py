@@ -26,7 +26,7 @@ def office_recolor(text, theme):
     return re.sub(r'#[a-fA-F0-9]{6}\b', lambda m: office_color(m.group(), theme), text)
 
 
-def office_style(stylesheet, theme):
+def office_style(stylesheet, theme, brand=None, finish='ambient'):
     light = theme == 'light'
     palette = {}
     groups = [
@@ -93,5 +93,23 @@ def office_style(stylesheet, theme):
       border-color:{accent};
     }}
     QAbstractSpinBox QLineEdit,QComboBox QLineEdit {{border:none;background:transparent;}}
+    """
+    text = '#152342' if light else '#f1f6ff'
+    if brand and re.fullmatch(r'#[0-9a-fA-F]{6}', brand):
+        rgb = [int(brand[i:i+2], 16) for i in (1, 3, 5)]
+        def mix(base, weight):
+            return '#' + ''.join(f'{round(v * weight + base * (1-weight)):02x}' for v in rgb)
+        accent = mix(10, .82) if light else mix(255, .4)
+        field = mix(250 if light else 30, .06 if finish == 'minimal' else .12)
+        stylesheet += f"""
+        QPushButton:checked, QPushButton#primary {{background:{brand};color:white;border-color:{brand};}}
+        QPushButton:hover, QFrame#panel:hover {{border-color:{accent};}}
+        QTableWidget::item:selected, QComboBox QAbstractItemView::item:selected {{background:{brand};color:white;}}
+        """
+    stylesheet += f"""
+    QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit,
+    QComboBox QAbstractItemView {{background:{field};color:{text};selection-background-color:{accent};selection-color:{table_bg};}}
+    QSpinBox QLineEdit, QDoubleSpinBox QLineEdit, QComboBox QLineEdit {{background:transparent;color:{text};border:none;}}
+    QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {{border-color:{accent};}}
     """
     return stylesheet

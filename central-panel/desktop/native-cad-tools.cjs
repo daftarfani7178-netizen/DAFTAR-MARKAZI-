@@ -20,13 +20,19 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
  }
  async function sync(){
   if(syncing||disposed||win.isDestroyed()||!entries.size)return;
+  if(!Array.from(entries.values()).some(entry=>entry.hwnd))return;
   syncing=true;
   try{
-   const state=await win.webContents.executeJavaScript(`(()=>{const theme=document.documentElement.dataset.theme;const target=document.querySelector('[data-native-cad]:not([hidden]) [data-native-viewport]');if(!target||document.querySelector('dialog[open],#results:not([hidden])'))return {theme};const r=target.getBoundingClientRect();return {theme,active:{id:target.closest('[data-native-cad]').dataset.nativeCad,x:r.x,y:r.y,width:r.width,height:r.height}}})()`);
+   const state=await win.webContents.executeJavaScript(`(()=>{const theme=document.documentElement.dataset.theme;
+   const color=document.documentElement.style.getPropertyValue('--office-color');
+   const tint=document.documentElement.dataset.tint;const target=document.querySelector('[data-native-cad]:not([hidden]) [data-native-viewport]');if(!target||document.querySelector('dialog[open],#results:not([hidden])'))return {theme,color,tint};const r=target.getBoundingClientRect();return {theme,color,tint,active:{id:target.closest('[data-native-cad]').dataset.nativeCad,x:r.x,y:r.y,width:r.width,height:r.height}}})()`);
    const active=state?.active;
    for(const [id,entry] of entries){
-    if(['light','dark'].includes(state?.theme)&&entry.theme!==state.theme){
-     try{await fs.writeFile(entry.themeFile,state.theme,'utf8');entry.theme=state.theme}catch{}
+    const color=/^#[a-f0-9]{6}$/i.test(state?.color)?state.color:'#2365cd';
+    const tint=['ambient','minimal','frost','satin'].includes(state?.tint)?state.tint:'ambient';
+    const appearance=[state?.theme,color,tint].join('|');
+    if(['light','dark'].includes(state?.theme)&&entry.theme!==appearance){
+     try{await fs.writeFile(entry.themeFile,appearance,'utf8');entry.theme=appearance}catch{}
     }
     if(!entry.hwnd)continue;
     const visible=active?.id===id&&!win.isMinimized()&&active.width>0&&active.height>0;
@@ -39,7 +45,7 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
    }
   }finally{syncing=false}
  }
- const timer=setInterval(()=>sync().catch(()=>{}),150);
+ const timer=setInterval(()=>sync().catch(()=>{}),90);
  // Chromium raises its input surface on reactivation, above native children.
  function restoreOrder(){
   for(const entry of entries.values())if(entry.attached)entry.geometry=null;
@@ -68,16 +74,18 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
   try{
    await fs.access(source);await fs.access(executable);await fs.access(helper);
    await fs.mkdir(folder,{recursive:true});
-   await fs.writeFile(themeFile,theme,'utf8');
+   const initial=await win.webContents.executeJavaScript("document.documentElement.style.getPropertyValue('--office-color')+'|'+document.documentElement.dataset.tint");
+   const initialTheme=/^#[a-f0-9]{6}\|(ambient|frost|satin|minimal)$/i.test(initial)?theme+'|'+initial:theme;
+   await fs.writeFile(themeFile,initialTheme,'utf8');
    const env={...process.env,DM_NATIVE_HWND_FILE:ready,DM_NATIVE_THEME_FILE:themeFile};
    env[id==='attribute-maker'?'DM_ATT_PROFILE':'DM_COUPLER_PROFILE']=folder;
    const args=bundled||id==='attribute-maker'?['--office-theme',theme]:[source,'--office-theme',theme];
    const child=spawn(executable,args,{cwd:path.dirname(source),env,shell:false,windowsHide:false,stdio:'ignore'});
-   const entry={child,ready,themeFile,theme,geometry:null,attached:false};
+   const entry={child,ready,themeFile,theme:initialTheme,geometry:null,attached:false};
    entries.set(id,entry);
    child.once('error',()=>{if(entries.get(id)===entry)entries.delete(id);fs.unlink(themeFile).catch(()=>{})});
    child.once('exit',()=>{if(entries.get(id)===entry)entries.delete(id);fs.unlink(themeFile).catch(()=>{})});
-   for(let i=0;i<200&&entries.get(id)===entry;i++){
+   for(let i=0;i<400&&entries.get(id)===entry;i++){
     if(entry.hwnd){
      await sync();
      if(entry.attached||entry.geometry==='hidden')return {status:'opened'};
@@ -85,7 +93,7 @@ function createNativeCadTools({win,profileRoot,scaleFactor=()=>1}){
      const value=(await fs.readFile(ready,'utf8')).trim().match(/^(\d+)\|(\d+)$/);
      if(value){entry.hwnd=value[1];entry.pid=value[2];await fs.unlink(ready).catch(()=>{});}
     }catch{}
-    await new Promise(resolve=>setTimeout(resolve,100));
+    await new Promise(resolve=>setTimeout(resolve,50));
    }
    if(entry.hwnd&&entry.attached)return {status:'opened'};
    if(entries.get(id)===entry){

@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox,
 
 import acad
 import engine
-import exporter
 import shapes
 import member_couplers
 from office_theme import office_style, office_color, office_recolor
@@ -1368,10 +1367,17 @@ class MainWindow(QMainWindow):
 
         self._load_cfg()
         self._build()
-        self.dlg = SettingsDialog(self)
+        self._settings_dialog = None
         self.help_dlg = None
-        self._apply_cfg_to_form()
+
         QTimer.singleShot(250, self.probe_connection)
+
+    @property
+    def dlg(self):
+        if self._settings_dialog is None:
+            self._settings_dialog = SettingsDialog(self)
+            self._apply_cfg_to_form()
+        return self._settings_dialog
 
     def _office_icons(self):
         from PySide6.QtSvg import QSvgRenderer
@@ -2513,6 +2519,7 @@ class MainWindow(QMainWindow):
         if not path:
             return
         try:
+            import exporter
             exporter.export_xlsx(path, self.res, self.cfg, self.drawing, self._scope_label())
             self.status('اکسل ذخیره شد: ' + path)
         except Exception as exc:                       # noqa: BLE001
@@ -2567,6 +2574,7 @@ class MainWindow(QMainWindow):
         if not path:
             return
         try:
+            import exporter
             exporter.export_csv(path, self.res, self.cfg)
             self.status('CSV ذخیره شد: ' + path)
         except Exception as exc:                       # noqa: BLE001

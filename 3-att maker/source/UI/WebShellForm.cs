@@ -21,6 +21,9 @@ namespace AttributeMakerApp.UI
         readonly WebView2 _web;
         string _webRoot;
         string _officeTheme;
+        string _officeAccent = "#2365cd";
+        DateTime _officeThemeStamp;
+        string _officeFinish = "ambient";
         readonly bool _embedded;
         System.Windows.Forms.Timer _officeThemeTimer;
 
@@ -50,7 +53,7 @@ namespace AttributeMakerApp.UI
             int h = Math.Min(900, (int)(wa.Height * 0.94));
             ClientSize = new Size(w, h);
             MinimumSize = embedded ? Size.Empty : new Size(1000, 660);
-            BackColor = Color.FromArgb(7, 11, 18);
+            BackColor = officeTheme == "light" ? Color.FromArgb(241, 245, 251) : Color.FromArgb(17, 25, 44);
             FormBorderStyle = FormBorderStyle.None;   // قاب اختصاصی داخل HTML
             MaximizeBox = true;
             MinimizeBox = true;
@@ -64,6 +67,7 @@ namespace AttributeMakerApp.UI
             catch { }
 
             _web = new WebView2 { Dock = DockStyle.Fill };
+            if (_embedded) _web.DefaultBackgroundColor = BackColor;
             Controls.Add(_web);
 
             _engine.PickStateChanged += OnPickState;
@@ -71,8 +75,9 @@ namespace AttributeMakerApp.UI
             var themeFile = Environment.GetEnvironmentVariable("DM_NATIVE_THEME_FILE");
             if (_embedded && !string.IsNullOrWhiteSpace(themeFile))
             {
-                _officeThemeTimer = new System.Windows.Forms.Timer { Interval = 500 };
+                _officeThemeTimer = new System.Windows.Forms.Timer { Interval = 100 };
                 _officeThemeTimer.Tick += (s, e) => SyncOfficeTheme(themeFile);
+                SyncOfficeTheme(themeFile);
                 _officeThemeTimer.Start();
             }
 
@@ -96,9 +101,24 @@ namespace AttributeMakerApp.UI
         {
             try
             {
-                string theme = File.ReadAllText(themeFile).Trim();
+                var stamp = File.GetLastWriteTimeUtc(themeFile);
+                if (stamp == _officeThemeStamp) return;
+                var parts = File.ReadAllText(themeFile).Trim().Split('|');
+                if (parts.Length != 3) return;
+                _officeThemeStamp = stamp;
+                string theme = parts[0];
+                if (parts.Length == 3 && System.Text.RegularExpressions.Regex.IsMatch(parts[1], "^#[A-Fa-f0-9]{6}$") &&
+                    Array.IndexOf(new[] { "minimal", "ambient", "satin", "frost" }, parts[2]) >= 0 &&
+                    (_officeAccent != parts[1] || _officeFinish != parts[2]))
+                {
+                    _officeAccent = parts[1];
+                    _officeFinish = parts[2];
+                    _officeTheme = null;
+                }
                 if ((theme != "light" && theme != "dark") || theme == _officeTheme) return;
                 _officeTheme = theme;
+                BackColor = theme == "light" ? Color.FromArgb(241, 245, 251) : Color.FromArgb(17, 25, 44);
+                _web.DefaultBackgroundColor = BackColor;
                 _engine.OfficeTheme = theme;
                 ApplyOfficeTheme();
             }
@@ -109,7 +129,7 @@ namespace AttributeMakerApp.UI
         void ApplyOfficeTheme()
         {
             if (_web.CoreWebView2 == null || (_officeTheme != "light" && _officeTheme != "dark")) return;
-            _web.CoreWebView2.ExecuteScriptAsync("document.documentElement.dataset.officeTheme='" + _officeTheme + "';document.documentElement.dataset.theme='" + (_officeTheme == "light" ? "light" : "emerald") + "';");
+            _web.CoreWebView2.ExecuteScriptAsync("document.documentElement.style.setProperty('--panel-color','" + _officeAccent + "');document.documentElement.dataset.finish='" + _officeFinish + "';document.documentElement.dataset.officeTheme='" + _officeTheme + "';document.documentElement.dataset.theme='" + (_officeTheme == "light" ? "light" : "emerald") + "';");
         }
 
         /* ---------- نوار عنوان تیرهٔ ویندوز ---------- */

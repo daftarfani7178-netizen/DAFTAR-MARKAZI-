@@ -32,3 +32,26 @@
 @keyframes sys-rise{from{opacity:0;transform:translateY(14px) scale(.985)}}
 
 .sys-key{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;border-radius:8px;padding:3px 7px}.sys-key:hover,.sys-key[aria-pressed=true]{background:var(--dm-accent-soft);color:var(--dm-accent)}
+
+@media screen {
+ .system-room{margin-block:8px 22px}
+ .sys-top{gap:12px}
+ .sys-top :is(h1,h2){font-size:1.2rem;font-weight:700}
+ .sys-top small{color:var(--dm-muted)}
+ .sys-body{
+  gap:18px;padding:clamp(16px,2vw,26px);
+  background:radial-gradient(ellipse at 12% 0%,var(--dm-accent-soft),transparent 55%),var(--dm-surface);
+  box-shadow:var(--ui-depth,none);border-radius:20px;
+ }
+ .sys-chart{width:128px;height:128px;box-shadow:0 5px 18px color-mix(in srgb,var(--dm-accent) 18%,transparent)}
+ .sys-chart strong{width:96px;height:96px;border:1px solid var(--dm-border)}
+ .sys-key{display:flex;align-items:center;gap:8px;text-align:start;min-height:32px}
+ .sys-list{padding-inline-start:16px;border-inline-start:1px solid var(--dm-border)}
+ .sys-row{background:var(--ui-glass,var(--dm-surface))}
+ .sys-top :is(input,select){min-height:38px}
+ .sys-bars{padding:14px;border:1px solid var(--dm-border);border-radius:16px;background:var(--dm-bg)}
+ .sys-bars button{background:var(--dm-surface);border:1px solid var(--dm-border);padding:12px}
+ .sys-bars i{height:11px;overflow:hidden}
+ .system-room .grid{gap:14px}
+ @container(max-width:650px){.sys-list{border-inline-start:0;padding-inline-start:0}}
+}

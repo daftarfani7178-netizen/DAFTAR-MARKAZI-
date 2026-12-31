@@ -189,7 +189,7 @@ function createPilots(win,options={}){
  function syncTheme(item,theme,tint,accent){
   const mode=theme==='dark'?'dark':'light';
   item.themeQueue=item.themeQueue.catch(()=>{}).then(async()=>{
-   const material=tint==='minimal'?'minimal':'ambient';
+   const material=['frost','satin','minimal'].includes(tint)?tint:'ambient';
    const color=typeof accent==='string'&&/^#[a-f0-9]{6}$/i.test(accent)?accent:'#0a84ff';
    if(item.theme===mode&&item.tint===material&&item.accent===color)return;
    const wc=item.view.webContents;

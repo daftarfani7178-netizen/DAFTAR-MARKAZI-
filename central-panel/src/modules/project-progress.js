@@ -39,6 +39,20 @@ export function projectProgress({node,button,go,report}){
   wrap.append(table);details.append(wrap,node('small','muted','مترهٔ پیوست فقط مقادیر منتقل‌شده به دوره‌های تأییدشده است. خط تیره یعنی مرجع یا مبنای محاسبه موجود نیست.'));
   return details;
  }
+ function countUp(target,value,format){
+  if(!Number.isFinite(value)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const start=performance.now(),final=target.textContent;
+  target.setAttribute('aria-label',final);
+  function tick(now){
+   if(!target.isConnected||target.closest('[hidden]')){target.textContent=final;return}
+   const t=Math.min(1,Math.max(0,(now-start)/850));
+   if(t===1){target.textContent=final;return}
+   const current=value*(1-(1-t)**3);
+   target.textContent=format===num?num(Math.round(current)):format(current);
+   requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+ }
  function draw(){
   const details=new Map();
   const p=data.projects.find(x=>x.id===select.value);
@@ -73,9 +87,34 @@ export function projectProgress({node,button,go,report}){
     card.append(node('span','muted',name),node('strong','',value),node('small','muted',note));
     if(!cards.children.length&&rate!=null)card.append(progressDial(rate));
     if(cards.children.length===3&&p.physical!=null)card.append(progressDial(p.physical));
+    const index=cards.children.length;
+    countUp(card.querySelector('strong'),[rate,gross,amount,p.physical][index],index===0||index===3?pct:num);
     cards.append(card);
    }
    body.append(cards);
+   const overview=node('div','project-snapshot');
+   const stock=data.stockUnavailable||!Array.isArray(p.stock)?null:p.stock;
+   const groups=[
+    ['قراردادها',good.length,p.contracts.length,'معتبر'],
+    ['پیمانکاران',p.parties.filter(g=>!g.invalid&&g.count>0).length,p.parties.length,'دارای کارکرد تأییدشده'],
+    ['فعالیت‌ها',good.reduce((n,c)=>n+c.rows.filter(r=>r.planned>0&&r.done>=r.planned).length,0),good.reduce((n,c)=>n+c.rows.filter(r=>r.planned>0).length,0),'ردیف تکمیل‌شده با مبنای مثبت'],
+    ['انبار',stock?.filter(r=>r.onSite<0).length,stock?.length,'ردیف دارای کسری پای کار']
+   ];
+   const table=node('table'),header=table.createTHead().insertRow(),rows=table.createTBody();
+   for(const label of ['بخش','شاخص','تعداد','سهم از کل'])header.append(node('th','',label));
+   for(const [name,count,size,label] of groups){
+    const row=rows.insertRow();
+    row.insertCell().textContent=name;row.insertCell().textContent=label;
+    const value=node('strong','',size?num(count)+' از '+num(size):'—');
+    row.insertCell().append(value);
+    const cell=row.insertCell();
+    if(size){
+     const share=percent(count,size);
+     cell.append(node('span','',pct(share)),gauge(share));
+     countUp(cell.firstChild,share,pct);
+    }else cell.textContent='—';
+   }
+   overview.append(table);body.append(overview);
    if(good.length){
     const bars=node('div','sys-bars');
     bars.append(node('strong','','کارکرد تأییدشده نسبت به مبلغ هر قرارداد'));
