@@ -98,7 +98,7 @@ else{
   win.on('close',e=>{if(closing){nativeCad.dispose();pilots?.dispose();return}e.preventDefault();if(closePending)return;closePending=true;Promise.resolve(pilots?.contractLeave()??true).then(ok=>ok&&(pilots?.warehouseLeave()??true)).then(ok=>ok&&nativeCad.closeAll()).then(ok=>{if(ok&&win&&!win.isDestroyed()){closing=true;win.close()}}).catch(()=>{}).finally(()=>{closePending=false})});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   for(const name of ['will-navigate','will-redirect','will-attach-webview'])win.webContents.on(name,e=>e.preventDefault());
-  ipcMain.handle('panel:info',e=>{if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==allowedURL)throw Error('Untrusted IPC sender');return {version:app.getVersion(),platform:process.platform,phase:8};});
+  ipcMain.handle('panel:info',e=>{if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==allowedURL)throw Error('Untrusted IPC sender');return {version:require('../package.json').version,platform:process.platform,phase:10};});
   win.once('ready-to-show',()=>win?.show());
   win.on('closed',()=>{win=null;});
   await win.loadFile(indexFile);await refreshFonts();

@@ -3,6 +3,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Text;
+[assembly: System.Reflection.AssemblyProduct("Daftar Markazi")]
+[assembly: System.Reflection.AssemblyInformationalVersion("PANEL_VERSION")]
 class Setup {
  static int Main() {
   AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling",false);
