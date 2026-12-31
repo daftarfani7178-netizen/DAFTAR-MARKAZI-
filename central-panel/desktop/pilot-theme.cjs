@@ -224,6 +224,12 @@ function pilotTheme(id,theme,tint='ambient',accent='#0a84ff'){
  const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules,...perf].map(([sel,decl])=>sel+'{'+decl+'}').join('');
  return '@media screen{'+screenFonts+root+scoped+navIcons(id)+pilotSurfaces+'}'+officeGlass
   .replaceAll(':root[data-theme=dark]',theme==='dark'?':root:root':':root:not(*)')
-  .replaceAll(':root[data-tint=minimal]',tint==='minimal'?':root:root':':root:not(*)')+'@media screen{'+style+palette+matte+warning+'}';
+  .replaceAll(':root[data-tint=minimal]',tint==='minimal'?':root:root':':root:not(*)')+'@media screen{'+style+palette+matte+warning+(id==='concrete'?'html body #btnBack.back-btn{display:none!important}':id==='contracts'?`
+ html body #view .alert:is(.critical,.warn,.info){border-radius:15px!important;border-inline-start-width:4px!important}
+ html body #view .alert.critical,html body #view table.tbl tr.row-danger td{background:color-mix(in srgb,var(--dm-danger) 13%,var(--dm-surface))!important}
+ html body #view .alert.warn,html body #view table.tbl tr.row-warn td{background:color-mix(in srgb,var(--dm-warning) 14%,var(--dm-surface))!important}
+ html body #view .alert .badge{border-radius:20px!important;padding:4px 10px!important}
+ html body #view .kpi .val{font-variant-numeric:tabular-nums}
+ `: '')+'}';
 }
 module.exports={pilotTheme};

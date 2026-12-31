@@ -175,6 +175,7 @@ function createPilots(win,options={}){
    await wc.executeJavaScript(groupedActionsScript(id));
    if(id==='correspondence')await wc.executeJavaScript(correspondenceRendererScript());
    if(!checklists)await wc.executeJavaScript(numericFitScript());
+   if(['warehouse','contracts'].includes(id))await wc.executeJavaScript(require('./overview-motion.cjs')(id));
   })();
   return item;
  }
@@ -239,7 +240,7 @@ function createPilots(win,options={}){
     if(disposed||ticket!==sequence)return {status:'stale'};
    }
    if(!item.bounds||Object.keys(bounds).some(k=>item.bounds[k]!==bounds[k])){item.view.setBounds(bounds);item.bounds=bounds;}
-   if(active!==id){item.view.webContents.executeJavaScript("if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.body.animate([{opacity:0},{opacity:1}],{duration:420,easing:'ease-out'})};void 0").catch(()=>{});item.view.setVisible(true);active=id;}
+   if(active!==id){item.view.webContents.executeJavaScript("document.dispatchEvent(new Event('dm-panel-entry'));if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.body.animate([{opacity:0},{opacity:1}],{duration:420,easing:'ease-out'})};void 0").catch(()=>{});item.view.setVisible(true);active=id;}
    return {status:'ready',...(entryBlocked?{entryBlocked:true}:{})};
   }catch(error){
    if(id==='contracts')console.error('Contract pilot initialization failed:',error.message);

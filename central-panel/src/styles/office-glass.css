@@ -132,3 +132,23 @@
  from{transform:translate3d(-1%,0,0) scale(1)}
  to{transform:translate3d(2%,-1%,0) scale(1.04)}
 }
+
+@media screen{
+ .dm-stock-summary[hidden]{display:none!important}
+ .dm-stock-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:14px 22px;padding:16px 20px;margin-block:12px 18px;border:1px solid var(--dm-border);border-radius:18px;background:linear-gradient(115deg,var(--dm-accent-soft),var(--dm-surface));color:var(--dm-text);font-size:13px}
+ .dm-stock-summary>strong,.dm-stock-summary>small{grid-column:1/-1}
+ .dm-stock-summary>small{color:var(--dm-muted);font-size:12px}
+ .dm-stock-summary>div>div{background:var(--dm-border);border-radius:10px;overflow:hidden;height:8px;margin-top:8px}
+ .dm-stock-summary i{display:block;height:100%;border-radius:inherit;transform-origin:right}
+ html body button.type-card[data-type]{appearance:none!important;border:1px solid color-mix(in srgb,var(--dm-accent) 44%,var(--dm-border))!important;border-radius:16px!important;background:linear-gradient(125deg,var(--dm-accent-soft),var(--dm-surface))!important;color:var(--dm-text)!important;transition:border-color .18s,box-shadow .18s}
+ html body button.type-card[data-type]:is(:hover,:focus-visible,.active){border-color:var(--dm-accent)!important;box-shadow:inset 0 0 0 1px var(--dm-accent),0 4px 14px var(--dm-accent-soft)!important}
+ html body button.type-card[data-type] .type-ico{background:var(--dm-accent-solid)!important;color:white!important;border-radius:12px!important}
+ html body button.type-card[data-type] .type-tag{color:var(--dm-accent)!important;background:var(--dm-surface)!important;border:1px solid var(--dm-border)!important}
+}
+@media print{.dm-stock-summary{display:none!important}}
+@media screen and (prefers-reduced-motion:no-preference){
+ .dm-stock-summary i{animation:dm-stock-fill .65s cubic-bezier(.22,1,.36,1) backwards}
+ #app .dt-catalog :is(.dt-family-card,.dt-calculator-card){animation:dm-family-enter .5s cubic-bezier(.22,1,.36,1) backwards;animation-delay:var(--entry-delay,0ms)}
+}
+@keyframes dm-stock-fill{from{transform:scaleX(0)}}
+@keyframes dm-family-enter{from{opacity:0;transform:translateY(14px) scale(.98)}}

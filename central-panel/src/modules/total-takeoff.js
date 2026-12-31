@@ -47,7 +47,8 @@ export function createTotalTakeoff({notify,navigate,storage=storageAdapter()}){
  const returnTo=p=>{group=p.group;familyName=p.familyName??null;go(p.screen)};
  const go=(next,g)=>{cancelCad();if(next==='library'&&['group','family','home','structure','advanced'].includes(screen))origin=position();if(next==='detail')detail.load();screen=next;if(g){group=g;if(next==='group')familyName=null}render();root.scrollTop=0};
  const start=(id,record)=>{formReturn=position();group=itemOf(id).group;familyName=family(itemOf(id));form=cleanDraft(record?{...record,editId:record.id}:{item:id,...locationContext,project:projectFilter||locationContext.project||'',dmProjectRef:!projectFilter||projectFilter===locationContext.project?locationContext.dmProjectRef:undefined,inputs:{}});save(withTypeDrafts(state,[form]));go('form')};
- const recordList=()=>state.records.filter(r=>libraryGroup!=='structure'&&(!libraryGroup||itemOf(r.item).group===libraryGroup)&&(!libraryFamily||family(itemOf(r.item))===libraryFamily)&&(!projectFilter||r.project===projectFilter)&&(!filter||[r.project,r.block,r.floor,r.unit,r.space,r.code,r.description,itemOf(r.item).label,r.reference].join(' ').includes(filter)));
+ const matchesLibrary=r=>libraryGroup!=='structure'&&(!libraryGroup||itemOf(r.item).group===libraryGroup)&&(!libraryFamily||family(itemOf(r.item))===libraryFamily)&&(!projectFilter||r.project===projectFilter)&&(!filter||[r.project,r.block,r.floor,r.unit,r.space,r.code,r.description,itemOf(r.item).label,r.reference].join(' ').includes(filter));
+ const recordList=()=>state.records.filter(matchesLibrary);
  const detail=detailWorkspace({root,notify,go,records:()=>state.records,archiveOnly:true});
  function home(){root.append(header('متره کل','متره مستقل معماری و تأسیسات؛ از محاسبه تا ثبت و تجمیع احجام.'));
  if(error)root.append(alertBox('خطا در خواندن کتابخانه',error,'danger'));
@@ -289,6 +290,16 @@ export function createTotalTakeoff({notify,navigate,storage=storageAdapter()}){
   }catch(e){if(epoch===cadEpoch){finishCad();notify(e.message)}}
  }
  const cols=[{key:'project',label:'پروژه'},{key:'block',label:'بلوک'},{key:'floor',label:'طبقه'},{key:'unit',label:'واحد'},{key:'space',label:'فضا'},{key:'code',label:'شماره آیتم'},{key:'label',label:'عملیات'},{key:'specification',label:'تیپ / مشخصات'},{key:'revision',label:'نسخه',sortable:true}];
+ function librarySummary(title,parts,note){
+  const panel=el('section','dm-stock-summary'),total=parts.reduce((sum,[,n])=>sum+n,0);
+  panel.append(el('strong','',title));
+  for(const [label,n,tone] of parts){
+   const item=el('div','',label+' · '+n.toLocaleString('fa-IR')),track=el('div'),bar=el('i');
+   bar.style.width=(total?100*n/total:0)+'%';bar.style.background='var(--dm-'+tone+')';
+   track.append(bar);item.append(track);panel.append(item);
+  }
+  panel.append(el('small','',note));return panel
+ }
  function library(){
   try{detail.load()}catch(e){root.append(alertBox('خواندن آرشیو',e.message,'danger'))}
   if(structureRows===null&&!structureLoading&&window.centralPanel?.totalStructure){structureLoading=true;window.centralPanel.totalStructure().then(rows=>{structureRows=rows;structureError=''}).catch(e=>{structureRows=[];structureError=e.message}).finally(()=>{structureLoading=false;if(screen==='library'&&root.isConnected)render()})}
@@ -301,11 +312,19 @@ export function createTotalTakeoff({notify,navigate,storage=storageAdapter()}){
   sub.control.onchange=()=>{libraryFamily=sub.control.value;selected.clear();render()};
   const f=field({label:'پروژه',type:'select',value:projectFilter,options:opts});f.control.onchange=()=>{projectFilter=f.control.value;selected.clear();render()};
   const search=field({label:'جستجوی آیتم، بلوک، واحد و مرجع',value:filter});search.control.addEventListener('change',()=>{filter=search.control.value;selected.clear();render()});fields.append(discipline.element,sub.element,f.element,search.element);p.append(fields);root.append(p);
+  if(libraryGroup!=='structure'){
+   const current=recordList().filter(r=>!r.superseded);
+   const review=current.filter(r=>linkStatus(state,r).length).length;
+   const drafts=typeDrafts(state).filter(matchesLibrary);
+   p.before(librarySummary('وضعیت متره‌های غیرسازه‌ای · بر اساس فیلتر جاری',[
+    ['ثبت‌شده بدون مغایرت مرجع',current.length-review,'success'],['نیازمند بازبینی مرجع',review,'warning'],['تیپ پیش‌نویس',drafts.length,'info']
+   ],'نسخه‌های جایگزین‌شده در نمودار نیستند. وضعیت ابلاغ برای این سوابق ثبت نمی‌شود.'));
+  }
   if(libraryGroup==='structure'||!libraryGroup&&!libraryFamily){
    root.append(toolbar(btn('بازکردن کتابخانه میلگرد',()=>navigate('rebar','library'),'secondary','folder')));
    if(structureError)root.append(alertBox('خواندن کتابخانه میلگرد',structureError,'danger'));
    else if(structureLoading)root.append(el('p','muted','در حال خواندن سوابق میلگرد…'));
-   else if(structureRows){const rows=structureRows.filter(r=>(!projectFilter||r.project===projectFilter)&&(!libraryFamily||libraryGroup!=='structure'||r.kind===libraryFamily)&&(!filter||[r.project,r.title,r.location,r.reference].join(' ').includes(filter))).map(r=>({...r,kindLabel:r.kind==='exact'?'دقیق':r.kind==='quick'?'سرانگشتی':r.kind}));root.append(el('h2','','سوابق میلگرد'),el('p','muted','مشاهده و مدیریت سوابق سازه در کتابخانه اصلی میلگرد انجام می‌شود.'),dataTable({caption:'سوابق میلگرد',searchable:false,columns:[{key:'project',label:'پروژه'},{key:'title',label:'عنوان'},{key:'location',label:'موقعیت'},{key:'kindLabel',label:'روش'},{key:'revision',label:'نسخه'}],rows,onRowAction:()=>navigate('rebar','library')}))}
+   else if(structureRows){const rows=structureRows.filter(r=>(!projectFilter||r.project===projectFilter)&&(!libraryFamily||libraryGroup!=='structure'||r.kind===libraryFamily)&&(!filter||[r.project,r.title,r.location,r.reference].join(' ').includes(filter))).map(r=>({...r,kindLabel:r.kind==='exact'?'دقیق':r.kind==='quick'?'سرانگشتی':r.kind}));p.before(librarySummary('نسخه‌های ثبت‌شده میلگرد',[['دقیق',rows.filter(r=>r.kind==='exact').length,'accent'],['سرانگشتی',rows.filter(r=>r.kind==='quick').length,'info']],'تعداد نسخه‌ها بر اساس فیلتر جاری است.'));root.append(el('h2','','سوابق میلگرد'),el('p','muted','مشاهده و مدیریت سوابق سازه در کتابخانه اصلی میلگرد انجام می‌شود.'),dataTable({caption:'سوابق میلگرد',searchable:false,columns:[{key:'project',label:'پروژه'},{key:'title',label:'عنوان'},{key:'location',label:'موقعیت'},{key:'kindLabel',label:'روش'},{key:'revision',label:'نسخه'}],rows,onRowAction:()=>navigate('rebar','library')}))}
   }
   if(libraryGroup==='structure')return;
   const rows=recordList(),actions=el('div','total-actions'),count=el('span','muted');

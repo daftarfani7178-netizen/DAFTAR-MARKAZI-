@@ -544,6 +544,15 @@ function installManager(){
  function showTemplates(){
   title('کتابخانه فرمت‌ها',section?sectionTitle():'قالب مورد نظر را برای ویرایش در Word یا Excel انتخاب کنید.');
   if(view==='library'){
+   const overview=make('section',undefined,'dm-stock-summary');
+   overview.append(make('strong','وضعیت کل کتابخانه مکاتبات'));
+   for(const [label,items,tone] of [['قالب‌ها',templates,'accent'],['پیش‌نویس‌ها',drafts,'warning'],['فایل‌های ساخته‌شده',archive,'success']]){
+    const cell=make('div',label+' · '+items.length.toLocaleString('fa-IR')),track=make('div'),bar=make('i');
+    bar.style.width=100*items.length/Math.max(1,templates.length,drafts.length,archive.length)+'%';
+    bar.style.background='var(--dm-'+tone+')';track.append(bar);cell.append(track);overview.append(cell)
+   }
+   overview.append(make('small','مقایسه تعداد سوابق · ساخت فایل به معنی ابلاغ نیست.'));
+   if(dashboardState==='ready')main.append(overview);
    const navigation=make('div',undefined,'dmc-tabs'),letterMenu=group();letterMenu.outer.classList.add('dmc-library-letter-group');
    for(const k of ['minutes','tq','shared']){const b=button(labels[k],()=>{category=k;search='';render()});b.dataset.key=k;b.classList.toggle('on',category===k);navigation.append(b)}
    const letter=button('نامه‌ها',()=>{libraryLetterExpanded=!libraryLetterExpanded;letterMenu.outer.classList.toggle('expanded',libraryLetterExpanded);letterMenu.inner.inert=!libraryLetterExpanded;letter.setAttribute('aria-expanded',String(libraryLetterExpanded))});letter.dataset.key='letter';letter.classList.add('dmc-nav-toggle');letter.classList.toggle('on',category==='letter');letter.setAttribute('aria-expanded',String(libraryLetterExpanded));navigation.append(letter);

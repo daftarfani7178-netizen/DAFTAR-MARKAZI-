@@ -23,12 +23,18 @@
 @container(max-width:650px){.sys-body{flex-wrap:wrap;gap:12px}.sys-list{flex-basis:100%}.sys-top :is(input,select){max-width:100%}}
 @media(prefers-reduced-motion:no-preference){
  .sys-chart,.sys-bars b{animation:sys-grow .7s cubic-bezier(.22,1,.36,1)}
- .sys-chart{transform-origin:center;animation-name:sys-ring}
+ .sys-chart{animation:none}
  .sys-body,.sys-bars,.history-heading{animation:sys-rise .6s .06s backwards}
  .pp-cards .pp-card{animation-name:sys-rise;animation-duration:.6s}
 }
 @keyframes sys-grow{from{transform:scaleX(0)}}
-@keyframes sys-ring{from{opacity:0;transform:rotate(-45deg) scale(.86)}}
+
+.sys-chart{position:relative;isolation:isolate;background:var(--dm-accent-soft)}
+.sys-chart::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;background:var(--segments);mask:conic-gradient(black var(--dm-sweep,360deg),transparent 0)}
+.sys-chart strong{box-shadow:0 2px 12px #0002;font-variant-numeric:tabular-nums;padding-block-end:16px}
+.sys-chart::after{position:absolute;content:attr(data-caption);top:57%;font-size:.74rem;color:var(--dm-muted)}
+.sys-chart{outline:1px solid var(--dm-border);outline-offset:4px;margin:6px}
+.sys-key:before{box-shadow:0 0 0 4px color-mix(in srgb,var(--dot) 15%,transparent)}
 @keyframes sys-rise{from{opacity:0;transform:translateY(14px) scale(.985)}}
 
 .sys-key{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;border-radius:8px;padding:3px 7px}.sys-key:hover,.sys-key[aria-pressed=true]{background:var(--dm-accent-soft);color:var(--dm-accent)}

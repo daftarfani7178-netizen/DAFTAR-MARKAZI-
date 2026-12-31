@@ -398,10 +398,21 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
   const filters=el('div',undefined,{class:'dm-library-filters'}),list=el('div',undefined,{class:'dm-library-results'});
   const q=input(filters,'جستجوی عنوان، پروژه یا مرجع'),kind=select(filters,'نوع متره',[['','همه'],['exact','دقیق'],['quick','سرانگشتی']]);
   const format=new Intl.NumberFormat('fa-IR');
-  libraryPanel.replaceChildren(el('h3','نسخه‌های ذخیره‌شده'),filters,list);renderLibraryMetrics();
+  const overview=el('section',undefined,{class:'dm-stock-summary'});
+  libraryPanel.replaceChildren(overview,el('h3','نسخه‌های ذخیره‌شده'),filters,list);renderLibraryMetrics();
   function draw(){
    const query=q.value.trim().toLowerCase();
    const visible=records.slice().reverse().filter(r=>(!kind.value||kind.value===r.kind)&&[r.workbook.project,r.workbook.title,r.workbook.location,r.workbook.reference].join(' ').toLowerCase().includes(query));
+   overview.hidden=!!libraryCorrupt;
+   overview.replaceChildren(el('strong','ترکیب نسخه‌های ثبت‌شده · بر اساس فیلتر'));
+   for(const [key,label,tone] of [['exact','دقیق','accent'],['quick','سرانگشتی','success']]){
+    const n=visible.filter(r=>r.kind===key).length;
+    const cell=el('div',label+' · '+format.format(n)),track=el('div'),bar=el('i');
+    bar.style.width=(visible.length?100*n/visible.length:0)+'%';bar.style.background='var(--dm-'+tone+')';
+    track.append(bar);cell.append(track);overview.append(cell)
+   }
+   const pending=visible.filter(r=>r.summaryPending).length;
+   overview.append(el('small','خلاصه در انتظار تشخیص · '+format.format(pending)+' از '+format.format(visible.length)+' نسخه | ابلاغ در کتابخانه ثبت نمی‌شود'));
    list.replaceChildren();
    if(!visible.length){
     list.append(el('p',libraryCorrupt?'کتابخانه قابل خواندن نیست.':records.length?'نسخه‌ای مطابق جستجو یا نوع انتخاب‌شده یافت نشد.':'هنوز متره‌ای در کتابخانه ثبت نشده است.',{class:'dm-library-empty'}))

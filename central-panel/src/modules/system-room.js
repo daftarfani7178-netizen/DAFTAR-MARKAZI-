@@ -22,6 +22,7 @@ export function systemRoom({node,button,go,card},full=false){
  root.append(top,body);
  const grid=node('div','grid');
  if(full)root.append(grid);
+ let started;
  function render(){
   const rows=sources.map(({id})=>({id,...findModule(id),group:['attribute-maker','coupler'].includes(id)?'tools':id==='total-takeoff'?'takeoff':findModule(id).group,status:'unknown',...log.get(id)}));
   const alerts=rows.filter(r=>['failed','offline'].includes(r.status)||r.detail);
@@ -50,18 +51,20 @@ export function systemRoom({node,button,go,card},full=false){
    item.style.setProperty('--dot',colors[i]);legend.append(item);
    const stop=colors[i]+' '+start+'% '+end+'%';start=end;return stop;
   });
-  chart.style.background=plotted.length?'conic-gradient('+stops.join(',')+')':'var(--dm-border)';
+  chart.style.setProperty('--segments',plotted.length?'conic-gradient('+stops.join(',')+')':'var(--dm-border)');
   chart.append(node('strong','',plotted.length.toLocaleString('fa-IR')));
   chart.title='تعداد سامانه‌های نمایش‌داده‌شده';
-  const initial=!body.childElementCount;
-  if(!initial)chart.style.animation='none';
+  const initial=started===undefined||performance.now()-started<720;
+  chart.dataset.caption=filter.value==='all'&&!term?'سامانه':'نتیجه';
   const list=node('div','sys-list');
   if(initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const value=chart.querySelector('strong');
-   const final=value.textContent;
-   const startTime=performance.now();
+   const final=value.textContent;value.textContent='۰';
+   const startTime=started??=performance.now();
+   chart.style.setProperty('--dm-sweep','0deg');
    function tick(time){
     const t=Math.min(1,Math.max(0,(time-startTime)/660));
+    chart.style.setProperty('--dm-sweep',360*(1-(1-t)**3)+'deg');
     if(!value.isConnected||t===1){value.textContent=final;return}
     value.textContent=Math.round(plotted.length*(1-(1-t)**3)).toLocaleString('fa-IR');
     requestAnimationFrame(tick);
