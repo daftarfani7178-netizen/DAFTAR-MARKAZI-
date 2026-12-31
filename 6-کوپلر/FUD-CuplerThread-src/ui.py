@@ -184,14 +184,19 @@ class ReportHeader(QHeaderView):
 
     def _colors(self):
         theme = QApplication.instance().property('officeTheme')
-        if theme == 'light':
-            return QColor('#f4f3f0'), QColor('#6d6963'), QColor('#dedbd5')
-        if theme == 'dark':
-            return QColor('#292b30'), QColor('#a0a5af'), QColor('#383b42')
+        if theme in ('light', 'dark'):
+            palette = self.parentWidget().palette()
+            return palette.alternateBase().color(), palette.text().color(), palette.mid().color()
         return QColor('#131d2c'), QColor('#a9b6cc'), QColor('#2c3648')
 
     def paintEvent(self, event):
         painter = QPainter(self.viewport())
+        if QApplication.instance().property('officeTheme') in ('light', 'dark'):
+            painter.fillRect(event.rect(), self.parentWidget().palette().base())
+            path = QPainterPath()
+            path.addRoundedRect(QRectF(self.viewport().rect()), 8, 8)
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setClipPath(path)
         painter.fillRect(event.rect(), self._colors()[0])
         # Native QHeaderView would repaint the unused width with the system palette.
         for logical in range(self.count()):
@@ -1771,7 +1776,7 @@ class MainWindow(QMainWindow):
         hh.viewport().setAutoFillBackground(True)
         if self.office_theme:
             t.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
-        hh.setStretchLastSection(False)
+        hh.setStretchLastSection(bool(self.office_theme))
         t.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         t.viewport().setAutoFillBackground(True)
         t.setFrameShape(QFrame.NoFrame)

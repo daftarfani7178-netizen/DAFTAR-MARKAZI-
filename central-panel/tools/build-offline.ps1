@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Work)
+param([Parameter(Mandatory)][string]$Work,[string]$SigningThumbprint,[uri]$TimestampServer)
 $ErrorActionPreference='Stop'
 Push-Location "$PSScriptRoot/.."
 try {
@@ -18,6 +18,14 @@ try {
  Copy-Item "$Work\dist/Coupler" "$pkg/coupler" -Recurse
  New-Item -ItemType Directory "$pkg/3-att maker/source/Assets" | Out-Null
  Copy-Item '../3-att maker/source/Assets/Vazirmatn-Regular.ttf' "$pkg/3-att maker/source/Assets/"
+ $site="$env:LOCALAPPDATA/DaftarMarkazi/phase5-python/Lib/site-packages"
+ $notices=New-Item -Type Directory "$dir/third-party"
+ foreach($module in 'pyside6_essentials','shiboken6','pywin32','et_xmlfile','openpyxl'){
+  $info=Get-ChildItem $site -Directory -Filter "$module-*.dist-info" | Select-Object -First 1
+  if(!$info){throw "Missing module metadata: $module"}
+  $folder=New-Item -Type Directory "$notices/$($info.Name)"
+  Get-ChildItem $info.FullName | Where-Object Name -Match '^(METADATA|licenses?|copying|notice)(\..*)?$' | Copy-Item -Destination $folder.FullName -Recurse
+ }
  Copy-Item 'docs/phase-10/release.fa.md' "$dir/release.fa.md"
  if((Get-Content "$pkg/package.json" -Raw | ConvertFrom-Json).version -ne $version){throw 'Packaged panel version mismatch'}
  Copy-Item 'docs/phase-8/guide.fa.md' "$dir/guide.fa.md"
@@ -31,6 +39,13 @@ try {
  if($LASTEXITCODE){throw 'Compilation failed'}
  $exe=Get-Item "$Work\DaftarSetup.exe"
  if($exe.VersionInfo.ProductVersion -ne $version){throw 'Installer version mismatch'}
+ if($SigningThumbprint){
+  if(!$TimestampServer -or !$TimestampServer.IsAbsoluteUri){throw 'Provide publisher timestamp server'}
+  $cert=Get-ChildItem Cert:\CurrentUser\My,Cert:\LocalMachine\My -CodeSigningCert | Where-Object {$_.Thumbprint -eq $SigningThumbprint -and $_.HasPrivateKey} | Select-Object -First 1
+  if(!$cert){throw 'Publisher certificate missing'}
+  $signature=Set-AuthenticodeSignature -FilePath $exe.FullName -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer.AbsoluteUri
+  if($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate){throw 'Publisher signature or timestamp invalid'}
+ }
  $digest=Get-FileHash $exe.FullName
  "$($digest.Hash)  $($exe.Name)" | Set-Content "$Work\DaftarSetup.exe.sha256" -Encoding ascii
  $digest

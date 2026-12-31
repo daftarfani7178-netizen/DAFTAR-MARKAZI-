@@ -113,7 +113,13 @@ def office_style(stylesheet, theme, brand=None, finish='ambient'):
         QWidget#root, QDialog, QScrollArea > QWidget > QWidget {{background:{rail};color:{text};}}
         QFrame#strip, QFrame#panel, QFrame#kpi, QFrame#cascade, QTableWidget,
         QHeaderView::section, QListWidget {{background:{surface};color:{text};}}
-        QTableWidget {{alternate-background-color:{rail};selection-background-color:{brand};selection-color:white;}}
+        QTableWidget {{background:{surface};alternate-background-color:{field};selection-background-color:{brand};selection-color:white;
+            border:1px solid {edge};border-radius:14px;padding:7px;}}
+        QTableWidget::item {{color:{text};border-radius:6px;}}
+        QTableWidget::item:alternate {{background:{field};}}
+        QMenu, QComboBox QAbstractItemView {{border:1px solid {edge};border-radius:10px;padding:5px;background:{surface};color:{text};}}
+        QMenu::item {{padding:6px 12px;border-radius:6px;}}
+        QMenu::item:selected {{background:{hover};color:{text};}}
         QPushButton#primary:hover {{background:{brand};color:white;border-color:{accent};}}
         QPushButton#ghost, QPushButton#cascRow, QPushButton#cascLeaf {{color:{text};}}
         QPushButton#ghost:hover, QPushButton#cascRow:hover, QPushButton#cascLeaf:hover {{background:{hover};color:{text};}}

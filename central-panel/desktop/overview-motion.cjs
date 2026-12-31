@@ -26,9 +26,33 @@ function installOverview(id){
  }
  function draw(replay=false){
   document.querySelectorAll('.tight tr[data-goto] td').forEach(td=>{if(!td.title)td.title=td.textContent.trim()});
+  const filters=id==='warehouse'&&document.querySelector('[data-act="arrival-manual"]')?.closest('.filters');
+  if(filters&&!filters.previousElementSibling?.matches('.dm-receipts')){
+   const receipts=window.Store.getColl('arrivals'),materials=window.Store.getColl('materials');
+   const orders=new Set(window.Store.getColl('orders').map(o=>o.id));
+   const linked=receipts.filter(r=>r.orderId&&orders.has(r.orderId)).length;
+   const cards=document.createElement('section');cards.className='grid g-4 dm-receipts';
+   cards.setAttribute('aria-label','خلاصه ورودی متریال');
+   const fa=n=>n.toLocaleString('fa-IR');
+   const active=materials.filter(m=>m.active!==false).length;
+   const rows=receipts.reduce((n,r)=>n+(r.items?.length||0),0);
+   for(const [label,n,hint,tone] of [
+    ['اقلام تعریف‌شده',materials.length,fa(active)+' قلم فعال',''],
+    ['رسیدهای ثبت‌شده',receipts.length,fa(rows)+' ردیف ورود',''],
+    ['رسید مرتبط با سفارش',linked,'دارای شناسه سفارش موجود','ok'],
+    ['بدون ارتباط با سفارش',receipts.length-linked,'مستقل یا مرجع ناموجود','warn']
+   ]){
+    const card=document.createElement('div');card.className='kpi '+tone;
+    for(const [name,value] of [['lbl',label],['val',fa(n)],['hint',hint]]){
+     const node=document.createElement('div');node.className=name;node.textContent=value;card.append(node)
+    }
+    cards.append(card)
+   }
+   filters.before(cards);
+  }
   const grid=document.querySelector('.grid.g-4:has(> .kpi .val)');
   if(!grid)return;
-  if(id==='warehouse'&&!grid.nextElementSibling?.matches('.dm-stock-summary')){
+  if(id==='warehouse'&&!filters&&!grid.nextElementSibling?.matches('.dm-stock-summary')){
    const rows=window.Store.balanceRows({}).filter(r=>r.ordered||r.arrived||r.consumed);
    const box=document.createElement('section');box.className='dm-stock-summary';
    const heading=document.createElement('strong');
@@ -54,9 +78,10 @@ function installOverview(id){
  }
  let scheduled=false;
  new MutationObserver(events=>{
-  if(scheduled||!events.some(e=>[...e.addedNodes].some(n=>n.nodeType===1&&(n.matches('.kpi,.grid.g-4')||n.querySelector('.kpi')))))return;
+  if(scheduled||!events.some(e=>[...e.addedNodes].some(n=>n.nodeType===1&&(n.matches('.kpi,.grid.g-4,[data-act=arrival-manual]')||n.querySelector('.kpi,[data-act=arrival-manual]')))))return;
   scheduled=true;requestAnimationFrame(()=>{scheduled=false;draw()});
  }).observe(document.body,{subtree:true,childList:true});
  document.addEventListener('dm-panel-entry',()=>draw(true));
+ requestAnimationFrame(()=>draw());
 }
 module.exports=id=>'('+installOverview.toString()+')('+JSON.stringify(id)+')';
