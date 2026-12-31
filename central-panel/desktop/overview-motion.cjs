@@ -18,13 +18,14 @@ function installOverview(id){
   // Only the first numeric text node changes; the suffix and exact formatting survive.
   function step(now){
    if(seen.get(node)!==token)return;
-   const t=Math.min(1,Math.max(0,(now-start)/1060));
+   const t=Math.min(1,Math.max(0,(now-start)/1550));
    node.data=t===1||!node.isConnected?original:original.replace(raw,format.format(Math.round(total*(1-(1-t)**3))));
    if(t<1&&node.isConnected)requestAnimationFrame(step);
   }
   step(start);
  }
  function draw(replay=false){
+  document.querySelectorAll('.tight tr[data-goto] td').forEach(td=>{if(!td.title)td.title=td.textContent.trim()});
   const grid=document.querySelector('.grid.g-4:has(> .kpi .val)');
   if(!grid)return;
   if(id==='warehouse'&&!grid.nextElementSibling?.matches('.dm-stock-summary')){
@@ -37,7 +38,7 @@ function installOverview(id){
    for(const [label,tone] of [['تکمیل','success'],['در جریان','warning'],['در انتظار','info']]){
     const n=ordered.filter(r=>r.status===label).length;
     const item=document.createElement('div'),track=document.createElement('div'),bar=document.createElement('i');
-    item.textContent=label+' · '+n.toLocaleString('fa-IR');
+    item.textContent=label+' · ';const value=document.createElement('b');value.textContent=n.toLocaleString('fa-IR');item.append(value);
     bar.style.width=(ordered.length?n*100/ordered.length:0)+'%';
     bar.style.background='var(--dm-'+tone+')';track.append(bar);item.append(track);box.append(item);
    }
@@ -48,6 +49,7 @@ function installOverview(id){
    note.textContent=(ordered.length?'مبنای نمودار '+ordered.length.toLocaleString('fa-IR')+' قلم سفارش‌دار':'قلم سفارش‌داری ثبت نشده')+' · ابلاغ به مراجع بالادستی هنوز ثبت نمی‌شود';
    box.append(note);grid.after(box);
   }
+  grid.nextElementSibling?.querySelectorAll('.dm-stock-summary b').forEach(v=>count(v,replay));
   grid.querySelectorAll('.kpi .val').forEach(v=>count(v,replay));
  }
  let scheduled=false;

@@ -222,7 +222,14 @@ export function previewCadArea(raw,target,s,choice){
 export function applyCadSource(raw,target,s,choice){s=contextualCadSource(itemOf(raw.item),target,s);let d;if(hasAreaBasis(itemOf(raw.item),target)){const p=previewCadArea(raw,target,s,choice);d=useSource(p.draft,target,{...s,areaBasis:p.areaBasis,...(p.covered?{covered:p.covered}:{})})}else d=useSource(raw,target,s);if(!d.reference)d.reference=s.drawing;return d}
 export function linkGeometry(raw,target,record,index){const d=cleanDraft(raw),q=record?.rows?.[index];if(!q||record.superseded||record.rows.filter(x=>x.label===q.label&&x.unit===q.unit&&x.kind===q.kind).length!==1||!['net','geometry'].includes(q.kind)||q.label.includes('کسورات')||record.id===d.editId||((d.project||d.dmProjectRef)&&!sameProject(d,record)))throw Error('مرجع ثبت‌شده ناسازگار است');if(!d.project&&record.dmProjectRef)d.dmProjectRef={...record.dmProjectRef};d.project ||= record.project;const linked=useSource(d,target,{kind:'record',sourceId:record.id,revision:record.revision,label:q.label,rowKind:q.kind,unit:q.unit,value:q.value});if(target==='area'&&q.kind==='net'&&Object.hasOwn(linked.inputs,'deduct')){if(linked.scopedCuts.length)throw Error('سطح مرجع خالص است؛ ابتدا کسورات مستقل را بررسی کنید');linked.inputs.deduct='0';}return linked}
 
-export function load(storage){const raw=storage.getItem(STORAGE_KEY);if(!raw)return empty();const s=JSON.parse(raw);if(s.version!==1||!Array.isArray(s.records)||s.records.length>5000)throw Error('ساختار کتابخانه متره کل نامعتبر است');const ids=new Set();for(const r of s.records){if(!r.id||ids.has(r.id)||!Number.isSafeInteger(r.revision)||r.revision<1||!Array.isArray(r.rows)||!r.rows.length||r.rows.some(x=>!Number.isFinite(x.value)||x.value<0||typeof x.label!=='string'||typeof x.unit!=='string'))throw Error('رکورد نامعتبر');ids.add(r.id);itemOf(r.item)}const base={version:1,records:s.records,draft:s.draft?cleanDraft(s.draft):null,batchDraft:s.batchDraft?cleanBatch(s.batchDraft):null,profiles:(Array.isArray(s.profiles)?s.profiles:[]).map(cleanProfile),advancedDraft:s.advancedDraft??null,advancedJobs:Array.isArray(s.advancedJobs)?s.advancedJobs:[]};if(s.typeDrafts!==undefined){if(!base.draft||!Array.isArray(s.typeDrafts)||s.typeDrafts.length<1||s.typeDrafts.length>99||!Number.isInteger(s.typeIndex)||s.typeIndex<0||s.typeIndex>s.typeDrafts.length)throw Error('پیش‌نویس تیپ‌ها نامعتبر است');const drafts=[...s.typeDrafts];drafts.splice(s.typeIndex,0,base.draft);return withTypeDrafts(base,drafts,s.typeIndex)}return base}
+export function load(storage){const raw=storage.getItem(STORAGE_KEY);if(!raw)return empty();const s=JSON.parse(raw);if(s.version!==1||!Array.isArray(s.records)||s.records.length>5000)throw Error('ساختار کتابخانه متره کل نامعتبر است');const ids=new Set();for(const r of s.records){if(!r.id||ids.has(r.id)||!Number.isSafeInteger(r.revision)||r.revision<1||!Array.isArray(r.rows)||!r.rows.length||r.rows.some(x=>!Number.isFinite(x.value)||x.value<0||typeof x.label!=='string'||typeof x.unit!=='string'))throw Error('رکورد نامعتبر');ids.add(r.id);itemOf(r.item)}const base={version:1,records:s.records,draft:s.draft?cleanDraft(s.draft):null,batchDraft:s.batchDraft?cleanBatch(s.batchDraft):null,profiles:(Array.isArray(s.profiles)?s.profiles:[]).map(cleanProfile),advancedDraft:s.advancedDraft??null,advancedJobs:Array.isArray(s.advancedJobs)?s.advancedJobs:[]};if(s.incomplete!==undefined){
+ if(!Array.isArray(s.incomplete))throw Error('فهرست کارهای ناقص نامعتبر است');
+ base.incomplete=s.incomplete.map(job=>{
+  if(job?.advanced&&typeof job.advanced==='object')return job;
+  if(!Array.isArray(job?.types)||!job.types.length)throw Error('متره ناقص قابل بازیابی نیست');
+  return {...job,types:job.types.map(cleanDraft)}
+ })
+}if(s.typeDrafts!==undefined){if(!base.draft||!Array.isArray(s.typeDrafts)||s.typeDrafts.length<1||s.typeDrafts.length>99||!Number.isInteger(s.typeIndex)||s.typeIndex<0||s.typeIndex>s.typeDrafts.length)throw Error('پیش‌نویس تیپ‌ها نامعتبر است');const drafts=[...s.typeDrafts];drafts.splice(s.typeIndex,0,base.draft);return withTypeDrafts(base,drafts,s.typeIndex)}return base}
 export function typeDrafts(state,active=state.draft){if(!active)return [];const drafts=[...(state.typeDrafts||[])];drafts.splice(state.typeIndex||0,0,active);return drafts}
 export function withTypeDrafts(state,raw,index=0){
  const {typeDrafts:old,typeIndex:oldIndex,...base}=state;
@@ -304,3 +311,18 @@ export const methodGuide=Object.freeze({
 });
 export function technicalGuide(id){const x=itemOf(id);return {method:methodGuide[x.method]||'',source:'هندسه SI و ورودی مصوب پروژه؛ مقادیر پرداخت از قواعد نسخه‌دار و مرجع قرارداد، نه فرض ثابت',limits:'محاسبه متره است نه طراحی مهندسی. واحدها، محدوده، نرخ‌ها و شرایط اجرای واقعی باید تأیید شوند.'}}
 export function supersedeStructure(state,source){const old=state.advancedJobs.filter(j=>j.request?.op==='structure'&&j.request.id===source.id&&j.request.revision<source.revision),ids=new Set(old.flatMap(j=>j.recordIds));return {...state,records:state.records.map(r=>ids.has(r.id)?{...r,superseded:true}:r)}}
+
+export function parkTakeoffs(state,id,now){
+ if(!state.draft&&!state.advancedDraft)return state;
+ const incomplete=[...(state.incomplete||[])];
+ if(state.draft)incomplete.unshift({id:id(),when:now,types:typeDrafts(state),index:state.typeIndex||0});
+ if(state.advancedDraft)incomplete.unshift({id:id(),when:now,advanced:state.advancedDraft});
+ return {...withTypeDrafts(state,[]),advancedDraft:null,incomplete};
+}
+export function resumeTakeoff(state,key,id,now){
+ const parked=parkTakeoffs(state,id,now);
+ const job=parked.incomplete?.find(x=>x.id===key);
+ if(!job)throw Error('کار ناقص پیدا نشد');
+ const next={...parked,incomplete:parked.incomplete.filter(x=>x!==job)};
+ return job.advanced?{...next,advancedDraft:job.advanced}:withTypeDrafts(next,job.types,job.index)
+}

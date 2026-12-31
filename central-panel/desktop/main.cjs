@@ -50,8 +50,8 @@ else{
   ipcMain.handle('panel:project-catalog',e=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.projectCatalog()});
   ipcMain.handle('panel:back',(e,id,entry)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.back(id,entry)});
   ipcMain.handle('panel:pilot', (e,payload)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return pilots.update(payload)});
-  async function refreshFonts(){await require('./font-library.cjs').installPanelFonts(win.webContents,fontLibrary());await pilots.refreshFonts();}
-  ipcMain.handle('panel:fonts',async(e,operation,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const lib=fontLibrary();if(operation==='list')return lib.get();if(operation==='import'){const r=await lib.importFont();if(r.status==='done')await refreshFonts();return r}if(operation==='default'){const r=await lib.setDefault(value);await refreshFonts();return r}throw Error('Invalid font operation')});
+  async function refreshFonts(){const {size,defaultFont}=await fontLibrary().get();win.webContents.setZoomFactor(size/100);win.officeType=[require('./font-library.cjs').builtins.find(([f])=>f===defaultFont)[1],size].join('|');await require('./font-library.cjs').installPanelFonts(win.webContents,fontLibrary());await pilots.refreshFonts();}
+  ipcMain.handle('panel:fonts',async(e,operation,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const lib=fontLibrary();if(operation==='list')return lib.get();if(operation==='size'){const r=await lib.setSize(value);await refreshFonts();return r}if(operation==='default'){const r=await lib.setDefault(value);await refreshFonts();return r}throw Error('Invalid font operation')});
   ipcMain.handle('panel:output-setting',(e,value)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return require('./output-preferences.cjs').setting(value)});
   const totalStorage=pilots.totalStorage;
   ipcMain.handle('panel:central-status',(e,retry)=>{if(!trusted(e))throw Error('Untrusted sender');return pilots.centralStatus(retry===true)});

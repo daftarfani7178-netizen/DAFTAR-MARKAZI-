@@ -23,6 +23,8 @@ namespace AttributeMakerApp.UI
         string _officeTheme;
         string _officeAccent = "#2365cd";
         DateTime _officeThemeStamp;
+        string _officeFont, _officeFontData;
+        int _officeScale = 100;
         string _officeFinish = "ambient";
         readonly bool _embedded;
         System.Windows.Forms.Timer _officeThemeTimer;
@@ -104,10 +106,22 @@ namespace AttributeMakerApp.UI
                 var stamp = File.GetLastWriteTimeUtc(themeFile);
                 if (stamp == _officeThemeStamp) return;
                 var parts = File.ReadAllText(themeFile).Trim().Split('|');
-                if (parts.Length != 3) return;
+                if (parts.Length != 3 && parts.Length != 5) return;
+                int scale;
+                var fontRoot = Environment.GetEnvironmentVariable("DM_FONT_ROOT");
+                if (parts.Length == 5 && !string.IsNullOrEmpty(fontRoot) &&
+                    System.Text.RegularExpressions.Regex.IsMatch(parts[3], @"^[a-z0-9-]+\.ttf$") &&
+                    int.TryParse(parts[4], out scale) && scale >= 90 && scale <= 120 &&
+                    (_officeFont != parts[3] || _officeScale != scale))
+                {
+                    if (_officeFont != parts[3]) _officeFontData = Convert.ToBase64String(File.ReadAllBytes(System.IO.Path.Combine(fontRoot, parts[3])));
+                    _officeFont = parts[3];
+                    _officeScale = scale;
+                    _officeTheme = null;
+                }
                 _officeThemeStamp = stamp;
                 string theme = parts[0];
-                if (parts.Length == 3 && System.Text.RegularExpressions.Regex.IsMatch(parts[1], "^#[A-Fa-f0-9]{6}$") &&
+                if (parts.Length >= 3 && System.Text.RegularExpressions.Regex.IsMatch(parts[1], "^#[A-Fa-f0-9]{6}$") &&
                     Array.IndexOf(new[] { "minimal", "ambient", "satin", "frost" }, parts[2]) >= 0 &&
                     (_officeAccent != parts[1] || _officeFinish != parts[2]))
                 {
@@ -129,6 +143,11 @@ namespace AttributeMakerApp.UI
         void ApplyOfficeTheme()
         {
             if (_web.CoreWebView2 == null || (_officeTheme != "light" && _officeTheme != "dark")) return;
+            if (_officeFontData != null)
+            {
+                _web.ZoomFactor = _officeScale / 100.0;
+                _web.CoreWebView2.ExecuteScriptAsync("(()=>{let s=document.getElementById('panelTypeface');if(!s){s=document.createElement('style');s.id='panelTypeface';document.head.append(s)}s.textContent='@font-face{font-family:OfficeUI;src:url(data:font/ttf;base64," + _officeFontData + ")}body,button,input,textarea,select{font-family:OfficeUI,Vazirmatn,sans-serif!important}'})()");
+            }
             _web.CoreWebView2.ExecuteScriptAsync("document.documentElement.style.setProperty('--panel-color','" + _officeAccent + "');document.documentElement.dataset.finish='" + _officeFinish + "';document.documentElement.dataset.officeTheme='" + _officeTheme + "';document.documentElement.dataset.theme='" + (_officeTheme == "light" ? "light" : "emerald") + "';");
         }
 

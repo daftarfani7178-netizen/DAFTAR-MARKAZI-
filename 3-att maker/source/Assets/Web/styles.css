@@ -1266,8 +1266,12 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 @media screen{
  html[data-office-theme] #appMain:has(.settings-menu){padding:14px 20px 28px}
  html[data-office-theme] .settings-menu{top:0;margin:0 0 16px;padding:14px 18px;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:0 6px 16px #0001}
- html[data-office-theme] .settings-menu .tabs{padding:6px;gap:6px;border-radius:14px;flex-wrap:wrap}
- html[data-office-theme] .settings-menu .tabs button{min-height:38px;padding:7px 14px;border-radius:10px;font-size:13px;white-space:normal}
+ html[data-office-theme] .settings-menu .tabs{padding:6px;gap:6px;border-radius:14px;flex-wrap:nowrap;overflow-x:auto}
+ html[data-office-theme] .settings-menu .tabs button{min-height:38px;padding:7px 14px;border-radius:10px;font-size:13px;white-space:nowrap;flex:none}
+ @media(prefers-reduced-motion:no-preference){
+  html[data-office-theme] .tabs button{transition:background-color .18s,border-color .18s,transform .18s}
+  html[data-office-theme] .tabs button:enabled:hover{transform:translateY(-1px);border-color:var(--accent)}
+ }
  html[data-office-theme] .bank-item .btn:is(:hover,:focus-visible,:active){background:var(--accent-deep)!important;color:white!important;border-color:var(--accent-deep)!important}
  html[data-office-theme] .bank-item .btn[data-bank-delete]:is(:hover,:focus-visible,:active){background:#ae3549!important;color:white!important;border-color:#ae3549!important}
 }

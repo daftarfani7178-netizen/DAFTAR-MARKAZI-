@@ -521,6 +521,27 @@ class Combo(QComboBox):
 #  member bar — every section is a button, sub-options unfold underneath
 # --------------------------------------------------------------------------- #
 
+class MemberChip(QPushButton):
+    def __init__(self, text):
+        super().__init__(text)
+        from PySide6.QtCore import QVariantAnimation
+        self.fade = QVariantAnimation(self)
+        self.fade.setDuration(160)
+        self.fade.valueChanged.connect(self._paint_edge)
+
+    def _paint_edge(self, color):
+        self.setStyleSheet("border:1px solid " + color.name() + ";")
+
+    def event(self, e):
+        if hasattr(self, 'fade') and self.objectName() == 'chip' and e.type() in (QEvent.Enter, QEvent.Leave):
+            on = e.type() == QEvent.Enter
+            self.fade.stop()
+            self.fade.setStartValue(self.fade.currentValue() or self.palette().mid().color())
+            self.fade.setEndValue(self.palette().highlight().color() if on else self.palette().mid().color())
+            self.fade.start()
+        return super().event(e)
+
+
 class MemberBar(QWidget):
     """Inline selector: the four sections sit on top as buttons; the chosen one
     stays lit and its sub-options appear in the row underneath (three levels for
@@ -584,9 +605,13 @@ class MemberBar(QWidget):
 
         path = self._path()
         nodes = engine.ELEMENT_TREE
+        row = QHBoxLayout()
+        row.setSpacing(6)
         for depth in range(len(path)):
-            row = QHBoxLayout()
-            row.setSpacing(6)
+            if depth:
+                divider = QFrame()
+                divider.setFrameShape(QFrame.VLine)
+                row.addWidget(divider)
             if depth == 0:
                 tag = QLabel('عضو')
                 tag.setObjectName('muted')
@@ -594,16 +619,22 @@ class MemberBar(QWidget):
                 row.addSpacing(2)
             for n in nodes:
                 on = n['key'] == path[depth]['key']
-                b = QPushButton(n['label'])
+                b = MemberChip(n['label'])
                 b.setObjectName('chipOn' if on else 'chip')
                 b.setCursor(Qt.PointingHandCursor)
                 b.clicked.connect(lambda _=False, nd=n: self._choose(nd))
                 row.addWidget(b)
-            row.addStretch(1)
-            lay.addLayout(row)
             nodes = path[depth].get('children') or []
-
-        self.v.addWidget(self._body)
+        row.addStretch(1)
+        lay.addLayout(row)
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(self._body)
+        scroll.setFixedHeight(max(42, self._body.minimumSizeHint().height()) + scroll.horizontalScrollBar().sizeHint().height())
+        self._body = scroll
+        self.v.addWidget(scroll)
 
 
 class ShapeCard(QFrame):

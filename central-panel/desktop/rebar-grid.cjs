@@ -37,15 +37,27 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  let libraryStatus=null,exactReturn='landing';
  const d=el('dialog',undefined,{id:'dm-grid-dialog','aria-label':'متره دقیق میلگرد'}),status=el('footer','',{role:'status'}),message=t=>{status.textContent=t;if(libraryStatus)libraryStatus.textContent=t;if(!d.open&&!document.querySelector('#dm-library-dialog[open]')&&!document.querySelector('#dm-rebar-landing[open]')){if(typeof toast==='function')toast(String(t));else window.alert(String(t));}};
  const storage=(()=>{const cached=new Map(),call=(op,key,value)=>{const r=window.api.gridStorage({op,key,value});if(!r?.ok)throw Error(r?.error||'ذخیره محلی ناموفق');return r.value};return {getItem(key){if(!window.api?.gridStorage)return localStorage.getItem(key);if(!cached.has(key)){const disk=call('get',key);cached.set(key,disk===null?localStorage.getItem(key):disk)}return cached.get(key)},setItem(key,value){if(!window.api?.gridStorage)return localStorage.setItem(key,value);call('set',key,value);cached.set(key,value);try{if(value.length<=1024*1024)localStorage.setItem(key,value);else localStorage.removeItem(key)}catch{}},removeItem(key){if(!window.api?.gridStorage)return localStorage.removeItem(key);call('remove',key);cached.set(key,null);localStorage.removeItem(key)}}})();
+ let unfinished=[];
  let w={version:1,sheets:[g.sheet()],active:0,project:'',title:'',location:'',reference:'',mapping:{}},records=[],corrupt=false,libraryCorrupt=false,sourceId=null,revision=0;
  try{const old=localStorage.getItem(legacy);if(old&&!localStorage.getItem(legacy+':3G-backup'))localStorage.setItem(legacy+':3G-backup',old)}catch{message('نسخه پیشین در محل خود باقی است. برای کپی آن از پشتیبان JSON استفاده کنید.');}
- try{const raw=storage.getItem(key);if(raw){w=lib.workbook(JSON.parse(raw));sourceId=w.recordId}}catch{corrupt=true;message('داده قبلی قابل خواندن نیست؛ ذخیره مسدود است.')}
+ try{const raw=storage.getItem(key);if(raw){const saved=JSON.parse(raw);w=lib.workbook(saved);unfinished=(saved.unfinished??[]).map(b=>lib.workbook(b));sourceId=w.recordId}}catch{corrupt=true;message('داده قبلی قابل خواندن نیست؛ ذخیره مسدود است.')}
  try{const raw=storage.getItem(libraryKey);if(raw){records=lib.validateRecords(JSON.parse(raw))}}catch{libraryCorrupt=true;records=[];message('کتابخانه نیاز به بازیابی دارد.')}
  const hist=[],redo=[];let anchor=[0,0],active=[0,0],drag=false,editing=false,cadBusy=false,clipboardOrigin=null,extraRanges=[],selectionAxis=null,dragPoint=null,dragFrame=0;
  const filters=new Map();let cellsOnScreen=new Map(),painted=new Set(),virtual=null,scrollFrame=0;
  const s=()=>w.sheets[w.active],clone=v=>JSON.parse(JSON.stringify(v)),primaryBounds=()=>[Math.min(anchor[0],active[0]),Math.min(anchor[1],active[1]),Math.max(anchor[0],active[0]),Math.max(anchor[1],active[1])],bounds=()=>{if(extraRanges.length)throw Error('برای این عملیات، یک محدوده پیوسته انتخاب کنید.');return primaryBounds()},ranges=()=>[primaryBounds(),...extraRanges];
  const eachSelected=fn=>{const done=new Set();for(const [r,c,r1,c1] of ranges())for(let i=r;i<=Math.min(r1,s().cells.length-1);i++)for(let j=c;j<=Math.min(c1,s().cells[0].length-1);j++){const k=i+','+j;if(!done.has(k)){done.add(k);fn(i,j,k)}}};
- const save=()=>{if(corrupt)throw Error('برای حفظ داده قبلی ذخیره مسدود است');storage.setItem(key,JSON.stringify(lib.workbook(w)))};
+ const save=()=>{if(corrupt)throw Error('برای حفظ داده قبلی ذخیره مسدود است');storage.setItem(key,JSON.stringify({...lib.workbook(w),unfinished}))};
+ function switchBook(book,resume=-1){
+  const prior=unfinished;
+  const current=lib.workbook(w);
+  const hasData=current.project||current.title||current.location||current.reference||current.sheets.some(sh=>sh.cells.some(row=>row.some(v=>String(v??'').trim())));
+  const saved=current.recordId&&records.some(r=>r.id===current.recordId&&JSON.stringify(lib.workbook(r.workbook))===JSON.stringify(current));
+  unfinished=prior.filter((_,i)=>i!==resume);
+  if(hasData&&!saved&&!unfinished.some(b=>JSON.stringify(b)===JSON.stringify(current)))unfinished.unshift(current);
+  try{change(()=>{w=book})}catch(error){unfinished=prior;throw error}
+  sourceId=w.recordId||null;revision=0;hist.length=redo.length=0;
+  active=anchor=[0,0];extraRanges=[];filters.clear();render();
+ }
  function change(fn){if(corrupt)throw Error('داده قبلی باید بازیابی شود');const previous=clone(w),oldA=active.slice(),oldAnchor=anchor.slice(),oldExtra=extraRanges.map(x=>x.slice()),oldAxis=selectionAxis;try{fn();w=lib.workbook(w);save();hist.push(previous);const historyCost=()=>hist.reduce((n,b)=>n+b.sheets.reduce((a,sh)=>a+sh.cells.length*sh.cells[0].length,0),0);while(hist.length>25||hist.length>1&&historyCost()>1000000)hist.shift();redo.length=0;if(previous.active!==w.active){extraRanges=[];selectionAxis=null;active=anchor=[0,0];viewport.scrollTop=0;viewport.scrollLeft=0}render();if(previous.active===w.active)anchor=[Math.min(oldAnchor[0],s().cells.length-1),Math.min(oldAnchor[1],s().cells[0].length-1)];paint()}catch(e){w=previous;active=oldA;anchor=oldAnchor;extraRanges=oldExtra;selectionAxis=oldAxis;throw e}}
  function undo(from,to){if(!from.length)return;const old=clone(w),next=from.pop();w=next;try{save();to.push(old);extraRanges=[];selectionAxis=null;render()}catch(e){w=old;from.push(next);throw e}}
  const header=el('header'),heading=el('div');heading.append(el('small','دفتر فنی / متره میلگرد'),el('h2','متره دقیق و لیستوفر'));header.append(heading,btn('بستن',()=>d.close()));
@@ -356,7 +368,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  const rollbackKey=key+':before-restore';
  function replaceBackup(book,next){
   const entries=[key,libraryKey,rollbackKey],old=entries.map(k=>storage.getItem(k));
-  try{storage.setItem(rollbackKey,JSON.stringify({before:old[0],beforeLib:old[1]}));storage.setItem(key,JSON.stringify(book));storage.setItem(libraryKey,JSON.stringify(next));}
+  try{storage.setItem(rollbackKey,JSON.stringify({before:old[0],beforeLib:old[1]}));storage.setItem(key,JSON.stringify({...book,unfinished}));storage.setItem(libraryKey,JSON.stringify(next));}
   catch(error){for(const k of entries)storage.removeItem(k);old.forEach((v,i)=>{if(v!==null)storage.setItem(entries[i],v)});throw error;}
   w=book;records=next;corrupt=libraryCorrupt=false;hist.length=redo.length=0;active=anchor=[0,0];render();renderLibrary();
  }
@@ -390,7 +402,17 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
   const format=new Intl.NumberFormat('fa-IR');
   libraryMetrics.replaceChildren(...libraryOverview().metrics.map(({key,label,value})=>{
    const metric=el('div',undefined,{class:'dm-takeoff-metric','data-metric':key});
-   metric.append(el('dt',label),el('dd',value===null?'—':format.format(value)));
+   const dd=el('dd',value===null?'—':format.format(value));
+   metric.append(el('dt',label),dd);
+   if(value>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const start=performance.now();
+    requestAnimationFrame(function step(t){
+     if(!dd.isConnected)return;
+     const x=Math.max(0,Math.min(1,(t-start)/1550));
+     dd.textContent=format.format(x===1?value:Math.round(value*x*(2-x)));
+     if(x<1)requestAnimationFrame(step)
+    })
+   }
    return metric
   }))
  }
@@ -400,6 +422,14 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
   const format=new Intl.NumberFormat('fa-IR');
   const overview=el('section',undefined,{class:'dm-stock-summary'});
   libraryPanel.replaceChildren(overview,el('h3','نسخه‌های ذخیره‌شده'),filters,list);renderLibraryMetrics();
+  if(unfinished.length){
+   const warning=el('section',undefined,{class:'dm-stock-summary'});
+   warning.append(el('strong','⚠ ثبت ناقص · '+format.format(unfinished.length)));
+   unfinished.forEach((b,i)=>warning.append(btn('ادامه و تکمیل · '+([b.project,b.title,b.location,b.reference].filter(Boolean).join(' / ')||'جدول '+format.format(i+1)),()=>{
+    switchBook(clone(b),i);libraryDialog.close();showExact('library')
+   })));
+   overview.after(warning)
+  }
   function draw(){
    const query=q.value.trim().toLowerCase();
    const visible=records.slice().reverse().filter(r=>(!kind.value||kind.value===r.kind)&&[r.workbook.project,r.workbook.title,r.workbook.location,r.workbook.reference].join(' ').toLowerCase().includes(query));
@@ -431,7 +461,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
      catch(e){clearTimeout(saveTimer);Object.assign(state,previous);for(const k of Object.keys(cache))delete cache[k];Object.assign(cache,previousCache);seq=oldSeq;if(stored===null)localStorage.removeItem(LS_KEY);else localStorage.setItem(LS_KEY,stored);redraw();throw e}
      libraryDialog.close();if(landing.open)landing.close();return;
     }
-    if(!confirm('جدول فعال جایگزین شود؟ برای نگهداری آن، نسخه یا پشتیبان ثبت کنید.'))return;change(()=>{w=lib.workbook(clone(r.workbook));w.recordId=copy?null:r.id;});libraryDialog.close();showExact('library');
+    switchBook({...clone(r.workbook),recordId:copy?null:r.id});libraryDialog.close();showExact('library');
    };
    const info=el('div',undefined,{class:'dm-library-info'});
    const label=el('bdi',r.workbook.title,{title:r.workbook.title}),meta=el('small',[r.workbook.project,r.kind==='quick'?'سرانگشتی':'دقیق','نسخه '+format.format(r.revision),r.summaryPending?'خلاصه در انتظار تشخیص':''].filter(Boolean).join(' · '));
@@ -542,7 +572,7 @@ function installRebarGrid(createGrid,createLibrary,createReports,css,bind,readEx
  p.append(el('h3','پیش‌نمایش برداشت '+res.drawing),el('p','مقصد '+address+(s().rtl?' — جهت شیت پس از ثبت مطابق پیش‌نمایش تغییر می‌کند.':'')),actions,typesBox,typeSummary,status,t);
  draw();document.body.append(p);p.addEventListener('close',()=>{if(live)window.api.exactCadCancel().catch(()=>{});p.remove()});p.showModal()
  }
- files.append(btn('ذخیره',()=>{save();message('ذخیره شد')}),btn('تکثیر شیت',()=>change(()=>{if(w.sheets.length>=30)throw Error('حداکثر ۳۰ شیت');const sh=clone(s());let n=1;while(w.sheets.some(x=>x.name===('کپی '+n+' '+sh.name).slice(0,31)))n++;sh.name=('کپی '+n+' '+sh.name).slice(0,31);w.sheets.push(sh);w.active=w.sheets.length-1})),btn('جدول جدید',()=>{if(confirm('جدول جدید؟ ابتدا نسخه لازم را در کتابخانه ذخیره کنید.')){change(()=>w={version:1,sheets:[g.sheet()],active:0,project:'',title:'',location:'',reference:'',mapping:{}});sourceId=null;revision=0}}),btn('خواندن جدول از AutoCAD',async()=>{if(cadBusy)return;cadBusy=true;const dest=cadDestination(true);try{message('در AutoCAD جدول را انتخاب و Enter کنید');const res=await window.api.gridCadRead();if(!dest.current())throw Error('مقصد تغییر کرده؛ دوباره برداشت کنید');if(res.status==='empty'||res.status==='cancelled'){message('انتخاب جدول ثبت نشد.');return}if(res.status!=='done')throw Error((cadErrors[res.code]||'خواندن جدول ناموفق بود.')+(res.code?' ['+res.code+']':''));previewCad(res,dest,true)}finally{cadBusy=false}}),btn('Excel',previewExcel),btn('PDF',async()=>{const r=await window.api.gridExport({type:'pdf',...exportBook()});message(r.status)}),btn('ثبت نسخه در کتابخانه',()=>{const sum=reports.summarize(w);if(sum.pending){if(!confirm('خلاصه وزن هنوز معتبر نیست. ریز متره به‌صورت پیش‌نویس بدون خلاصه ثبت شود؟'))return;addRecord('exact',w,{rows:[],errors:[],pending:true})}else addRecord('exact',w,sum)}),btn('پشتیبان JSON',async()=>{const r=await window.api.gridExport({type:'json',workbook:w,records,legacy:localStorage.getItem(legacy)});message(r.openError?'ذخیره شد؛ باز شدن فایل ناموفق: '+r.openError:r.status)}),btn('بازیابی پشتیبان',restoreBackup),btn('بازگشت پیش از بازیابی',rollbackBackup));
+ files.append(btn('ذخیره',()=>{save();message('ذخیره شد')}),btn('تکثیر شیت',()=>change(()=>{if(w.sheets.length>=30)throw Error('حداکثر ۳۰ شیت');const sh=clone(s());let n=1;while(w.sheets.some(x=>x.name===('کپی '+n+' '+sh.name).slice(0,31)))n++;sh.name=('کپی '+n+' '+sh.name).slice(0,31);w.sheets.push(sh);w.active=w.sheets.length-1})),btn('جدول جدید',()=>{switchBook({version:1,sheets:[g.sheet()],active:0,project:'',title:'',location:'',reference:'',mapping:{}})}),btn('خواندن جدول از AutoCAD',async()=>{if(cadBusy)return;cadBusy=true;const dest=cadDestination(true);try{message('در AutoCAD جدول را انتخاب و Enter کنید');const res=await window.api.gridCadRead();if(!dest.current())throw Error('مقصد تغییر کرده؛ دوباره برداشت کنید');if(res.status==='empty'||res.status==='cancelled'){message('انتخاب جدول ثبت نشد.');return}if(res.status!=='done')throw Error((cadErrors[res.code]||'خواندن جدول ناموفق بود.')+(res.code?' ['+res.code+']':''));previewCad(res,dest,true)}finally{cadBusy=false}}),btn('Excel',previewExcel),btn('PDF',async()=>{const r=await window.api.gridExport({type:'pdf',...exportBook()});message(r.status)}),btn('ثبت نسخه در کتابخانه',()=>{const sum=reports.summarize(w);if(sum.pending){if(!confirm('خلاصه وزن هنوز معتبر نیست. ریز متره به‌صورت پیش‌نویس بدون خلاصه ثبت شود؟'))return;addRecord('exact',w,{rows:[],errors:[],pending:true})}else addRecord('exact',w,sum)}),btn('پشتیبان JSON',async()=>{const r=await window.api.gridExport({type:'json',workbook:w,records,legacy:localStorage.getItem(legacy)});message(r.openError?'ذخیره شد؛ باز شدن فایل ناموفق: '+r.openError:r.status)}),btn('بازیابی پشتیبان',restoreBackup),btn('بازگشت پیش از بازیابی',rollbackBackup));
  d.append(header,meta,projectDetails,ribbon,formula,viewport,summaryBox,tabs,status,sheetMenu);document.body.append(d);d.addEventListener('close',()=>{if(cadBusy)window.api.exactCadCancel().catch(()=>{})});
  async function showExact(origin='landing'){exactReturn=origin==='library'?'library':'landing';if(landing.open)landing.close();if(libraryDialog.open)libraryDialog.close();render();if(!d.open)d.showModal();virtual?.draw(true);try{auto.checked=await window.api.gridOutputSetting()}catch{}}
  const host=document.querySelector('.header-actions')||document.querySelector('.app-header')||document.querySelector('header')||document.body;

@@ -45,7 +45,7 @@ def main():
         try:
             with open(theme_file, encoding='utf-8') as stream:
                 value = stream.read().strip()
-            if re.fullmatch(r'(light|dark)\|#[0-9a-fA-F]{6}\|(frost|ambient|minimal|satin)', value):
+            if re.fullmatch(r'(light|dark)\|#[0-9a-fA-F]{6}\|(frost|ambient|minimal|satin)(?:\|[a-z0-9-]+\.ttf\|(?:9\d|1[01]\d|120))?', value):
                 return tuple(value.split('|'))
         except (OSError, UnicodeError):
             pass
@@ -54,17 +54,31 @@ def main():
     current_theme = read_palette() if theme and theme_file else None
     if current_theme:
         theme = current_theme[0]
-    app.setStyleSheet(office_style(QSS, *(current_theme or (theme,))))
+    fonts = {}
+    def apply_palette(value):
+        css = office_style(QSS, *value[:3])
+        if len(value) == 5 and os.environ.get('DM_FONT_ROOT'):
+            filename, percent = value[3:]
+            if filename not in fonts:
+                fid = QFontDatabase.addApplicationFont(os.path.join(os.environ['DM_FONT_ROOT'], filename))
+                fonts[filename] = QFontDatabase.applicationFontFamilies(fid)
+            if fonts[filename]:
+                family = fonts[filename][0]
+                app.setFont(QFont(family, round(9 * int(percent) / 100)))
+                css = css.replace('"Vazirmatn"', '"' + family + '"')
+            css = re.sub(r'(font-size:\s*)([\d.]+)px', lambda m: m[1]+str(round(float(m[2])*int(percent)/100))+'px', css)
+        app.setStyleSheet(css)
+    apply_palette(current_theme or (theme,))
     win = MainWindow(office_theme=theme)
     if theme_file and theme:
         def sync_theme():
             nonlocal current_theme
             value = read_palette()
             if value and value != current_theme:
-                mode, accent, finish = value
+                mode = value[0]
                 if mode != win.office_theme:
                     win.apply_office_theme(mode)
-                app.setStyleSheet(office_style(QSS, mode, accent, finish))
+                apply_palette(value)
                 current_theme = value
         theme_timer = QTimer(win)
         theme_timer.timeout.connect(sync_theme)

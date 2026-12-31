@@ -216,12 +216,16 @@ function refreshDashboard(){if(state.route!=='dashboard'||!views.has('dashboard'
 function placeholder(m){const v=node('section','page');v.append(head(m.label,m.description));const box=node('div','placeholder'),symbol=node('div','symbol large');symbol.innerHTML=ico(m.icon);box.append(symbol,node('h2','','فضای کاری '+m.label),node('p','muted','رابط و موتور اصلی در فاز '+fa(m.phase)+' منتقل خواهند شد.'),node('span','tag','هنوز به برنامه اصلی متصل نیست'));v.append(box,node('p','footnote','هیچ فیلد، تب، متن، محاسبه یا داده‌ای از برنامه اصلی تغییر نکرده است.'));return v}
 function fontSettings(){
  const section=node('section','font-settings');section.append(node('h2','','مدیریت فونت‌ها'));
- const note=node('p','muted','فونت‌های محلی فقط در این سیستم نگهداری می‌شوند. برای نمایش صحیح در Microsoft Office، خانواده انتخاب‌شده باید در ویندوز نیز نصب شده باشد.');section.append(note);
- const row=node('label','setting-row'),select=node('select',''),list=node('div','');row.append(node('span','','فونت پیش‌فرض کل برنامه'),select);section.append(row);
- const add=button('افزودن فونت TTF / OTF','btn',async()=>{add.disabled=true;try{const r=await window.centralPanel.fonts('import');render(r);if(r.status==='done')notify('فونت محلی اضافه شد.')}catch(e){notify(e.message)}finally{add.disabled=false}});section.append(add,list);
- function render(r){select.replaceChildren();list.replaceChildren();for(const f of r.fonts){const o=node('option','',f.family);o.value=f.family;o.selected=f.family===r.defaultFont;select.append(o);list.append(node('p','muted',f.family+' — '+(f.source==='imported'?'افزوده‌شده ('+(f.faces||1)+' سبک)':f.source==='bundled'?'همراه برنامه':'پیش‌فرض / سیستم')))}}
- select.onchange=async()=>{select.disabled=true;try{render(await window.centralPanel.fonts('default',select.value));notify('فونت پیش‌فرض ذخیره شد.')}catch(e){notify(e.message)}finally{select.disabled=false}};
- if(window.centralPanel?.fonts)window.centralPanel.fonts('list').then(render).catch(e=>notify(e.message));else{select.disabled=true;add.disabled=true}
+ const row=node('div','setting-row'),select=node('select'),size=node('select');
+ const labels=['وزیرمتن','نوتو نسخ','نوتو سنس','قاهره','المراعی','امیری','اسکندریه','آی‌بی‌ام پلکس','بالو','شهرزاد'];
+ select.setAttribute('aria-label','فونت برنامه');size.setAttribute('aria-label','اندازه نمایش');
+ for(let n=90;n<=120;n+=5)size.add(new Option(n.toLocaleString('fa-IR')+'٪',String(n)));
+ row.append(node('span','','فونت برنامه'),select);section.append(row);
+ const scale=node('div','setting-row');scale.append(node('span','','اندازه متن و اجزای برنامه'),size);section.append(scale);
+ function render(r){select.replaceChildren();r.fonts.forEach((f,i)=>select.add(new Option(labels[i]+' · '+f.family,f.family)));select.value=r.defaultFont;size.value=r.size||100}
+ const apply=async(op,v)=>{select.disabled=size.disabled=true;try{render(await window.centralPanel.fonts(op,v))}catch(e){notify(e.message)}finally{select.disabled=size.disabled=false}};
+ select.onchange=()=>apply('default',select.value);size.onchange=()=>apply('size',Number(size.value));
+ if(window.centralPanel?.fonts)apply('list');else select.disabled=size.disabled=true;
  return section;
 }
 function settings(){const v=node('section','page');v.append(head('تنظیمات پنل','ظاهر، خروجی و پایگاه محلی'));const box=node('div','settings');box.append(node('h2','','ظاهر'),appearancePicker());for(const [key,label,options] of [['theme','تم پنل',[['light','روشن'],['dark','تاریک'],['system','مطابق سیستم']]],['density','تراکم نمایش',[['normal','معمولی'],['compact','متراکم']]]]){const row=node('label','setting-row');row.append(node('span','',label));const select=node('select','');for(const [value,name] of options){const opt=node('option','',name);opt.value=value;opt.selected=state[key]===value;select.append(opt)}select.addEventListener('change',()=>{state={...state,[key]:select.value};applyTheme();persist();notify('تنظیمات پوسته ذخیره شد.')});row.append(select);box.append(row)}const output=node('label','setting-row');output.append(node('span','','پس از ساخت فایل خروجی (Excel، PDF، سایر فایل‌ها) باز شود'));const open=node('input','');open.id='output-open-after';open.type='checkbox';open.disabled=true;output.append(open);box.append(node('h2','','خروجی فایل'),output);if(window.centralPanel?.outputSetting){window.centralPanel.outputSetting().then(v=>{open.checked=v;open.disabled=false}).catch(()=>notify('تنظیم خروجی در دسترس نیست'));open.onchange=async()=>{open.disabled=true;try{await window.centralPanel.outputSetting(open.checked);notify('تنظیم باز کردن خروجی ذخیره شد.')}catch{open.checked=!open.checked;notify('ذخیره تنظیم ناموفق بود.')}finally{open.disabled=false}}}box.append(fontSettings());
@@ -281,7 +285,7 @@ function fadePrevious(){
  copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
  Object.assign(copy.style,{position:'fixed',pointerEvents:'none',zIndex:3,top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px',margin:'0',overflow:'hidden'});
  document.body.append(copy);copy.scrollTop=page.scrollTop;
- const exit=copy.animate([{opacity:1},{opacity:0,transform:'translateY(-10px)'}],{duration:240,easing:'cubic-bezier(.55,.055,.675,.19)'});
+ const exit=copy.animate([{opacity:1},{opacity:0,transform:'translateY(-4px)'}],{duration:145,easing:'ease-in'});
  exit.onfinish=exit.oncancel=()=>copy.remove();
 }
 function animateRoute(){
@@ -290,12 +294,12 @@ function animateRoute(){
  if(!page||page.hidden)return;
  // Animate sibling surfaces together so nested content never fades twice.
  const surfaces=[...page.querySelectorAll('.page-head,.module-card,.takeoff-card,.pilot-bar,.tm,.project-progress,.system-room,.notice,.recent,.takeoff-category-card,.pp-card,.work-history')];
- const items=surfaces.filter(item=>!surfaces.some(parent=>parent!==item&&parent.contains(item)));
+ const candidates=new Set(surfaces);const items=surfaces.filter(item=>{for(let p=item.parentElement;p&&p!==page;p=p.parentElement)if(candidates.has(p))return false;return true});
  if(!items.length)items.push(page);
  items.forEach((item,i)=>item.animate([
-  {opacity:0,transform:'translateY(14px) scale(.985)'},
+  {opacity:0,transform:'translateY(8px) scale(.994)'},
   {opacity:1,transform:'none'}
- ],{duration:600,delay:60+45*Math.min(i,10),fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'}));
+ ],{duration:320,delay:85+18*Math.min(i,5),fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'}));
 }
 function revealTheme(apply){
  if(document.hidden||!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches){apply();return}

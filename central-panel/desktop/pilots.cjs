@@ -182,7 +182,7 @@ function createPilots(win,options={}){
  async function applyFonts(item){
   const wc=item.view.webContents;if(wc.isDestroyed())return;
   const lib=fontLibrary(),catalog=await lib.get(),families=item.module.id==='rebar'?catalog.fonts.map(f=>f.family):[];
-  const key=await wc.insertCSS(await lib.css(families,true),{cssOrigin:'user'});
+  wc.setZoomFactor((catalog.size||100)/100);const key=await wc.insertCSS(await lib.css(families,true),{cssOrigin:'user'});
   if(item.fontKey)await wc.removeInsertedCSS(item.fontKey);item.fontKey=key;
   await wc.executeJavaScript('window.dispatchEvent(new CustomEvent("dm-font-catalog-change",{detail:'+JSON.stringify(catalog)+'}));void 0;').catch(()=>{});
  }
@@ -214,7 +214,8 @@ function createPilots(win,options={}){
   const allowedEntries=id==='rebar'?['home','library','resume','exact']:id==='concrete'?['home','surface','volume','saft','tigh','nazok','resume']:id==='correspondence'?['home','resume','drafts']:['home','resume'];
   const draftEntry=id==='correspondence'&&typeof payload.entry==='string'&&/^drafts:[a-f0-9-]{36}$/.test(payload.entry);
   if(payload.entry!==undefined&&(!allowedEntries.includes(payload.entry)&&!draftEntry||!Number.isSafeInteger(payload.entryToken)||payload.entryToken<1))return {status:'rejected'};
-  const bounds=safeBounds(payload.rect,win.getContentBounds());
+  const zoom=win.webContents.getZoomFactor();
+  const bounds=safeBounds(payload.rect&&Object.fromEntries(['x','y','width','height'].map(k=>[k,typeof payload.rect[k]==='number'?payload.rect[k]*zoom:NaN])),win.getContentBounds());
   if(!bounds){hide();return {status:'hidden'};}
   try{
    const item=await init(id,payload.retry===true);await item.ready;if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};await syncTheme(item,payload.theme,payload.tint,payload.accent);
@@ -240,7 +241,7 @@ function createPilots(win,options={}){
     if(disposed||ticket!==sequence)return {status:'stale'};
    }
    if(!item.bounds||Object.keys(bounds).some(k=>item.bounds[k]!==bounds[k])){item.view.setBounds(bounds);item.bounds=bounds;}
-   if(active!==id){item.view.webContents.executeJavaScript("document.dispatchEvent(new Event('dm-panel-entry'));if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.body.animate([{opacity:0},{opacity:1}],{duration:420,easing:'ease-out'})};void 0").catch(()=>{});item.view.setVisible(true);active=id;}
+   if(active!==id){item.view.webContents.executeJavaScript("document.dispatchEvent(new Event('dm-panel-entry'));if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.body.animate([{opacity:0},{opacity:1}],{duration:300,easing:'cubic-bezier(.2,0,0,1)'})};void 0").catch(()=>{});item.view.setVisible(true);active=id;}
    return {status:'ready',...(entryBlocked?{entryBlocked:true}:{})};
   }catch(error){
    if(id==='contracts')console.error('Contract pilot initialization failed:',error.message);
