@@ -28,7 +28,7 @@ function install(home,rollback=false){
   }
   const tracked=execFileSync('git',['ls-files','-z'],{cwd:source,encoding:'utf8'}).split('\0');
   for(const f of tracked){
-   if(/^central-panel\/(assets\/|desktop\/|shared\/|src\/styles\/|package\.json$)/.test(f)||
+   if(/^central-panel\/(assets\/|desktop\/|shared\/|src\/styles\/|src\/design-system\/icon-kit\/|package\.json$)/.test(f)||
       /^[124578]-.*\/app(?:\.asar$|\/)/.test(f)||/^6-.*\/FUD-CuplerThread-src\/.*\.(py|ico|png|json)$/.test(f))copy(f);
   }
   for(const file of ['att-labels','coupler-model','exact-cad-reader','excel-clipboard-reader','native-window'])

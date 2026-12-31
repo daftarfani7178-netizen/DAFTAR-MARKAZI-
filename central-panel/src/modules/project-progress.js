@@ -1,3 +1,4 @@
+import {progressHistory,progressDial} from './progress-visuals.js';
 import '../styles/project-progress.css';
 import {projectReports} from './project-reports.js';
 const fmt=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:3});
@@ -69,11 +70,12 @@ export function projectProgress({node,button,go}){
    ]){
     const card=node('div','pp-card');
     card.append(node('span','muted',name),node('strong','',value),node('small','muted',note));
-    if(!cards.children.length&&rate!=null)card.append(gauge(rate));
-    if(cards.children.length===3&&p.physical!=null)card.append(gauge(p.physical));
+    if(!cards.children.length&&rate!=null)card.append(progressDial(rate));
+    if(cards.children.length===3&&p.physical!=null)card.append(progressDial(p.physical));
     cards.append(card);
    }
    body.append(cards);
+   if(p.trend?.length)body.append(progressHistory({trend:p.trend,node,pct,num}));
   }
   if(p.mode==='stale')body.append(node('p','pp-alert','فهرست فعالیت‌ها تغییر کرده است. وزن‌های پروژه را دوباره تعیین کنید.'));
   if(p.contracts.some(c=>!c.invalid&&!c.rows.some(r=>r.planned>0)))body.append(node('p','pp-alert','برای محاسبهٔ فیزیکی کل پروژه، هر قرارداد باید ردیف با مقدار مثبت داشته باشد.'));

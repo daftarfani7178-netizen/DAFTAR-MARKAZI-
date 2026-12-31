@@ -1373,11 +1373,38 @@ class MainWindow(QMainWindow):
         self._apply_cfg_to_form()
         QTimer.singleShot(250, self.probe_connection)
 
+    def _office_icons(self):
+        from PySide6.QtSvg import QSvgRenderer
+        from PySide6.QtGui import QIcon, QPainter, QPixmap
+        icons = {
+          "btn_read": "<svg width=\"24\" height=\"24\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M5 12h14\" /> <path d=\"M3 7v-2a2 2 0 0 1 2 -2h2\" /> <path d=\"M3 17v2a2 2 0 0 0 2 2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M17 21h2a2 2 0 0 0 2 -2v-2\" /> </svg>",
+          "btn_connect": "<svg width=\"24\" height=\"24\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 10h6M2 14h6M16 10h6M16 14h6\"/><rect x=\"7.7\" y=\"7.5\" width=\"8.6\" height=\"9\" rx=\"1.3\"/><path d=\"M10.5 8v8M13.5 8v8M4 10l2 4M18 10l2 4\"/></svg>",
+          "btn_settings": "<svg width=\"24\" height=\"24\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M4 6l8 0\" /> <path d=\"M16 6l4 0\" /> <path d=\"M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M4 12l2 0\" /> <path d=\"M10 12l10 0\" /> <path d=\"M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /> <path d=\"M4 18l11 0\" /> <path d=\"M19 18l1 0\" /> </svg>",
+          "btn_table": "<svg width=\"24\" height=\"24\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14\" /> <path d=\"M3 10h18\" /> <path d=\"M10 3v18\" /> </svg>",
+          "btn_csv": "<svg width=\"24\" height=\"24\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2\" /> <path d=\"M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2\" /> <path d=\"M9 17v-5\" /> <path d=\"M12 17v-1\" /> <path d=\"M15 17v-3\" /> </svg>",
+          "btn_xlsx": "<svg width=\"24\" height=\"24\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M14 3v4a1 1 0 0 0 1 1h4\" /> <path d=\"M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2\" /> <path d=\"M8 11h8v7h-8l0 -7\" /> <path d=\"M8 15h8\" /> <path d=\"M11 11v7\" /> </svg>"
+}
+        color = '#1559bc' if self.office_theme == 'light' else '#91c6ff'
+        for name, svg in icons.items():
+            button = getattr(self, name)
+            ink = '#ffffff' if name == 'btn_read' else color
+            renderer = QSvgRenderer(svg.replace('currentColor', ink).encode('utf-8'))
+            if not renderer.isValid():
+                continue
+            picture = QPixmap(36, 36)
+            picture.fill(Qt.transparent)
+            painter = QPainter(picture)
+            renderer.render(painter)
+            painter.end()
+            picture.setDevicePixelRatio(2)
+            button.setIcon(QIcon(picture))
+
     def apply_office_theme(self, theme):
         if theme not in ('light', 'dark') or theme == self.office_theme:
             return
         old = self.office_theme
         self.office_theme = theme
+        self._office_icons()
         app = QApplication.instance()
         app.setProperty('officeTheme', theme)
         app.setStyleSheet(office_style(QSS, theme))
@@ -1520,6 +1547,8 @@ class MainWindow(QMainWindow):
         self.btn_table.setEnabled(False)
         self.btn_table.clicked.connect(self.export_acad_table)
         h.addWidget(self.btn_table)
+        if self.office_theme:
+            self._office_icons()
         return head
 
     def _build_strip(self):

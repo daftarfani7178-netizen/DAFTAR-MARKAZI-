@@ -185,16 +185,18 @@ function createPilots(win,options={}){
   await wc.executeJavaScript('window.dispatchEvent(new CustomEvent("dm-font-catalog-change",{detail:'+JSON.stringify(catalog)+'}));void 0;').catch(()=>{});
  }
  async function refreshFonts(){for(const item of entries.values()){await item.ready;await applyFonts(item)}}
- function syncTheme(item,theme){
+ function syncTheme(item,theme,tint,accent){
   const mode=theme==='dark'?'dark':'light';
   item.themeQueue=item.themeQueue.catch(()=>{}).then(async()=>{
-   if(item.theme===mode)return;
+   const material=tint==='minimal'?'minimal':'ambient';
+   const color=typeof accent==='string'&&/^#[a-f0-9]{6}$/i.test(accent)?accent:'#0a84ff';
+   if(item.theme===mode&&item.tint===material&&item.accent===color)return;
    const wc=item.view.webContents;
    if(wc.isDestroyed())throw Error('Pilot closed');
-   const key=await wc.insertCSS(pilotTheme(item.module.id,mode),{cssOrigin:'user'});
+   const key=await wc.insertCSS(pilotTheme(item.module.id,mode,material,color),{cssOrigin:'user'});
    try{await wc.executeJavaScript(centralThemeScript(item.module.id,mode));}catch(error){await wc.removeInsertedCSS(key);throw error;}
    if(item.themeKey)await wc.removeInsertedCSS(item.themeKey);
-   item.themeKey=key;item.theme=mode;await applyFonts(item);
+   item.themeKey=key;item.theme=mode;item.tint=material;item.accent=color;await applyFonts(item);
   });
   return item.themeQueue;
  }
@@ -213,7 +215,7 @@ function createPilots(win,options={}){
   const bounds=safeBounds(payload.rect,win.getContentBounds());
   if(!bounds){hide();return {status:'hidden'};}
   try{
-   const item=await init(id,payload.retry===true);await item.ready;if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};await syncTheme(item,payload.theme);
+   const item=await init(id,payload.retry===true);await item.ready;if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};await syncTheme(item,payload.theme,payload.tint,payload.accent);
    if(disposed||ticket!==sequence)return {status:'stale'};
    if(item.failed||item.view.webContents.isDestroyed())return {status:'failed'};
    let entryBlocked=false;

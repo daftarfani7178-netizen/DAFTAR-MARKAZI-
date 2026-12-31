@@ -1,0 +1,109 @@
+@media screen {
+ :root:root {
+  --office-color:#0a84ff;
+  --dm-accent-solid:color-mix(in srgb,var(--office-color) 56%,#052457);
+  --dm-accent:color-mix(in srgb,var(--office-color) 50%,#082450);
+  --dm-accent-soft:color-mix(in srgb,var(--office-color) 12%,var(--dm-surface));
+  --ui-brand:linear-gradient(122deg,var(--dm-accent-solid),color-mix(in srgb,var(--dm-accent-solid) 68%,#7143d9));
+  --ui-blue:color-mix(in srgb,var(--office-color) 38%,transparent);
+  --ui-violet:#bf5af24a;
+  --ui-mint:#40c8e038;
+ }
+ :root[data-theme=dark] {
+  --dm-bg:#05060f;--dm-sidebar:#101020;--dm-surface:#1a1c30;--dm-border:#ffffff29;
+  --dm-accent:color-mix(in srgb,var(--office-color) 44%,white);
+  --ui-glass:rgba(20,22,42,.56);--ui-rail:rgba(12,14,28,.69);
+  --ui-blue:color-mix(in srgb,var(--office-color) 60%,transparent);--ui-violet:#bf5af28f;
+ }
+ :root[data-tint=minimal]{
+  --ui-glass:var(--dm-surface);--ui-rail:var(--dm-sidebar);
+  --ui-blue:transparent;--ui-violet:transparent;--ui-mint:transparent;--ui-brand:var(--dm-accent-solid);
+ }
+ #app .shell>header,#app>.sidebar,.page .module-card,.page .project-progress,.page .tm-bar{
+  backdrop-filter:blur(22px) saturate(130%);
+ }
+ #app .shell>header{background:var(--ui-rail);border-color:var(--dm-border)}
+ #app .brand .logo{background:var(--ui-brand);color:white;border-radius:13px;box-shadow:0 4px 18px #165ccf33}
+ .office-options,.tm-bar button[data-team],.history-heading,.history-values{display:flex;align-items:center;gap:9px}
+ .office-options,.history-values,.history-heading{flex-wrap:wrap}
+ .office-options input[type=color]{width:42px;height:36px;padding:3px;border-radius:10px;border:1px solid var(--dm-border);cursor:pointer}
+ .office-options select{max-width:100%}
+ .tm-bar [data-team] svg,.history-heading svg{width:19px;height:19px;flex:none;color:var(--dm-accent)}
+ .tm .tm-bar [aria-pressed=true] svg{color:inherit}
+ @media (max-width:760px){
+  .shell header .tools{gap:4px}
+  .page .history-values .muted{flex-basis:100%}
+  .page .history-heading select{width:100%}
+  .page .office-picker{display:grid;gap:10px}
+ }
+ .tm .tm-bar [data-team][aria-pressed=true] svg{color:inherit}
+ .tm .team-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin:12px 0}
+ .tm .team-counts button{display:flex;align-items:center;gap:8px;padding:14px 12px;border:1px solid var(--dm-border);border-radius:16px;background:var(--ui-glass);box-shadow:var(--ui-depth)}
+ .tm .team-counts button svg{width:22px;height:22px;color:var(--dm-chart-1)}
+ .tm .team-counts button:nth-child(2) svg{color:var(--dm-chart-4)}
+ .tm .team-counts button:nth-child(3) svg{color:var(--dm-chart-2)}
+ .tm .team-counts button:last-child svg{color:var(--dm-muted)}
+ .tm .team-counts strong{margin-inline-start:auto;font-size:22px}
+ .tm .team-counts button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--dm-accent),var(--ui-depth)}
+ .tm .team-counts button[aria-pressed=true],.tm .team-counts button:hover{background:var(--dm-accent-soft);color:var(--dm-text);border-color:var(--dm-accent)}
+ .tm .tm-list article,.qc .qc-item{border-inline-start:3px solid var(--dm-accent);background:var(--ui-glass);border-radius:13px}
+ .tm .tm-list article:has(.tm-error){border-inline-start-color:var(--dm-danger)}
+ .tm .tm-list article:hover{background:var(--dm-hover)}
+ .tm .tm-bar button[aria-pressed=true],.pp-switch button[aria-pressed=true]{background:var(--ui-brand);color:white;border-color:transparent}
+ .tm .tm-bar button:focus-visible,.tm .team-counts button:focus-visible{outline:2px solid var(--dm-accent);outline-offset:2px}
+ .pp-cards .pp-card{position:relative;display:grid;align-content:center;min-height:134px;gap:6px;--dial:var(--dm-chart-1)}
+ .pp-cards .pp-card:last-child{--dial:var(--dm-chart-2)}
+ .pp-card:has(.progress-dial){padding-inline-end:82px}
+ .pp-card .progress-dial{width:64px;height:64px;position:absolute;inset-inline-end:10px;top:calc(50% - 32px);color:var(--dial)}
+ .pp-card strong,.history-values{font-variant-numeric:tabular-nums}
+ .work-history{
+  --history-physical:var(--dm-chart-2);--history-financial:var(--dm-chart-1);
+  margin:16px 0;padding:16px 18px;border-radius:18px;
+  border:1px solid var(--dm-border);background:var(--ui-glass);
+  box-shadow:inset 0 1px var(--ui-edge),var(--ui-depth)
+ }
+ .history-heading h3{margin:0;font-size:16px;margin-inline-end:auto}
+ .history-plot{direction:ltr;height:clamp(124px,15vh,186px);margin-block:12px 0}
+ .history-plot svg{width:100%;height:100%;display:block}
+ .history-heading select{padding:6px 12px}
+ .work-history input[type=range]:focus-visible{outline:2px solid var(--dm-accent);outline-offset:3px}
+ .history-plot path{filter:drop-shadow(0 1px 3px #0a84ff35)}
+ @media (forced-colors:active){.shell .page :is(button,input,select){border:1px solid ButtonText}}
+ .history-values{gap:8px 20px;font-size:13px}
+ .history-values .muted{margin-inline-start:auto}
+ .history-values span:not(.muted)::before{content:'';display:inline-block;width:9px;height:9px;border-radius:100%;margin-inline-end:6px}
+ .history-financial::before{background:var(--history-financial)}
+ .history-physical::before{background:var(--history-physical)}
+ .work-history input[type=range]{appearance:auto!important;box-shadow:none!important;border:0!important;background:transparent!important;direction:ltr;width:100%;accent-color:var(--dm-accent-solid);margin:0 0 10px;cursor:pointer}
+ .pp-table tbody tr:hover,.tm-table tbody tr:hover{background:var(--dm-hover)}
+ .dt-family-card .takeoff-category-icon{width:36px;height:36px;display:grid;place-items:center}
+ .nav-item:focus-visible,.module-card:focus-within{outline:2px solid var(--dm-accent);outline-offset:-2px}
+ @media(max-width:900px){
+  .pp-cards .pp-card:has(.progress-dial){padding-inline-end:12px}
+  .pp-card .progress-dial{position:static;width:48px;height:48px}
+  .office-options{min-width:0}
+ }
+ @media(prefers-reduced-motion:no-preference){
+  .history-plot path{stroke-dasharray:1;animation:trace-ledger .75s ease-out}
+  .progress-dial circle:last-child{animation:dial-enter .65s ease-out}
+  .pp-cards .pp-card,.dt-family-card,.tm>div:not(.tm-bar),dialog[open]{animation:panel-in .32s ease-out backwards}
+  .pp-cards .pp-card:nth-child(2){animation-delay:55ms}
+  .pp-cards .pp-card:nth-child(3){animation-delay:110ms}
+  .pp-cards .pp-card:nth-child(4){animation-delay:165ms}
+  .module-card:hover .symbol,.takeoff-category-card:hover .takeoff-category-icon{transform:translateY(-2px) scale(1.06)}
+  .symbol,.takeoff-category-icon{transition:transform .22s ease}
+  ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+  ::view-transition-old(root){z-index:1}
+  .shell .page .module-card .arrow{transition:translate .2s}
+  .shell .page .module-card:focus-within .arrow,.shell .page .module-card:hover .arrow{translate:-4px 0}
+  .shell .page :is(.dt-tool,.takeoff-category-card,.module-card,.tm-bar button,.pp-switch button){
+   transition:transform .22s ease-out,box-shadow .22s,border-color .22s,background-color .22s;
+  }
+  .shell .page :is(.dt-tool,.module-card):hover{transform:translateY(-3px)}
+  .shell .page :is(.tm-bar button,.pp-switch button,.takeoff-category-card):active{transform:scale(.985)}
+  ::view-transition-new(root){z-index:2}
+ }
+}
+@keyframes trace-ledger{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes dial-enter{from{stroke-dasharray:0 100}}
+@keyframes panel-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}

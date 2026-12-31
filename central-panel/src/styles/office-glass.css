@@ -22,6 +22,12 @@
   --ui-field:#111d36; --ui-depth:0 7px 20px #03091a33,0 1px 3px #03091a30;
   --ui-brand:linear-gradient(115deg,#135fbf,#5452ce);
  }
+ :root[data-tint=minimal] {
+  --ui-rail:var(--dm-sidebar);--ui-glass:var(--dm-surface);
+  --ui-blue:transparent;--ui-violet:transparent;--ui-mint:transparent;
+  --ui-brand:var(--dm-accent-solid);--ui-depth:none;
+ }
+ :root[data-tint=minimal] body::before{display:none}
  html body {
   background:radial-gradient(ellipse 75% 84% at 3% 0%,var(--ui-blue),transparent),
     radial-gradient(ellipse 65% 75% at 94% 18%,var(--ui-violet),transparent),

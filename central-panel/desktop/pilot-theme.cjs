@@ -132,7 +132,66 @@ const takeoffRules=[
  ['.item-out b.amber,.exec-row b.amber','color:var(--dm-warning)!important;'],
  ['.item-out b.green,.exec-row b.green','color:var(--dm-success)!important;'],
 ];
-function pilotTheme(id,theme){
+// Local mask assets keep the host button, label, event handlers and keyboard order.
+const navigation={
+ 'checklists-asbuilt-shop':{shop:'shop',asbuilt:'asbuilt'},
+ 'checklists-permit':Object.fromEntries(Array.from({length:32},(_,i)=>[i+1,'permit-'+(i+1)])),
+ concrete:{fw:'formwork',sf:'visible-surface',vol:'concrete-volume',nazok:'concrete-finish',saft:'concrete-rough',tigh:'concrete-partition'},
+ contracts:{dashboard:'dashboard',contracts:'contracts-list',new:'contracts-register',statements:'statements',inquiries:'price-inquiry',contractors:'contractors',settings:'contract-settings'},
+ warehouse:{balance:'balance',orders:'orders',arrivals:'arrivals',materials:'materials',settings:'warehouse-settings'},
+ correspondence:{minutes:'minutes',letter:'letter',archive:'archive',tq:'tq',templates:'templates'}
+};
+const kitDir=path.join(__dirname,'../src/design-system/icon-kit');
+const symbols=new Map(require('../src/design-system/icon-kit/mapping.json').map(row=>[row.id,row.icon]));
+const pilotSurfaces=`
+ html body :is(.nav-item,.tool-btn,.btn,.tab,.seg button,.item,.tpl-card) {transition:background-color .17s,border-color .17s,box-shadow .17s}
+ html body :is(.nav-item,.btn,.tab):focus-visible{outline:2px solid var(--dm-accent)!important;outline-offset:2px}
+ html body .nav-item.active,html body .nav-item[aria-current=page]{background:var(--ui-brand)!important;color:white!important;border-radius:11px!important}
+ html body :is(.nav-item[data-view],.tab[data-tab],.sec[data-id])::before{pointer-events:none;transition:transform .2s}
+ html body :is(.nav-item,.tab,.sec):focus-visible{outline:2px solid var(--dm-accent)!important;outline-offset:-2px}
+ html body :is(.panel-head,.settings-sec>h3,.sec-header,.panel-header,.card-head){border-color:var(--dm-border)!important}
+ html body :is(.panel,.table-wrap,.tablewrap,.contract-card,.list-card,.tpl-card,.preview-card,.form-card,.page-body>.card){
+  background:var(--ui-glass)!important;box-shadow:inset 0 1px var(--ui-edge),var(--ui-depth)!important
+ }
+ html body :is(.kpi,.stat){border-top:2px solid var(--dm-chart-1)!important}
+ html body :is(.kpi,.stat):nth-child(2){border-top-color:var(--dm-chart-2)!important}
+ html body :is(.kpi,.stat):nth-child(3){border-top-color:var(--dm-chart-3)!important}
+ html body :is(.kpi,.stat):nth-child(4){border-top-color:var(--dm-chart-4)!important}
+ html body .nav-item[data-view]:hover::before{transform:scale(1.12)}
+ html body :is(.card,.table-wrap,.settings-sec,.fields-card,.template-card,.stat-card,.summary-card){
+  border-radius:16px!important;border-color:var(--dm-border)!important;
+  box-shadow:inset 0 1px var(--ui-edge),var(--ui-depth)!important;
+ }
+ html body :is(.dialog-card,.modal-content,.modal-box){
+  background:var(--dm-surface)!important;border:1px solid var(--dm-border)!important;border-radius:18px!important
+ }
+ @media(prefers-reduced-motion:no-preference){
+  html body :is(#view>.card,.modal-card,.dialog-card,.settings-sec,dialog[open]){animation:office-view-in .28s ease-out}
+ }
+ @keyframes office-view-in{from{opacity:.4;translate:0 5px}to{opacity:1;translate:none}}
+`;
+const iconRules=new Map();
+function navIcons(id){
+ if(iconRules.has(id))return iconRules.get(id);
+ const css=Object.entries(navigation[id]||{}).map(([view,key])=>{
+  const name=symbols.get(key);
+  if(!name)return '';
+  const bytes=readFileSync(path.join(kitDir,'svg',name+'.svg')).toString('base64');
+  const mask='mask:url("data:image/svg+xml;base64,'+bytes+'") center/contain no-repeat!important';
+  if(id==='concrete'){
+   const card='html body .home-card[data-section="'+view+'"] .hc-ico';
+   const mode='html body .mode-btn[data-module="'+view+'"]';
+   return card+'{'+mask+';background:currentColor!important}'+card+' svg,'+mode+'>svg{display:none!important}'+mode+'::before{content:"";display:inline-block;width:19px;height:19px;flex:none;background:currentColor;'+mask+'}';
+  }
+  const item=id==='checklists-asbuilt-shop'?'html body .tab[data-tab="'+view+'"]':
+   id==='checklists-permit'?'html body .sec[data-id="'+view+'"]':'html body .nav-item[data-view="'+view+'"]';
+  const hide=id==='checklists-asbuilt-shop'?item+'>.dot{display:none!important}':item+'>svg{display:none!important}';
+  return hide+item+'::before{content:"";display:inline-block;vertical-align:middle;width:19px;height:19px;flex:none;background:currentColor;'+mask+'}';
+ }).join('');
+ iconRules.set(id,css);
+ return css;
+}
+function pilotTheme(id,theme,tint='ambient',accent='#0a84ff'){
  if(!Object.hasOwn(maps,id))throw Error('Unknown pilot theme');
  const mapping=maps[id].split(' ').map(x=>{const [a,b]=x.split(':');return '--'+a+':var(--dm-'+b+')!important;'}).join('');
  const takeoff=id==='rebar'||id==='concrete';
@@ -146,7 +205,11 @@ function pilotTheme(id,theme){
   ['header::after','background:none!important;'],
   ['.toolbar','background:var(--dm-bg)!important;']
  ]:[];
+ const color=typeof accent==='string'&&/^#[a-f0-9]{6}$/i.test(accent)?accent:'#0a84ff';
+ const style=':root:root:root{--dm-accent-solid:color-mix(in srgb,'+color+' 57%,#052866);--dm-accent:color-mix(in srgb,'+color+(theme==='dark'?' 44%,white':' 50%,#082450')+');--dm-accent-soft:color-mix(in srgb,'+color+' 12%,var(--dm-surface));--ui-brand:var(--dm-accent-solid)}';
  const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules,...perf].map(([sel,decl])=>sel+'{'+decl+'}').join('');
- return '@media screen{'+screenFonts+root+scoped+'}'+officeGlass.replace(':root[data-theme=dark]',theme==='dark'?':root:root':':root:not(*)');
+ return '@media screen{'+screenFonts+root+scoped+navIcons(id)+pilotSurfaces+'}'+officeGlass
+  .replaceAll(':root[data-theme=dark]',theme==='dark'?':root:root':':root:not(*)')
+  .replaceAll(':root[data-tint=minimal]',tint==='minimal'?':root:root':':root:not(*)')+'@media screen{'+style+'}';
 }
 module.exports={pilotTheme};

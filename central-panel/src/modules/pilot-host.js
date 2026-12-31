@@ -11,7 +11,7 @@ export function createPilotHost({workspace,getRoute,isObscured,notify,navigate})
    const id=getRoute(),host=hosts.get(id),token=++request;
    if(!api?.pilot||!enabled.has(id)||!host||isObscured()){hide();return}
    const r=host.slot.getBoundingClientRect();
-   const intent=pendingEntry?.id===id?pendingEntry:null,retry=pendingRetry===id;const payload={id,theme:document.documentElement.dataset.theme,rect:{x:r.x,y:r.y,width:r.width,height:r.height},...(retry?{retry:true}:{}),...(intent?{entry:intent.entry,entryToken:intent.token}:{})};
+   const intent=pendingEntry?.id===id?pendingEntry:null,retry=pendingRetry===id;const payload={id,theme:document.documentElement.dataset.theme,tint:document.documentElement.dataset.tint,accent:document.documentElement.style.getPropertyValue('--office-color'),rect:{x:r.x,y:r.y,width:r.width,height:r.height},...(retry?{retry:true}:{}),...(intent?{entry:intent.entry,entryToken:intent.token}:{})};
    try{
     const result=await api.pilot(payload);
     if(token!==request||getRoute()!==id)return;

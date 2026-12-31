@@ -1,3 +1,4 @@
+import {icon} from '../design-system/icons.js';
 import '../styles/team.css';
 import {qualityPanel} from './quality.js';
 const api=(op,data)=>window.centralPanel.team(op,data);
@@ -51,6 +52,7 @@ export function teamPanel(standalone=false){
   for(const [key,text] of [['tasks','وظایف'],['quality','کنترل کیفیت'],['alerts','اعلان‌ها · '+fmt(count)],['reports','جست‌وجو و گزارش‌ساز'],['users','کاربران و دسترسی']]){
    if(key==='users'&&state.user.role!=='admin'||key==='reports'&&state.user.role==='member')continue;
    const b=button(text,()=>open(!standalone&&current===key?'':key));b.dataset.team=key;
+   b.prepend(icon({tasks:'tasks',quality:'quality',alerts:'alerts',reports:'report-builder',users:'users'}[key]));
    b.setAttribute('aria-pressed',String(current===key));if(key==='alerts'&&count)b.className='tm-badge';
    nav.append(b);
   }
@@ -83,11 +85,30 @@ export function teamPanel(standalone=false){
    bar.append(project,filter,q);
    if(['admin','planner'].includes(state.user.role))bar.append(button('＋ وظیفهٔ جدید',()=>editTask(null,project.value)));
   }else bar.append(el('strong','اعلان‌های خوانده‌نشده'));
+  const overview=el('div',null,'team-counts');
+  if(!alerts)view.append(overview);
   view.append(bar,list);
   function draw(){
    list.replaceChildren();
-   const items=state.tasks.filter(t=>alerts?unread(t):(!project.value||project.value===t.project)&&(!filter.value||filter.value===t.status)&&
-    [t.title,t.note,owner(t)].join(' ').toLowerCase().includes(q.value.trim().toLowerCase())).sort((a,b)=>a.due.localeCompare(b.due)||a.priority.localeCompare(b.priority));
+   const term=q.value.trim().toLowerCase();
+   const matches=state.tasks.filter(task=>alerts?unread(task):
+    (!project.value||project.value===task.project)&&
+    [task.title,task.note,owner(task)].join(' ').toLowerCase().includes(term));
+   const items=matches.filter(task=>alerts||!filter.value||filter.value===task.status)
+    .sort((a,b)=>a.due.localeCompare(b.due)||a.priority.localeCompare(b.priority));
+   if(!alerts){
+    overview.replaceChildren();
+    const groups=[['open','باز','tasks'],['doing','در حال انجام','monthly-trend'],['done','تکمیل‌شده','action-check'],['cancelled','لغوشده','action-cancel']];
+    const totals=new Map();
+    for(const task of matches)totals.set(task.status,(totals.get(task.status)||0)+1);
+    for(const [key,label,symbol] of groups){
+     const chip=button('',()=>{filter.value=filter.value===key?'':key;draw();overview.querySelector('[data-task-state="'+key+'"]').focus({preventScroll:true})});
+     chip.dataset.taskState=key;
+     chip.setAttribute('aria-pressed',String(filter.value===key));
+     chip.append(icon(symbol),el('span',label),el('strong',fmt(totals.get(key)||0)));
+     overview.append(chip);
+    }
+   }
    if(alerts)for(const d of state.decisions){
     const row=el('article');row.append(el('strong',d.number+' · '+d.title),el('span',projectName(d.project)),button('بررسی درخواست',()=>open('quality',{doc:d.id})));list.append(row);
    }
