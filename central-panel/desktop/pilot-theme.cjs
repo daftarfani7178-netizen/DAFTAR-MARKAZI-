@@ -208,7 +208,8 @@ function pilotTheme(id,theme,tint='ambient',accent='#0a84ff'){
  const color=typeof accent==='string'&&/^#[a-f0-9]{6}$/i.test(accent)?accent:'#0a84ff';
  const style=':root:root:root{--dm-accent-solid:color-mix(in srgb,'+color+' 57%,#052866);--dm-accent:color-mix(in srgb,'+color+(theme==='dark'?' 44%,white':' 50%,#082450')+');--dm-accent-soft:color-mix(in srgb,'+color+' 12%,var(--dm-surface));--ui-brand:var(--dm-accent-solid)}';
  const glass={frost:'94%',minimal:'100%',satin:'97%',ambient:'89%'}[tint]||'89%';
- const palette=`:root:root:root:root{--dm-accent-solid:${color};--dm-accent:color-mix(in srgb,${color} ${theme==='dark'?'40%,white':'80%,#101827'});--ui-glass:color-mix(in srgb,var(--dm-surface) ${glass},transparent);--ui-field:color-mix(in srgb,${color} 5%,var(--dm-surface));--ui-violet:color-mix(in srgb,${color} 16%,transparent);--ui-blue:color-mix(in srgb,${color} 24%,transparent)}`;
+ const palette=`:root:root:root:root{--dm-accent-solid:${color};--dm-accent:color-mix(in srgb,${color} ${theme==='dark'?'40%,white':'80%,#101827'});--ui-glass:color-mix(in srgb,var(--dm-surface) ${glass},transparent);--ui-field:color-mix(in srgb,${color} 4%,var(--dm-surface));--dm-sidebar:color-mix(in srgb,${color} 5%,var(--dm-surface));--ui-mint:color-mix(in srgb,${color} 10%,transparent);--ui-violet:color-mix(in srgb,${color} 18%,transparent);--ui-blue:color-mix(in srgb,${color} 24%,transparent);--ui-brand:linear-gradient(120deg,${color},color-mix(in srgb,${color} 78%,#171828))}`;
+ const matte=tint==='minimal'?':root:root:root:root{--ui-mint:transparent;--ui-violet:transparent;--ui-blue:transparent;--ui-brand:var(--dm-accent-solid)}':'';
  const warning=id==='contracts'?`html body :is(.alert.warn,.alert.critical,.dm-cf-note,.warning,.warn-box,table.tbl tr.row-warn td,[aria-invalid=true]){
  background:color-mix(in srgb,var(--dm-warning-soft) 68%,var(--dm-accent-soft))!important;color:var(--dm-text)!important;border-color:var(--dm-warning)!important}
  html body :is(.alert.warn,.alert.critical,.alert.info,.alert.ok) :is(p,small,strong,b,span:not(.ico)){color:var(--dm-text)!important}
@@ -223,6 +224,6 @@ function pilotTheme(id,theme,tint='ambient',accent='#0a84ff'){
  const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules,...perf].map(([sel,decl])=>sel+'{'+decl+'}').join('');
  return '@media screen{'+screenFonts+root+scoped+navIcons(id)+pilotSurfaces+'}'+officeGlass
   .replaceAll(':root[data-theme=dark]',theme==='dark'?':root:root':':root:not(*)')
-  .replaceAll(':root[data-tint=minimal]',tint==='minimal'?':root:root':':root:not(*)')+'@media screen{'+style+palette+warning+'}';
+  .replaceAll(':root[data-tint=minimal]',tint==='minimal'?':root:root':':root:not(*)')+'@media screen{'+style+palette+matte+warning+'}';
 }
 module.exports={pilotTheme};

@@ -36,7 +36,7 @@ export function systemRoom({node,button,go,card},full=false){
   const shown=full?results.filter(match):alerts;
   const plotted=full?shown:rows;
   const chart=node('div','sys-chart'),legend=node('div','sys-legend');
-  const colors=['#18ae94','#e15d69','#ed9f36','var(--dm-border)'];
+  const colors=['var(--dm-success)','var(--dm-danger)','var(--dm-warning)','var(--dm-border)'];
   let start=0;
   const stops=Object.entries(names).map(([key,label],i)=>{
    const count=results.filter(r=>r.status===key).length;

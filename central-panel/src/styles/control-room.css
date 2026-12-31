@@ -159,7 +159,7 @@
  :root:root[data-theme=dark]{--dm-chart-2:color-mix(in srgb,var(--office-color) 20%,#73efd2);--dm-accent:color-mix(in srgb,var(--office-color) 40%,white)}
  :root:root[data-tint=frost]{--ui-glass:color-mix(in srgb,var(--dm-surface) 88%,transparent);--ui-rail:var(--ui-glass)}
  :root:root[data-tint=satin]{--ui-glass:linear-gradient(135deg,var(--dm-surface),var(--dm-accent-soft));--ui-rail:var(--dm-sidebar)}
- :root:root[data-tint=minimal]{--ui-glass:var(--dm-surface);--ui-rail:var(--dm-sidebar);--ui-depth:none}
+ :root:root[data-tint=minimal]{--ui-mint:transparent;--ui-violet:transparent;--ui-blue:transparent;--ui-brand:var(--dm-accent-solid);--ui-glass:var(--dm-surface);--ui-rail:var(--dm-sidebar);--ui-depth:none}
  html[data-wallpaper] body::after{content:"";position:fixed;inset:-5%;background:var(--wallpaper) center/cover;opacity:var(--wall-alpha);filter:blur(var(--wall-blur));pointer-events:none;z-index:0}
  html[data-wallpaper] #app{position:relative;z-index:1}
  html[data-wallpaper] #app .page-head{background:var(--dm-surface);border-radius:15px;padding:12px}

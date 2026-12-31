@@ -1243,11 +1243,23 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 @media screen {
  html[data-office-theme]:root {
   --accent-deep:var(--panel-color,#2365cd)!important;
+  --wash-a:color-mix(in srgb,var(--accent-deep) 32%,transparent);
+  --wash-b:color-mix(in srgb,var(--accent-deep) 16%,transparent);
+  --summary:color-mix(in srgb,var(--accent-deep) 12%,var(--panel));
+  --card-2:var(--summary);
+  --office-field:color-mix(in srgb,var(--accent-deep) 4%,var(--panel));
+  scrollbar-color:var(--line-2) var(--panel);
+  accent-color:var(--accent-deep);
   --accent:color-mix(in srgb,var(--accent-deep) 40%,white)!important;
   --accent-2:var(--accent)!important;
  }
  html[data-office-theme=light]:root{--accent:color-mix(in srgb,var(--accent-deep) 80%,black)!important}
  html[data-office-theme] :is(input,select,textarea):focus{border-color:var(--accent)!important}
  html[data-office-theme] .btn.accent{background:var(--accent-deep)!important;color:white!important}
+ html[data-office-theme=dark]{color-scheme:dark}
+ html[data-office-theme=light]{color-scheme:light}
+ html[data-office-theme][data-finish=minimal]:root{--wash-a:transparent;--wash-b:transparent;--panel-grad:var(--panel)}
+ html[data-office-theme][data-finish=frost]:root{--panel-grad:color-mix(in srgb,var(--panel) 92%,transparent)}
+ html[data-office-theme][data-finish=satin]:root{--panel-grad:linear-gradient(135deg,var(--panel),var(--summary))}
  html[data-finish=minimal] .card{backdrop-filter:none}
 }

@@ -1427,9 +1427,7 @@ class MainWindow(QMainWindow):
                              lambda m: m.group(1) + colors.get(m.group(2).lower(), m.group(2)), style)
             if changed != style:
                 widget.setStyleSheet(changed)
-        self.page_scroll.setStyleSheet(office_style(
-            'QScrollArea { border: none; background: #070b12; }'
-            'QScrollArea > QWidget > QWidget { background: #070b12; }', theme))
+        self.page_scroll.setStyleSheet('QScrollArea { border: none; background: transparent; }')
         if self.res:
             self.populate()
 
@@ -1477,7 +1475,7 @@ class MainWindow(QMainWindow):
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        scroll.setStyleSheet(office_style('QScrollArea { border: none; background: #070b12; }'
+        scroll.setStyleSheet('QScrollArea { border: none; background: transparent; }' if self.office_theme else office_style('QScrollArea { border: none; background: #070b12; }'
                              'QScrollArea > QWidget > QWidget { background: #070b12; }', self.office_theme))
         scroll.setWidget(page)
         outer.addWidget(scroll, 1)
@@ -1505,7 +1503,7 @@ class MainWindow(QMainWindow):
 
         txt = QVBoxLayout()
         txt.setSpacing(0)
-        t = QLabel('FUD Cupler Thread')
+        t = QLabel('کوپلر' if self.office_theme else 'FUD Cupler Thread')
         t.setObjectName('appTitle')
         t.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         s = QLabel('برداشت شاخه، سر رزوه و کوپلر از نقشه اتوکد')
@@ -1513,6 +1511,11 @@ class MainWindow(QMainWindow):
         s.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         txt.addWidget(t)
         txt.addWidget(s)
+        if self.office_theme:
+            s.setVisible(False)
+            t.setToolTip(s.text())
+            h.setContentsMargins(14, 12, 14, 8)
+            h.setSpacing(6)
         h.addLayout(txt, 1)
 
         self.btn_settings = QPushButton('تنظیمات')
