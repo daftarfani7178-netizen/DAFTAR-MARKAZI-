@@ -212,7 +212,13 @@ function pilotTheme(id,theme,tint='ambient',accent='#0a84ff'){
  const warning=id==='contracts'?`html body :is(.alert.warn,.alert.critical,.dm-cf-note,.warning,.warn-box,table.tbl tr.row-warn td,[aria-invalid=true]){
  background:color-mix(in srgb,var(--dm-warning-soft) 68%,var(--dm-accent-soft))!important;color:var(--dm-text)!important;border-color:var(--dm-warning)!important}
  html body :is(.alert.warn,.alert.critical,.alert.info,.alert.ok) :is(p,small,strong,b,span:not(.ico)){color:var(--dm-text)!important}
- html body .alert.warn .ico{background:var(--dm-accent-solid)!important;color:white!important}
+ html body #view tr[style*="#f4f8fc" i],html body #view tr[style*="#f4f8fc" i]>td{
+ background:var(--dm-accent-soft)!important;color:var(--dm-text)!important}
+ html body #view td.num[style*="var(--danger)"]{background:var(--dm-danger-soft)!important;color:var(--dm-danger)!important;font-weight:700}
+ html body #view .alert .hint,html body #view .alert .msg{color:var(--dm-text)!important}
+ html body #view .alert.ok .ico{background:var(--dm-success)!important;color:var(--dm-surface)!important}
+ html body #view .alert.critical .ico{background:var(--dm-danger)!important;color:var(--dm-surface)!important}
+ html body #view .alert.info .ico,html body .alert.warn .ico{background:var(--dm-accent-solid)!important;color:white!important}
  html body :is(.alert.critical,table.tbl tr.row-danger td,[aria-invalid=true]){border-color:var(--dm-danger)!important;background:var(--dm-danger-soft)!important;color:var(--dm-text)!important}`:'';
  const scoped=[...sharedRules,...rules[id],...(takeoff?takeoffRules:[]),...numericRules,...perf].map(([sel,decl])=>sel+'{'+decl+'}').join('');
  return '@media screen{'+screenFonts+root+scoped+navIcons(id)+pilotSurfaces+'}'+officeGlass

@@ -225,3 +225,22 @@
  .sys-segments{animation:dm-fill .75s ease-out backwards}
  .native-cad-page [role=status]:not([hidden]){animation:panel-in .32s ease-out backwards}
 }
+
+@media screen {
+ #app .settings{padding:clamp(14px,2vw,26px);max-width:1080px;margin-inline:auto}
+ #app .settings .office-picker{grid-template-columns:minmax(0,1fr);align-items:stretch;gap:16px}
+ #app .settings .swatches{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+ #app .settings .swatch{min-height:48px}
+ #app .settings .office-options select{flex:1 1 160px}
+ #app .settings .office-options .btn{min-height:40px}
+ #app .settings .wall-control{padding-block:6px}
+ html[data-wallpaper] #app .page{background:color-mix(in srgb,var(--dm-bg) 42%,transparent)!important}
+ html[data-wallpaper] #app :is(.sys-top,.section>h2,.history-values){background:var(--dm-surface);border-radius:14px;padding:10px}
+ @media(max-width:880px){#app .settings .swatches{grid-template-columns:repeat(2,minmax(0,1fr))}}
+}
+@media(prefers-reduced-motion:no-preference){
+ #app .sidebar :is(.nav-label,.brand-copy,.nav-heading){transition:opacity .2s,transform .28s;white-space:nowrap}
+ #app.collapsed .sidebar :is(.nav-label,.brand-copy){display:block;position:absolute;opacity:0;pointer-events:none;transform:translateX(16px)}
+ #app:not(.collapsed) .sidebar :is(.brand-copy,.nav-label){animation:dm-sidebar-label .32s ease-out}
+}
+@keyframes dm-sidebar-label{0%,35%{opacity:0;transform:translateX(12px)}100%{opacity:1;transform:none}}

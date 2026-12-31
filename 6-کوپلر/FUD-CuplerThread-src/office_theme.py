@@ -101,7 +101,17 @@ def office_style(stylesheet, theme, brand=None, finish='ambient'):
             return '#' + ''.join(f'{round(v * weight + base * (1-weight)):02x}' for v in rgb)
         accent = mix(10, .82) if light else mix(255, .4)
         field = mix(250 if light else 30, .06 if finish == 'minimal' else .12)
+        surface = mix(255 if light else 31, {'minimal': .02, 'satin': .09, 'frost': .05}.get(finish, .07))
+        rail = mix(242 if light else 20, .09)
+        hover = mix(236 if light else 42, .15)
         stylesheet += f"""
+        QWidget#root, QDialog, QScrollArea > QWidget > QWidget {{background:{rail};color:{text};}}
+        QFrame#strip, QFrame#panel, QFrame#kpi, QFrame#cascade, QTableWidget,
+        QHeaderView::section, QListWidget {{background:{surface};color:{text};}}
+        QTableWidget {{alternate-background-color:{rail};selection-background-color:{brand};selection-color:white;}}
+        QPushButton#primary:hover {{background:{brand};color:white;border-color:{accent};}}
+        QPushButton#ghost, QPushButton#cascRow, QPushButton#cascLeaf {{color:{text};}}
+        QPushButton#ghost:hover, QPushButton#cascRow:hover, QPushButton#cascLeaf:hover {{background:{hover};color:{text};}}
         QPushButton:checked, QPushButton#primary {{background:{brand};color:white;border-color:{brand};}}
         QPushButton:hover, QFrame#panel:hover {{border-color:{accent};}}
         QTableWidget::item:selected, QComboBox QAbstractItemView::item:selected {{background:{brand};color:white;}}
