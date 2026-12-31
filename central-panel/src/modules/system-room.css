@@ -30,12 +30,13 @@
 @keyframes sys-grow{from{transform:scaleX(0)}}
 
 .sys-chart{position:relative;isolation:isolate;background:var(--dm-accent-soft)}
-.sys-chart::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;background:var(--segments);mask:conic-gradient(from 210deg,black var(--dm-sweep,300deg),transparent 0)}
+.sys-chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.sys-chart path{fill:none;stroke-width:10;stroke-linecap:round}
+.sys-chart circle{fill:white;filter:drop-shadow(0 0 4px currentColor)}
 .sys-chart strong{box-shadow:0 2px 12px #0002;font-variant-numeric:tabular-nums;padding-block-end:16px}
 .sys-chart::after{position:absolute;content:attr(data-caption);top:57%;font-size:.74rem;color:var(--dm-muted)}
 .sys-chart.sys-chart{width:148px;height:148px;background:transparent;box-shadow:none;margin:8px}
 .sys-chart.sys-chart strong{width:118px;height:118px;font-size:1.9rem;background:var(--dm-surface);border:4px solid var(--dm-accent-soft)}
-.sys-chart::before{filter:drop-shadow(0 3px 6px var(--dm-accent-soft))}
 .sys-key.sys-key{padding:7px 12px;border:1px solid var(--dm-border);border-radius:12px;background:color-mix(in srgb,var(--dot) 8%,var(--dm-surface))}
 .sys-key.sys-key:is(:hover,[aria-pressed=true]){border-color:var(--dot)}
 .sys-key:before{box-shadow:0 0 0 4px color-mix(in srgb,var(--dot) 15%,transparent)}

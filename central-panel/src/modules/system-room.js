@@ -23,6 +23,60 @@ export function systemRoom({node,button,go,card},full=false){
  const grid=node('div','grid');
  if(full)root.append(grid);
  let started;
+ const duration=1820;
+ function drawGauge(chart,segments,total){
+  const svgNode=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+  const svg=svgNode('svg'),value=chart.querySelector('strong');
+  svg.setAttribute('viewBox','0 0 148 148');
+  svg.setAttribute('aria-hidden','true');
+  chart.prepend(svg);
+  const point=angle=>{
+   const a=(angle+120)*Math.PI/180;
+   return [74+66*Math.cos(a),74+66*Math.sin(a)];
+  };
+  function arc(from,to,color){
+   const path=svgNode('path');
+   path.setAttribute('d','M '+point(from)+' A 66 66 0 '+(to-from>180?1:0)+' 1 '+point(to));
+   path.setAttribute('pathLength','1');
+   path.style.stroke=color;
+   svg.append(path);
+   return path;
+  }
+  arc(0,300,'var(--dm-border)').style.opacity='.4';
+  for(const part of segments){
+   part.path=arc(part.from+5,part.to-5,part.color);
+  }
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const origin=started??=performance.now();
+  if(!total||reduced.matches||performance.now()-origin>=duration)return;
+  const spark=svgNode('circle');
+  spark.setAttribute('r','3.3');svg.append(spark);
+  const format=new Intl.NumberFormat('fa-IR');
+  function frame(now){
+   const t=reduced.matches?1:Math.max(0,Math.min(1,(now-origin)/duration));
+   let count=0;
+   spark.style.opacity=0;
+   segments.forEach(({from,to,path,color},index)=>{
+    const delay=index*.034;
+    const scale=(1-(segments.length-1)*.034)/300;
+    const u=Math.min(1,Math.max(0,(t-delay-from*scale)/((to-from)*scale)));
+    const progress=t===1?1:u*u*(3-2*u);
+    count+=(to-from)*progress;
+    path.style.strokeDasharray='1 1';
+    path.style.strokeDashoffset=1-progress;
+    path.style.opacity=Math.min(1,progress*15);
+    if(u>0&&u<1){
+     const [x,y]=point(from+5+(to-from-10)*progress);
+     spark.setAttribute('cx',x);spark.setAttribute('cy',y);
+     spark.style.color=color;spark.style.opacity=Math.sin(Math.PI*u);
+    }
+   });
+   value.textContent=format.format(t===1?total:Math.round(total*count/300));
+   if(t<1)requestAnimationFrame(time=>{if(chart.isConnected)frame(time)});
+   else spark.remove();
+  }
+  frame(performance.now());
+ }
  function render(){
   const rows=sources.map(({id})=>({id,...findModule(id),group:['attribute-maker','coupler'].includes(id)?'tools':id==='total-takeoff'?'takeoff':findModule(id).group,status:'unknown',...log.get(id)}));
   const alerts=rows.filter(r=>['failed','offline'].includes(r.status)||r.detail);
@@ -39,7 +93,8 @@ export function systemRoom({node,button,go,card},full=false){
   const chart=node('div','sys-chart'),legend=node('div','sys-legend');
   const colors=['var(--dm-success)','var(--dm-danger)','var(--dm-warning)','var(--dm-muted)'];
   let start=0;
-  const stops=Object.entries(names).map(([key,label],i)=>{
+  const segments=[];
+  Object.entries(names).forEach(([key,label],i)=>{
    const count=results.filter(r=>r.status===key).length;
    const end=start+plotted.filter(r=>r.status===key).length*100/Math.max(1,plotted.length);
    const item=button(label+'  '+count.toLocaleString('fa-IR'),'sys-key',()=>{
@@ -49,29 +104,14 @@ export function systemRoom({node,button,go,card},full=false){
    });
    if(full)item.setAttribute('aria-pressed',String(filter.value===key));
    item.style.setProperty('--dot',colors[i]);legend.append(item);
-   const stop=end>start?colors[i]+' '+(start*3)+'deg '+(end*3-2)+'deg,transparent '+(end*3-2)+'deg '+end*3+'deg':'';
-   start=end;return stop;
+   if(end>start)segments.push({from:start*3,to:end*3,color:colors[i]});
+   start=end;
   });
-  chart.style.setProperty('--segments',plotted.length?'conic-gradient(from 210deg,'+stops.filter(Boolean).join(',')+',transparent 300deg)':'var(--dm-border)');
   chart.append(node('strong','',plotted.length.toLocaleString('fa-IR')));
   chart.title='تعداد سامانه‌های نمایش‌داده‌شده';
-  const initial=started===undefined||performance.now()-started<1450;
   chart.dataset.caption=filter.value==='all'&&!term?'سامانه':'نتیجه';
   const list=node('div','sys-list');
-  if(initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   const value=chart.querySelector('strong');
-   const final=value.textContent;value.textContent='۰';
-   const startTime=started??=performance.now();
-   chart.style.setProperty('--dm-sweep','0deg');
-   function tick(time){
-    const t=Math.min(1,Math.max(0,(time-startTime)/1450));
-    chart.style.setProperty('--dm-sweep',300*(.5-.5*Math.cos(Math.PI*t))+'deg');
-    if(!value.isConnected||t===1){value.textContent=final;return}
-    value.textContent=Math.round(plotted.length*(.5-.5*Math.cos(Math.PI*t))).toLocaleString('fa-IR');
-    requestAnimationFrame(tick);
-   }
-   requestAnimationFrame(tick);
-  }
+  drawGauge(chart,segments,plotted.length);
   list.append(node('strong','',full?'جزئیات اجرای سامانه‌های داخلی':'هشدارهای این نشست · '+alerts.length.toLocaleString('fa-IR')));
   for(const r of shown){
    const b=button('','sys-row',()=>go(r.id));
