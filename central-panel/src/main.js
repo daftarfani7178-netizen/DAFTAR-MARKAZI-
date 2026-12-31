@@ -1,3 +1,4 @@
+import {systemRoom,report} from './modules/system-room.js';
 import '@fontsource/vazirmatn/400.css';
 import '@fontsource/vazirmatn/500.css';
 import '@fontsource/vazirmatn/600.css';
@@ -28,10 +29,10 @@ const views=new Map(),routeHistory=[];let currentEntry='home';
 const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 function button(text,cls,action){const b=node('button',cls,text);b.type='button';b.addEventListener('click',action);return b}
-function title(id){if(['attribute-maker','coupler'].includes(id))return 'ابزار / '+findModule(id).label;if(isTakeoff(id)&&id!==TAKEOFF_GROUP.id)return TAKEOFF_GROUP.label+' / '+findModule(id).label;return id==='dashboard'?'داشبورد مرکزی':id==='settings'?'تنظیمات پنل':id==='design-system'?'سیستم طراحی':(id==='checklists-asbuilt-shop'?'چک لیست و پرمیت / ازبیلت و شاپ':findModule(id)?.label)||'داشبورد مرکزی'}
+function title(id){if(['attribute-maker','coupler'].includes(id))return 'ابزار / '+findModule(id).label;if(isTakeoff(id)&&id!==TAKEOFF_GROUP.id)return TAKEOFF_GROUP.label+' / '+findModule(id).label;return id==='dashboard'?'داشبورد مرکزی':id==='settings'?'تنظیمات پنل':id==='design-system'?'سیستم طراحی':(id==='systems'?'سامانه‌ها':isChecklist(id)?'مکاتبه‌گر / '+findModule(id).label:findModule(id)?.label)||'داشبورد مرکزی'}
 app.innerHTML='<aside class="sidebar"><div class="brand"><div class="logo">DF</div><div class="brand-copy"><strong>دفتر مرکزی</strong><small>فضای کار مهندسی</small></div></div><nav id="nav" aria-label="ناوبری اصلی"></nav><div id="foot"></div></aside><div class="shell"><header><div class="crumb"><button class="icon" id="collapse" aria-label="جمع کردن منو">'+ico('panel')+'</button><span class="root-label">دفتر مرکزی /</span><strong id="route-title"></strong></div><div class="tools"><div class="search-wrap"><label class="search">'+ico('search')+'<input id="query" type="search" autocomplete="off" placeholder="جست‌وجوی سراسری" aria-label="جست‌وجوی سراسری" aria-controls="results" aria-expanded="false"><kbd>Ctrl K</kbd></label><div id="results" hidden></div></div><button id="theme" class="icon" aria-label="تغییر تم">'+ico('moon')+'</button></div></header><main id="workspace" tabindex="-1"></main><footer><span><i></i> هسته پنل · فاز شش</span><span id="runtime">نسخه توسعه</span></footer></div><div id="toast" role="status" aria-live="polite" hidden></div><dialog id="reset"><form method="dialog"><h2>بازنشانی تنظیمات پنل</h2><p>فقط تنظیمات همین پوسته بازنشانی می‌شوند؛ داده برنامه‌های اصلی تغییری نمی‌کند.</p><div class="actions"><button class="btn" value="cancel">انصراف</button><button class="btn primary" value="confirm">بازنشانی</button></div></form></dialog>';
 const $=id=>document.getElementById(id),workspace=$('workspace'),input=$('query'),results=$('results'),dialog=$('reset');
-const pilots=createPilotHost({workspace,getRoute:()=>state.route,isObscured:()=>!results.hidden||dialog.open,notify:text=>notify(text),navigate:id=>go(id)});
+const pilots=createPilotHost({report,workspace,getRoute:()=>state.route,isObscured:()=>!results.hidden||dialog.open,notify:text=>notify(text),navigate:id=>go(id)});
 window.centralPanel?.onOrderSource?.(async row=>{
  if(state.route!=='warehouse'||!row?.recordId)return;
  await go('total-takeoff','library');
@@ -77,11 +78,11 @@ function appearancePicker(){
  return row;
 }
 function applyTheme(){const dark=state.theme==='dark'||state.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.density=state.density;app.classList.toggle('collapsed',state.collapsed);$('collapse').setAttribute('aria-expanded',String(!state.collapsed));syncAppearance()}
-function nav(m,child=false,action=()=>go(m.id)){const b=button('', 'nav-item'+(child?' nav-child':''),action);b.dataset.route=m.id;b.title=m.label;b.innerHTML=sectionIconMarkup(m.id,m.icon);b.append(node('span','nav-label',m.label));if(state.route===m.id||(m.id==='checklists-permit'&&isChecklist(state.route))){b.classList.add('active');b.setAttribute('aria-current','page')}else if((m.id==='tools'&&['attribute-maker','coupler'].includes(state.route))||(m.id===TAKEOFF_GROUP.id&&isTakeoff(state.route)))b.classList.add('active-parent');return b}
+function nav(m,child=false,action=()=>go(m.id)){const b=button('', 'nav-item'+(child?' nav-child':''),action);b.dataset.route=m.id;b.title=m.label;b.innerHTML=sectionIconMarkup(m.id,m.icon);b.append(node('span','nav-label',m.label));if(state.route===m.id||(m.id==='correspondence'&&isChecklist(state.route))){b.classList.add('active');b.setAttribute('aria-current','page')}else if((m.id==='tools'&&['attribute-maker','coupler'].includes(state.route))||(m.id===TAKEOFF_GROUP.id&&isTakeoff(state.route)))b.classList.add('active-parent');return b}
 function navGroup(parent,label,items){if(!items.length)return;if(label)parent.append(node('p','nav-heading',label));for(const m of items)parent.append(nav(m))}
-function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES)n.append(nav(m));$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
+function renderNav(){const n=$('nav');n.replaceChildren();navGroup(n,'',[{id:'dashboard',label:'داشبورد مرکزی',icon:'dashboard'},{id:'systems',label:'سامانه‌ها',icon:'dashboard'}]);navGroup(n,'علاقه‌مندی‌ها',state.favorites.map(findModule).filter(Boolean));n.append(node('p','nav-heading','سامانه‌های دفتر فنی'));for(const m of TOP_LEVEL_MODULES)n.append(nav(m));$('foot').replaceChildren(nav({id:'design-system',label:'سیستم طراحی',icon:'palette'}),nav({id:'settings',label:'تنظیمات پنل',icon:'settings'}));$('route-title').textContent=title(state.route)}
 function head(t,desc){const h=node('div','page-head');h.append(node('h1','',t));if(desc)h.title=desc;return h}
-function card(m){const n=node('article','module-card'),top=node('div','card-top'),symbol=node('div','symbol');n.dataset.module=m.id;symbol.innerHTML=sectionIconMarkup(m.id,m.icon);const star=button('','icon star',()=>{state=favorite(state,m.id,ROUTES);persist();renderNav();refreshDashboard();refreshTakeoff();notify(state.favorites.includes(m.id)?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});star.innerHTML=ico('star');star.setAttribute('aria-label','علاقه‌مندی: '+m.label);star.setAttribute('aria-pressed',String(state.favorites.includes(m.id)));star.classList.toggle('selected',state.favorites.includes(m.id));top.append(symbol,star);
+function card(m){const n=node('article','module-card'),top=node('div','card-top'),symbol=node('div','symbol');n.dataset.module=m.id;symbol.innerHTML=sectionIconMarkup(m.id,m.icon);const star=button('','icon star',()=>{state=favorite(state,m.id,ROUTES);persist();renderNav();views.get('systems')?.querySelector('.system-room').refresh();refreshDashboard();refreshTakeoff();notify(state.favorites.includes(m.id)?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')});star.innerHTML=ico('star');star.setAttribute('aria-label','علاقه‌مندی: '+m.label);star.setAttribute('aria-pressed',String(state.favorites.includes(m.id)));star.classList.toggle('selected',state.favorites.includes(m.id));top.append(symbol,star);
  const open=button('','open-module',()=>go(m.id));open.append(node('strong','',m.label),node('span','muted',m.description));const bottom=node('div','card-bottom');bottom.append(node('span','tag',m.kind==='group'?'گروه ابزارها':m.kind==='library'?'کتابخانه میلگرد فعال':m.kind==='native'?'متره و ثبت احجام':isPilot(m.id)?'اجرای آزمایشی داخلی':'در انتظار انتقال · فاز '+fa(m.phase)));const a=node('span','arrow');a.innerHTML=ico('arrow');bottom.append(a);open.append(bottom);n.append(top,open);return n}
 function continuation(){
  const section=node('section','section');section.append(node('h2','','ادامه کار'));
@@ -94,10 +95,10 @@ function continuation(){
  }).catch(()=>{});
  return section;
 }
-function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));if(window.centralPanel?.team)v.append(teamPanel());v.append(projectProgress({node,button,go}));
- const notice=node('div','notice');notice.append(node('strong','','هسته یکپارچه دفتر مرکزی'),node('p','muted','پنج فضای کاری فاز سه در حالت آزمایشی داخلی در دسترس‌اند؛ اطلاعات عملیاتی قبلی هنوز منتقل نشده‌اند.'));v.append(notice,continuation());
+function dashboard(){const v=node('section','page');v.append(head('داشبورد مرکزی','یک محیط کاری برای تمام ابزارهای دفتر فنی؛ بدون پنجره مستقل.'));v.append(systemRoom({node,button,go,card}),projectProgress({node,button,go,report}));if(window.centralPanel?.team)v.append(teamPanel());
+ const notice=node('div','notice');notice.append(node('strong','','هسته یکپارچه دفتر مرکزی'),node('p','muted','داده‌های آزمایشی این پنل از سوابق عملیاتی مستقل‌اند.'));v.append(notice,continuation());
  if(state.recent.length){const recent=node('section','section');recent.append(node('h2','','آخرین فضاهای بازشده'));const row=node('div','recent');for(const m of state.recent.map(findModule).filter(Boolean))row.append(nav(m));recent.append(row);v.append(recent)}
- const section=node('section','section');section.append(node('h2','','سامانه‌های دفتر فنی'));const grid=node('div','grid');for(const m of TOP_LEVEL_MODULES)grid.append(card(m));section.append(grid);v.append(section);
+
  return v}
 function backButton(){const b=button('بازگشت','btn route-back',goBack);b.setAttribute('aria-label','بازگشت به مرحله قبل');b.innerHTML=ico('arrow')+'<span>بازگشت</span>';return b}
 function categoryCard(module,action,description=module.description,items=[]){
@@ -221,12 +222,34 @@ function settings(){const v=node('section','page');v.append(head('تنظیمات
    list().catch(()=>notify('خطای خواندن پشتیبان‌ها'));
   }
  }box.append(button('بازنشانی تنظیمات پنل','btn',()=>{dialog.returnValue='';dialog.showModal()}));v.append(box);return v}
-function show(){if(!views.has(state.route)){const v=state.route==='dashboard'?dashboard():state.route==='tools'?toolsHome():state.route===TAKEOFF_GROUP.id?takeoffHome():state.route===TAKEOFF_LIBRARY.id?takeoffLibrary():TAKEOFF_CATEGORIES.some(m=>m.id===state.route)?takeoffCategory(findModule(state.route)):TAKEOFF_LIBRARY_CATEGORIES.some(m=>m.id===state.route)?takeoffLibrary(findModule(state.route)):state.route==='total-takeoff'?createTotalTakeoff({notify,navigate:go}):state.route==='settings'?settings():state.route==='design-system'?createDesignSystem({notify}):isPilot(state.route)?pilots.create(findModule(state.route)):['attribute-maker','coupler'].includes(state.route)?createNativeCadWorkspace(findModule(state.route)):placeholder(findModule(state.route));views.set(state.route,v);workspace.append(v)}if(state.route==='settings'&&window.centralPanel?.outputSetting){const box=document.getElementById('output-open-after');if(box)window.centralPanel.outputSetting().then(v=>box.checked=v).catch(()=>{})}for(const [id,v] of views)v.hidden=id!==state.route;pilots.sync();views.get(state.route)?.openNative?.()}
+function systems(){
+ const v=node('section','page');
+ v.append(systemRoom({node,button,go,card},true));return v;
+}
+document.addEventListener('dm-system-update',()=>{
+ views.get(state.route)?.querySelector('.system-room')?.refresh();
+});
+function show(){if(!views.has(state.route)){const v=state.route==='dashboard'?dashboard():state.route==='systems'?systems():state.route==='tools'?toolsHome():state.route===TAKEOFF_GROUP.id?takeoffHome():state.route===TAKEOFF_LIBRARY.id?takeoffLibrary():TAKEOFF_CATEGORIES.some(m=>m.id===state.route)?takeoffCategory(findModule(state.route)):TAKEOFF_LIBRARY_CATEGORIES.some(m=>m.id===state.route)?takeoffLibrary(findModule(state.route)):state.route==='total-takeoff'?createTotalTakeoff({notify,navigate:go}):state.route==='settings'?settings():state.route==='design-system'?createDesignSystem({notify}):isPilot(state.route)?pilots.create(findModule(state.route)):['attribute-maker','coupler'].includes(state.route)?createNativeCadWorkspace(findModule(state.route),report):placeholder(findModule(state.route));views.set(state.route,v);workspace.append(v)}if(state.route==='settings'&&window.centralPanel?.outputSetting){const box=document.getElementById('output-open-after');if(box)window.centralPanel.outputSetting().then(v=>box.checked=v).catch(()=>{})}for(const [id,v] of views)v.hidden=id!==state.route;if(state.route==='systems')views.get('systems').querySelector('.system-room').refresh();pilots.sync();views.get(state.route)?.openNative?.()}
 function closeSearch(){input.value='';results.hidden=true;input.setAttribute('aria-expanded','false');pilots.sync()}
+function fadePrevious(){
+ const page=views.get(state.route);
+ if(!page||page.hidden||!page.matches('.page')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const rect=page.getBoundingClientRect(),copy=page.cloneNode(true);
+ copy.inert=true;copy.setAttribute('aria-hidden','true');
+ copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+ Object.assign(copy.style,{position:'fixed',pointerEvents:'none',zIndex:3,top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px',margin:'0',overflow:'hidden'});
+ document.body.append(copy);copy.scrollTop=page.scrollTop;
+ const exit=copy.animate([{opacity:1},{opacity:0,transform:'translateY(-10px)'}],{duration:240,easing:'cubic-bezier(.55,.055,.675,.19)'});
+ exit.onfinish=exit.oncancel=()=>copy.remove();
+}
 function animateRoute(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const page=views.get(state.route);
- if(page&&!page.hidden)page.animate([{opacity:.35,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],{duration:320,easing:'cubic-bezier(.2,.75,.25,1)'});
+ if(!page||page.hidden)return;
+ const cards=page.querySelectorAll('.page-head,.module-card,.takeoff-card,.pilot-bar,.tm,.project-progress,.sys-top,.notice,.recent');
+ const items=cards.length?[...cards]:[page];
+ items.forEach((item,i)=>item.animate([{opacity:0,transform:'translateY(14px) scale(.985)'},{opacity:1,transform:'none'}],
+  {duration:600,delay:60+45*Math.min(i,10),fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'}));
 }
 function revealTheme(apply){
  if(document.hidden||!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches){apply();return}
@@ -242,7 +265,7 @@ function revealTheme(apply){
 
 }
 let contractLeaving=false;
-function go(id,entry='home',back=false,approved=false){const oldLibraries={'takeoff-library':'','takeoff-library-saze':'structure','takeoff-library-saft':'wall','takeoff-library-nazok':'finish'};if(Object.hasOwn(oldLibraries,id)){entry='library:'+oldLibraries[id];id='total-takeoff'}if(!ROUTES.includes(id))return;if(['contracts','warehouse'].includes(state.route)&&id!==state.route&&!approved&&window.centralPanel?.pilotBack){if(contractLeaving)return;const leaving=state.route;contractLeaving=true;return window.centralPanel.pilotBack(leaving,'leave').then(blocked=>{if(!blocked&&state.route===leaving)go(id,entry,back,true)}).catch(()=>notify('خروج انجام نشد')).finally(()=>{contractLeaving=false})}if(state.route==='total-takeoff')views.get(state.route)?.leave?.();if(!back&&(id!==state.route||entry!==currentEntry)){routeHistory.push({id:state.route,entry:currentEntry});if(routeHistory.length>60)routeHistory.shift()}currentEntry=entry;pilots.hide();state=navigate(state,id,ROUTES);persist();closeSearch();renderNav();if(id==='dashboard')refreshDashboard();if(id===TAKEOFF_GROUP.id)refreshTakeoff();show();if(id==='total-takeoff'){views.get(id)?.resetHome();if(entry.startsWith('group:'))views.get(id)?.openGroup(entry.slice(6));else if(entry==='library'||entry.startsWith('library:'))views.get(id)?.openLibrary(entry.slice(8));}if(isPilot(id))pilots.openEntry(id,entry);animateRoute();workspace.focus({preventScroll:true});renderBack()}
+function go(id,entry='home',back=false,approved=false){const oldLibraries={'takeoff-library':'','takeoff-library-saze':'structure','takeoff-library-saft':'wall','takeoff-library-nazok':'finish'};if(Object.hasOwn(oldLibraries,id)){entry='library:'+oldLibraries[id];id='total-takeoff'}if(!ROUTES.includes(id))return;if(['contracts','warehouse'].includes(state.route)&&id!==state.route&&!approved&&window.centralPanel?.pilotBack){if(contractLeaving)return;const leaving=state.route;contractLeaving=true;return window.centralPanel.pilotBack(leaving,'leave').then(blocked=>{if(!blocked&&state.route===leaving)go(id,entry,back,true)}).catch(()=>notify('خروج انجام نشد')).finally(()=>{contractLeaving=false})}if(state.route==='total-takeoff')views.get(state.route)?.leave?.();if(!back&&(id!==state.route||entry!==currentEntry)){routeHistory.push({id:state.route,entry:currentEntry});if(routeHistory.length>60)routeHistory.shift()}if(id!==state.route)fadePrevious();currentEntry=entry;pilots.hide();state=navigate(state,id,ROUTES);persist();closeSearch();renderNav();if(id==='dashboard')refreshDashboard();if(id===TAKEOFF_GROUP.id)refreshTakeoff();show();if(id==='total-takeoff'){report(id,'ready');views.get(id)?.resetHome();if(entry.startsWith('group:'))views.get(id)?.openGroup(entry.slice(6));else if(entry==='library'||entry.startsWith('library:'))views.get(id)?.openLibrary(entry.slice(8));}if(isPilot(id))pilots.openEntry(id,entry);animateRoute();workspace.focus({preventScroll:true});renderBack()}
 let returning=false;
 async function goBack(){
  if(returning)return;
@@ -282,6 +305,6 @@ dialog.addEventListener('close',()=>{resetScrollLock();if(dialog.returnValue!=='
  material='ambient';accent='#0a84ff';
  try{localStorage.removeItem(appearanceKey)}catch{notify('بازنشانی ظاهر ذخیره نشد')}
  for(const [id,v] of views)if(!isPilot(id)){v.remove();views.delete(id)}applyTheme();go('dashboard');notify('تنظیمات پوسته بازنشانی شد.')});
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.theme==='system')applyTheme()});applyTheme();renderNav();if(state.route==='takeoff-library'||state.route.startsWith('takeoff-library-'))go(state.route,'home',true);else show();renderBack();numericFit.installNumericFit();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.theme==='system')applyTheme()});applyTheme();renderNav();if(state.route==='takeoff-library'||state.route.startsWith('takeoff-library-'))go(state.route,'home',true);else {show();animateRoute()}renderBack();numericFit.installNumericFit();
 if(window.centralPanel?.info)window.centralPanel.info().then(info=>{$('runtime').textContent='نسخه '+info.version+' · '+info.platform}).catch(()=>{$('runtime').textContent='اطلاعات نسخه در دسترس نیست'});
 else $('runtime').textContent='پیش‌نمایش مرورگر · فقط پوسته';

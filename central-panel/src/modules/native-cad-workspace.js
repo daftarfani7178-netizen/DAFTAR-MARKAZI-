@@ -1,6 +1,6 @@
 import {button, element} from '../design-system/components.js';
 
-export function createNativeCadWorkspace(module){
+export function createNativeCadWorkspace(module,report){
  const root=element('section','page native-cad-page');
  root.dataset.nativeCad=module.id;
  const status=element('p','dm-caption');
@@ -23,9 +23,9 @@ export function createNativeCadWorkspace(module){
   status.textContent='در حال اجرای '+module.label+'…';
   try{
    const {status:result}=await window.centralPanel.openNativeCad(module.id,document.documentElement.dataset.theme);
-   if(['opened','running'].includes(result)){status.hidden=true;return}
-   status.textContent=result==='missing'?'فایل اجرایی یا پیش‌نیاز برنامه پیدا نشد.':'اجرای برنامه انجام نشد.';
-  }catch{status.textContent='ارتباط با پنل برقرار نشد.'}
+   if(['opened','running'].includes(result)){report?.(module.id,'ready');status.hidden=true;return}
+   report?.(module.id,'failed');status.textContent=result==='missing'?'فایل اجرایی یا پیش‌نیاز برنامه پیدا نشد.':'اجرای برنامه انجام نشد.';
+  }catch{report?.(module.id,'offline');status.textContent='ارتباط با پنل برقرار نشد.'}
   finally{pending=false;retry.hidden=status.hidden}
  };
  return root;

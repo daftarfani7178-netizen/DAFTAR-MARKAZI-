@@ -272,7 +272,7 @@ async function verifyTakeoffShell(win,host){
   assert.equal((await pilots.update({...direct,entryToken:2})).status,'ready');assert.ok(await wc.executeJavaScript("!!document.querySelector('#dm-library-dialog[open]')"),'New explicit entry opens library');
   assert.equal((await pilots.update({...direct,id:'concrete'})).status,'rejected','Library entry restricted to rebar');
   console.log('INTEGRATION_STAGE takeoff library entry and replay protection verified');
-  for(const id of ['concrete','checklists-permit','checklists-asbuilt-shop','correspondence']){
+  for(const id of ['concrete','checklists-permit','correspondence']){
    console.log('INTEGRATION_STAGE pilot '+id);const r=await pilots.update({id,rect:{x:0,y:0,width:1400,height:860},theme:'dark'});assert.equal(r.status,'ready','Pilot startup: '+id);
   }
   if(process.env.DM_TOTAL_FIX_ARTIFACT){
@@ -286,7 +286,7 @@ async function verifyTakeoffShell(win,host){
   }
   for(const [id,selector,cell,textSelector] of [
    ['checklists-permit','tr.item:not(.checked)','td','.txt'],
-   ['checklists-asbuilt-shop','.item',null,'.itop h3']
+
   ]){
    const url=pathToFileURL(path.resolve(__dirname,'../..',lookup(id).path)).href;
    const surface=webContents.getAllWebContents().find(c=>c.getURL().split('#')[0]===url);

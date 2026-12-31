@@ -6,7 +6,7 @@ const num=v=>v==null?'—':fmt.format(v);
 const percent=(a,b)=>b>0?a/b*100:null;
 const pct=v=>v==null?'—':new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(v)+'٪';
 let selectedProject='';
-export function projectProgress({node,button,go}){
+export function projectProgress({node,button,go,report}){
  const box=node('section','project-progress'),bar=node('div','pp-bar'),body=node('div','pp-body');
  const select=node('select'),reload=button('به‌روزرسانی','',load);
  select.setAttribute('aria-label','انتخاب پروژه');
@@ -40,6 +40,7 @@ export function projectProgress({node,button,go}){
   return details;
  }
  function draw(){
+  const details=new Map();
   const p=data.projects.find(x=>x.id===select.value);
   body.replaceChildren();
   if(data.unlinked)body.append(node('p','pp-alert',num(data.unlinked)+' قرارداد بدون پیوند معتبر پروژه در گزارش نیامده است.'));
@@ -75,6 +76,19 @@ export function projectProgress({node,button,go}){
     cards.append(card);
    }
    body.append(cards);
+   if(good.length){
+    const bars=node('div','sys-bars');
+    bars.append(node('strong','','کارکرد تأییدشده نسبت به مبلغ هر قرارداد'));
+    for(const c of good){
+     const rate=percent(c.gross,c.amount);
+     const row=button('','',()=>{const target=details.get(c);if(target){target.open=true;target.scrollIntoView({block:'nearest'});target.querySelector('summary')?.focus()}});
+     const track=node('i'),fill=node('b');
+     fill.style.width=Math.min(100,Math.max(0,rate??0))+'%';track.append(fill);
+     row.title=num(c.gross)+' از '+num(c.amount)+' ریال';
+     row.append(node('span','',c.label),track,node('strong','',pct(rate)));bars.append(row);
+    }
+    body.append(bars);
+   }
    if(p.trend?.length)body.append(progressHistory({trend:p.trend,node,pct,num}));
   }
   if(p.mode==='stale')body.append(node('p','pp-alert','فهرست فعالیت‌ها تغییر کرده است. وزن‌های پروژه را دوباره تعیین کنید.'));
@@ -82,7 +96,7 @@ export function projectProgress({node,button,go}){
   reports();
   if(good.length){
    body.append(node('p','muted','هر قرارداد را برای مشاهدهٔ پیشرفت ردیف‌ها باز کنید. مبنای گزارش، صورت‌وضعیت‌های تأییدشدهٔ دفتر آزمایشی است.'));
-   for(const c of good)body.append(contract(c));
+   for(const c of good){const detail=contract(c);details.set(c,detail);body.append(detail)}
   }
  }
  async function load(){
@@ -94,7 +108,11 @@ export function projectProgress({node,button,go}){
    for(const p of data.projects)select.add(new Option(p.name,p.id));
    if(data.projects.some(p=>p.id===selectedProject))select.value=selectedProject;
    select.hidden=!select.length;draw();
-  }catch{body.textContent='خواندن گزارش انجام نشد. دفتر قراردادها را بررسی و دوباره تلاش کنید.'}
+   if(box.isConnected){
+    const invalid=data.projects.reduce((n,p)=>n+p.contracts.filter(c=>c.invalid).length,0);
+    report?.('contracts','ready',[data.unlinked?num(data.unlinked)+' قرارداد بدون پیوند':'',invalid?num(invalid)+' قرارداد دارای مغایرت':''].filter(Boolean).join(' · '));
+   }
+  }catch{if(box.isConnected)report?.('contracts','failed','خطا در خواندن گزارش قراردادها');body.textContent='خواندن گزارش انجام نشد. دفتر قراردادها را بررسی و دوباره تلاش کنید.'}
   finally{reload.disabled=false}
  }
  select.onchange=()=>{selectedProject=select.value;draw()};

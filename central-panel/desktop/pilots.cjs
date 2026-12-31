@@ -26,7 +26,6 @@ const {numericFitScript}=require('../shared/numeric-fit.cjs');
 const {fontLibrary}=require('./font-library.cjs');
 const {selectedOfficeFont}=require('./office-font.cjs');
 const {centralThemeScript}=require('./central-theme.cjs');
-const {asbuiltPerformanceScript}=require('./asbuilt-performance.cjs');
 const {rendererScript}=require('./rebar-parameter-links.cjs');
 const {quickAuditScript}=require('./rebar-quick-audit.cjs');
 const {exactRendererScript}=require('./exact-workspace.cjs');
@@ -124,7 +123,7 @@ function createPilots(win,options={}){
   ses.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   ses.setPermissionCheckHandler(()=>false);
   ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,entry,resources)}));
-  const exact=id==='rebar'||id==='concrete',checklists=id==='checklists-permit'||id==='checklists-asbuilt-shop';
+  const exact=id==='rebar'||id==='concrete',checklists=id==='checklists-permit';
   const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,spellcheck:false,...(module.bridge||exact||checklists||['contracts','warehouse'].includes(id)?{preload:path.join(__dirname,'legacy-api-preload.cjs')}:{})}});
   const item={view,ready:null,module,entry,failed:false,handlers:null,theme:null,themeKey:null,themeQueue:Promise.resolve()};
   entries.set(id,item);view.setVisible(false);win.contentView.addChildView(view);
@@ -166,11 +165,13 @@ function createPilots(win,options={}){
    if(id==='contracts'){await wc.executeJavaScript(`new Promise((resolve,reject)=>{let count=0;const tick=()=>{if(window.Store?.get()&&document.querySelector('.nav-item.active'))resolve(true);else if(++count>100)reject(Error('Contract initialization timeout'));else setTimeout(tick,100)};tick()})`);const ledgerResult=await wc.executeJavaScript(`(()=>{try{${contractLedgerScript()}return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}})()`);if(!ledgerResult.ok)throw Error('Contract ledger initialization: '+ledgerResult.error);await wc.executeJavaScript(contractFilesScript());await wc.executeJavaScript(contractShellScript());await wc.executeJavaScript(contractProjectsScript());await wc.executeJavaScript(statementTakeoffScript());await wc.executeJavaScript(contractPriceScript());await wc.executeJavaScript(statementFinanceScript());}
    if(id==='rebar'){await wc.executeJavaScript(rendererScript());await wc.executeJavaScript(quickAuditScript());}
    if(id==='concrete')await wc.executeJavaScript(concreteRendererScript());
-   if(id==='checklists-asbuilt-shop'){await wc.executeJavaScript(asbuiltPerformanceScript());await wc.executeJavaScript(reportExportScript(id));}
    await wc.executeJavaScript(modalLockScript(id));
    if(id==='rebar'||id==='concrete'){await wc.executeJavaScript(id==='rebar'?gridRendererScript():exactRendererScript(id));await wc.executeJavaScript(reportExportScript(id));await wc.executeJavaScript(printPreviewScript());}
    if(checklists)await wc.executeJavaScript(printPreviewScript(false));
-   if(id==='checklists-permit')await wc.executeJavaScript(workbookPreviewScript(id));
+   if(id==='checklists-permit'){
+    await wc.executeJavaScript(workbookPreviewScript(id));
+    await wc.executeJavaScript('('+permitFilter.toString()+')()');
+   }
    await wc.executeJavaScript(groupedActionsScript(id));
    if(id==='correspondence')await wc.executeJavaScript(correspondenceRendererScript());
    if(!checklists)await wc.executeJavaScript(numericFitScript());
@@ -238,7 +239,7 @@ function createPilots(win,options={}){
     if(disposed||ticket!==sequence)return {status:'stale'};
    }
    if(!item.bounds||Object.keys(bounds).some(k=>item.bounds[k]!==bounds[k])){item.view.setBounds(bounds);item.bounds=bounds;}
-   if(active!==id){item.view.setVisible(true);active=id;}
+   if(active!==id){item.view.webContents.executeJavaScript("if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.body.animate([{opacity:0},{opacity:1}],{duration:420,easing:'ease-out'})};void 0").catch(()=>{});item.view.setVisible(true);active=id;}
    return {status:'ready',...(entryBlocked?{entryBlocked:true}:{})};
   }catch(error){
    if(id==='contracts')console.error('Contract pilot initialization failed:',error.message);
@@ -357,3 +358,25 @@ function createPilots(win,options={}){
  };
 }
 module.exports={createPilots};
+
+function permitFilter(){
+ const list=document.getElementById('list');
+ if(!list||document.getElementById('dm-discipline'))return;
+ const select=document.createElement('select');
+ select.id='dm-discipline';select.setAttribute('aria-label','رشتهٔ چک‌لیست اجرایی و پرمیت');
+ select.style.cssText='margin:6px 12px;padding:8px;border:1px solid var(--line);border-radius:10px;font:inherit;color:inherit;background:var(--panel)';
+ const groups={'همهٔ رشته‌ها':null,'سازه':[3,4,5,6,7,8,12,13,14,15,16,17,31],'سفت‌کاری':[9,10,11,18,19,20,21,24],'نازک‌کاری':[22,23,25,26,27,28,29],'تأسیسات برقی':[],'تأسیسات مکانیکی':[]};
+ for(const [name,ids] of Object.entries(groups)){
+  const option=new Option(name+(ids?.length===0?' · در انتظار فایل':''),name);
+  option.disabled=ids?.length===0;select.add(option);
+ }
+ function apply(){
+  const ids=groups[select.value];
+  for(const item of list.querySelectorAll('.sec[data-id]')){
+   const id=Number(item.dataset.id);
+   item.style.display=!ids||[1,2,30,32].includes(id)||ids.includes(id)?'':'none';
+  }
+ }
+ list.before(select);select.onchange=apply;
+ new MutationObserver(apply).observe(list,{childList:true});
+}

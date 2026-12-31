@@ -46,7 +46,7 @@ async function run(){
  submit(shop);approve(shop);
  assert.equal(get(shop).status,'approved');
  assert.throws(()=>create({number:'S-2',rev:'۰۰'}));
- const library=h('templates');assert.equal(library.flatMap(x=>x.items).length,968);
+ const library=h('templates');assert.ok(library.every(t=>t.id.startsWith('civil-')));assert.equal(library.flatMap(x=>x.items).length,555);
  const template=library.find(x=>x.name.includes('آرماتوربندی'));
  const qc={action:'create',title:template.name,project,location:project,drawing:shop,template:template.id,date:day,items:template.items.map(criterion=>({criterion,result:'pass'}))};
  assert.throws(()=>h('quality',{...qc,items:qc.items.slice(1)}));

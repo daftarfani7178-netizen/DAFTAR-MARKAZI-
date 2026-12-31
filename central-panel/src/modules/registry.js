@@ -58,25 +58,17 @@ export const MODULES=Object.freeze([
   },
   {
     "id": "checklists-permit",
-    "group": "checklists",
-    "label": "چک لیست و پرمیت",
+    "group": "correspondence",
+    "label": "چک‌لیست‌های اجرایی و پرمیت",
     "description": "نظارت کارگاهی و مجوزها",
     "icon": "check",
     "phase": 3
   },
-  {
-    "id": "checklists-asbuilt-shop",
-    "group": "checklists",
-    "label": "چک لیست ازبیلت و شاپ",
-    "description": "کنترل نقشه‌های ازبیلت و شاپ",
-    "icon": "check",
-    "phase": 3
-  },
-  {
+{
     "id": "correspondence",
     "group": "correspondence",
     "label": "مکاتبه گر",
-    "description": "تولید و آرشیو مکاتبات",
+    "description": "تولید و آرشیو مکاتبات، چک‌لیست‌های اجرایی و پرمیت",
     "icon": "mail",
     "phase": 3
   }
@@ -96,12 +88,12 @@ export const isTakeoff=id=>id===TAKEOFF_GROUP.id||id===TAKEOFF_LIBRARY.id||[...T
 export const TOOLS_GROUP=Object.freeze({id:"tools",group:"tools",label:"ابزار",description:"ATT Maker و کوپلر",icon:"pen",phase:5,kind:"group"});
 export const SEARCH_MODULES=Object.freeze([...MODULES.filter(m=>m.id!=='total-takeoff'),TOOLS_GROUP,TAKEOFF_GROUP,TAKEOFF_LIBRARY,...TAKEOFF_CATEGORIES]);
 // Retain old route IDs for saved preferences and redirect them in the shell.
-export const ROUTES=Object.freeze(['dashboard',...SEARCH_MODULES.map(m=>m.id),'total-takeoff',...TAKEOFF_LIBRARY_CATEGORIES.map(m=>m.id),'design-system','settings']);
+export const ROUTES=Object.freeze(['dashboard','systems',...SEARCH_MODULES.map(m=>m.id),'total-takeoff',...TAKEOFF_LIBRARY_CATEGORIES.map(m=>m.id),'design-system','settings']);
 export const findModule=id=>[...SEARCH_MODULES,...MODULES,...TAKEOFF_LIBRARY_CATEGORIES].find(m=>m.id===id);
 
 export const CHECKLIST_SECTIONS=Object.freeze([
  Object.freeze({id:'checklists-permit',label:'چک‌لیست‌های اجرایی و پرمیت'}),
- Object.freeze({id:'checklists-asbuilt-shop',label:'دفتر فنی · ازبیلت و شاپ'})
+ Object.freeze({id:'correspondence',label:'مکاتبات'})
 ]);
-export const isChecklist=id=>CHECKLIST_SECTIONS.some(m=>m.id===id);
-export const TOP_LEVEL_MODULES=Object.freeze(MODULES.flatMap(m=>m.id==='attribute-maker'?[TOOLS_GROUP]:m.id==='coupler'?[]:m.id==='rebar'?[TAKEOFF_GROUP]:m.group==='takeoff'||m.id==='total-takeoff'||m.id==='checklists-asbuilt-shop'?[]:[m]));
+export const isChecklist=id=>id==='checklists-permit';
+export const TOP_LEVEL_MODULES=Object.freeze(MODULES.flatMap(m=>m.id==='attribute-maker'?[TOOLS_GROUP]:m.id==='coupler'?[]:m.id==='rebar'?[TAKEOFF_GROUP]:m.group==='takeoff'||m.id==='total-takeoff'||isChecklist(m.id)?[]:[m]));
