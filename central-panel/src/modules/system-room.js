@@ -27,11 +27,20 @@ export function systemRoom({node,button,go,card},full=false){
   const alerts=rows.filter(r=>['failed','offline'].includes(r.status)||r.detail);
   const time=Math.max(0,...rows.map(r=>+r.at||0));
   stamp.textContent=time?'آخرین بررسی این نشست · '+clock(new Date(time)):'هنوز پاسخی از سامانه‌ها ثبت نشده';
+  const normalize=text=>text.replaceAll('ي','ی').replaceAll('ك','ک').replace(/[\s\u200c]+/g,'').toLowerCase();
+  const term=normalize(query.value);
+  const matches=r=>normalize(r.label+' '+r.description).includes(term);
+  const groups=new Set(TOP_LEVEL_MODULES.filter(m=>normalize(m.label).includes(term)).map(m=>m.id));
+  const results=rows.filter(r=>matches(r)||groups.has(r.group));
+  const match=r=>filter.value==='all'||filter.value===r.status||filter.value==='alert'&&alerts.includes(r);
+  const shown=full?results.filter(match):alerts;
+  const plotted=full?shown:rows;
   const chart=node('div','sys-chart'),legend=node('div','sys-legend');
   const colors=['#18ae94','#e15d69','#ed9f36','var(--dm-border)'];
   let start=0;
   const stops=Object.entries(names).map(([key,label],i)=>{
-   const count=rows.filter(r=>r.status===key).length,end=start+count*100/rows.length;
+   const count=results.filter(r=>r.status===key).length;
+   const end=start+plotted.filter(r=>r.status===key).length*100/Math.max(1,plotted.length);
    const item=button(label+'  '+count.toLocaleString('fa-IR'),'sys-key',()=>{
     if(!full)go('systems');
     const target=full?filter:document.querySelector('#workspace .page:not([hidden]) .sys-top select');
@@ -41,24 +50,25 @@ export function systemRoom({node,button,go,card},full=false){
    item.style.setProperty('--dot',colors[i]);legend.append(item);
    const stop=colors[i]+' '+start+'% '+end+'%';start=end;return stop;
   });
-  chart.style.background='conic-gradient('+stops.join(',')+')';
-  chart.append(node('strong','',rows.length.toLocaleString('fa-IR')));
+  chart.style.background=plotted.length?'conic-gradient('+stops.join(',')+')':'var(--dm-border)';
+  chart.append(node('strong','',plotted.length.toLocaleString('fa-IR')));
+  chart.title='تعداد سامانه‌های نمایش‌داده‌شده';
+  const initial=!body.childElementCount;
+  if(!initial)chart.style.animation='none';
   const list=node('div','sys-list');
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const value=chart.querySelector('strong');
    const final=value.textContent;
    const startTime=performance.now();
    function tick(time){
     const t=Math.min(1,Math.max(0,(time-startTime)/660));
     if(!value.isConnected||t===1){value.textContent=final;return}
-    value.textContent=Math.round(rows.length*(1-(1-t)**3)).toLocaleString('fa-IR');
+    value.textContent=Math.round(plotted.length*(1-(1-t)**3)).toLocaleString('fa-IR');
     requestAnimationFrame(tick);
    }
    requestAnimationFrame(tick);
   }
   list.append(node('strong','',full?'جزئیات اجرای سامانه‌های داخلی':'هشدارهای این نشست · '+alerts.length.toLocaleString('fa-IR')));
-  const match=r=>filter.value==='all'||filter.value===r.status||filter.value==='alert'&&alerts.includes(r);
-  const shown=full?rows.filter(r=>match(r)&&(r.label+' '+r.description).includes(query.value.trim())):alerts;
   for(const r of shown){
    const b=button('','sys-row',()=>go(r.id));
    b.append(node('span','',r.label),node('span',alerts.includes(r)?'sys-warning':'muted',r.detail||names[r.status]),node('small','',r.at?clock(r.at):'—'));
@@ -85,7 +95,7 @@ export function systemRoom({node,button,go,card},full=false){
   if(body.nextElementSibling?.matches('.sys-summary'))body.nextElementSibling.remove();
   if(full)body.after(summary);
   if(full){
-   const all=TOP_LEVEL_MODULES.filter(m=>filter.value==='all'&&(m.label+' '+m.description).includes(query.value.trim())||shown.some(r=>r.group===m.id));
+   const all=TOP_LEVEL_MODULES.filter(m=>shown.some(r=>r.group===m.id));
    grid.replaceChildren(...all.map(card));
   }
  }
